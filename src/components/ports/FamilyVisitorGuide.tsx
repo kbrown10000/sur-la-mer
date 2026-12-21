@@ -16,6 +16,8 @@ import {
   Sparkles,
   MapPin,
   GlassWater,
+  ExternalLink,
+  Sailboat,
 } from 'lucide-react';
 
 interface FamilyVisitorGuideProps {
@@ -27,205 +29,201 @@ export default function FamilyVisitorGuide({ port }: FamilyVisitorGuideProps) {
 
   return (
     <div className="space-y-8">
-      {/* Top Banner: Airport & Fly-in Logistics */}
-      <div className="bg-[#0b2239] border border-[#1e3a54] rounded-2xl p-6 shadow-xl">
-        <div className="flex items-center gap-2 mb-4 text-sky-400 font-mono text-xs uppercase tracking-widest">
-          <Plane className="w-4 h-4 text-sky-400" />
-          <span>Guest & Family Fly-In Logistics</span>
+      {/* Fly-in Logistics */}
+      <div className="rounded-2xl border border-[#D4D7C5] bg-[#FAFBF4] p-6 shadow-sm space-y-5">
+        <div className="flex items-center gap-2 font-mono text-xs font-bold uppercase tracking-wider text-[#1B576E]">
+          <Plane className="w-4 h-4" />
+          <span>Guest &amp; Family Fly-In Logistics</span>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <div className="bg-[#081726] border border-[#1e3a54]/80 rounded-xl p-4">
-            <div className="flex items-center gap-2 text-slate-400 text-xs uppercase font-mono mb-1.5">
-              <Plane className="w-4 h-4 text-sky-400" />
+          <div className="rounded-xl border border-[#D4D7C5] bg-[#F2F4E7] p-4">
+            <div className="flex items-center gap-2 text-[#53717F] text-[11px] uppercase font-mono mb-1.5">
+              <Plane className="w-3.5 h-3.5 text-[#1B576E]" />
               <span>Nearest Airport</span>
             </div>
-            <p className="text-base font-bold text-slate-100 font-mono">
-              {familyGuide.nearestAirport}
-            </p>
-            <p className="text-[11px] text-slate-400 mt-1">Direct / Hub connections</p>
+            <p className="text-base font-bold text-[#09384E] font-mono">{familyGuide.nearestAirport}</p>
+            <p className="text-[11px] text-[#53717F] mt-1">Direct / hub connections</p>
           </div>
 
-          <div className="bg-[#081726] border border-[#1e3a54]/80 rounded-xl p-4">
-            <div className="flex items-center gap-2 text-slate-400 text-xs uppercase font-mono mb-1.5">
-              <Clock className="w-4 h-4 text-amber-400" />
+          <div className="rounded-xl border border-[#D4D7C5] bg-[#F2F4E7] p-4">
+            <div className="flex items-center gap-2 text-[#53717F] text-[11px] uppercase font-mono mb-1.5">
+              <Clock className="w-3.5 h-3.5 text-[#8C6B2C]" />
               <span>Flight Time from CA</span>
             </div>
-            <p className="text-base font-bold text-slate-100 font-mono">
-              {familyGuide.flightTimeFromCa}
-            </p>
-            <p className="text-[11px] text-slate-400 mt-1">Average commercial routing</p>
+            <p className="text-base font-bold text-[#09384E] font-mono">{familyGuide.flightTimeFromCa}</p>
+            <p className="text-[11px] text-[#53717F] mt-1">Average commercial routing</p>
           </div>
 
-          <div className="bg-[#081726] border border-[#1e3a54]/80 rounded-xl p-4">
-            <div className="flex items-center gap-2 text-slate-400 text-xs uppercase font-mono mb-1.5">
-              <Car className="w-4 h-4 text-emerald-400" />
+          <div className="rounded-xl border border-[#D4D7C5] bg-[#F2F4E7] p-4">
+            <div className="flex items-center gap-2 text-[#53717F] text-[11px] uppercase font-mono mb-1.5">
+              <Car className="w-3.5 h-3.5 text-[#1B7A5E]" />
               <span>Harbor Transfer</span>
             </div>
-            <p className="text-xs font-semibold text-slate-200 leading-snug">
-              {familyGuide.airportTransfer}
-            </p>
-            <p className="text-[11px] text-emerald-400 mt-1">Steps to the dinghy dock</p>
+            <p className="text-xs font-semibold text-[#09384E] leading-snug">{familyGuide.airportTransfer}</p>
+            <p className="text-[11px] text-[#1B7A5E] font-medium mt-1">Steps to the dinghy dock</p>
           </div>
         </div>
 
-        {/* Best Days & Daily Budget Bar */}
-        <div className="mt-4 pt-4 border-t border-slate-800 flex flex-wrap items-center justify-between gap-3 text-xs">
-          <div className="flex items-center gap-2 text-slate-300">
-            <Calendar className="w-4 h-4 text-amber-400" />
-            <span className="font-semibold text-amber-200">Optimal Visiting Window: </span>
+        <div className="pt-4 border-t border-[#E5E7D8] flex flex-wrap items-center justify-between gap-3 text-xs text-[#2D4E5E]">
+          <div className="flex items-center gap-2">
+            <Calendar className="w-4 h-4 text-[#8C6B2C]" />
+            <span className="font-bold text-[#09384E]">Optimal Visiting Window: </span>
             <span>{familyGuide.bestMeetDays}</span>
           </div>
-
-          <div className="flex items-center gap-2 text-slate-300">
-            <DollarSign className="w-4 h-4 text-emerald-400" />
-            <span className="font-semibold text-emerald-200">Est. Daily Budget: </span>
-            <span className="font-mono text-emerald-400 font-bold">${familyGuide.estDailyBudgetUsd} USD/day</span>
+          <div className="flex items-center gap-2">
+            <DollarSign className="w-4 h-4 text-[#1B7A5E]" />
+            <span className="font-bold text-[#09384E]">Est. Daily Budget: </span>
+            <span className="font-mono text-[#1B7A5E] font-bold tabular-nums">
+              ${familyGuide.estDailyBudgetUsd} USD/day
+            </span>
           </div>
         </div>
       </div>
 
-      {/* Seasonal Events & Festivals During Arrival Window */}
-      <div>
-        <div className="flex items-center gap-2 mb-4 text-amber-400 font-mono text-xs uppercase tracking-widest">
-          <Sparkles className="w-4 h-4 text-amber-400" />
-          <span>Real Seasonal Events & Festivals ({port.arrivalWindow})</span>
+      {/* Seasonal Events & Festivals */}
+      <div className="space-y-4">
+        <div className="flex items-center gap-2 font-mono text-xs font-bold uppercase tracking-wider text-[#8C6B2C]">
+          <Sparkles className="w-4 h-4" />
+          <span>Seasonal Arrival Events &amp; Festivals ({port.arrivalWindow})</span>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {seasonalEvents.map((event, idx) => (
             <div
               key={idx}
-              className="bg-[#0b2239] border border-[#1e3a54] hover:border-amber-500/50 rounded-2xl p-5 transition-all shadow-md flex flex-col justify-between"
+              className="rounded-2xl border border-[#D4D7C5] bg-[#FAFBF4] p-5 shadow-sm hover:border-[#987B48] transition-colors space-y-2"
             >
-              <div>
-                <div className="flex items-center justify-between gap-2 mb-2">
-                  <h4 className="text-base font-bold text-slate-100">{event.name}</h4>
-                  <span className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-amber-950/80 border border-amber-600/40 text-amber-300">
-                    {event.category}
-                  </span>
-                </div>
-                <div className="flex items-center gap-1.5 text-xs text-sky-300 font-mono mb-2">
-                  <Calendar className="w-3.5 h-3.5 text-sky-400" />
-                  <span>{event.dateRange}</span>
-                </div>
-                <p className="text-xs text-slate-300 leading-relaxed">
-                  {event.description}
-                </p>
+              <div className="flex items-center justify-between gap-2">
+                <h4 className="font-display text-2xl tracking-[0.03em] text-[#09384E] leading-tight">
+                  {event.name}
+                </h4>
+                <span className="rounded-md bg-[#F2F4E7] border border-[#C8B484] px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase text-[#8C6B2C] shrink-0">
+                  {event.category}
+                </span>
               </div>
+              <div className="flex items-center gap-1.5 text-xs text-[#1B576E] font-mono font-semibold">
+                <Calendar className="w-3.5 h-3.5" />
+                <span>{event.dateRange}</span>
+              </div>
+              <p className="text-xs sm:text-sm text-[#2D4E5E] leading-relaxed">{event.description}</p>
             </div>
           ))}
         </div>
       </div>
 
-      {/* Curated Harborfront Lodging (Steps from the Boat) */}
-      <div>
-        <div className="flex items-center gap-2 mb-4 text-sky-400 font-mono text-xs uppercase tracking-widest">
-          <Hotel className="w-4 h-4 text-sky-400" />
-          <span>Curated Harborfront Lodging (Steps from Boat)</span>
+      {/* Curated Harborfront Lodging */}
+      <div className="space-y-4">
+        <div className="flex items-center gap-2 font-mono text-xs font-bold uppercase tracking-wider text-[#1B576E]">
+          <Hotel className="w-4 h-4" />
+          <span>Curated Harborfront Places to Stay (Steps from the Boat)</span>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {familyGuide.lodging.map((lodge, idx) => (
             <div
               key={idx}
-              className="bg-[#0b2239] border border-[#1e3a54] hover:border-sky-400/50 rounded-2xl p-5 transition-all shadow-md flex flex-col justify-between"
+              className="rounded-2xl border border-[#D4D7C5] bg-[#FAFBF4] p-5 shadow-sm hover:border-[#1B576E] transition-colors flex flex-col justify-between gap-3"
             >
-              <div>
-                <div className="flex items-center justify-between gap-2 mb-2">
-                  <h4 className="text-base font-bold text-slate-100">{lodge.name}</h4>
-                  <span className="font-mono text-xs font-bold px-2 py-0.5 rounded-md bg-slate-900 border border-slate-700 text-amber-300">
+              <div className="space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <h4 className="font-display text-2xl tracking-[0.03em] text-[#09384E] leading-tight">
+                    {lodge.name}
+                  </h4>
+                  <span className="font-mono text-xs font-bold px-2.5 py-0.5 rounded-md bg-[#09384E] text-[#C39F58]">
                     {lodge.priceTier}
                   </span>
                 </div>
-                <div className="flex items-center gap-1.5 text-xs text-emerald-300 font-medium mb-2.5">
-                  <MapPin className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                <div className="flex items-center gap-1.5 text-xs text-[#1B7A5E] font-semibold">
+                  <MapPin className="w-3.5 h-3.5 shrink-0" />
                   <span>{lodge.distanceToBoat}</span>
                 </div>
-                <p className="text-xs text-slate-300 leading-relaxed">
-                  {lodge.description}
-                </p>
+                <p className="text-xs sm:text-sm text-[#2D4E5E] leading-relaxed">{lodge.description}</p>
               </div>
+              {lodge.bookingUrl && (
+                <a
+                  href={lodge.bookingUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 font-mono text-xs font-bold text-[#1B576E] hover:text-[#D84F29] pt-1"
+                >
+                  <span>Inspect Waterfront Property</span>
+                  <ExternalLink className="w-3.5 h-3.5" />
+                </a>
+              )}
             </div>
           ))}
         </div>
       </div>
 
-      {/* Top Family Adventures & Experiences */}
-      <div>
-        <div className="flex items-center gap-2 mb-4 text-emerald-400 font-mono text-xs uppercase tracking-widest">
-          <Compass className="w-4 h-4 text-emerald-400" />
-          <span>Must-Do Adventures in {shortName}</span>
+      {/* Top Adventures */}
+      <div className="space-y-4">
+        <div className="flex items-center gap-2 font-mono text-xs font-bold uppercase tracking-wider text-[#1B7A5E]">
+          <Compass className="w-4 h-4" />
+          <span>Must-Do Adventures Ashore &amp; On the Water in {shortName}</span>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           {familyGuide.adventures.map((adv, idx) => (
             <div
               key={idx}
-              className="bg-[#081726] border border-[#1e3a54] hover:border-emerald-500/50 rounded-2xl p-5 transition-all flex items-start gap-4"
+              className="rounded-2xl border border-[#D4D7C5] bg-[#FAFBF4] p-5 shadow-sm flex items-start gap-4"
             >
-              <div className="w-12 h-12 rounded-xl bg-slate-900 border border-slate-700 flex items-center justify-center text-2xl shrink-0">
-                {adv.icon}
+              <div className="w-11 h-11 rounded-xl bg-[#E3F0F0] border border-[#A5CED4] flex items-center justify-center text-[#09384E] shrink-0">
+                <Sailboat className="w-5 h-5" />
               </div>
               <div className="space-y-1">
-                <div className="flex items-center gap-2">
-                  <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-emerald-950 text-emerald-300 border border-emerald-800/60">
-                    {adv.tag}
-                  </span>
-                </div>
-                <h4 className="text-sm font-bold text-slate-100">{adv.title}</h4>
-                <p className="text-xs text-slate-300 leading-relaxed">{adv.desc}</p>
+                <span className="inline-block font-mono text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-[#F2F4E7] text-[#1B7A5E] border border-[#D4D7C5]">
+                  {adv.tag}
+                </span>
+                <h4 className="text-sm font-bold text-[#09384E]">{adv.title}</h4>
+                <p className="text-xs text-[#2D4E5E] leading-relaxed">{adv.desc}</p>
               </div>
             </div>
           ))}
         </div>
       </div>
 
-      {/* Local Flavors: Signature Dish & Cocktail */}
-      <div className="bg-[#0b2239] border border-[#1e3a54] rounded-2xl p-6">
-        <div className="flex items-center gap-2 mb-4 text-amber-400 font-mono text-xs uppercase tracking-widest">
-          <UtensilsCrossed className="w-4 h-4 text-amber-400" />
-          <span>Local Flavor & Culinary Traditions</span>
+      {/* Culinary & Libations */}
+      <div className="rounded-2xl border border-[#D4D7C5] bg-[#FAFBF4] p-6 shadow-sm">
+        <div className="flex items-center gap-2 mb-4 font-mono text-xs font-bold uppercase tracking-wider text-[#8C6B2C]">
+          <UtensilsCrossed className="w-4 h-4" />
+          <span>Local Flavor &amp; Harbor Traditions</span>
         </div>
-
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
-          <div className="bg-[#081726] border border-amber-900/30 rounded-xl p-4 flex items-center gap-3">
-            <GlassWater className="w-8 h-8 text-amber-400 shrink-0" />
+          <div className="rounded-xl border border-[#D4D7C5] bg-[#F2F4E7] p-4 flex items-center gap-3">
+            <GlassWater className="w-7 h-7 text-[#8C6B2C] shrink-0" />
             <div>
-              <span className="text-xs text-slate-400 uppercase font-mono block">Signature Harbor Libation</span>
-              <span className="font-bold text-slate-100">{familyGuide.signatureDrink}</span>
+              <span className="text-[11px] text-[#53717F] uppercase font-mono block">Signature Harbor Libation</span>
+              <span className="font-bold text-[#09384E]">{familyGuide.signatureDrink}</span>
             </div>
           </div>
-
-          <div className="bg-[#081726] border border-amber-900/30 rounded-xl p-4 flex items-center gap-3">
-            <UtensilsCrossed className="w-8 h-8 text-emerald-400 shrink-0" />
+          <div className="rounded-xl border border-[#D4D7C5] bg-[#F2F4E7] p-4 flex items-center gap-3">
+            <UtensilsCrossed className="w-7 h-7 text-[#1B7A5E] shrink-0" />
             <div>
-              <span className="text-xs text-slate-400 uppercase font-mono block">Signature Local Dish</span>
-              <span className="font-bold text-slate-100">{familyGuide.signatureDish}</span>
+              <span className="text-[11px] text-[#53717F] uppercase font-mono block">Signature Local Dish</span>
+              <span className="font-bold text-[#09384E]">{familyGuide.signatureDish}</span>
             </div>
           </div>
         </div>
       </div>
 
-      {/* Quick Claim CTA Banner */}
-      <div className="bg-gradient-to-r from-emerald-950 via-[#0b2239] to-sky-950 border border-emerald-500/40 rounded-2xl p-6 md:p-8 flex flex-col md:flex-row items-center justify-between gap-6 shadow-2xl">
-        <div className="space-y-2 text-center md:text-left">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/20 text-emerald-300 text-xs font-semibold border border-emerald-400/30">
-            <span>Visitor & Rendezvous Berth</span>
-          </div>
-          <h3 className="text-xl md:text-2xl font-bold text-slate-100">
-            Meet S/V Sur La Mer in {shortName}
+      {/* Rendezvous CTA */}
+      <div className="rounded-2xl border-2 border-[#B08B4B] bg-[#FAFBF4] p-6 md:p-8 flex flex-col md:flex-row items-center justify-between gap-6 shadow-sm">
+        <div className="space-y-1.5 text-center md:text-left">
+          <h3 className="font-display text-3xl tracking-[0.04em] text-[#09384E]">
+            MEET S/V SUR LA MER IN {shortName.toUpperCase()}
           </h3>
-          <p className="text-sm text-slate-300 max-w-xl">
-            Fly in, check into harborfront suites, and join us for dinghy sunset cocktail cruises, swimming, and port exploration.
+          <p className="text-sm text-[#2D4E5E] max-w-xl">
+            Fly in, check into a harborfront suite, and step aboard for sunset dinghy cruises, reef swims, and festival nights.
           </p>
         </div>
         <Link
           href={`/join?port=${slug}`}
-          className="inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl font-bold text-slate-950 bg-gradient-to-r from-emerald-400 via-teal-300 to-sky-400 hover:from-emerald-300 hover:to-teal-200 transition-all duration-200 shadow-lg shadow-emerald-500/20 text-sm whitespace-nowrap shrink-0 group"
+          className="inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-full font-bold text-[#FAFBF4] bg-[#D84F29] hover:bg-[#BD3F1D] transition-colors text-sm whitespace-nowrap shrink-0"
         >
           <span>Claim Port Visit in {shortName}</span>
-          <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
+          <ArrowRight className="w-4 h-4" />
         </Link>
       </div>
     </div>

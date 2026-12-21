@@ -1,122 +1,336 @@
+'use client';
+
 import Link from 'next/link';
+import OceanMapCanvas from './OceanMapCanvas';
+import { PASSAGE_LEGS, CANONICAL_SLUGS_MAP } from './passage-data';
+import { CANONICAL_PORTS } from '@/data/ports';
+import {
+  ChevronLeft,
+  ChevronRight,
+  Play,
+  Pause,
+  Wind,
+  Waves,
+  ShieldAlert,
+  ArrowUpRight,
+} from 'lucide-react';
 
-export default function HeroSection() {
-  const stats = [
-    { label: 'Total Distance', value: '9,350', unit: 'NM', desc: 'Across 4 seas & oceans' },
-    { label: 'Canonical Ports', value: '12', unit: 'STOPS', desc: 'From California to Italy' },
-    { label: 'Anchorages', value: '30+', unit: 'CALETAS', desc: 'Cays, islands & fjords' },
-    { label: 'Voyage Window', value: '10', unit: 'MONTHS', desc: 'Late Oct 2027 – Aug 2028' },
-  ];
+interface HeroSectionProps {
+  progress: number;
+  isPlaying: boolean;
+  speedMultiplier: number;
+  showWind: boolean;
+  showCurrents: boolean;
+  showStorms: boolean;
+  activePortIndex: number;
+  mapMode: 'globe' | 'flat';
+  onMapModeChange: (mode: 'globe' | 'flat') => void;
+  onSelectPort: (idx: number) => void;
+  onTogglePlay: () => void;
+  onCycleSpeed: () => void;
+  onToggleWind: () => void;
+  onToggleCurrents: () => void;
+  onToggleStorms: () => void;
+}
 
-  const routeBadges = [
-    { name: 'Pacific Sleigh Ride', loc: 'California → Mexico' },
-    { name: 'Panama Canal Transit', loc: 'Pacific → Caribbean' },
-    { name: 'Tropical Island Hop', loc: 'Cayman → Bahamas' },
-    { name: 'Transatlantic Leap', loc: 'Bermuda → Azores' },
-    { name: 'Med Grand Finale', loc: 'Gibraltar → Amalfi' },
-  ];
+const FEATURED_STAMPS = [
+  { portIndex: 1, title: 'Cabo San Lucas', sub: 'BAJA SUR', accent: '#EDF1ED' },
+  { portIndex: 4, title: 'San Blas Islands', sub: 'GUNA YALA', accent: '#EDF1ED' },
+  { portIndex: 8, title: 'Horta Azores', sub: 'ATLANTIC', accent: '#EDF1ED' },
+  { portIndex: 11, title: 'Amalfi Coast', sub: 'ITALY', accent: '#E56540' },
+];
+
+function formatCoord(lat: number, lon: number) {
+  const latDir = lat >= 0 ? 'N' : 'S';
+  const lonDir = lon >= 0 ? 'E' : 'W';
+  const absLat = Math.abs(lat);
+  const absLon = Math.abs(lon);
+  const latDeg = Math.floor(absLat);
+  const latMin = Math.round((absLat - latDeg) * 60);
+  const lonDeg = Math.floor(absLon);
+  const lonMin = Math.round((absLon - lonDeg) * 60);
+  return {
+    latStr: `${latDeg}°${String(latMin).padStart(2, '0')}'${latDir}`,
+    lonStr: `${lonDeg}°${String(lonMin).padStart(2, '0')}'${lonDir}`,
+  };
+}
+
+function HarborPostmarkStamp({
+  title,
+  sub,
+  accent,
+  active,
+  onClick,
+}: {
+  title: string;
+  sub: string;
+  accent: string;
+  active: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={`group relative flex h-[78px] w-[78px] sm:h-[86px] sm:w-[86px] shrink-0 flex-col items-center justify-center rounded-full border-2 text-center transition-all hover:scale-105 ${
+        active
+          ? 'border-[#E56540] bg-[#062535] shadow-lg ring-2 ring-[#E56540]/40'
+          : 'border-[#A5CED4]/75 bg-[#09384E]/80 hover:border-[#C39F58]'
+      }`}
+      title={`Fly globe to ${title}`}
+    >
+      <span
+        className="pointer-events-none absolute inset-1.5 rounded-full border border-dashed"
+        style={{ borderColor: active ? '#E56540' : 'rgba(203, 227, 230, 0.5)' }}
+      />
+      <span
+        className="font-display text-[13px] sm:text-[14px] leading-tight tracking-[0.06em] px-2"
+        style={{ color: active ? '#E56540' : accent }}
+      >
+        {title}
+      </span>
+      <span className="mt-0.5 font-mono text-[8px] uppercase tracking-[0.14em] text-[#A5CED4]">
+        {sub}
+      </span>
+    </button>
+  );
+}
+
+export default function HeroSection({
+  progress,
+  isPlaying,
+  speedMultiplier,
+  showWind,
+  showCurrents,
+  showStorms,
+  activePortIndex,
+  mapMode,
+  onMapModeChange,
+  onSelectPort,
+  onTogglePlay,
+  onCycleSpeed,
+  onToggleWind,
+  onToggleCurrents,
+  onToggleStorms,
+}: HeroSectionProps) {
+  const activeLeg = PASSAGE_LEGS[activePortIndex] || PASSAGE_LEGS[0];
+  const activeSlug = CANONICAL_SLUGS_MAP[activePortIndex] || 'santa-barbara';
+  const canonicalPort = CANONICAL_PORTS[activePortIndex] || CANONICAL_PORTS[0];
+  const coords = formatCoord(activeLeg.lat, activeLeg.lon);
+  const topEvent = canonicalPort.seasonalEvents[0];
 
   return (
-    <section className="relative overflow-hidden bg-gradient-to-b from-[#061320] via-[#081726] to-[#0b2239] pt-12 pb-16 md:pt-20 md:pb-24 border-b border-[#182b3d]">
-      {/* Background glow effects */}
-      <div className="absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[700px] h-[350px] bg-gradient-to-tr from-[#0284c7]/20 via-[#38bdf8]/15 to-transparent blur-3xl pointer-events-none rounded-full" />
-      <div className="absolute top-1/2 right-10 w-[400px] h-[300px] bg-amber-500/10 blur-3xl pointer-events-none rounded-full" />
+    <section className="relative overflow-hidden chart-grid-bg border-b border-[#09384E]">
+      {/* Subtle Etched Compass Rose Watermark in Bottom-Left Sailcloth Margin */}
+      <svg
+        aria-hidden="true"
+        viewBox="0 0 260 260"
+        className="pointer-events-none absolute -bottom-12 -left-12 h-[260px] w-[260px] text-[#09384E]/[0.07]"
+        fill="none"
+      >
+        <circle cx="130" cy="130" r="118" stroke="currentColor" strokeWidth="1.2" />
+        <circle cx="130" cy="130" r="96" stroke="currentColor" strokeWidth="1" strokeDasharray="3 4" />
+        <circle cx="130" cy="130" r="64" stroke="currentColor" strokeWidth="0.8" />
+        <line x1="130" y1="6" x2="130" y2="254" stroke="currentColor" strokeWidth="1" />
+        <line x1="6" y1="130" x2="254" y2="130" stroke="currentColor" strokeWidth="1" />
+        <line x1="42" y1="42" x2="218" y2="218" stroke="currentColor" strokeWidth="0.8" />
+        <line x1="218" y1="42" x2="42" y2="218" stroke="currentColor" strokeWidth="0.8" />
+      </svg>
 
-      <div className="relative mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-        <div className="space-y-6 text-center max-w-4xl mx-auto">
-          {/* Top Vessel Badge */}
-          <div className="inline-flex flex-wrap items-center justify-center gap-2 rounded-full border border-[#1e3a54] bg-[#0b2239]/90 px-3.5 py-1 text-xs text-slate-300 shadow-md">
-            <span className="flex h-2 w-2 rounded-full bg-[#38bdf8] shadow-[0_0_8px_#38bdf8]" />
-            <span className="font-semibold text-white">S/V SUR LA MER</span>
-            <span className="text-slate-500">•</span>
-            <span className="font-mono text-[#38bdf8]">Jeanneau Sun Odyssey 49</span>
-            <span className="hidden sm:inline text-slate-500">•</span>
-            <span className="hidden sm:inline text-amber-400 font-mono">Starlink Maritime Gen 3</span>
+      {/* Main Split Viewport: Left Sailcloth Chartroom + Right Monumental 3D Globe */}
+      <div className="mx-auto grid max-w-[1440px] grid-cols-1 lg:grid-cols-12 items-center gap-4 lg:gap-0 px-4 sm:px-6 lg:pl-10 lg:pr-0 pt-6 pb-4 lg:py-0">
+        {/* LEFT MARGIN: Headline + Metadata + Interactive Milestone Coordinate Selector Card */}
+        <div className="relative z-10 lg:col-span-5 space-y-5 lg:py-8">
+          <div className="space-y-2">
+            <h1 className="font-display text-[56px] sm:text-[72px] xl:text-[84px] leading-[0.94] tracking-[0.02em] text-[#09384E]">
+              MOVE THE BLUE DOT &mdash;
+              <br />
+              9,350 NM TO ITALY
+            </h1>
+            <p className="text-[15px] sm:text-[17px] font-medium text-[#1B4254] tracking-tight">
+              Oct 2027 &ndash; Aug 2028 &bull; Jeanneau Sun Odyssey 49 &bull; 12 Major Milestones
+            </p>
           </div>
 
-          {/* Main Headline */}
-          <h1 className="text-3xl font-extrabold tracking-tight text-white sm:text-5xl lg:text-6xl leading-[1.15]">
-            Move the Blue Dot: <br className="hidden sm:block" />
-            <span className="bg-gradient-to-r from-[#38bdf8] via-[#67e8f9] to-[#f59e0b] bg-clip-text text-transparent">
-              Santa Barbara to Italy
-            </span>
-          </h1>
+          {/* Interactive Milestone Port-Selector Card (Comp Anchor) */}
+          <div className="max-w-[390px] rounded-xl border border-[#D4D7C5] bg-[#FAFBF4] p-4 sm:p-5 shadow-[0_14px_34px_rgba(9,56,78,0.12)] space-y-3.5">
+            <div className="flex items-center justify-between gap-2 border-b border-[#E5E7D8] pb-2.5">
+              <span className="font-mono text-[11px] font-bold uppercase tracking-[0.1em] text-[#2D4E5E]">
+                Interactive Milestone Selector
+              </span>
+              <span className="font-mono text-[11px] font-bold text-[#B08B4B] tabular-nums">
+                {String(activePortIndex + 1).padStart(2, '0')} / 12
+              </span>
+            </div>
 
-          {/* Subtitle */}
-          <p className="text-base sm:text-lg text-slate-300 leading-relaxed max-w-3xl mx-auto">
-            A 9,350 nautical mile bluewater expedition across 12 world-class ports and 30+ secluded anchorages. Timed with surgical precision through the Pacific trades, Panama Canal dry season, Bahamas sandbanks, Azores High westerlies, and Italian Mediterranean summer.
-          </p>
-
-          {/* Route Flow Badges */}
-          <div className="flex flex-wrap items-center justify-center gap-2 pt-2">
-            {routeBadges.map((badge, idx) => (
-              <div
-                key={badge.name}
-                className="flex items-center gap-1.5 rounded-lg border border-[#182b3d] bg-[#0b2239]/70 px-2.5 py-1 text-[11px] text-slate-300 backdrop-blur"
-              >
-                <span className="font-mono text-[#38bdf8] font-bold">{idx + 1}.</span>
-                <span className="font-medium text-white">{badge.name}</span>
-                <span className="text-[10px] text-slate-500 hidden sm:inline">({badge.loc})</span>
+            {/* Live Tabular Coordinates Readout */}
+            <div className="flex items-baseline justify-between gap-3">
+              <div className="font-display text-[36px] sm:text-[42px] leading-none tracking-[0.04em] text-[#09384E] tabular-nums">
+                {coords.latStr}
+                <span className="mx-2 text-[#B08B4B]">&middot;</span>
+                {coords.lonStr}
               </div>
-            ))}
-          </div>
+            </div>
 
-          {/* Dual CTAs */}
-          <div className="flex flex-col sm:flex-row items-center justify-center gap-4 pt-4">
+            {/* Milestone Stepper + Dropdown */}
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => onSelectPort(Math.max(0, activePortIndex - 1))}
+                disabled={activePortIndex === 0}
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[#D4D7C5] bg-[#F2F4E7] text-[#09384E] hover:bg-[#E8EBD8] disabled:opacity-40 transition-colors"
+                aria-label="Previous milestone"
+              >
+                <ChevronLeft className="h-4 w-4" />
+              </button>
+
+              <select
+                aria-label="Select voyage milestone"
+                value={activePortIndex}
+                onChange={(e) => onSelectPort(Number(e.target.value))}
+                className="h-9 flex-1 min-w-0 rounded-lg border border-[#D4D7C5] bg-[#F2F4E7] px-2.5 text-xs font-semibold text-[#09384E] focus:border-[#09384E] focus:outline-none"
+              >
+                {PASSAGE_LEGS.map((leg, idx) => (
+                  <option key={leg.id} value={idx}>
+                    {String(idx + 1).padStart(2, '0')}. {leg.short} ({leg.monthLabel})
+                  </option>
+                ))}
+              </select>
+
+              <button
+                type="button"
+                onClick={() => onSelectPort(Math.min(PASSAGE_LEGS.length - 1, activePortIndex + 1))}
+                disabled={activePortIndex === PASSAGE_LEGS.length - 1}
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[#D4D7C5] bg-[#F2F4E7] text-[#09384E] hover:bg-[#E8EBD8] disabled:opacity-40 transition-colors"
+                aria-label="Next milestone"
+              >
+                <ChevronRight className="h-4 w-4" />
+              </button>
+            </div>
+
+            {/* Live Event & Harbor Highlight for Selected Milestone */}
+            <div className="flex items-center justify-between gap-2 text-xs text-[#2D4E5E]">
+              <span className="truncate font-medium">
+                {topEvent ? `${topEvent.name} (${topEvent.dateRange})` : activeLeg.tagline}
+              </span>
+              <Link
+                href={`/ports/${activeSlug}`}
+                className="inline-flex items-center gap-0.5 font-mono text-[11px] font-bold text-[#1B576E] hover:text-[#D84F29] shrink-0"
+              >
+                <span>Dossier</span>
+                <ArrowUpRight className="h-3.5 w-3.5" />
+              </Link>
+            </div>
+
+            {/* Signal-Buoy Coral Primary CTA */}
             <Link
-              href="/join"
-              className="w-full sm:w-auto inline-flex items-center justify-center gap-2.5 rounded-xl bg-gradient-to-r from-[#0284c7] via-[#0ea5e9] to-[#38bdf8] px-7 py-3.5 text-sm font-extrabold text-[#081726] shadow-xl shadow-[#38bdf8]/25 transition-all hover:scale-105 active:scale-95 group"
+              href={`/join?port=${activeSlug}`}
+              className="flex w-full items-center justify-center rounded-lg bg-[#D84F29] px-5 py-3 text-[15px] font-bold tracking-tight text-[#FAFBF4] shadow-sm transition-all hover:bg-[#BD3F1D] active:scale-[0.99]"
             >
-              <span className="relative flex h-2.5 w-2.5">
-                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
-                <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-emerald-400" />
-              </span>
-              <span>Claim Your Berth or Port Visit</span>
-              <span className="text-xs font-mono bg-[#081726]/20 px-2 py-0.5 rounded-md group-hover:translate-x-0.5 transition-transform">
-                RSVP Open →
-              </span>
+              Reserve Your Spot
             </Link>
-
-            <a
-              href="#passage-command"
-              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-xl border border-[#1e3a54] bg-[#0e2a47]/70 px-6 py-3.5 text-sm font-bold text-slate-200 hover:text-white hover:bg-[#0e2a47] hover:border-[#38bdf8] transition-all"
-            >
-              <span>Explore Passage Chart &amp; HUD</span>
-              <svg className="w-4 h-4 text-[#38bdf8]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
-              </svg>
-            </a>
           </div>
 
-          {/* Vessel Comfort Teaser */}
-          <div className="pt-2 text-xs text-slate-400 font-mono">
-            3 Private Cabins • Dual-Helm Cockpit • 800W Solar + Hydrogenerator • 60L/hr Watermaker
+          {/* Compact Map Playback & Layer Toggles */}
+          <div className="flex flex-wrap items-center gap-2 pt-1">
+            <button
+              type="button"
+              onClick={onTogglePlay}
+              className="inline-flex items-center gap-1.5 rounded-full border border-[#09384E] bg-[#09384E] px-3.5 py-1.5 text-xs font-bold text-[#FAFBF4] hover:bg-[#0E465F] transition-colors"
+            >
+              {isPlaying ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
+              <span>{isPlaying ? 'Pause Voyage' : 'Sail the Route'}</span>
+            </button>
+            <button
+              type="button"
+              onClick={onCycleSpeed}
+              className="rounded-full border border-[#C8CBB8] bg-[#FAFBF4] px-2.5 py-1.5 font-mono text-[11px] font-bold text-[#09384E] hover:bg-[#E8EBD8] transition-colors tabular-nums"
+              title="Playback speed"
+            >
+              {speedMultiplier}&times;
+            </button>
+            <button
+              type="button"
+              onClick={onToggleWind}
+              className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1.5 text-[11px] font-semibold transition-colors ${
+                showWind
+                  ? 'border-[#1B576E] bg-[#1B576E] text-[#FAFBF4]'
+                  : 'border-[#C8CBB8] bg-[#FAFBF4] text-[#53717F]'
+              }`}
+            >
+              <Wind className="h-3 w-3" />
+              <span>Wind</span>
+            </button>
+            <button
+              type="button"
+              onClick={onToggleCurrents}
+              className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1.5 text-[11px] font-semibold transition-colors ${
+                showCurrents
+                  ? 'border-[#1B576E] bg-[#1B576E] text-[#FAFBF4]'
+                  : 'border-[#C8CBB8] bg-[#FAFBF4] text-[#53717F]'
+              }`}
+            >
+              <Waves className="h-3 w-3" />
+              <span>Currents</span>
+            </button>
+            <button
+              type="button"
+              onClick={onToggleStorms}
+              className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1.5 text-[11px] font-semibold transition-colors ${
+                showStorms
+                  ? 'border-[#D84F29] bg-[#D84F29] text-[#FAFBF4]'
+                  : 'border-[#C8CBB8] bg-[#FAFBF4] text-[#53717F]'
+              }`}
+            >
+              <ShieldAlert className="h-3 w-3" />
+              <span>Storms</span>
+            </button>
           </div>
         </div>
 
-        {/* Stats Grid */}
-        <div className="mt-14 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
-          {stats.map((stat) => (
-            <div
-              key={stat.label}
-              className="group relative overflow-hidden rounded-2xl border border-[#182b3d] bg-gradient-to-b from-[#0b2239] to-[#081726] p-4 sm:p-5 transition hover:border-[#38bdf8]/50"
-            >
-              <div className="text-xs font-semibold tracking-wider uppercase text-slate-400">
-                {stat.label}
-              </div>
-              <div className="mt-2 flex items-baseline gap-1.5">
-                <span className="text-2xl sm:text-4xl font-extrabold font-mono text-white tracking-tight">
-                  {stat.value}
-                </span>
-                <span className="text-xs sm:text-sm font-mono font-bold text-[#38bdf8]">
-                  {stat.unit}
-                </span>
-              </div>
-              <div className="mt-1 text-xs text-slate-400">
-                {stat.desc}
-              </div>
-            </div>
-          ))}
+        {/* RIGHT TWO-THIRDS: Monumental Interactive 3D Globe / Flat Bathymetric Chart */}
+        <div className="relative lg:col-span-7">
+          <OceanMapCanvas
+            progress={progress}
+            isPlaying={isPlaying}
+            showWind={showWind}
+            showCurrents={showCurrents}
+            showStorms={showStorms}
+            activePortIndex={activePortIndex}
+            onSelectPort={onSelectPort}
+            mapMode={mapMode}
+            onMapModeChange={onMapModeChange}
+          />
+        </div>
+      </div>
+
+      {/* BOTTOM DEEP PELAGIC-NAVY TELEMETRY & CLICKABLE HARBOR POSTMARK STAMPS BAR */}
+      <div className="relative z-20 border-t-2 border-[#B08B4B] bg-[#09384E] text-[#FAFBF4]">
+        <div className="mx-auto flex max-w-[1440px] flex-col lg:flex-row items-center justify-between gap-4 px-4 sm:px-6 lg:px-10 py-3.5">
+          {/* Condensed Tabular Telemetry Readout */}
+          <div className="flex flex-wrap items-center justify-center lg:justify-start gap-x-4 gap-y-1 font-display text-[26px] sm:text-[32px] tracking-[0.06em] tabular-nums">
+            <span>
+              {activeLeg.windDir} {activeLeg.windMin}&ndash;{activeLeg.windMax} KTS
+            </span>
+            <span className="text-[#C39F58]">&bull;</span>
+            <span>{activeLeg.boatSpeed.toFixed(1)} KT AVG</span>
+            <span className="text-[#C39F58]">&bull;</span>
+            <span className="text-[#7BE4C4]">{activeLeg.hurricaneRisk}% HURRICANE RISK</span>
+          </div>
+
+          {/* Clickable Engraved Harbor Postmark Stamps */}
+          <div className="flex items-center gap-3 sm:gap-4 overflow-x-auto no-scrollbar py-1">
+            {FEATURED_STAMPS.map((stamp) => (
+              <HarborPostmarkStamp
+                key={stamp.title}
+                title={stamp.title}
+                sub={stamp.sub}
+                accent={stamp.accent}
+                active={activePortIndex === stamp.portIndex}
+                onClick={() => onSelectPort(stamp.portIndex)}
+              />
+            ))}
+          </div>
         </div>
       </div>
     </section>

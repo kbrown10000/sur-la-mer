@@ -1,0 +1,202 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-21T06:30:00Z",
+  "title": "Design System: S/V Sur La Mer — Move the Blue Dot",
+  "extensions": {
+    "colorMeta": {
+      "sailcloth-paper": {
+        "role": "neutral",
+        "displayName": "Sailcloth Chart Paper",
+        "canonical": "#F2F4E7",
+        "tonalRamp": ["#24261E", "#3E4134", "#5F6351", "#858A74", "#AEB39C", "#D4D7C5", "#E8EBDA", "#F2F4E7"]
+      },
+      "elevated-vellum": {
+        "role": "neutral",
+        "displayName": "Elevated Vellum",
+        "canonical": "#FAFBF4",
+        "tonalRamp": ["#262721", "#44463B", "#676A5C", "#8E9181", "#B6B9AA", "#DADCCB", "#F0F2E6", "#FAFBF4"]
+      },
+      "bathymetric-seafoam": {
+        "role": "neutral",
+        "displayName": "Bathymetric Seafoam",
+        "canonical": "#E3F0F0",
+        "tonalRamp": ["#11282B", "#1E4449", "#2F656D", "#498A93", "#73AFB7", "#A3CED4", "#CBE3E6", "#E3F0F0"]
+      },
+      "pelagic-navy": {
+        "role": "primary",
+        "displayName": "Deep Pelagic Navy",
+        "canonical": "#09384E",
+        "tonalRamp": ["#041924", "#062535", "#09384E", "#124B65", "#1B576E", "#367684", "#6B9FA9", "#B4D4DA"]
+      },
+      "nautical-brass": {
+        "role": "secondary",
+        "displayName": "Warm Nautical Brass",
+        "canonical": "#B08B4B",
+        "tonalRamp": ["#2E210C", "#543E18", "#755723", "#8C6B2C", "#B08B4B", "#C39F58", "#DCC184", "#F2E3BF"]
+      },
+      "signal-coral": {
+        "role": "primary",
+        "displayName": "Signal-Buoy Coral",
+        "canonical": "#D84F29",
+        "tonalRamp": ["#3B1207", "#6B220F", "#963016", "#BD3F1D", "#D84F29", "#E57657", "#F0A48E", "#FAD4C8"]
+      },
+      "reef-emerald": {
+        "role": "tertiary",
+        "displayName": "Reef Emerald",
+        "canonical": "#1B7A5E",
+        "tonalRamp": ["#07241B", "#0E4232", "#145D47", "#1B7A5E", "#36997B", "#62B89D", "#9BD6C4", "#D3EFE6"]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display (Bebas Neue)",
+        "purpose": "Hero headlines, section titles, and large tabular voyage metrics."
+      },
+      "headline": {
+        "displayName": "Headline (Bebas Neue)",
+        "purpose": "Blueprint panel titles, port milestone headings, and drawer banners."
+      },
+      "title": {
+        "displayName": "Title (Public Sans Bold)",
+        "purpose": "Card headings, milestone names, and interactive tab labels."
+      },
+      "body": {
+        "displayName": "Body (Public Sans)",
+        "purpose": "Editorial passage descriptions, harbor visitor guides, and seamanship instructions."
+      },
+      "label": {
+        "displayName": "Telemetry Label (JetBrains Mono)",
+        "purpose": "Coordinates, wind speeds, status tags, and uppercase section kickers."
+      }
+    },
+    "shadows": [
+      {
+        "name": "paper-rest",
+        "value": "0 1px 2px rgba(9, 56, 78, 0.06)",
+        "purpose": "Subtle elevation on Elevated Vellum cards resting on Sailcloth Paper."
+      },
+      {
+        "name": "pelagic-banner",
+        "value": "0 12px 30px rgba(9, 56, 78, 0.18)",
+        "purpose": "Grounding shadow beneath Deep Pelagic Navy telemetry banners and flat chart frames."
+      }
+    ],
+    "motion": [
+      {
+        "name": "globe-fly-to",
+        "value": "lerp(0.065) per animation frame",
+        "purpose": "Smooth orthographic camera pan across the 3D Earth globe when selecting a milestone."
+      },
+      {
+        "name": "control-transition",
+        "value": "150ms cubic-bezier(0.4, 0, 0.2, 1)",
+        "purpose": "Crisp color and border transitions on buttons, tabs, and filter controls."
+      }
+    ],
+    "breakpoints": [
+      { "name": "sm", "value": "640px" },
+      { "name": "md", "value": "768px" },
+      { "name": "lg", "value": "1024px" },
+      { "name": "xl", "value": "1280px" }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Coral Pill CTA",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Primary conversion action for berth sign-ups and crew boarding.",
+      "html": "<button class=\"ds-btn-primary\">CLAIM A BERTH</button>",
+      "css": ".ds-btn-primary { background: #D84F29; color: #FFFFFF; border: none; border-radius: 9999px; padding: 12px 24px; font-family: 'Public Sans', system-ui, sans-serif; font-size: 12px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; cursor: pointer; transition: background 0.15s ease; } .ds-btn-primary:hover { background: #BD3F1D; } .ds-btn-primary:focus-visible { outline: 2px solid #D84F29; outline-offset: 2px; }"
+    },
+    {
+      "name": "Secondary Chart Button",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "Secondary navigation action on sunlit sailcloth and vellum surfaces.",
+      "html": "<button class=\"ds-btn-secondary\">EXPLORE 12 MILESTONES</button>",
+      "css": ".ds-btn-secondary { background: #FAFBF4; color: #09384E; border: 1px solid #D4D7C5; border-radius: 9999px; padding: 12px 20px; font-family: 'Public Sans', system-ui, sans-serif; font-size: 12px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; cursor: pointer; transition: background 0.15s ease, border-color 0.15s ease; } .ds-btn-secondary:hover { background: #E3F0F0; border-color: #1B576E; }"
+    },
+    {
+      "name": "Elevated Vellum Milestone Card",
+      "kind": "card",
+      "refersTo": "card-vellum",
+      "description": "Daylight chartroom dossier card for ports, specs, and playbooks.",
+      "html": "<div class=\"ds-card-vellum\"><div class=\"ds-kicker\">MILESTONE 12 · JUL 2028</div><div class=\"ds-heading\">AMALFI COAST & CAPRI</div><p class=\"ds-body\">Mediterranean finale anchoring beneath Positano cliffs with limoncello sunset views.</p></div>",
+      "css": ".ds-card-vellum { background: #FAFBF4; color: #09384E; border: 1px solid #D4D7C5; border-radius: 16px; padding: 20px; box-shadow: 0 1px 2px rgba(9, 56, 78, 0.06); max-width: 340px; } .ds-kicker { font-family: 'JetBrains Mono', monospace; font-size: 10px; font-weight: 700; letter-spacing: 0.18em; color: #8C6B2C; margin-bottom: 4px; } .ds-heading { font-family: 'Bebas Neue', sans-serif; font-size: 28px; letter-spacing: 0.04em; line-height: 1; color: #09384E; } .ds-body { font-family: 'Public Sans', system-ui, sans-serif; font-size: 13px; line-height: 1.55; color: #2D4E5E; margin-top: 8px; }"
+    },
+    {
+      "name": "Pelagic Telemetry Instrument Card",
+      "kind": "card",
+      "refersTo": "card-pelagic",
+      "description": "High-contrast nautical telemetry readout for speed, coordinates, and wind vectors.",
+      "html": "<div class=\"ds-card-pelagic\"><div class=\"ds-pelagic-label\">PROJECTED BOAT SPEED</div><div class=\"ds-pelagic-val\">8.4 <span class=\"ds-pelagic-unit\">KTS</span></div><div class=\"ds-pelagic-sub\">90° BEAM REACH · 15 KTS TWS</div></div>",
+      "css": ".ds-card-pelagic { background: #09384E; color: #F2F4E7; border: 1px solid #1B576E; border-radius: 16px; padding: 20px; max-width: 300px; } .ds-pelagic-label { font-family: 'JetBrains Mono', monospace; font-size: 10px; font-weight: 700; letter-spacing: 0.16em; color: #CBE3E6; } .ds-pelagic-val { font-family: 'Bebas Neue', sans-serif; font-size: 48px; line-height: 1; color: #FFFFFF; margin-top: 6px; font-variant-numeric: tabular-nums; } .ds-pelagic-unit { font-family: 'JetBrains Mono', monospace; font-size: 14px; color: #C39F58; } .ds-pelagic-sub { font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #7BE0B8; margin-top: 8px; }"
+    },
+    {
+      "name": "Chartroom Field Input",
+      "kind": "input",
+      "refersTo": "input-chart",
+      "description": "Crisp vellum form field for crew sign-ups and filter selectors.",
+      "html": "<input class=\"ds-input\" type=\"text\" value=\"34°24'N · 119°41'W\" aria-label=\"Coordinates\" />",
+      "css": ".ds-input { background: #FAFBF4; color: #09384E; border: 1px solid #D4D7C5; border-radius: 12px; padding: 10px 14px; font-family: 'JetBrains Mono', monospace; font-size: 13px; width: 240px; transition: border-color 0.15s ease; } .ds-input:focus { outline: none; border-color: #1B576E; box-shadow: 0 0 0 2px rgba(27, 87, 110, 0.18); }"
+    },
+    {
+      "name": "Brass Latitude Ruler & Mode Toggle",
+      "kind": "custom",
+      "description": "Signature engraved brass tick rule and brushed-brass 3D Globe / Flat Chart switcher.",
+      "html": "<div class=\"ds-mode-pill\"><button class=\"ds-mode-btn ds-mode-active\">3D GLOBE</button><button class=\"ds-mode-btn\">FLAT CHART</button></div>",
+      "css": ".ds-mode-pill { display: inline-flex; padding: 4px; background: #FAFBF4; border: 1px solid #B08B4B; border-radius: 9999px; gap: 4px; } .ds-mode-btn { border: none; background: transparent; color: #09384E; font-family: 'JetBrains Mono', monospace; font-size: 11px; font-weight: 700; letter-spacing: 0.1em; padding: 6px 14px; border-radius: 9999px; cursor: pointer; } .ds-mode-active { background: #09384E; color: #C39F58; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Sunlit Hydrographic Chartroom",
+    "overview": "S/V Sur La Mer abandons dark radar-screen cliches in favor of a sunlit maritime chart table spread open in the cockpit of a bluewater yacht. Warm sailcloth chart paper, pale bathymetric seafoam water bands, deep pelagic navy ink, brushed nautical brass rules, and a single unmistakable signal-buoy coral action color create a joyful, trustworthy expedition hub that sells both offshore seamanship and harborfront celebration across 12 Major Voyage Milestones.",
+    "keyCharacteristics": [
+      "Daylight-first sailcloth paper canvas paired with deep pelagic navy instrument bands and dark chartroom footer.",
+      "Engraved brass latitude tick-ruler anchoring the sticky navigation chrome across every route.",
+      "Condensed uppercase display lettering (Bebas Neue) paired with grounded editorial body prose (Public Sans) and tabular monospace instruments (JetBrains Mono).",
+      "Dual-mode interactive ocean canvas defaulting to a draggable 3D orthographic Earth globe with a single-click brushed-brass switch to a sunlit bathymetric Flat Chart.",
+      "Vintage circular Harbor Postmark Stamps acting as interactive passage jump points and per-port identity badges."
+    ],
+    "rules": [
+      {
+        "name": "The Signal-Buoy Rule",
+        "body": "Signal-Buoy Coral is reserved for primary conversion actions, live vessel position markers, and prohibited/danger warnings. Never flood secondary chips, borders, or decorative backgrounds with coral.",
+        "section": "colors"
+      },
+      {
+        "name": "The Daylight Paper Rule",
+        "body": "Every route opens on sunlit sailcloth or elevated vellum. Deep Pelagic Navy is used selectively for hero telemetry bars, primary instrument readouts, offshore crew pitch panels, and the site footer to create clear visual anchors without reverting to a dark theme.",
+        "section": "colors"
+      },
+      {
+        "name": "The Tabular Telemetry Rule",
+        "body": "Every latitude, longitude, nautical mile count, knot speed, fuel liter, and Schengen day counter uses tabular-nums in JetBrains Mono or Bebas Neue so live scrubbing never causes horizontal layout jitter.",
+        "section": "typography"
+      },
+      {
+        "name": "The Plain-Text Kicker Rule",
+        "body": "Uppercase monospace kickers sit cleanly above display headings as bare text in burnished brass—never wrapped in pill badges or glowing chips.",
+        "section": "typography"
+      },
+      {
+        "name": "The Paper-First Rule",
+        "body": "Cards rest directly on the chart table with a 1px border and subtle tonal lift—never heavy dark drop shadows or neon glows.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do frame all 12 canonical ports as 12 Major Voyage Milestones and link intermediate stops to the Phase 2 roadmap.",
+      "Do use lucide-react vector icons or bespoke maritime SVGs (compass roses, deck cutaways, polar plots, circular harbor stamps) for every icon slot.",
+      "Do use tabular-nums on every coordinate, nautical mile counter, wind speed, polar matrix cell, and Schengen day readout.",
+      "Do keep primary CTAs solid Signal-Buoy Coral pills with crisp white labels."
+    ],
+    "donts": [
+      "Don't reintroduce dark #081726 / #0b2239 full-page backgrounds, neon cyan glows, or gradient text effects.",
+      "Don't wrap eyebrow kickers above headings in rounded pill badges.",
+      "Don't use thick colored left borders (border-l-4) on callout cards.",
+      "Don't use raw Unicode emoji characters as UI icons in navigation tabs, adventure lists, or status chips."
+    ]
+  }
+}

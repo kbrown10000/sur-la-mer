@@ -2,175 +2,270 @@
 
 import Link from 'next/link';
 import { PASSAGE_LEGS, CANONICAL_SLUGS_MAP } from './passage-data';
+import { CANONICAL_PORTS } from '@/data/ports';
+import {
+  Compass,
+  Wind,
+  Sailboat,
+  ShieldCheck,
+  Calendar,
+  MapPin,
+  BedDouble,
+  Wine,
+  ArrowRight,
+  Route,
+} from 'lucide-react';
 
 interface TelemetryHUDProps {
   progress: number;
   activePortIndex: number;
+  onSelectPort: (idx: number) => void;
+  onProgressChange: (val: number) => void;
 }
 
-export default function TelemetryHUD({ progress, activePortIndex }: TelemetryHUDProps) {
-  // Current active leg data
-  const currentLeg = PASSAGE_LEGS[activePortIndex] || PASSAGE_LEGS[0];
-  const currentSlug = CANONICAL_SLUGS_MAP[activePortIndex] || 'santa-barbara';
-
-  // Interpolated mileage based on progress (0..1100 -> 0..9350)
-  const leg = Math.min(10, Math.floor(progress / 100));
-  const frac = (progress - leg * 100) / 100;
-  const cumStart = PASSAGE_LEGS[leg]?.cumNM ?? 0;
-  const cumNext = PASSAGE_LEGS[Math.min(11, leg + 1)]?.cumNM ?? 9350;
-  const milesLogged = Math.round(cumStart + (cumNext - cumStart) * frac);
-  const totalMiles = 9350;
-  const percentComplete = Math.min(100, Math.max(0, (milesLogged / totalMiles) * 100));
-
-  // Determine risk level styling
-  const isSafeValley = currentLeg.hurricaneRisk <= 5;
+export default function TelemetryHUD({
+  progress,
+  activePortIndex,
+  onSelectPort,
+  onProgressChange,
+}: TelemetryHUDProps) {
+  const leg = PASSAGE_LEGS[activePortIndex] || PASSAGE_LEGS[0];
+  const canonicalPort = CANONICAL_PORTS[activePortIndex] || CANONICAL_PORTS[0];
+  const portSlug = CANONICAL_SLUGS_MAP[activePortIndex] || 'santa-barbara';
+  const clampedProgress = Math.max(0, Math.min(1100, progress));
+  const legIdx = Math.min(PASSAGE_LEGS.length - 2, Math.floor(clampedProgress / 100));
+  const legFrac = (clampedProgress - legIdx * 100) / 100;
+  const startNM = PASSAGE_LEGS[legIdx]?.cumNM ?? 0;
+  const endNM = PASSAGE_LEGS[legIdx + 1]?.cumNM ?? startNM;
+  const liveNM = Math.round(startNM + (endNM - startNM) * legFrac);
+  const topEvent = canonicalPort.seasonalEvents[0];
+  const topStay = canonicalPort.familyGuide.lodging[0];
 
   return (
-    <div className="rounded-2xl border border-[#182b3d] bg-gradient-to-b from-[#0b2239] to-[#081726] p-4 sm:p-5 shadow-xl space-y-4">
-      {/* Top Bar: Current Leg Title & Join CTA */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#182b3d] pb-4">
-        <div>
-          <div className="flex items-center gap-2">
-            <span className="rounded-md bg-[#38bdf8]/15 px-2 py-0.5 text-[11px] font-mono font-bold text-[#38bdf8] border border-[#38bdf8]/30">
-              LEG {String(activePortIndex + 1).padStart(2, '0')} OF 12
-            </span>
-            <span className="text-xs font-mono text-slate-400">
-              {currentLeg.region}
-            </span>
-          </div>
-          <h3 className="text-lg sm:text-xl font-extrabold text-white mt-1">
-            {currentLeg.name}
-          </h3>
-          <p className="text-xs text-slate-300 mt-0.5 line-clamp-1">
-            {currentLeg.tagline}
-          </p>
-        </div>
-
-        <div className="flex items-center gap-2 shrink-0">
-          <Link
-            href={`/ports/${currentSlug}`}
-            className="rounded-lg border border-[#1e3a54] bg-[#0e2a47] px-3.5 py-2 text-xs font-semibold text-slate-200 hover:text-white hover:border-[#38bdf8] transition"
-          >
-            Port Dossier →
-          </Link>
-
-          <Link
-            href={`/join?port=${currentSlug}`}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-gradient-to-r from-[#0284c7] to-[#38bdf8] px-4 py-2 text-xs font-bold text-[#081726] shadow-md shadow-[#38bdf8]/20 hover:scale-105 active:scale-95 transition"
-          >
-            <span className="h-2 w-2 rounded-full bg-emerald-400 animate-ping" />
-            <span>Join Leg {activePortIndex + 1}</span>
-          </Link>
-        </div>
-      </div>
-
-      {/* Real-Time Telemetry Gauges Grid */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 sm:gap-3">
-        {/* Gauge 1: Season Window */}
-        <div className="rounded-xl border border-[#182b3d] bg-[#081726]/80 p-3">
-          <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
-            Season Window
-          </div>
-          <div className="mt-1 text-sm font-bold font-mono text-white truncate">
-            {currentLeg.monthLabel}
-          </div>
-          <div className="mt-0.5 text-[10px] text-slate-400 truncate">
-            Stay: {currentLeg.stay}
-          </div>
-        </div>
-
-        {/* Gauge 2: Miles Logged */}
-        <div className="rounded-xl border border-[#182b3d] bg-[#081726]/80 p-3">
-          <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
-            Miles Logged
-          </div>
-          <div className="mt-1 text-sm font-bold font-mono text-[#38bdf8]">
-            {milesLogged.toLocaleString()} <span className="text-[11px] text-slate-400">/ 9,350 NM</span>
-          </div>
-          <div className="mt-1 w-full bg-[#182b3d] rounded-full h-1 overflow-hidden">
-            <div
-              className="bg-[#38bdf8] h-full rounded-full transition-all duration-300"
-              style={{ width: `${percentComplete}%` }}
-            />
-          </div>
-        </div>
-
-        {/* Gauge 3: Prevailing Wind */}
-        <div className="rounded-xl border border-[#182b3d] bg-[#081726]/80 p-3">
-          <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
-            Prevailing Wind
-          </div>
-          <div className="mt-1 text-sm font-bold font-mono text-white">
-            {currentLeg.windDir} {currentLeg.windMin}–{currentLeg.windMax} <span className="text-xs text-slate-400">kts</span>
-          </div>
-          <div className="mt-0.5 text-[10px] text-slate-400 truncate">
-            Direction: {currentLeg.windDeg}° Azimuth
-          </div>
-        </div>
-
-        {/* Gauge 4: J49 Boat Speed & POS */}
-        <div className="rounded-xl border border-[#182b3d] bg-[#081726]/80 p-3">
-          <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
-            J49 Speed &amp; POS
-          </div>
-          <div className="mt-1 text-sm font-bold font-mono text-emerald-400">
-            {currentLeg.boatSpeed.toFixed(1)} kts <span className="text-[11px] text-slate-300">• {currentLeg.pos}</span>
-          </div>
-          <div className="mt-0.5 text-[10px] text-slate-400 truncate">
-            {currentLeg.sails}
-          </div>
-        </div>
-
-        {/* Gauge 5: Water / Air Temp */}
-        <div className="rounded-xl border border-[#182b3d] bg-[#081726]/80 p-3">
-          <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
-            Water / Air Temp
-          </div>
-          <div className="mt-1 text-sm font-bold font-mono text-amber-300">
-            {currentLeg.waterAir}
-          </div>
-          <div className="mt-0.5 text-[10px] text-slate-400 truncate">
-            Sea: {currentLeg.seaState}
-          </div>
-        </div>
-
-        {/* Gauge 6: Hurricane Risk */}
-        <div className="rounded-xl border border-[#182b3d] bg-[#081726]/80 p-3">
-          <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
-            Hurricane Risk
-          </div>
-          <div className="mt-1 flex items-center gap-1.5">
-            <span
-              className={`h-2 w-2 rounded-full ${
-                isSafeValley ? 'bg-emerald-400' : 'bg-amber-400'
-              }`}
-            />
-            <span
-              className={`text-sm font-bold font-mono ${
-                isSafeValley ? 'text-emerald-400' : 'text-amber-400'
-              }`}
-            >
-              {currentLeg.hurricaneRisk}% (SAFE)
-            </span>
-          </div>
-          <div className="mt-0.5 text-[10px] text-emerald-300 font-semibold truncate">
-            Off-Season Valley
-          </div>
-        </div>
-      </div>
-
-      {/* Skipper Tactical Summary Callout */}
-      <div className="rounded-xl border border-[#1e3a54] bg-[#0e2a47]/70 p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
-        <div className="flex items-start gap-2.5">
-          <span className="text-base">🧭</span>
+    <div className="space-y-6">
+      {/* 12 Major Milestones Ribbon & Voyage Scrubber */}
+      <div className="rounded-2xl border border-[#D4D7C5] bg-[#FAFBF4] p-5 sm:p-6 shadow-sm space-y-5">
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
           <div>
-            <span className="font-bold text-amber-400">Skipper&apos;s Tactical Dossier: </span>
-            <span className="text-slate-200">{currentLeg.tip}</span>
+            <h2 className="font-display text-3xl sm:text-4xl tracking-[0.04em] text-[#09384E]">
+              12 MAJOR VOYAGE MILESTONES
+            </h2>
+            <p className="text-sm text-[#2D4E5E] mt-0.5">
+              Scrub the passage timeline or click any milestone to rotate the 3D globe and inspect winds, arrival festivals, and harborfront stays.
+            </p>
+          </div>
+          <div className="font-mono text-xs font-bold text-[#09384E] tabular-nums shrink-0">
+            {liveNM.toLocaleString()} / 9,350 NM LOGGED
           </div>
         </div>
-        <div className="shrink-0 font-mono text-[11px] text-slate-400">
-          Current Assist: <span className="text-[#38bdf8] font-bold">{currentLeg.current}</span>
+
+        {/* Scrubber Track */}
+        <div className="space-y-2">
+          <input
+            type="range"
+            min={0}
+            max={1100}
+            step={1}
+            value={Math.round(progress)}
+            onChange={(e) => onProgressChange(Number(e.target.value))}
+            aria-label="Voyage passage timeline scrubber"
+            className="w-full h-2 rounded-full bg-[#D4D7C5] accent-[#D84F29] cursor-pointer"
+          />
+          <div className="flex justify-between font-mono text-[10px] text-[#53717F]">
+            <span>01 SANTA BARBARA (OCT 2027)</span>
+            <span className="hidden sm:inline">05 PANAMA CANAL (FEB 2028)</span>
+            <span className="hidden md:inline">09 HORTA, AZORES (MAY 2028)</span>
+            <span>12 AMALFI COAST (AUG 2028)</span>
+          </div>
         </div>
+
+        {/* 12 Clickable Milestone Pills */}
+        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-2">
+          {PASSAGE_LEGS.map((p, idx) => {
+            const isActive = idx === activePortIndex;
+            return (
+              <button
+                key={p.id}
+                type="button"
+                onClick={() => onSelectPort(idx)}
+                className={`flex items-center gap-2 rounded-lg border px-2.5 py-2 text-left transition-all cursor-pointer ${
+                  isActive
+                    ? 'border-[#09384E] bg-[#09384E] text-[#FAFBF4] shadow-sm'
+                    : 'border-[#D4D7C5] bg-[#F2F4E7] text-[#09384E] hover:border-[#987B48] hover:bg-[#FAFBF4]'
+                }`}
+              >
+                <span
+                  className={`font-mono text-[10px] font-bold tabular-nums ${
+                    isActive ? 'text-[#C39F58]' : 'text-[#8C6B2C]'
+                  }`}
+                >
+                  {String(idx + 1).padStart(2, '0')}
+                </span>
+                <span className="truncate text-xs font-semibold">{p.short}</span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Active Milestone Telemetry & Fun Dossier Sheet */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        {/* Left 7 Cols: Sailor Telemetry & Conditions */}
+        <div className="lg:col-span-7 rounded-2xl border border-[#D4D7C5] bg-[#FAFBF4] p-5 sm:p-6 shadow-sm flex flex-col justify-between space-y-5">
+          <div className="space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E5E7D8] pb-3">
+              <div>
+                <div className="font-mono text-xs font-bold uppercase tracking-[0.1em] text-[#8C6B2C]">
+                  Milestone {String(activePortIndex + 1).padStart(2, '0')} &bull; {leg.monthLabel} &bull; {leg.region}
+                </div>
+                <h3 className="font-display text-3xl sm:text-4xl tracking-[0.03em] text-[#09384E] mt-1">
+                  {leg.name}
+                </h3>
+              </div>
+              <div className="text-right font-mono">
+                <div className="text-lg font-bold text-[#09384E] tabular-nums">
+                  {leg.legNM > 0 ? `+${leg.legNM} NM` : 'START'}
+                </div>
+                <div className="text-[11px] text-[#53717F]">
+                  {leg.days > 0 ? `${leg.days} days underway` : 'Shakedown departure'}
+                </div>
+              </div>
+            </div>
+            <p className="text-sm text-[#2D4E5E] leading-relaxed pt-1">{leg.tagline}</p>
+          </div>
+
+          {/* 4-Metric Nautical Instrument Strip */}
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <div className="rounded-xl border border-[#D4D7C5] bg-[#F2F4E7] p-3">
+              <div className="flex items-center gap-1.5 font-mono text-[10px] uppercase text-[#53717F]">
+                <Wind className="h-3.5 w-3.5 text-[#1B576E]" />
+                <span>Prevailing Wind</span>
+              </div>
+              <div className="font-display text-2xl text-[#09384E] mt-1 tabular-nums">
+                {leg.windDir} {leg.windMin}&ndash;{leg.windMax} KT
+              </div>
+              <div className="text-[11px] text-[#53717F] truncate">{leg.seaState}</div>
+            </div>
+
+            <div className="rounded-xl border border-[#D4D7C5] bg-[#F2F4E7] p-3">
+              <div className="flex items-center gap-1.5 font-mono text-[10px] uppercase text-[#53717F]">
+                <Sailboat className="h-3.5 w-3.5 text-[#1B576E]" />
+                <span>J49 Target</span>
+              </div>
+              <div className="font-display text-2xl text-[#09384E] mt-1 tabular-nums">
+                {leg.boatSpeed.toFixed(1)} KTS
+              </div>
+              <div className="text-[11px] text-[#53717F] truncate">{leg.pos} ({leg.twa}&deg; TWA)</div>
+            </div>
+
+            <div className="rounded-xl border border-[#D4D7C5] bg-[#F2F4E7] p-3">
+              <div className="flex items-center gap-1.5 font-mono text-[10px] uppercase text-[#53717F]">
+                <ShieldCheck className="h-3.5 w-3.5 text-[#1B7A5E]" />
+                <span>Storm Risk</span>
+              </div>
+              <div className="font-display text-2xl text-[#1B7A5E] mt-1 tabular-nums">
+                {leg.hurricaneRisk}% RISK
+              </div>
+              <div className="text-[11px] text-[#53717F] truncate">Peak avoided: {leg.peakDangerHere}%</div>
+            </div>
+
+            <div className="rounded-xl border border-[#D4D7C5] bg-[#F2F4E7] p-3">
+              <div className="flex items-center gap-1.5 font-mono text-[10px] uppercase text-[#53717F]">
+                <Compass className="h-3.5 w-3.5 text-[#8C6B2C]" />
+                <span>Fun Index</span>
+              </div>
+              <div className="font-display text-2xl text-[#D84F29] mt-1 tabular-nums">
+                {leg.funIndex} / 100
+              </div>
+              <div className="text-[11px] text-[#53717F] truncate">{leg.waterAir}</div>
+            </div>
+          </div>
+
+          <div className="rounded-xl border border-[#D4D7C5] bg-[#E3F0F0]/65 px-4 py-3 text-xs text-[#09384E]">
+            <span className="font-mono font-bold uppercase text-[#1B576E]">Skipper&apos;s Note: </span>
+            {leg.tip}
+          </div>
+        </div>
+
+        {/* Right 5 Cols: Harbor Fiesta, Waterfront Lodging & Action Card */}
+        <div className="lg:col-span-5 rounded-2xl border border-[#09384E] bg-[#09384E] text-[#EDF1ED] p-5 sm:p-6 shadow-sm flex flex-col justify-between space-y-5">
+          <div className="space-y-4">
+            <div className="border-b border-[#1B576E] pb-3">
+              <div className="font-mono text-[11px] uppercase tracking-[0.12em] text-[#C39F58]">
+                Ashore at {leg.short} &bull; {canonicalPort.anchorages.length} Branded Anchorages
+              </div>
+              <h4 className="font-display text-2xl sm:text-3xl tracking-[0.04em] text-[#FAFBF4] mt-0.5">
+                EVENTS, STAYS &amp; HARBOR LIFE
+              </h4>
+            </div>
+
+            {topEvent && (
+              <div className="space-y-1">
+                <div className="flex items-center gap-1.5 font-mono text-[11px] font-bold uppercase text-[#C39F58]">
+                  <Calendar className="h-3.5 w-3.5" />
+                  <span>Arrival Event &bull; {topEvent.dateRange}</span>
+                </div>
+                <div className="text-sm font-bold text-[#FAFBF4]">{topEvent.name}</div>
+                <p className="text-xs text-[#CBE3E6] leading-relaxed">{topEvent.description}</p>
+              </div>
+            )}
+
+            {topStay && (
+              <div className="space-y-1 pt-1">
+                <div className="flex items-center gap-1.5 font-mono text-[11px] font-bold uppercase text-[#C39F58]">
+                  <BedDouble className="h-3.5 w-3.5" />
+                  <span>Harborfront Stay ({topStay.priceTier}) &bull; {topStay.distanceToBoat}</span>
+                </div>
+                <div className="text-sm font-bold text-[#FAFBF4]">{topStay.name}</div>
+                <p className="text-xs text-[#CBE3E6] leading-relaxed">{topStay.description}</p>
+              </div>
+            )}
+
+            <div className="flex items-center gap-4 pt-1 text-xs font-mono text-[#A5CED4]">
+              <span className="inline-flex items-center gap-1.5">
+                <MapPin className="h-3.5 w-3.5 text-[#C39F58]" />
+                {leg.stay}
+              </span>
+              <span className="inline-flex items-center gap-1.5 truncate">
+                <Wine className="h-3.5 w-3.5 text-[#C39F58]" />
+                {leg.drink}
+              </span>
+            </div>
+          </div>
+
+          <div className="flex flex-col sm:flex-row gap-2.5 pt-2">
+            <Link
+              href={`/ports/${portSlug}`}
+              className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#C39F58] px-4 py-2.5 text-xs font-bold text-[#FAFBF4] hover:bg-[#0E465F] transition-colors"
+            >
+              <span>Full Milestone Dossier</span>
+              <ArrowRight className="h-3.5 w-3.5" />
+            </Link>
+            <Link
+              href={`/join?port=${portSlug}`}
+              className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#D84F29] px-4 py-2.5 text-xs font-bold text-[#FAFBF4] hover:bg-[#BD3F1D] transition-colors"
+            >
+              <span>Claim {leg.short} Berth</span>
+            </Link>
+          </div>
+        </div>
+      </div>
+
+      {/* Phase 2 Roadmap Note: Intermediate Countries & Stops Between Milestones */}
+      <div className="rounded-xl border border-[#C8B484] bg-[#FAFBF4] px-5 py-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
+        <div className="flex items-start gap-3">
+          <Route className="h-5 w-5 text-[#8C6B2C] shrink-0 mt-0.5" />
+          <div className="text-xs sm:text-sm text-[#2D4E5E]">
+            <strong className="text-[#09384E]">On the Chart for Phase 2 — Intermediate Countries &amp; Waystations: </strong>
+            These 12 ports are our headline milestones. Between them lie 15+ coastal countries and cruising havens (Ensenada, Turtle Bay, Magdalena Bay, Huatulco, Guatemala, El Salvador, Nicaragua, Providencia, Cuba, Madeira, Algarve Portugal, Sardinia &amp; Ponza) scheduled for our upcoming interactive sub-stops layer.
+          </div>
+        </div>
+        <Link
+          href="/ports"
+          className="font-mono text-xs font-bold text-[#09384E] hover:text-[#D84F29] underline shrink-0"
+        >
+          Explore All 12 Milestones &rarr;
+        </Link>
       </div>
     </div>
   );

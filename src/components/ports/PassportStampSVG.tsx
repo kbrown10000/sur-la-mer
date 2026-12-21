@@ -28,8 +28,8 @@ const STAMP_CONFIGS: Record<string, StampConfig> = {
     subTitle: 'CALIFORNIA EXPEDITION DEPARTURE',
     arrivalMonth: 'OCT 2027',
     coordinates: '34.40°N 119.69°W',
-    color: '#38bdf8',
-    accentColor: '#0284c7',
+    color: '#0E6B8A',
+    accentColor: '#09384E',
     iconPath: (
       // Channel Bell Buoy & Dolphin
       <g>
@@ -49,8 +49,8 @@ const STAMP_CONFIGS: Record<string, StampConfig> = {
     subTitle: 'LANDS END • BAJA SUR',
     arrivalMonth: 'NOV 2027',
     coordinates: '22.88°N 109.91°W',
-    color: '#f97316',
-    accentColor: '#ea580c',
+    color: '#C84B1C',
+    accentColor: '#9E3710',
     iconPath: (
       // El Arco rock arch & sun
       <g>
@@ -67,8 +67,8 @@ const STAMP_CONFIGS: Record<string, StampConfig> = {
     subTitle: 'COSTA GRANDE • GUERRERO',
     arrivalMonth: 'DEC 2027',
     coordinates: '17.64°N 101.55°W',
-    color: '#eab308',
-    accentColor: '#ca8a04',
+    color: '#A16E08',
+    accentColor: '#7A5205',
     iconPath: (
       // Sailfish & Palm
       <g>
@@ -85,8 +85,8 @@ const STAMP_CONFIGS: Record<string, StampConfig> = {
     subTitle: 'CORCOVADO PACIFIC RAINFOREST',
     arrivalMonth: 'JAN 2028',
     coordinates: '8.69°N 83.67°W',
-    color: '#10b981',
-    accentColor: '#059669',
+    color: '#0D7A5B',
+    accentColor: '#085E45',
     iconPath: (
       // Rainforest Monstera Leaf & Toucan beak
       <g>
@@ -105,8 +105,8 @@ const STAMP_CONFIGS: Record<string, StampConfig> = {
     subTitle: 'CANAL TRANSIT • GUNA YALA',
     arrivalMonth: 'FEB 2028',
     coordinates: '9.55°N 78.82°W',
-    color: '#06b6d4',
-    accentColor: '#0891b2',
+    color: '#0B7B8F',
+    accentColor: '#085E6E',
     iconPath: (
       // Canal Lock Gates & Twin Ocean Stars
       <g>
@@ -144,8 +144,8 @@ const STAMP_CONFIGS: Record<string, StampConfig> = {
     subTitle: 'BAHAMAS EMBANKMENT',
     arrivalMonth: 'APR 2028',
     coordinates: '24.18°N 76.47°W',
-    color: '#00f2fe',
-    accentColor: '#0ea5e9',
+    color: '#0D7E96',
+    accentColor: '#095E70',
     iconPath: (
       // Bahamian Starfish & Sandbar
       <g>
@@ -161,8 +161,8 @@ const STAMP_CONFIGS: Record<string, StampConfig> = {
     subTitle: 'TOWN CUT • BERMUDA ROADS',
     arrivalMonth: 'MAY 2028',
     coordinates: '32.38°N 64.68°W',
-    color: '#ec4899',
-    accentColor: '#db2777',
+    color: '#B82B6B',
+    accentColor: '#8F1E51',
     iconPath: (
       // Bermuda Compass Rose
       <g>
@@ -179,8 +179,8 @@ const STAMP_CONFIGS: Record<string, StampConfig> = {
     subTitle: 'AZORES SEAWALL • MOUNT PICO',
     arrivalMonth: 'MAY 2028',
     coordinates: '38.53°N 28.62°W',
-    color: '#818cf8',
-    accentColor: '#6366f1',
+    color: '#434EA8',
+    accentColor: '#2F3882',
     iconPath: (
       // Mount Pico volcano silhouette & Whale Fluke
       <g>
@@ -200,8 +200,8 @@ const STAMP_CONFIGS: Record<string, StampConfig> = {
     subTitle: 'PILLARS OF HERCULES • STRAIT',
     arrivalMonth: 'JUN 2028',
     coordinates: '36.14°N 5.35°W',
-    color: '#f59e0b',
-    accentColor: '#d97706',
+    color: '#B4690E',
+    accentColor: '#8A4E08',
     iconPath: (
       // Pillars of Hercules & The Rock
       <g>
@@ -244,8 +244,8 @@ const STAMP_CONFIGS: Record<string, StampConfig> = {
     subTitle: 'TYRRHENIAN EXPEDITION FINALE',
     arrivalMonth: 'JUL 2028',
     coordinates: '40.63°N 14.60°E',
-    color: '#facc15',
-    accentColor: '#eab308',
+    color: '#A8790C',
+    accentColor: '#7D5806',
     iconPath: (
       // Amalfi Lemon & Capri Faraglioni
       <g>

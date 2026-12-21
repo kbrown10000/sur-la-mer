@@ -1,755 +1,1021 @@
 'use client';
 
-import React, { useEffect, useRef, useState, useCallback } from 'react';
+import { useEffect, useRef, useState, useCallback } from 'react';
+import {
+  ROUTE_TRACK,
+  PORT_TRACK_INDICES,
+  OCEAN_CURRENTS,
+  STORM_ZONES,
+  LAND_POLYGONS,
+  SMALL_ISLANDS,
+} from '@/data/route-track';
 import {
   projectMercator,
-  unprojectMercator,
   getBoatPosition,
-  getWindVector,
 } from '@/lib/voyage-math';
-import { ROUTE_TRACK, PORT_TRACK_INDICES, OCEAN_CURRENTS, STORM_ZONES } from '@/data/route-track';
 import { PASSAGE_LEGS } from './passage-data';
+import { PassageLeg } from '@/types/voyage';
+import { Globe, Map as MapIcon, Plus, Minus, RotateCcw } from 'lucide-react';
 
-// Accurate nautical land polygons [lon, lat]
-const LAND_POLYGONS: [number, number][][] = [
-  // North & Central America
+function projFlat(lon: number, lat: number, W: number, H: number): { x: number; y: number } {
+  const [x, y] = projectMercator(lon, lat, W, H);
+  return { x, y };
+}
+
+function getCurrentLegFromProgress(progress: number, legs: PassageLeg[]): PassageLeg {
+  const clamped = Math.max(0, Math.min(1100, progress));
+  const idx = Math.min(legs.length - 1, Math.round(clamped / 100));
+  return legs[idx] || legs[0];
+}
+
+function getStormHeat(monthNum: number, basin: string): number {
+  const m = ((monthNum - 1) % 12) + 1; // 1..12
+  if (basin === 'east_pacific') {
+    // Eastern Pacific season: May 15 - Nov 30, peak Aug-Sep
+    if (m >= 6 && m <= 10.5) return Math.min(1, Math.sin(((m - 5) / 6) * Math.PI));
+    return 0.08;
+  }
+  // Atlantic & Caribbean season: Jun 1 - Nov 30, peak Aug-Oct
+  if (m >= 6.5 && m <= 11) return Math.min(1, Math.sin(((m - 6) / 5.5) * Math.PI));
+  return 0.06;
+}
+
+// Extended continental outlines specifically for full-hemisphere 3D Globe realism
+const GLOBE_EXTRA_POLYGONS: [number, number][][] = [
+  // Greenland
   [
-    [-126, 47.5], [-124.4, 43.0], [-124.2, 40.4], [-122.5, 37.8], [-121.9, 36.6],
-    [-120.6, 34.5], [-119.7, 34.4], [-118.4, 33.9], [-117.2, 32.7], [-116.6, 31.8],
-    [-115.6, 29.6], [-114.2, 27.8], [-112.1, 24.8], [-109.9, 22.9], [-109.5, 23.4],
-    [-110.4, 24.3], [-111.5, 26.2], [-113.0, 28.9], [-114.8, 31.6], [-113.5, 31.2],
-    [-111.2, 27.9], [-109.3, 25.5], [-106.4, 23.2], [-105.4, 20.6], [-104.3, 19.1],
-    [-101.6, 17.6], [-99.9, 16.8], [-96.5, 15.7], [-95.0, 16.2], [-92.2, 14.5],
-    [-89.0, 13.5], [-87.5, 13.0], [-85.7, 11.0], [-85.2, 9.6], [-83.6, 8.6],
-    [-82.8, 8.1], [-80.5, 7.3], [-79.5, 8.9], [-78.2, 8.3], [-77.3, 8.7],
-    [-78.0, 9.2], [-79.9, 9.4], [-82.5, 9.4], [-83.7, 11.0], [-83.2, 15.0],
-    [-86.0, 15.9], [-88.2, 15.9], [-88.2, 18.5], [-87.0, 21.4], [-90.4, 21.1],
-    [-90.6, 19.8], [-92.5, 18.6], [-95.2, 18.8], [-97.8, 22.2], [-97.2, 26.0],
-    [-95.0, 29.3], [-90.0, 29.1], [-88.5, 30.2], [-84.5, 29.8], [-82.6, 28.0],
-    [-81.1, 25.2], [-80.1, 25.8], [-80.5, 28.5], [-81.4, 30.8], [-79.2, 33.4],
-    [-75.5, 35.2], [-75.8, 37.5], [-74.0, 40.6], [-70.0, 41.8], [-67.0, 44.8],
-    [-63.5, 44.6], [-60.0, 46.5], [-64.0, 47.5], [-126, 47.5]
+    [-44, 60], [-51, 64], [-55, 70], [-60, 76], [-45, 81], [-22, 81],
+    [-18, 74], [-25, 68], [-38, 63], [-44, 60],
   ],
-  // South America (North Coast)
+  // Canada / Hudson / North Atlantic
   [
-    [-77.3, 8.7], [-75.5, 10.4], [-73.5, 11.3], [-71.5, 12.2], [-69.8, 11.5],
-    [-67.0, 10.6], [-62.0, 10.6], [-58.5, 7.0], [-52.0, 4.0], [-78.5, 4.0], [-77.3, 8.7]
+    [-126, 47.5], [-135, 56], [-150, 61], [-164, 60], [-160, 70], [-125, 70],
+    [-95, 68], [-82, 62], [-64, 60], [-55, 52], [-60, 46.5], [-64, 47.5], [-126, 47.5],
   ],
-  // Cuba
-  [[-84.9, 21.9], [-82.4, 23.1], [-79.5, 22.8], [-76.0, 21.2], [-74.2, 20.2], [-75.8, 19.9], [-77.8, 20.5], [-80.4, 21.8], [-83.0, 22.4], [-84.9, 21.9]],
-  // Hispaniola
-  [[-74.4, 18.4], [-72.8, 19.9], [-69.4, 19.3], [-68.4, 18.4], [-71.4, 17.6], [-72.8, 18.2], [-74.4, 18.4]],
-  // Jamaica
-  [[-78.3, 18.3], [-76.3, 18.1], [-76.2, 17.9], [-77.5, 17.8], [-78.3, 18.3]],
-  // Puerto Rico
-  [[-67.2, 18.4], [-65.6, 18.4], [-65.7, 18.0], [-67.1, 18.0]],
-  // Europe (Iberia, France, Italy, Balkans)
+  // Full South America continuation
   [
-    [-9.2, 43.0], [-8.9, 41.2], [-9.4, 38.7], [-8.9, 37.0], [-7.4, 37.2],
-    [-5.6, 36.0], [-4.4, 36.7], [-2.1, 36.8], [-0.4, 38.3], [0.2, 38.8],
-    [1.2, 41.1], [3.2, 42.3], [3.8, 43.4], [5.4, 43.3], [7.5, 43.8],
-    [8.9, 44.4], [10.3, 43.5], [11.2, 42.4], [12.3, 41.8], [14.2, 40.8],
-    [14.7, 40.6], [15.8, 39.2], [15.7, 38.0], [16.5, 38.8], [17.1, 40.4],
-    [18.5, 40.1], [17.2, 41.1], [16.0, 41.9], [14.1, 42.8], [13.5, 43.6],
-    [12.3, 45.4], [13.8, 45.6], [14.4, 44.9], [16.4, 43.5], [19.4, 41.2],
-    [20.5, 39.6], [20.5, 47.5], [-4.5, 47.5], [-1.7, 43.4], [-6.5, 43.6], [-9.2, 43.0]
+    [-78.5, 4.0], [-52.0, 4.0], [-48.0, 0.0], [-35.0, -6.0], [-38.5, -14.0],
+    [-42.0, -23.0], [-53.0, -33.0], [-64.0, -42.0], [-69.0, -54.0],
+    [-74.0, -48.0], [-72.0, -35.0], [-71.0, -18.0], [-81.0, -5.0], [-78.5, 4.0],
   ],
-  // Sicily
-  [[12.4, 37.9], [15.6, 38.2], [15.1, 36.7], [13.4, 37.3], [12.4, 37.9]],
-  // Sardinia
-  [[8.2, 41.2], [9.8, 41.1], [9.6, 39.1], [8.4, 39.0], [8.2, 41.2]],
-  // Corsica
-  [[8.6, 42.5], [9.5, 42.9], [9.4, 41.4], [8.7, 41.6], [8.6, 42.5]],
-  // Mallorca
-  [[2.35, 39.6], [3.35, 39.9], [3.2, 39.3], [2.5, 39.45], [2.35, 39.6]],
-  // Menorca
-  [[3.8, 40.0], [4.3, 39.95], [4.15, 39.8], [3.85, 39.88]],
-  // North & West Africa
+  // UK & Ireland
   [
-    [-17.5, 14.7], [-16.6, 19.5], [-16.2, 23.0], [-13.2, 27.8], [-9.6, 30.4],
-    [-7.6, 33.6], [-5.8, 35.8], [-3.0, 35.2], [0.5, 36.2], [3.1, 36.8],
-    [7.8, 36.9], [10.8, 37.2], [10.6, 35.0], [11.5, 33.2], [15.2, 32.3],
-    [20.5, 32.5], [20.5, 4.0], [-17.5, 4.0], [-17.5, 14.7]
-  ]
+    [-5.5, 50.0], [-3.0, 51.4], [-4.5, 53.3], [-5.2, 57.5], [-2.0, 58.6],
+    [-1.5, 55.2], [1.7, 52.5], [0.5, 50.8], [-5.5, 50.0],
+  ],
+  [
+    [-10.2, 51.6], [-9.5, 54.4], [-6.0, 55.0], [-6.2, 52.2], [-10.2, 51.6],
+  ],
+  // Northern Europe & Scandinavia
+  [
+    [-4.5, 47.5], [20.5, 47.5], [32.0, 46.5], [35.0, 55.0], [28.0, 62.0],
+    [18.0, 68.0], [6.0, 62.0], [8.5, 57.0], [9.0, 54.0], [4.5, 52.0],
+    [1.5, 50.8], [-4.5, 48.5], [-4.5, 47.5],
+  ],
+  // Greece / Turkey / Eastern Med
+  [
+    [20.5, 39.6], [23.5, 37.8], [26.0, 40.5], [30.0, 41.2], [36.0, 36.5],
+    [35.0, 31.5], [20.5, 32.5], [20.5, 39.6],
+  ],
+  // West & Central Africa continuation
+  [
+    [-17.5, 14.7], [-17.5, 4.0], [20.5, 4.0], [32.0, 4.0], [42.0, 12.0],
+    [38.0, 22.0], [33.0, 31.0], [20.5, 32.5], [20.5, 4.0], [10.0, 4.0],
+    [9.0, -6.0], [14.0, -22.0], [19.0, -34.0], [28.0, -32.0], [35.0, -22.0],
+    [40.0, -5.0], [32.0, 4.0], [-17.5, 4.0],
+  ],
 ];
 
-// Small island dots [lon, lat, radius]
-const SMALL_ISLANDS: [number, number, number][] = [
-  [-78.5, 26.6, 3.2], [-77.3, 25.0, 3.0], [-76.5, 24.2, 2.8], [-75.5, 23.4, 2.5], [-74.8, 22.4, 2.2],
-  [-64.5, 18.4, 1.8], [-63.1, 18.1, 1.8], [-61.8, 17.1, 2.0], [-61.5, 16.2, 2.2],
-  [-61.0, 14.6, 2.0], [-61.0, 13.9, 1.8], [-61.6, 12.1, 1.8], [-61.2, 10.6, 2.5],
-  [-64.7, 32.35, 2.6], // Bermuda
-  [-28.6, 38.53, 2.4], [-28.2, 38.45, 2.2], [-27.2, 38.7, 2.0], [-25.6, 37.75, 2.5], // Azores
-  [-16.9, 32.7, 2.2], [-16.5, 28.2, 2.5], [-15.5, 28.0, 2.2], // Madeira & Canaries
-  [-81.35, 19.3, 2.0] // Grand Cayman
-];
+const DEG2RAD = Math.PI / 180;
 
-interface Particle {
-  x: number; // 0..1
-  y: number; // 0..1
+interface WindParticle {
+  lon: number;
+  lat: number;
   age: number;
   maxAge: number;
 }
 
-interface OceanMapCanvasProps {
+export interface OceanMapCanvasProps {
   progress: number;
-  onProgressChange: (newProgress: number) => void;
+  isPlaying: boolean;
+  showWind: boolean;
+  showCurrents: boolean;
+  showStorms: boolean;
   activePortIndex: number;
   onSelectPort: (idx: number) => void;
+  mapMode?: 'globe' | 'flat';
+  onMapModeChange?: (mode: 'globe' | 'flat') => void;
+  compactHeight?: boolean;
+}
+
+function projectOrtho(
+  lon: number,
+  lat: number,
+  centerLon: number,
+  centerLat: number,
+  cx: number,
+  cy: number,
+  R: number
+): { x: number; y: number; visible: boolean; z: number } {
+  const lam = lon * DEG2RAD;
+  const phi = lat * DEG2RAD;
+  const lam0 = centerLon * DEG2RAD;
+  const phi0 = centerLat * DEG2RAD;
+  const dLam = lam - lam0;
+
+  const cosPhi = Math.cos(phi);
+  const sinPhi = Math.sin(phi);
+  const cosPhi0 = Math.cos(phi0);
+  const sinPhi0 = Math.sin(phi0);
+
+  const z = sinPhi0 * sinPhi + cosPhi0 * cosPhi * Math.cos(dLam);
+  const x = cx + R * cosPhi * Math.sin(dLam);
+  const y = cy - R * (cosPhi0 * sinPhi - sinPhi0 * cosPhi * Math.cos(dLam));
+  return { x, y, visible: z >= -0.02, z };
 }
 
 export default function OceanMapCanvas({
   progress,
-  onProgressChange,
+  showWind,
+  showCurrents,
+  showStorms,
   activePortIndex,
   onSelectPort,
+  mapMode: controlledMapMode,
+  onMapModeChange,
+  compactHeight = false,
 }: OceanMapCanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const [internalMode, setInternalMode] = useState<'globe' | 'flat'>('globe');
+  const mapMode = controlledMapMode ?? internalMode;
 
-  // Layer Toggles
-  const [showWind, setShowWind] = useState(true);
-  const [showCurrents, setShowCurrents] = useState(true);
-  const [showHurricanes, setShowHurricanes] = useState(true);
-  const [showLabels, setShowLabels] = useState(true);
+  const setMapMode = (mode: 'globe' | 'flat') => {
+    setInternalMode(mode);
+    onMapModeChange?.(mode);
+  };
 
-  // Playback State
-  const [isPlaying, setIsPlaying] = useState(false);
-  const [speedMultiplier, setSpeedMultiplier] = useState(1.0);
-  const [hoveredPort, setHoveredPort] = useState<number | null>(null);
-  const [tooltipData, setTooltipData] = useState<{
-    x: number;
-    y: number;
-    port: typeof PASSAGE_LEGS[number];
-  } | null>(null);
-
-  // Ref to hold mutable animation state
-  const animRef = useRef({
-    tick: 0,
-    progress: progress,
-    isPlaying: false,
-    speedMultiplier: 1.0,
-    particles: [] as Particle[],
+  // Interactive globe camera state
+  const cameraRef = useRef({
+    lon: -56,
+    lat: 27,
+    targetLon: -56,
+    targetLat: 27,
+    zoom: 1.0,
+    targetZoom: 1.0,
+    isDragging: false,
+    lastX: 0,
+    lastY: 0,
+    dragDistance: 0,
+    userOverrode: false,
   });
 
-  // Keep animRef in sync with props
+  const [zoomDisplay, setZoomDisplay] = useState(1);
+
+  // Smoothly fly camera toward active port when port changes
   useEffect(() => {
-    animRef.current.progress = progress;
-  }, [progress]);
+    const leg = PASSAGE_LEGS[activePortIndex] || PASSAGE_LEGS[0];
+    // Frame the active milestone nicely while keeping the epic transatlantic arc in view
+    const targetLon =
+      activePortIndex === 0
+        ? -64 // Overview showing California -> Panama -> Bermuda -> Azores -> Italy
+        : Math.max(-108, Math.min(8, leg.lon * 0.72 - 14));
+    const targetLat = Math.max(14, Math.min(38, leg.lat * 0.7 + 8));
+
+    cameraRef.current.targetLon = targetLon;
+    cameraRef.current.targetLat = targetLat;
+    cameraRef.current.userOverrode = false;
+  }, [activePortIndex]);
+
+  const windParticlesRef = useRef<WindParticle[]>([]);
 
   useEffect(() => {
-    animRef.current.isPlaying = isPlaying;
-    animRef.current.speedMultiplier = speedMultiplier;
-  }, [isPlaying, speedMultiplier]);
-
-  // Initialize particles once
-  useEffect(() => {
-    const count = 300;
-    const parts: Particle[] = [];
-    for (let i = 0; i < count; i++) {
-      parts.push({
-        x: Math.random(),
-        y: Math.random(),
-        age: Math.floor(Math.random() * 60),
-        maxAge: 45 + Math.floor(Math.random() * 35),
+    const particles: WindParticle[] = [];
+    for (let i = 0; i < 190; i++) {
+      particles.push({
+        lon: -125 + Math.random() * 145,
+        lat: 6 + Math.random() * 41,
+        age: Math.random() * 100,
+        maxAge: 75 + Math.random() * 85,
       });
     }
-    animRef.current.particles = parts;
+    windParticlesRef.current = particles;
   }, []);
 
-  // Main Canvas Rendering Loop
-  useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
+  const getWindVectorAt = useCallback((lon: number, lat: number, monthNum: number) => {
+    let dx = 0;
+    let dy = 0;
+    if (lon < -105 && lat > 16) {
+      dx = 0.24;
+      dy = -0.3;
+    } else if (lon < -80 && lat < 19) {
+      dx = -0.2;
+      dy = -0.15;
+    } else if (lon >= -88 && lon < -62 && lat < 27) {
+      dx = -0.34;
+      dy = -0.07;
+    } else if (lat >= 31 && lon >= -72 && lon < -10) {
+      dx = 0.42;
+      dy = 0.08 + Math.sin(lon * 0.08) * 0.04;
+    } else if (lon >= -10) {
+      dx = 0.25;
+      dy = -0.09;
+    } else {
+      dx = 0.14;
+      dy = 0.05;
+    }
+    const seasonBoost = 1 + 0.14 * Math.sin(monthNum * 0.5);
+    return { dx: dx * seasonBoost, dy: dy * seasonBoost };
+  }, []);
 
-    let animationFrameId: number;
+  // Pointer drag-to-spin & click-to-select milestone
+  const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (mapMode !== 'globe') return;
+    const cam = cameraRef.current;
+    cam.isDragging = true;
+    cam.lastX = e.clientX;
+    cam.lastY = e.clientY;
+    cam.dragDistance = 0;
+    cam.userOverrode = true;
+    (e.target as HTMLElement).setPointerCapture(e.pointerId);
+  };
 
-    const render = () => {
-      const state = animRef.current;
-      state.tick++;
+  const handlePointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    const cam = cameraRef.current;
+    if (!cam.isDragging || mapMode !== 'globe') return;
+    const dx = e.clientX - cam.lastX;
+    const dy = e.clientY - cam.lastY;
+    cam.lastX = e.clientX;
+    cam.lastY = e.clientY;
+    cam.dragDistance += Math.hypot(dx, dy);
 
-      // Handle play animation advancement
-      if (state.isPlaying) {
-        let nextProg = state.progress + 0.45 * state.speedMultiplier;
-        if (nextProg > 1100) {
-          nextProg = 0; // loop
-        }
-        state.progress = nextProg;
-        onProgressChange(nextProg);
+    const sensitivity = 0.34 / cam.zoom;
+    cam.targetLon = Math.max(-145, Math.min(38, cam.targetLon - dx * sensitivity));
+    cam.targetLat = Math.max(-18, Math.min(58, cam.targetLat + dy * sensitivity));
+    cam.lon = cam.targetLon;
+    cam.lat = cam.targetLat;
+  };
+
+  const handlePointerUp = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    const cam = cameraRef.current;
+    if (cam.isDragging) {
+      cam.isDragging = false;
+      try {
+        (e.target as HTMLElement).releasePointerCapture(e.pointerId);
+      } catch {
+        // ignore if already released
       }
+    }
+  };
 
-      // Responsive dimensions & HiDPI setup
-      const rect = canvas.getBoundingClientRect();
-      const width = rect.width;
-      const height = rect.height;
-      const dpr = typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1;
-
-      if (canvas.width !== Math.floor(width * dpr) || canvas.height !== Math.floor(height * dpr)) {
-        canvas.width = Math.floor(width * dpr);
-        canvas.height = Math.floor(height * dpr);
-      }
-
-      ctx.save();
-      ctx.scale(dpr, dpr);
-
-      // Current boat & season calculation
-      const boat = getBoatPosition(state.progress, ROUTE_TRACK, PORT_TRACK_INDICES);
-      const leg0 = PASSAGE_LEGS[boat.leg] || PASSAGE_LEGS[0];
-      const leg1 = PASSAGE_LEGS[Math.min(11, boat.leg + 1)] || leg0;
-      const currentMonth = leg0.monthNum + (leg1.monthNum - leg0.monthNum) * boat.frac;
-
-      // 1. Deep Ocean Gradient
-      const oceanGrad = ctx.createLinearGradient(0, 0, 0, height);
-      oceanGrad.addColorStop(0, '#061320');
-      oceanGrad.addColorStop(0.5, '#081726');
-      oceanGrad.addColorStop(1, '#0a1d30');
-      ctx.fillStyle = oceanGrad;
-      ctx.fillRect(0, 0, width, height);
-
-      // 2. Graticule (Lat/Lon Grid)
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.05)';
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      for (let lon = -120; lon <= 20; lon += 15) {
-        const [x] = projectMercator(lon, 20, width, height);
-        ctx.moveTo(x, 0);
-        ctx.lineTo(x, height);
-      }
-      for (let lat = 10; lat <= 45; lat += 10) {
-        const [, y] = projectMercator(0, lat, width, height);
-        ctx.moveTo(0, y);
-        ctx.lineTo(width, y);
-      }
-      ctx.stroke();
-
-      // Tropic of Cancer dashed line (23.4°N)
-      const [, tropicY] = projectMercator(0, 23.4, width, height);
-      ctx.save();
-      ctx.setLineDash([4, 6]);
-      ctx.strokeStyle = 'rgba(245, 158, 11, 0.35)';
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      ctx.moveTo(0, tropicY);
-      ctx.lineTo(width, tropicY);
-      ctx.stroke();
-      ctx.fillStyle = 'rgba(245, 158, 11, 0.6)';
-      ctx.font = '10px monospace';
-      ctx.fillText('TROPIC OF CANCER 23.4°N', 10, tropicY - 4);
-      ctx.restore();
-
-      // 3. Seasonal Hurricane / Storm Zones (pulsing heat clouds)
-      if (showHurricanes) {
-        const calMonth = (((currentMonth - 1) % 12) + 1);
-        const epacRisk = calMonth >= 5.5 && calMonth <= 11.4
-          ? Math.max(0.08, Math.sin(((calMonth - 5.2) / 6.3) * Math.PI))
-          : 0.04;
-        const atlRisk = calMonth >= 6.0 && calMonth <= 11.5
-          ? Math.max(0.08, Math.sin(((calMonth - 5.8) / 5.8) * Math.PI))
-          : 0.04;
-
-        const drawStorm = (lon: number, lat: number, rLon: number, strength: number, label: string) => {
-          const [cx, cy] = projectMercator(lon, lat, width, height);
-          const [rx] = projectMercator(lon + rLon, lat, width, height);
-          const rad = Math.abs(rx - cx) * (0.55 + strength * 0.55);
-          const pulse = 1 + Math.sin(state.tick * 0.05) * 0.04;
-          const g = ctx.createRadialGradient(cx, cy, 3, cx, cy, rad * pulse);
-          const alpha = 0.06 + strength * 0.28;
-          g.addColorStop(0, `rgba(239, 68, 68, ${alpha.toFixed(2)})`);
-          g.addColorStop(0.65, `rgba(249, 115, 22, ${(alpha * 0.4).toFixed(2)})`);
-          g.addColorStop(1, 'rgba(239, 68, 68, 0)');
-          ctx.fillStyle = g;
-          ctx.beginPath();
-          ctx.arc(cx, cy, rad * pulse, 0, Math.PI * 2);
-          ctx.fill();
-
-          if (strength > 0.2) {
-            ctx.fillStyle = 'rgba(252, 165, 165, 0.85)';
-            ctx.font = 'bold 10px sans-serif';
-            ctx.textAlign = 'center';
-            ctx.fillText(label, cx, cy);
-            ctx.textAlign = 'left';
-          }
-        };
-
-        drawStorm(-108, 16.5, 11, epacRisk, epacRisk > 0.35 ? '🌀 E. Pac Hurricane Belt' : '🌀 E. Pac (Tail-End)');
-        drawStorm(-62, 20.5, 16, atlRisk, atlRisk > 0.35 ? '🌀 Atlantic Hurricane Belt' : '🌀 Atlantic (Off-Season)');
-      }
-
-      // 4. Animated Wind Streamlines
-      if (showWind) {
-        ctx.lineCap = 'round';
-        for (let i = 0; i < state.particles.length; i++) {
-          const p = state.particles[i];
-          const px = p.x * width;
-          const py = p.y * height;
-          const [lon, lat] = unprojectMercator(px, py, width, height);
-          const vec = getWindVector(lon, lat, currentMonth);
-          const speed = 1.4;
-          const nx = px + vec.u * speed;
-          const ny = py + vec.v * speed;
-
-          const lifeAlpha = Math.sin((p.age / p.maxAge) * Math.PI);
-          ctx.strokeStyle = '#38bdf8';
-          ctx.globalAlpha = Math.max(0.04, lifeAlpha * 0.75);
-          ctx.lineWidth = 1.25;
-          ctx.beginPath();
-          ctx.moveTo(px, py);
-          ctx.lineTo(px + vec.u * 7.5, py + vec.v * 7.5);
-          ctx.stroke();
-
-          p.x = nx / width;
-          p.y = ny / height;
-          p.age += 1;
-          if (p.age > p.maxAge || p.x < 0 || p.x > 1 || p.y < 0 || p.y > 1) {
-            p.x = Math.random();
-            p.y = Math.random();
-            p.age = 0;
-          }
-        }
-        ctx.globalAlpha = 1.0;
-
-        // Azores High Pressure Swirl Center
-        const m = (((currentMonth - 1) % 12) + 1);
-        const summerF = Math.max(0, Math.sin(((m - 3) / 12) * Math.PI * 2));
-        const [hx, hy] = projectMercator(-35 + summerF * 6, 31 + summerF * 4.5, width, height);
-        ctx.save();
-        ctx.strokeStyle = 'rgba(56, 189, 248, 0.3)';
-        ctx.setLineDash([3, 4]);
-        ctx.lineWidth = 1.2;
-        ctx.beginPath();
-        ctx.ellipse(hx, hy, width * 0.075, height * 0.12, 0, 0, Math.PI * 2);
-        ctx.stroke();
-        ctx.fillStyle = '#38bdf8';
-        ctx.font = 'bold 11px monospace';
-        ctx.textAlign = 'center';
-        ctx.fillText('H  AZORES HIGH', hx, hy + 4);
-        ctx.restore();
-      }
-
-      // 5. Ocean Currents (Gulf Stream, Cal Current, Gibraltar Inflow)
-      if (showCurrents) {
-        OCEAN_CURRENTS.forEach((curr) => {
-          ctx.save();
-          ctx.strokeStyle = 'rgba(245, 158, 11, 0.7)';
-          ctx.lineWidth = 2.5;
-          ctx.setLineDash([8, 6]);
-          ctx.lineDashOffset = -state.tick * 0.65;
-          ctx.beginPath();
-          curr.points.forEach(([lo, la], idx) => {
-            const [x, y] = projectMercator(lo, la, width, height);
-            if (idx === 0) ctx.moveTo(x, y);
-            else ctx.lineTo(x, y);
-          });
-          ctx.stroke();
-
-          // Current Name label at mid-point
-          const midPt = curr.points[Math.floor(curr.points.length / 2)];
-          const [lx, ly] = projectMercator(midPt[0], midPt[1], width, height);
-          ctx.fillStyle = '#fde68a';
-          ctx.font = 'bold 10px monospace';
-          ctx.fillText(`${curr.name} (+${curr.speedKts}kt)`, lx + 4, ly - 5);
-          ctx.restore();
-        });
-      }
-
-      // 6. Landmass Polygons & Islands
-      ctx.fillStyle = '#142538';
-      ctx.strokeStyle = '#233d59';
-      ctx.lineWidth = 1.2;
-      LAND_POLYGONS.forEach((poly) => {
-        ctx.beginPath();
-        poly.forEach(([lon, lat], idx) => {
-          const [x, y] = projectMercator(lon, lat, width, height);
-          if (idx === 0) ctx.moveTo(x, y);
-          else ctx.lineTo(x, y);
-        });
-        ctx.closePath();
-        ctx.fill();
-        ctx.stroke();
-      });
-
-      // Small Islands
-      SMALL_ISLANDS.forEach(([lon, lat, r]) => {
-        const [x, y] = projectMercator(lon, lat, width, height);
-        ctx.beginPath();
-        ctx.arc(x, y, r, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
-      });
-
-      // 7. Full Voyage Track (Future dashed line + Sailed solid glowing line)
-      ctx.save();
-      // Future dashed track
-      ctx.beginPath();
-      ROUTE_TRACK.forEach((pt, idx) => {
-        const [x, y] = projectMercator(pt.lon, pt.lat, width, height);
-        if (idx === 0) ctx.moveTo(x, y);
-        else ctx.lineTo(x, y);
-      });
-      ctx.strokeStyle = 'rgba(56, 189, 248, 0.4)';
-      ctx.lineWidth = 2.2;
-      ctx.setLineDash([5, 5]);
-      ctx.stroke();
-
-      // Sailed portion
-      ctx.setLineDash([]);
-      ctx.beginPath();
-      const pIdx0 = PORT_TRACK_INDICES[boat.leg] ?? 0;
-      const pIdx1 = PORT_TRACK_INDICES[Math.min(PORT_TRACK_INDICES.length - 1, boat.leg + 1)] ?? (ROUTE_TRACK.length - 1);
-      const boatTrackLimit = pIdx0 + boat.frac * (pIdx1 - pIdx0);
-
-      for (let i = 0; i <= Math.floor(boatTrackLimit); i++) {
-        const [x, y] = projectMercator(ROUTE_TRACK[i].lon, ROUTE_TRACK[i].lat, width, height);
-        if (i === 0) ctx.moveTo(x, y);
-        else ctx.lineTo(x, y);
-      }
-      const [bx, by] = projectMercator(boat.lon, boat.lat, width, height);
-      ctx.lineTo(bx, by);
-      ctx.strokeStyle = '#10b981';
-      ctx.lineWidth = 3.2;
-      ctx.shadowColor = '#10b981';
-      ctx.shadowBlur = 9;
-      ctx.stroke();
-      ctx.restore();
-
-      // 8. 12 Canonical Port Beacons & Labels
-      PASSAGE_LEGS.forEach((pt, i) => {
-        const [x, y] = projectMercator(pt.lon, pt.lat, width, height);
-        const isActive = i === activePortIndex;
-        const isHovered = i === hoveredPort;
-        const isReached = state.progress >= i * 100 - 2;
-
-        // Glowing pulsing ring for active port
-        if (isActive) {
-          const ringR = 10 + Math.sin(state.tick * 0.1) * 3;
-          ctx.beginPath();
-          ctx.arc(x, y, ringR, 0, Math.PI * 2);
-          ctx.strokeStyle = '#f59e0b';
-          ctx.lineWidth = 2;
-          ctx.stroke();
-        }
-
-        // Port dot
-        ctx.beginPath();
-        ctx.arc(x, y, isActive || isHovered ? 6.5 : 4.5, 0, Math.PI * 2);
-        ctx.fillStyle = isActive ? '#f59e0b' : isReached ? '#10b981' : '#38bdf8';
-        ctx.fill();
-        ctx.lineWidth = 1.8;
-        ctx.strokeStyle = '#081726';
-        ctx.stroke();
-
-        // Label offset
-        if (showLabels) {
-          ctx.font = (isActive ? 'bold 11px' : '10px') + ' sans-serif';
-          const label = `${i + 1}. ${pt.short}`;
-          const offsets = [
-            [8, -8], [8, 14], [-8, 16], [-12, 16], [8, 15],
-            [-10, -10], [8, -8], [10, 4], [0, -13], [0, 18], [6, -10], [-14, 18],
-          ];
-          const [ox, oy] = offsets[i] || [8, -8];
-          const lx = x + ox;
-          const ly = y + oy;
-
-          ctx.save();
-          ctx.textAlign = ox < 0 ? 'right' : ox === 0 ? 'center' : 'left';
-          ctx.lineWidth = 3;
-          ctx.strokeStyle = 'rgba(8, 23, 38, 0.9)';
-          ctx.strokeText(label, lx, ly);
-          ctx.fillStyle = isActive ? '#f59e0b' : '#f1f5f9';
-          ctx.fillText(label, lx, ly);
-          ctx.restore();
-        }
-      });
-
-      // 9. Animated Jeanneau 49 Sailboat Marker
-      ctx.save();
-      ctx.translate(bx, by);
-
-      // Gold halo around boat
-      const halo = ctx.createRadialGradient(0, 0, 2, 0, 0, 18);
-      halo.addColorStop(0, 'rgba(245, 158, 11, 0.6)');
-      halo.addColorStop(1, 'rgba(245, 158, 11, 0)');
-      ctx.fillStyle = halo;
-      ctx.beginPath();
-      ctx.arc(0, 0, 18, 0, Math.PI * 2);
-      ctx.fill();
-
-      // Gentle heel oscillation
-      const heel = Math.sin(state.tick * 0.08) * 0.07;
-      ctx.rotate(heel);
-
-      // Hull
-      ctx.fillStyle = '#ffffff';
-      ctx.strokeStyle = '#081726';
-      ctx.lineWidth = 1.5;
-      ctx.beginPath();
-      ctx.moveTo(-11, 3);
-      ctx.lineTo(12, 3);
-      ctx.lineTo(8, 7.5);
-      ctx.lineTo(-9, 7.5);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-
-      // Mainsail
-      ctx.fillStyle = '#f8fafc';
-      ctx.beginPath();
-      ctx.moveTo(0, 2);
-      ctx.lineTo(0, -14);
-      ctx.quadraticCurveTo(-8, -6, -9, 2);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-
-      // Billowing Spinnaker / Genoa (Golden Yellow)
-      ctx.fillStyle = '#f59e0b';
-      ctx.beginPath();
-      ctx.moveTo(1, -13);
-      ctx.quadraticCurveTo(13, -6, 10, 2);
-      ctx.lineTo(1, 2);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-
-      ctx.restore();
-
-      ctx.restore();
-      animationFrameId = requestAnimationFrame(render);
-    };
-
-    animationFrameId = requestAnimationFrame(render);
-    return () => cancelAnimationFrame(animationFrameId);
-  }, [showWind, showCurrents, showHurricanes, showLabels, activePortIndex, hoveredPort, onProgressChange]);
-
-  // Mouse Move on Canvas for Hover Tooltip & Port Snapping
-  const handleMouseMove = useCallback((e: React.MouseEvent<HTMLCanvasElement>) => {
+  const handleCanvasClick = (e: React.MouseEvent<HTMLCanvasElement>) => {
+    if (cameraRef.current.dragDistance > 6) return;
     const canvas = canvasRef.current;
     if (!canvas) return;
     const rect = canvas.getBoundingClientRect();
-    const mx = e.clientX - rect.left;
-    const my = e.clientY - rect.top;
+    const clickX = e.clientX - rect.left;
+    const clickY = e.clientY - rect.top;
+    const W = rect.width;
+    const H = rect.height;
 
-    let foundIdx: number | null = null;
-    let minD = 22;
+    let closestIdx = -1;
+    let closestDist = 28;
 
-    PASSAGE_LEGS.forEach((pt, i) => {
-      const [x, y] = projectMercator(pt.lon, pt.lat, rect.width, rect.height);
-      const d = Math.hypot(mx - x, my - y);
-      if (d < minD) {
-        minD = d;
-        foundIdx = i;
-      }
-    });
-
-    setHoveredPort(foundIdx);
-
-    if (foundIdx !== null) {
-      setTooltipData({
-        x: Math.min(rect.width - 240, Math.max(10, mx + 15)),
-        y: Math.max(10, my - 85),
-        port: PASSAGE_LEGS[foundIdx],
+    if (mapMode === 'globe') {
+      const cam = cameraRef.current;
+      const cx = W * 0.52;
+      const cy = H * 0.54;
+      const R = Math.min(W, H) * 0.455 * cam.zoom;
+      PASSAGE_LEGS.forEach((leg, i) => {
+        const pt = projectOrtho(leg.lon, leg.lat, cam.lon, cam.lat, cx, cy, R);
+        if (!pt.visible) return;
+        const d = Math.hypot(clickX - pt.x, clickY - pt.y);
+        if (d < closestDist) {
+          closestDist = d;
+          closestIdx = i;
+        }
       });
     } else {
-      setTooltipData(null);
+      PASSAGE_LEGS.forEach((leg, i) => {
+        const pt = projFlat(leg.lon, leg.lat, W, H);
+        const d = Math.hypot(clickX - pt.x, clickY - pt.y);
+        if (d < closestDist) {
+          closestDist = d;
+          closestIdx = i;
+        }
+      });
     }
-  }, []);
 
-  const handleMouseLeave = useCallback(() => {
-    setHoveredPort(null);
-    setTooltipData(null);
-  }, []);
-
-  const handleCanvasClick = useCallback(() => {
-    if (hoveredPort !== null) {
-      onSelectPort(hoveredPort);
-      onProgressChange(hoveredPort * 100);
+    if (closestIdx !== -1) {
+      onSelectPort(closestIdx);
     }
-  }, [hoveredPort, onSelectPort, onProgressChange]);
-
-  const togglePlay = () => {
-    setIsPlaying(!isPlaying);
   };
 
-  const cycleSpeed = () => {
-    if (speedMultiplier === 1.0) setSpeedMultiplier(2.0);
-    else if (speedMultiplier === 2.0) setSpeedMultiplier(3.5);
-    else setSpeedMultiplier(1.0);
+  const adjustZoom = (delta: number) => {
+    const next = Math.max(0.85, Math.min(1.65, Number((cameraRef.current.targetZoom + delta).toFixed(2))));
+    cameraRef.current.targetZoom = next;
+    setZoomDisplay(next);
   };
+
+  const resetView = () => {
+    cameraRef.current.targetLon = -58;
+    cameraRef.current.targetLat = 27;
+    cameraRef.current.targetZoom = 1.0;
+    cameraRef.current.userOverrode = false;
+    setZoomDisplay(1);
+  };
+
+  useEffect(() => {
+    let animId: number;
+    let frame = 0;
+
+    const render = () => {
+      frame++;
+      const canvas = canvasRef.current;
+      const container = containerRef.current;
+      if (!canvas || !container) {
+        animId = requestAnimationFrame(render);
+        return;
+      }
+
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const rect = container.getBoundingClientRect();
+      const W = Math.max(300, Math.round(rect.width));
+      const H = Math.max(300, Math.round(rect.height));
+
+      if (canvas.width !== Math.round(W * dpr) || canvas.height !== Math.round(H * dpr)) {
+        canvas.width = Math.round(W * dpr);
+        canvas.height = Math.round(H * dpr);
+      }
+
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return;
+
+      ctx.save();
+      ctx.scale(dpr, dpr);
+      ctx.clearRect(0, 0, W, H);
+
+      const boat = getBoatPosition(progress, ROUTE_TRACK, PORT_TRACK_INDICES);
+      const curLeg = getCurrentLegFromProgress(progress, PASSAGE_LEGS);
+      const monthNum = curLeg.monthNum;
+
+      if (mapMode === 'globe') {
+        // Smooth camera easing
+        const cam = cameraRef.current;
+        if (!cam.isDragging) {
+          cam.lon += (cam.targetLon - cam.lon) * 0.065;
+          cam.lat += (cam.targetLat - cam.lat) * 0.065;
+        }
+        cam.zoom += (cam.targetZoom - cam.zoom) * 0.1;
+
+        const cx = W * 0.52;
+        const cy = H * 0.54;
+        const R = Math.min(W, H) * 0.455 * cam.zoom;
+
+        // Subtle chartroom halo behind Earth
+        const halo = ctx.createRadialGradient(cx - R * 0.25, cy - R * 0.25, R * 0.72, cx, cy, R * 1.18);
+        halo.addColorStop(0, 'rgba(130, 212, 224, 0.26)');
+        halo.addColorStop(0.68, 'rgba(54, 118, 132, 0.12)');
+        halo.addColorStop(1, 'rgba(242, 244, 231, 0)');
+        ctx.fillStyle = halo;
+        ctx.beginPath();
+        ctx.arc(cx, cy, R * 1.18, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Clip everything inside the Earth sphere
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(cx, cy, R, 0, Math.PI * 2);
+        ctx.clip();
+
+        // Sunlit Pelagic Ocean Sphere Gradient (upper-left sunlight, deep bathymetric teal lower-right)
+        const oceanGrad = ctx.createRadialGradient(
+          cx - R * 0.36,
+          cy - R * 0.34,
+          R * 0.08,
+          cx + R * 0.1,
+          cy + R * 0.1,
+          R * 1.18
+        );
+        oceanGrad.addColorStop(0, '#59B1B8');
+        oceanGrad.addColorStop(0.28, '#2E7E90');
+        oceanGrad.addColorStop(0.62, '#13516B');
+        oceanGrad.addColorStop(0.88, '#0A354B');
+        oceanGrad.addColorStop(1, '#051F2E');
+        ctx.fillStyle = oceanGrad;
+        ctx.fillRect(cx - R, cy - R, R * 2, R * 2);
+
+        // Graticule Latitude / Longitude Lines on Sphere
+        ctx.strokeStyle = 'rgba(230, 245, 247, 0.13)';
+        ctx.lineWidth = 0.8;
+        for (let lat = -45; lat <= 75; lat += 15) {
+          ctx.beginPath();
+          let started = false;
+          for (let lon = -180; lon <= 180; lon += 4) {
+            const p = projectOrtho(lon, lat, cam.lon, cam.lat, cx, cy, R);
+            if (p.visible) {
+              if (!started) {
+                ctx.moveTo(p.x, p.y);
+                started = true;
+              } else {
+                ctx.lineTo(p.x, p.y);
+              }
+            } else {
+              started = false;
+            }
+          }
+          ctx.stroke();
+        }
+        for (let lon = -180; lon < 180; lon += 15) {
+          ctx.beginPath();
+          let started = false;
+          for (let lat = -75; lat <= 80; lat += 4) {
+            const p = projectOrtho(lon, lat, cam.lon, cam.lat, cx, cy, R);
+            if (p.visible) {
+              if (!started) {
+                ctx.moveTo(p.x, p.y);
+                started = true;
+              } else {
+                ctx.lineTo(p.x, p.y);
+              }
+            } else {
+              started = false;
+            }
+          }
+          ctx.stroke();
+        }
+
+        // Storm Zones on 3D Globe
+        if (showStorms) {
+          STORM_ZONES.forEach((zone) => {
+            const heat = getStormHeat(monthNum, zone.basin);
+            const p = projectOrtho(zone.lon, zone.lat, cam.lon, cam.lat, cx, cy, R);
+            if (!p.visible) return;
+            const pulse = 1 + 0.06 * Math.sin(frame * 0.06);
+            const rad = R * (zone.radiusLon / 64) * pulse;
+            const sg = ctx.createRadialGradient(p.x, p.y, 4, p.x, p.y, rad);
+            if (heat > 0.35) {
+              sg.addColorStop(0, `rgba(216, 79, 41, ${0.42 * heat})`);
+              sg.addColorStop(0.65, `rgba(216, 79, 41, ${0.18 * heat})`);
+              sg.addColorStop(1, 'rgba(216, 79, 41, 0)');
+            } else {
+              sg.addColorStop(0, 'rgba(46, 196, 152, 0.24)');
+              sg.addColorStop(0.7, 'rgba(46, 196, 152, 0.08)');
+              sg.addColorStop(1, 'rgba(46, 196, 152, 0)');
+            }
+            ctx.fillStyle = sg;
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, rad, 0, Math.PI * 2);
+            ctx.fill();
+          });
+        }
+
+        // Draw Landmasses on 3D Globe (sunlit warm cartographic terrain)
+        const allPolys = [...GLOBE_EXTRA_POLYGONS, ...LAND_POLYGONS];
+        const landGrad = ctx.createLinearGradient(cx - R, cy - R, cx + R, cy + R);
+        landGrad.addColorStop(0, '#E8DFBE');
+        landGrad.addColorStop(0.45, '#96A679');
+        landGrad.addColorStop(0.85, '#59745B');
+        landGrad.addColorStop(1, '#365047');
+
+        allPolys.forEach((poly) => {
+          let visibleCount = 0;
+          const pts = poly.map(([lon, lat]) => {
+            const p = projectOrtho(lon, lat, cam.lon, cam.lat, cx, cy, R);
+            if (p.visible) visibleCount++;
+            return p;
+          });
+          if (visibleCount < 2) return;
+
+          ctx.beginPath();
+          let started = false;
+          pts.forEach((p) => {
+            if (!started) {
+              ctx.moveTo(p.x, p.y);
+              started = true;
+            } else {
+              ctx.lineTo(p.x, p.y);
+            }
+          });
+          ctx.closePath();
+          ctx.fillStyle = landGrad;
+          ctx.fill();
+          ctx.strokeStyle = 'rgba(242, 244, 231, 0.36)';
+          ctx.lineWidth = 1.0;
+          ctx.stroke();
+        });
+
+        // Small Islands on Globe
+        SMALL_ISLANDS.forEach(([lon, lat, r]) => {
+          const p = projectOrtho(lon, lat, cam.lon, cam.lat, cx, cy, R);
+          if (!p.visible) return;
+          ctx.fillStyle = '#DED6B6';
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, Math.max(1.8, r * 0.9), 0, Math.PI * 2);
+          ctx.fill();
+        });
+
+        // Ocean Currents on Globe
+        if (showCurrents) {
+          OCEAN_CURRENTS.forEach((curr) => {
+            ctx.save();
+            ctx.strokeStyle = 'rgba(130, 232, 240, 0.48)';
+            ctx.lineWidth = 2.6;
+            ctx.setLineDash([8, 8]);
+            ctx.lineDashOffset = -(frame * 0.55);
+            ctx.beginPath();
+            let started = false;
+            curr.points.forEach(([lon, lat]) => {
+              const p = projectOrtho(lon, lat, cam.lon, cam.lat, cx, cy, R);
+              if (p.visible) {
+                if (!started) {
+                  ctx.moveTo(p.x, p.y);
+                  started = true;
+                } else {
+                  ctx.lineTo(p.x, p.y);
+                }
+              }
+            });
+            ctx.stroke();
+            ctx.restore();
+          });
+        }
+
+        // Animated Wind Streamlines on Globe
+        if (showWind) {
+          ctx.strokeStyle = 'rgba(242, 248, 250, 0.42)';
+          ctx.lineWidth = 1.1;
+          windParticlesRef.current.forEach((pt) => {
+            const v = getWindVectorAt(pt.lon, pt.lat, monthNum);
+            const oldLon = pt.lon;
+            const oldLat = pt.lat;
+            pt.lon += v.dx * 0.35;
+            pt.lat += v.dy * 0.35;
+            pt.age += 1;
+
+            if (pt.age > pt.maxAge || pt.lon < -126 || pt.lon > 22 || pt.lat < 4 || pt.lat > 47) {
+              pt.lon = -124 + Math.random() * 144;
+              pt.lat = 6 + Math.random() * 40;
+              pt.age = 0;
+              return;
+            }
+
+            const p1 = projectOrtho(oldLon, oldLat, cam.lon, cam.lat, cx, cy, R);
+            const p2 = projectOrtho(pt.lon, pt.lat, cam.lon, cam.lat, cx, cy, R);
+            if (!p1.visible || !p2.visible) return;
+            const lifeAlpha = Math.sin((pt.age / pt.maxAge) * Math.PI);
+            ctx.globalAlpha = lifeAlpha * 0.65;
+            ctx.beginPath();
+            ctx.moveTo(p1.x, p1.y);
+            ctx.lineTo(p1.x + (p2.x - p1.x) * 6.5, p1.y + (p2.y - p1.y) * 6.5);
+            ctx.stroke();
+          });
+          ctx.globalAlpha = 1;
+        }
+
+        // Full Planned Great-Circle Route (Warm Signal-Coral dashed glowing track)
+        ctx.save();
+        ctx.strokeStyle = 'rgba(235, 118, 82, 0.85)';
+        ctx.lineWidth = 2.6;
+        ctx.setLineDash([5, 5]);
+        ctx.beginPath();
+        let trackStarted = false;
+        ROUTE_TRACK.forEach((pt) => {
+          const p = projectOrtho(pt.lon, pt.lat, cam.lon, cam.lat, cx, cy, R);
+          if (p.visible) {
+            if (!trackStarted) {
+              ctx.moveTo(p.x, p.y);
+              trackStarted = true;
+            } else {
+              ctx.lineTo(p.x, p.y);
+            }
+          } else {
+            trackStarted = false;
+          }
+        });
+        ctx.stroke();
+        ctx.restore();
+
+        // Luminous Cyan Completed / Active Track Arc
+        ctx.save();
+        ctx.shadowColor = '#7DF2FF';
+        ctx.shadowBlur = 14;
+        ctx.strokeStyle = '#79F0FA';
+        ctx.lineWidth = 3.4;
+        ctx.beginPath();
+        const maxTrackFloat = Math.max(0, Math.min(ROUTE_TRACK.length - 1, (progress / 1100) * (ROUTE_TRACK.length - 1)));
+        const maxIdx = Math.floor(maxTrackFloat);
+        let sailedStarted = false;
+        for (let i = 0; i <= maxIdx; i++) {
+          const p = projectOrtho(ROUTE_TRACK[i].lon, ROUTE_TRACK[i].lat, cam.lon, cam.lat, cx, cy, R);
+          if (p.visible) {
+            if (!sailedStarted) {
+              ctx.moveTo(p.x, p.y);
+              sailedStarted = true;
+            } else {
+              ctx.lineTo(p.x, p.y);
+            }
+          }
+        }
+        const boatGlobe = projectOrtho(boat.lon, boat.lat, cam.lon, cam.lat, cx, cy, R);
+        if (boatGlobe.visible && sailedStarted) {
+          ctx.lineTo(boatGlobe.x, boatGlobe.y);
+        }
+        ctx.stroke();
+        ctx.restore();
+
+        // Subtle Sunlight & Limb Atmospheric Shading Overlay
+        const limbGrad = ctx.createRadialGradient(
+          cx - R * 0.32,
+          cy - R * 0.3,
+          R * 0.48,
+          cx,
+          cy,
+          R
+        );
+        limbGrad.addColorStop(0, 'rgba(255, 250, 224, 0.13)');
+        limbGrad.addColorStop(0.68, 'rgba(255, 255, 255, 0)');
+        limbGrad.addColorStop(0.92, 'rgba(5, 28, 42, 0.25)');
+        limbGrad.addColorStop(1, 'rgba(110, 212, 226, 0.48)');
+        ctx.fillStyle = limbGrad;
+        ctx.fillRect(cx - R, cy - R, R * 2, R * 2);
+
+        // 12 Major Milestone Beacons on Globe
+        PASSAGE_LEGS.forEach((leg, i) => {
+          const p = projectOrtho(leg.lon, leg.lat, cam.lon, cam.lat, cx, cy, R);
+          if (!p.visible) return;
+          const isActive = i === activePortIndex;
+          const isVisited = i * 100 <= progress;
+
+          if (isActive) {
+            const pulseR = 11 + 5 * Math.sin(frame * 0.09);
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, pulseR, 0, Math.PI * 2);
+            ctx.fillStyle = 'rgba(121, 240, 250, 0.28)';
+            ctx.fill();
+            ctx.strokeStyle = '#79F0FA';
+            ctx.lineWidth = 1.5;
+            ctx.stroke();
+          }
+
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, isActive ? 6.2 : 4.2, 0, Math.PI * 2);
+          ctx.fillStyle = isActive ? '#D84F29' : isVisited ? '#79F0FA' : '#F2F4E7';
+          ctx.fill();
+          ctx.strokeStyle = '#05202E';
+          ctx.lineWidth = 1.8;
+          ctx.stroke();
+
+          // Clean strategic milestone labels (active + key oceanic waypoints)
+          const showLabel = isActive || [0, 1, 4, 7, 8, 11].includes(i);
+          if (showLabel) {
+            ctx.font = isActive
+              ? '700 12px "Public Sans", system-ui, sans-serif'
+              : '600 11px "Public Sans", system-ui, sans-serif';
+            const label = leg.short;
+            const offsetY = i === 11 ? -14 : i === 7 ? 17 : i === 8 ? 18 : -11;
+            const offsetX = i === 11 ? -34 : i === 0 ? 10 : 0;
+            ctx.textAlign = i === 0 ? 'left' : 'center';
+            ctx.fillStyle = 'rgba(5, 32, 46, 0.72)';
+            ctx.fillText(label, p.x + offsetX + 1, p.y + offsetY + 1);
+            ctx.fillStyle = isActive ? '#FAFBF4' : '#E3F0F0';
+            ctx.fillText(label, p.x + offsetX, p.y + offsetY);
+          }
+        });
+
+        // Animated Boat Dot / Hull on Globe
+        if (boatGlobe.visible) {
+          ctx.save();
+          ctx.translate(boatGlobe.x, boatGlobe.y);
+          ctx.shadowColor = '#79F0FA';
+          ctx.shadowBlur = 12;
+          ctx.beginPath();
+          ctx.arc(0, 0, 6.5, 0, Math.PI * 2);
+          ctx.fillStyle = '#09384E';
+          ctx.fill();
+          ctx.lineWidth = 2.5;
+          ctx.strokeStyle = '#79F0FA';
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        ctx.restore(); // end sphere clip
+
+        // Outer crisp nautical rim ring
+        ctx.beginPath();
+        ctx.arc(cx, cy, R, 0, Math.PI * 2);
+        ctx.strokeStyle = 'rgba(176, 139, 75, 0.55)';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+      } else {
+        // ============================================================
+        // FLAT SUNLIT BATHYMETRIC HYDROGRAPHIC CHART MODE
+        // ============================================================
+        const seaGrad = ctx.createLinearGradient(0, 0, W, H);
+        seaGrad.addColorStop(0, '#D7EDF0');
+        seaGrad.addColorStop(0.55, '#BBDDE4');
+        seaGrad.addColorStop(1, '#9FC9D5');
+        ctx.fillStyle = seaGrad;
+        ctx.fillRect(0, 0, W, H);
+
+        // Engraved Hydrographic Graticule Grid
+        ctx.strokeStyle = 'rgba(9, 56, 78, 0.14)';
+        ctx.lineWidth = 0.85;
+        ctx.font = '600 10px "JetBrains Mono", monospace';
+        ctx.fillStyle = 'rgba(9, 56, 78, 0.62)';
+
+        for (let lat = 10; lat <= 45; lat += 10) {
+          const y = projFlat(-60, lat, W, H).y;
+          ctx.beginPath();
+          ctx.moveTo(0, y);
+          ctx.lineTo(W, y);
+          ctx.stroke();
+          ctx.textAlign = 'left';
+          ctx.fillText(`${lat}°N`, 10, y - 4);
+        }
+        for (let lon = -120; lon <= 15; lon += 15) {
+          const x = projFlat(lon, 25, W, H).x;
+          ctx.beginPath();
+          ctx.moveTo(x, 0);
+          ctx.lineTo(x, H);
+          ctx.stroke();
+          const lbl = lon === 0 ? '0°' : lon < 0 ? `${Math.abs(lon)}°W` : `${lon}°E`;
+          ctx.textAlign = 'left';
+          ctx.fillText(lbl, x + 4, 15);
+        }
+
+        // Storm Zones on Flat Chart
+        if (showStorms) {
+          STORM_ZONES.forEach((zone) => {
+            const heat = getStormHeat(monthNum, zone.basin);
+            const c = projFlat(zone.lon, zone.lat, W, H);
+            const edge = projFlat(zone.lon + zone.radiusLon, zone.lat, W, H);
+            const pulse = 1 + 0.05 * Math.sin(frame * 0.06);
+            const rx = Math.abs(edge.x - c.x) * pulse;
+            const ry = rx * 0.54;
+
+            ctx.save();
+            ctx.beginPath();
+            ctx.ellipse(c.x, c.y, rx, ry, 0, 0, Math.PI * 2);
+            ctx.fillStyle = heat > 0.35 ? `rgba(216, 79, 41, ${0.22 * heat})` : 'rgba(27, 122, 94, 0.14)';
+            ctx.fill();
+            ctx.setLineDash([5, 4]);
+            ctx.strokeStyle = heat > 0.35 ? '#D84F29' : '#1B7A5E';
+            ctx.lineWidth = 1.4;
+            ctx.stroke();
+            ctx.restore();
+          });
+        }
+
+        // Sailcloth Parchment Continents
+        LAND_POLYGONS.forEach((poly) => {
+          ctx.beginPath();
+          poly.forEach(([lon, lat], idx) => {
+            const p = projFlat(lon, lat, W, H);
+            if (idx === 0) ctx.moveTo(p.x, p.y);
+            else ctx.lineTo(p.x, p.y);
+          });
+          ctx.closePath();
+          ctx.fillStyle = '#EDE9D7';
+          ctx.fill();
+          ctx.strokeStyle = '#9A865D';
+          ctx.lineWidth = 1.15;
+          ctx.stroke();
+        });
+
+        SMALL_ISLANDS.forEach(([lon, lat, r]) => {
+          const p = projFlat(lon, lat, W, H);
+          ctx.fillStyle = '#E6DFC5';
+          ctx.strokeStyle = '#9A865D';
+          ctx.lineWidth = 0.8;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, Math.max(2, r), 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+        });
+
+        // Ocean Currents on Flat Chart
+        if (showCurrents) {
+          OCEAN_CURRENTS.forEach((curr) => {
+            ctx.save();
+            ctx.strokeStyle = 'rgba(27, 87, 110, 0.45)';
+            ctx.lineWidth = 3;
+            ctx.setLineDash([8, 8]);
+            ctx.lineDashOffset = -(frame * 0.55);
+            ctx.beginPath();
+            curr.points.forEach(([lon, lat], idx) => {
+              const p = projFlat(lon, lat, W, H);
+              if (idx === 0) ctx.moveTo(p.x, p.y);
+              else ctx.lineTo(p.x, p.y);
+            });
+            ctx.stroke();
+            ctx.restore();
+          });
+        }
+
+        // Animated Wind Vectors on Flat Chart
+        if (showWind) {
+          ctx.strokeStyle = 'rgba(9, 56, 78, 0.34)';
+          ctx.lineWidth = 1.1;
+          windParticlesRef.current.forEach((pt) => {
+            const v = getWindVectorAt(pt.lon, pt.lat, monthNum);
+            const oldLon = pt.lon;
+            const oldLat = pt.lat;
+            pt.lon += v.dx * 0.35;
+            pt.lat += v.dy * 0.35;
+            pt.age += 1;
+
+            if (pt.age > pt.maxAge || pt.lon < -126 || pt.lon > 22 || pt.lat < 4 || pt.lat > 47) {
+              pt.lon = -124 + Math.random() * 144;
+              pt.lat = 6 + Math.random() * 40;
+              pt.age = 0;
+              return;
+            }
+
+            const p1 = projFlat(oldLon, oldLat, W, H);
+            const p2 = projFlat(pt.lon, pt.lat, W, H);
+            ctx.globalAlpha = Math.sin((pt.age / pt.maxAge) * Math.PI) * 0.7;
+            ctx.beginPath();
+            ctx.moveTo(p1.x, p1.y);
+            ctx.lineTo(p1.x + (p2.x - p1.x) * 6, p1.y + (p2.y - p1.y) * 6);
+            ctx.stroke();
+          });
+          ctx.globalAlpha = 1;
+        }
+
+        // Planned Route Track (Pelagic Dashed)
+        ctx.save();
+        ctx.strokeStyle = 'rgba(216, 79, 41, 0.65)';
+        ctx.lineWidth = 2.2;
+        ctx.setLineDash([6, 5]);
+        ctx.beginPath();
+        ROUTE_TRACK.forEach((pt, idx) => {
+          const p = projFlat(pt.lon, pt.lat, W, H);
+          if (idx === 0) ctx.moveTo(p.x, p.y);
+          else ctx.lineTo(p.x, p.y);
+        });
+        ctx.stroke();
+        ctx.restore();
+
+        // Active Sailed Track (Deep Pelagic Navy)
+        ctx.save();
+        ctx.strokeStyle = '#09384E';
+        ctx.lineWidth = 3.2;
+        ctx.beginPath();
+        const maxTrackFloat = Math.max(0, Math.min(ROUTE_TRACK.length - 1, (progress / 1100) * (ROUTE_TRACK.length - 1)));
+        const maxIdx = Math.floor(maxTrackFloat);
+        for (let i = 0; i <= maxIdx; i++) {
+          const p = projFlat(ROUTE_TRACK[i].lon, ROUTE_TRACK[i].lat, W, H);
+          if (i === 0) ctx.moveTo(p.x, p.y);
+          else ctx.lineTo(p.x, p.y);
+        }
+        const boatP = projFlat(boat.lon, boat.lat, W, H);
+        ctx.lineTo(boatP.x, boatP.y);
+        ctx.stroke();
+        ctx.restore();
+
+        // 12 Major Milestones on Flat Chart
+        PASSAGE_LEGS.forEach((leg, i) => {
+          const p = projFlat(leg.lon, leg.lat, W, H);
+          const isActive = i === activePortIndex;
+          const isVisited = i * 100 <= progress;
+
+          if (isActive) {
+            const pulseR = 10 + 4 * Math.sin(frame * 0.08);
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, pulseR, 0, Math.PI * 2);
+            ctx.fillStyle = 'rgba(216, 79, 41, 0.22)';
+            ctx.fill();
+          }
+
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, isActive ? 6 : 4, 0, Math.PI * 2);
+          ctx.fillStyle = isActive ? '#D84F29' : isVisited ? '#09384E' : '#FAFBF4';
+          ctx.fill();
+          ctx.strokeStyle = '#09384E';
+          ctx.lineWidth = 1.6;
+          ctx.stroke();
+
+          ctx.font = isActive
+            ? '700 11px "Public Sans", system-ui, sans-serif'
+            : '600 9.5px "Public Sans", system-ui, sans-serif';
+          ctx.fillStyle = isActive ? '#D84F29' : '#09384E';
+          ctx.textAlign = 'center';
+          const dy = i % 2 === 0 ? -11 : 16;
+          ctx.fillText(leg.short, p.x, p.y + dy);
+        });
+
+        // Boat Marker on Flat Chart
+        ctx.save();
+        ctx.translate(boatP.x, boatP.y);
+        ctx.beginPath();
+        ctx.arc(0, 0, 6, 0, Math.PI * 2);
+        ctx.fillStyle = '#D84F29';
+        ctx.fill();
+        ctx.strokeStyle = '#FAFBF4';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        ctx.restore();
+
+        // Crisp inner chart border
+        ctx.strokeStyle = '#987B48';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(1, 1, W - 2, H - 2);
+      }
+
+      ctx.restore();
+      animId = requestAnimationFrame(render);
+    };
+
+    animId = requestAnimationFrame(render);
+    return () => cancelAnimationFrame(animId);
+  }, [progress, showWind, showCurrents, showStorms, activePortIndex, mapMode, getWindVectorAt]);
 
   return (
     <div
-      id="passage-command"
       ref={containerRef}
-      className="rounded-2xl border border-[#182b3d] bg-[#081726] overflow-hidden shadow-2xl space-y-0"
+      className={`relative w-full select-none overflow-hidden ${
+        compactHeight ? 'h-[380px] sm:h-[460px]' : 'h-[430px] sm:h-[520px] lg:h-[580px]'
+      } ${mapMode === 'flat' ? 'rounded-2xl border border-[#B08B4B] shadow-lg' : ''}`}
     >
-      {/* Chart Header Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#182b3d] bg-[#0b2239]/80 px-4 py-3 backdrop-blur-md">
-        <div className="flex items-center gap-2.5">
-          <span className="flex h-2.5 w-2.5 rounded-full bg-emerald-400 animate-pulse" />
-          <h2 className="text-xs sm:text-sm font-bold text-white tracking-wide uppercase">
-            Trans-Oceanic Mercator Ocean Chart &amp; Wind Streamlines
-          </h2>
-        </div>
+      <canvas
+        ref={canvasRef}
+        onPointerDown={handlePointerDown}
+        onPointerMove={handlePointerMove}
+        onPointerUp={handlePointerUp}
+        onPointerCancel={handlePointerUp}
+        onClick={handleCanvasClick}
+        className={`h-full w-full block ${mapMode === 'globe' ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer'}`}
+        aria-label="Interactive 3D Globe and Bathymetric Chart showing S/V Sur La Mer's 9,350 NM voyage across 12 major milestones"
+      />
 
-        {/* Layer Toggles */}
-        <div className="flex flex-wrap items-center gap-1.5 text-xs">
-          <label className="inline-flex items-center gap-1.5 rounded-lg border border-[#182b3d] bg-[#081726]/80 px-2.5 py-1 text-slate-300 hover:text-white cursor-pointer select-none">
-            <input
-              type="checkbox"
-              checked={showWind}
-              onChange={(e) => setShowWind(e.target.checked)}
-              className="accent-[#38bdf8] rounded"
-            />
-            <span>Wind Vectors</span>
-          </label>
-
-          <label className="inline-flex items-center gap-1.5 rounded-lg border border-[#182b3d] bg-[#081726]/80 px-2.5 py-1 text-slate-300 hover:text-white cursor-pointer select-none">
-            <input
-              type="checkbox"
-              checked={showCurrents}
-              onChange={(e) => setShowCurrents(e.target.checked)}
-              className="accent-[#f59e0b] rounded"
-            />
-            <span>Currents</span>
-          </label>
-
-          <label className="inline-flex items-center gap-1.5 rounded-lg border border-[#182b3d] bg-[#081726]/80 px-2.5 py-1 text-slate-300 hover:text-white cursor-pointer select-none">
-            <input
-              type="checkbox"
-              checked={showHurricanes}
-              onChange={(e) => setShowHurricanes(e.target.checked)}
-              className="accent-rose-500 rounded"
-            />
-            <span>Storm Zones</span>
-          </label>
-
-          <label className="inline-flex items-center gap-1.5 rounded-lg border border-[#182b3d] bg-[#081726]/80 px-2.5 py-1 text-slate-300 hover:text-white cursor-pointer select-none">
-            <input
-              type="checkbox"
-              checked={showLabels}
-              onChange={(e) => setShowLabels(e.target.checked)}
-              className="accent-[#38bdf8] rounded"
-            />
-            <span>Port Labels</span>
-          </label>
-        </div>
+      {/* Signature Brushed-Brass 3D GLOBE / FLAT CHART Switcher */}
+      <div
+        className="absolute top-3 right-3 sm:top-4 sm:right-5 z-20 inline-flex items-center rounded-full border-2 border-[#C39F58] bg-gradient-to-b from-[#9E7936] to-[#7B5D25] p-1 shadow-lg"
+        role="group"
+        aria-label="Map projection mode"
+      >
+        <button
+          type="button"
+          onClick={() => setMapMode('globe')}
+          className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 font-display text-[15px] tracking-[0.08em] transition-all ${
+            mapMode === 'globe'
+              ? 'bg-[#E5CC8F] text-[#09384E] shadow-sm'
+              : 'text-[#FAFBF4]/90 hover:text-[#FAFBF4]'
+          }`}
+        >
+          <Globe className="h-3.5 w-3.5" />
+          <span>3D GLOBE</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => setMapMode('flat')}
+          className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 font-display text-[15px] tracking-[0.08em] transition-all ${
+            mapMode === 'flat'
+              ? 'bg-[#E5CC8F] text-[#09384E] shadow-sm'
+              : 'text-[#FAFBF4]/90 hover:text-[#FAFBF4]'
+          }`}
+        >
+          <MapIcon className="h-3.5 w-3.5" />
+          <span>FLAT CHART</span>
+        </button>
       </div>
 
-      {/* Main Interactive Canvas */}
-      <div className="relative w-full overflow-x-auto no-scrollbar bg-[#061320]">
-        <div className="min-w-[700px] relative">
-          <canvas
-            ref={canvasRef}
-            onMouseMove={handleMouseMove}
-            onMouseLeave={handleMouseLeave}
-            onClick={handleCanvasClick}
-            className="w-full block cursor-pointer"
-            style={{ aspectRatio: '2.25 / 1' }}
-          />
-
-          {/* Hover Tooltip */}
-          {tooltipData && (
-            <div
-              className="pointer-events-none absolute z-30 rounded-xl border border-[#1e3a54] bg-[#081726]/95 p-3 text-xs shadow-2xl backdrop-blur-md max-w-[240px]"
-              style={{ left: `${tooltipData.x}px`, top: `${tooltipData.y}px` }}
-            >
-              <div className="flex items-center gap-1.5 font-bold text-white">
-                <span className="text-amber-400 font-mono">#{tooltipData.port.id + 1}</span>
-                <span>{tooltipData.port.name}</span>
-              </div>
-              <div className="mt-1 font-mono text-[11px] text-[#38bdf8]">
-                {tooltipData.port.monthLabel} • {tooltipData.port.cumNM.toLocaleString()} NM total
-              </div>
-              <div className="mt-1 text-[11px] text-slate-300">
-                Wind: {tooltipData.port.windDir} {tooltipData.port.windMin}–{tooltipData.port.windMax} kts
-              </div>
-              <div className="mt-1 text-[10px] text-emerald-400 font-semibold">
-                Fun Index: {tooltipData.port.funIndex}/100 • Click to Inspect
-              </div>
-            </div>
-          )}
-        </div>
-      </div>
-
-      {/* Scrubber & Playback Controls Bar */}
-      <div className="border-t border-[#182b3d] bg-[#0b2239] px-4 py-3 flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3 sm:gap-4">
-        {/* Play / Speed Controls */}
-        <div className="flex items-center gap-2 shrink-0">
-          <button
-            type="button"
-            onClick={togglePlay}
-            className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-bold transition shadow ${
-              isPlaying
-                ? 'bg-amber-500 text-[#081726] hover:bg-amber-400'
-                : 'bg-[#38bdf8] text-[#081726] hover:bg-[#38bdf8]/90'
-            }`}
-          >
-            <span>{isPlaying ? '⏸ Pause' : '▶ Sail Voyage'}</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={cycleSpeed}
-            className="rounded-lg border border-[#1e3a54] bg-[#081726] px-2.5 py-1.5 text-xs font-mono font-semibold text-slate-200 hover:border-[#38bdf8] transition"
-            title="Cycle Voyage Speed"
-          >
-            {speedMultiplier.toFixed(1)}×
-          </button>
-
-          <span className="text-xs font-mono text-slate-400 hidden sm:inline">
-            Leg {Math.min(11, Math.floor(progress / 100)) + 1} of 12
+      {/* Globe Interaction Controls (Zoom / Reset / Hint) */}
+      {mapMode === 'globe' && (
+        <div className="absolute bottom-3 right-3 sm:bottom-4 sm:right-5 z-20 flex items-center gap-1.5">
+          <span className="hidden sm:inline-block rounded-full bg-[#09384E]/80 px-3 py-1 font-mono text-[10px] text-[#EDF1ED] backdrop-blur-sm">
+            Drag globe to spin &bull; Click any beacon
           </span>
+          <button
+            type="button"
+            onClick={() => adjustZoom(0.15)}
+            className="flex h-8 w-8 items-center justify-center rounded-full border border-[#C39F58]/60 bg-[#09384E]/85 text-[#FAFBF4] hover:bg-[#09384E] transition-colors"
+            title={`Zoom in (${Math.round(zoomDisplay * 100)}%)`}
+            aria-label="Zoom in globe"
+          >
+            <Plus className="h-3.5 w-3.5" />
+          </button>
+          <button
+            type="button"
+            onClick={() => adjustZoom(-0.15)}
+            className="flex h-8 w-8 items-center justify-center rounded-full border border-[#C39F58]/60 bg-[#09384E]/85 text-[#FAFBF4] hover:bg-[#09384E] transition-colors"
+            title="Zoom out"
+            aria-label="Zoom out globe"
+          >
+            <Minus className="h-3.5 w-3.5" />
+          </button>
+          <button
+            type="button"
+            onClick={resetView}
+            className="flex h-8 w-8 items-center justify-center rounded-full border border-[#C39F58]/60 bg-[#09384E]/85 text-[#FAFBF4] hover:bg-[#09384E] transition-colors"
+            title="Reset globe view"
+            aria-label="Reset globe camera"
+          >
+            <RotateCcw className="h-3.5 w-3.5" />
+          </button>
         </div>
-
-        {/* Scrubber Slider */}
-        <div className="flex-1 flex flex-col gap-1 min-w-[200px]">
-          <input
-            type="range"
-            min="0"
-            max="1100"
-            step="1"
-            value={Math.round(progress)}
-            onChange={(e) => {
-              const val = Number(e.target.value);
-              onProgressChange(val);
-              const leg = Math.min(11, Math.floor(val / 100));
-              onSelectPort(leg);
-            }}
-            className="w-full accent-[#38bdf8] cursor-pointer h-1.5 bg-[#182b3d] rounded-lg"
-            aria-label="Voyage passage progress scrubber"
-          />
-          <div className="flex items-center justify-between text-[10px] font-mono text-slate-400 px-0.5">
-            <span>OCT (SB)</span>
-            <span>NOV (CABO)</span>
-            <span>FEB (PAN)</span>
-            <span>MAR (BAH)</span>
-            <span>MAY (AZR)</span>
-            <span>AUG (ITA)</span>
-          </div>
-        </div>
-
-        {/* Quick Port Jump Pills */}
-        <div className="hidden lg:flex items-center gap-1 shrink-0">
-          {PASSAGE_LEGS.map((p, idx) => (
-            <button
-              key={p.short}
-              onClick={() => {
-                onSelectPort(idx);
-                onProgressChange(idx * 100);
-              }}
-              className={`px-2 py-0.5 rounded text-[10px] font-mono transition ${
-                activePortIndex === idx
-                  ? 'bg-[#38bdf8] text-[#081726] font-bold shadow'
-                  : 'text-slate-400 hover:text-white hover:bg-[#182b3d]'
-              }`}
-            >
-              {p.short.split(' ')[0]}
-            </button>
-          ))}
-        </div>
-      </div>
+      )}
     </div>
   );
 }

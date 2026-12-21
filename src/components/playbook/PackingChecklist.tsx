@@ -3,15 +3,10 @@
 import React, { useState } from 'react';
 import { BLUEWATER_PLAYBOOKS } from '@/data/playbooks';
 import {
-  Luggage,
   CheckCircle2,
   XCircle,
-  Sparkles,
-  Wifi,
   Shield,
   Pill,
-  Sun,
-  Shirt,
   RotateCcw,
 } from 'lucide-react';
 
@@ -24,194 +19,196 @@ interface ChecklistItem {
 }
 
 const PACKING_ITEMS: ChecklistItem[] = [
-  // Forbidden / Do Not Bring
   {
     id: 'hard-suitcases',
     name: 'Hard-Sided Rolling Suitcases',
     category: 'forbidden',
-    description: 'BANNED! Stiff luggage cannot bend into yacht lockers and destroys varnished teak cabins. Soft collapsible duffels only.',
+    description:
+      'BANNED — Stiff luggage cannot stow into yacht lockers and scuffs varnished teak. Soft collapsible duffels only.',
     prohibited: true,
   },
   {
     id: 'aerosol-spray',
     name: 'Aerosol Spray Sunscreen',
     category: 'forbidden',
-    description: 'BANNED! Spray drifts in the wind and leaves a dangerous, slippery grease film over teak decks and gelcoat. Use lotion zinc.',
+    description:
+      'BANNED — Drift leaves a dangerously slick film across wet teak decks and gelcoat. Bring lotion mineral zinc.',
     prohibited: true,
   },
   {
     id: 'black-shoes',
     name: 'Black-Soled Street Shoes',
     category: 'forbidden',
-    description: 'BANNED! Black rubber leaves indelible scuff marks on white deck gelcoat. White non-marking boat shoes or bare feet only.',
+    description:
+      'BANNED — Black rubber marks white gelcoat. Bring white non-marking boat shoes or go barefoot on deck.',
     prohibited: true,
   },
   {
     id: 'high-wattage',
     name: 'Hair Dryers / Curling Irons',
     category: 'forbidden',
-    description: 'BANNED! 1800W heating coils quickly trip yacht inverters and deplete lithium banks. Embrace the natural sea salt hair!',
+    description:
+      'BANNED — 1800W heating coils trip yacht inverters and drain lithium banks. Embrace salt-air waves!',
     prohibited: true,
   },
-
-  // Clothing & Gear
   {
     id: 'soft-duffel',
-    name: 'Collapsible Soft Duffel (e.g. Patagonia Black Hole 60L)',
+    name: 'Collapsible Soft Duffel (e.g. Patagonia 60L)',
     category: 'clothing',
-    description: 'Folds completely flat to slide under cabin mattress or into bilge storage.',
+    description: 'Folds completely flat to stow effortlessly under cabin berths.',
   },
   {
     id: 'polarized-shades',
-    name: 'Polarized Sunglasses with Floating Retainer Strap',
+    name: 'Polarized Sunglasses + Retainer Strap',
     category: 'clothing',
-    description: 'Essential for seeing through surface water glare to spot coral reefs and dolphins.',
+    description: 'Cuts ocean glare so you spot coral heads, reefs, and bow-riding dolphins.',
   },
   {
     id: 'sun-hoodies',
-    name: '2-3x UPF 50+ Sun Protection Hoodies',
+    name: '2–3× UPF 50+ Sun Hoodies',
     category: 'clothing',
-    description: 'Long-sleeve lightweight technical fabric; saves your neck and ears on 8-hour helm watches.',
+    description: 'Breathable long-sleeve protection for bright trade-wind helm watches.',
   },
   {
     id: 'foul-weather',
-    name: 'Lightweight Breathable Waterproof Shell / Windbreaker',
+    name: 'Breathable Waterproof Shell / Foulies',
     category: 'clothing',
-    description: 'Gore-Tex or similar jacket for ocean spray, night watch chill, and tropical squalls.',
+    description: 'Lightweight waterproof jacket for ocean spray, cool night watches, and squalls.',
   },
   {
     id: 'boat-shoes',
-    name: 'Grippy Non-Marking Deck Shoes / Sandals',
+    name: 'Non-Marking Deck Shoes / Sandals',
     category: 'clothing',
-    description: 'Sperry, Xtratuf, or Astral with siped rubber outsoles for wet teak traction.',
+    description: 'Siped rubber soles (Sperry, Xtratuf, Astral) for rock-solid wet deck grip.',
   },
-
-  // Medical & Seasickness
   {
     id: 'scop-patch',
     name: 'Transderm Scōp (Scopolamine) Patches',
     category: 'medical',
-    description: 'Apply behind ear 4 hours prior to departure; 72-hour continuous motion sickness immunity.',
+    description: 'Apply 4 hours before casting off lines for 72-hour motion-sickness immunity.',
   },
   {
     id: 'meclizine-chews',
-    name: 'Chewable Meclizine (Bonine) & Real Ginger Candies',
+    name: 'Chewable Meclizine (Bonine) & Ginger',
     category: 'medical',
-    description: 'Non-drowsy over-the-counter seasickness chewables for active watchstanders.',
+    description: 'Non-drowsy relief for active watchstanders during the first 24 hours at sea.',
   },
   {
     id: 'mineral-zinc',
-    name: 'Reef-Safe Mineral Zinc Sunscreen (SPF 30-50)',
+    name: 'Reef-Safe Mineral Zinc Sunscreen (SPF 30–50)',
     category: 'medical',
-    description: 'Eco-safe for Caribbean coral reefs, does not stain boat gelcoat.',
+    description: 'Coral-safe for San Blas & Exumas reefs without staining decks.',
   },
-
-  // Safety & Electronics
   {
     id: 'red-headlamp',
-    name: 'Waterproof Headlamp with Red Night-Vision LED',
+    name: 'Waterproof Headlamp with Red LED Mode',
     category: 'safety',
-    description: 'Preserves night vision on cockpit watch; white light is strictly forbidden on night helm.',
+    description: 'Protects night vision on dark cockpit watches; white light is off-limits at night.',
   },
   {
     id: 'dry-phone-pouch',
-    name: 'Floating Waterproof Phone Lanyard Pouch',
+    name: 'Floating Waterproof Phone Lanyard',
     category: 'tech',
-    description: 'For snapping bow dolphin photos without fear of ocean drops.',
+    description: 'Snap bowsprit dolphin photos and dinghy runs without losing your phone.',
   },
   {
     id: 'starlink-device',
-    name: 'Personal Smartphone / Laptop / Kindle',
+    name: 'Smartphone / Laptop / Kindle',
     category: 'tech',
-    description: 'Full 50-150 Mbps Wi-Fi onboard via Starlink Gen 3 maritime dish.',
+    description: '50–150 Mbps Starlink Maritime Wi-Fi active from anchorage to mid-ocean.',
   },
 ];
 
 export function PackingChecklist() {
-  const playbook = BLUEWATER_PLAYBOOKS.find(p => p.id === 'family-guest-guide')!;
+  const playbook = BLUEWATER_PLAYBOOKS.find((p) => p.id === 'family-guest-guide')!;
   const [checkedIds, setCheckedIds] = useState<Record<string, boolean>>({});
-  const [activeTab, setActiveTab] = useState<'all' | 'clothing' | 'medical' | 'safety' | 'tech' | 'forbidden'>('all');
+  const [activeTab, setActiveTab] = useState<
+    'all' | 'clothing' | 'medical' | 'safety' | 'tech' | 'forbidden'
+  >('all');
 
   const toggleItem = (id: string) => {
-    setCheckedIds(prev => ({
+    setCheckedIds((prev) => ({
       ...prev,
-      [id]: !prev[id]
+      [id]: !prev[id],
     }));
   };
 
-  const resetAll = () => {
-    setCheckedIds({});
-  };
+  const resetAll = () => setCheckedIds({});
 
-  const packableItems = PACKING_ITEMS.filter(item => !item.prohibited);
-  const packedCount = packableItems.filter(item => checkedIds[item.id]).length;
+  const packableItems = PACKING_ITEMS.filter((item) => !item.prohibited);
+  const packedCount = packableItems.filter((item) => checkedIds[item.id]).length;
   const progressPercent = Math.round((packedCount / packableItems.length) * 100);
 
-  const displayedItems = activeTab === 'all'
-    ? PACKING_ITEMS
-    : PACKING_ITEMS.filter(item => item.category === activeTab);
+  const displayedItems =
+    activeTab === 'all'
+      ? PACKING_ITEMS
+      : PACKING_ITEMS.filter((item) => item.category === activeTab);
 
   return (
     <div className="space-y-8">
-      {/* Hero Overview */}
-      <div className="bg-[#0b2239] border border-[#182b3d] rounded-2xl p-6 lg:p-8 shadow-xl">
-        <div className="flex items-center gap-2 text-cyan-400 text-xs font-semibold uppercase tracking-wider mb-2">
-          <Luggage className="w-4 h-4 text-cyan-400" />
-          <span>Guest Onboarding & Passage Packing</span>
-        </div>
-        <h2 className="text-2xl lg:text-3xl font-extrabold text-white">
-          Family & Visiting Crew Packing Master Guide
+      {/* Header & Progress */}
+      <div className="bg-[#FAFBF4] border border-[#D4D7C5] rounded-2xl p-6 lg:p-8 shadow-sm">
+        <p className="font-mono text-[11px] font-bold uppercase tracking-[0.18em] text-[#8C6B2C] mb-1">
+          GUEST ONBOARDING &amp; DUFFEL MANIFEST
+        </p>
+        <h2 className="font-display text-3xl sm:text-4xl tracking-[0.04em] text-[#09384E] uppercase leading-none">
+          FAMILY &amp; CREW PACKING MASTER GUIDE
         </h2>
-        <p className="text-slate-300 text-sm lg:text-base mt-2 leading-relaxed max-w-4xl">
+        <p className="text-[#2D4E5E] text-sm lg:text-base mt-2.5 leading-relaxed max-w-4xl">
           {playbook.summary}
         </p>
 
-        {/* Progress Tracker */}
-        <div className="mt-6 pt-6 border-t border-[#1e3a54] bg-[#081726] p-4 rounded-xl border border-[#182b3d]">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-2">
-            <div className="text-xs font-bold text-white flex items-center gap-2">
-              <CheckCircle2 className="w-4 h-4 text-emerald-400" />
-              <span>Duffel Packing Readiness: {packedCount} of {packableItems.length} Essentials Packed</span>
+        <div className="mt-6 bg-[#E3F0F0] p-4 rounded-xl border border-[#CBE3E6]">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-2.5">
+            <div className="text-xs font-bold text-[#09384E] flex items-center gap-2">
+              <CheckCircle2 className="w-4 h-4 text-[#1B7A5E]" />
+              <span>
+                Duffel Readiness: {packedCount} of {packableItems.length} Essentials Packed
+              </span>
             </div>
-            <div className="flex items-center gap-2">
-              <span className="text-xs font-mono font-bold text-cyan-400">{progressPercent}% Ready</span>
+            <div className="flex items-center gap-3">
+              <span className="font-mono text-xs font-bold text-[#1B576E] tabular-nums">
+                {progressPercent}% Ready
+              </span>
               <button
                 onClick={resetAll}
-                className="text-xs text-slate-400 hover:text-white flex items-center gap-1 hover:underline ml-2"
+                className="text-xs text-[#53717F] hover:text-[#09384E] flex items-center gap-1 font-semibold"
               >
                 <RotateCcw className="w-3 h-3" /> Reset
               </button>
             </div>
           </div>
 
-          <div className="w-full bg-[#0b2239] h-2.5 rounded-full overflow-hidden border border-[#1e3a54]">
+          <div className="w-full bg-[#FAFBF4] h-2.5 rounded-full overflow-hidden border border-[#CBE3E6]">
             <div
-              className="bg-gradient-to-r from-cyan-400 to-emerald-400 h-full transition-all duration-300"
+              className="bg-[#1B7A5E] h-full transition-all duration-300"
               style={{ width: `${progressPercent}%` }}
             />
           </div>
         </div>
       </div>
 
-      {/* Filter Tabs */}
+      {/* Category Filter Tabs */}
       <div className="flex flex-wrap items-center gap-2">
-        {[
-          { id: 'all', label: 'All Items' },
-          { id: 'clothing', label: 'Apparel & Duffel' },
-          { id: 'medical', label: 'Seasickness & Sun' },
-          { id: 'safety', label: 'Night Watch & Safety' },
-          { id: 'tech', label: 'Electronics & Starlink' },
-          { id: 'forbidden', label: 'DO NOT BRING (Banned)' },
-        ].map((tab) => (
+        {(
+          [
+            { id: 'all', label: 'All Items' },
+            { id: 'clothing', label: 'Apparel & Duffel' },
+            { id: 'medical', label: 'Seasickness & Sun' },
+            { id: 'safety', label: 'Night Watch & Safety' },
+            { id: 'tech', label: 'Tech & Starlink' },
+            { id: 'forbidden', label: 'Leave at Home (Banned)' },
+          ] as const
+        ).map((tab) => (
           <button
             key={tab.id}
-            onClick={() => setActiveTab(tab.id as any)}
-            className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all ${
+            onClick={() => setActiveTab(tab.id)}
+            className={`px-3.5 py-2 rounded-lg text-xs font-bold transition-colors border ${
               activeTab === tab.id
                 ? tab.id === 'forbidden'
-                  ? 'bg-rose-500 text-white shadow-md shadow-rose-500/20'
-                  : 'bg-cyan-500 text-[#081726] shadow-md shadow-cyan-500/20'
-                : 'bg-[#0b2239] text-slate-300 hover:bg-[#18395e] border border-[#1e3a54]'
+                  ? 'bg-[#D84F29] text-white border-[#D84F29]'
+                  : 'bg-[#09384E] text-[#F2F4E7] border-[#09384E]'
+                : 'bg-[#FAFBF4] text-[#2D4E5E] hover:bg-[#E3F0F0] border-[#D4D7C5]'
             }`}
           >
             {tab.label}
@@ -219,87 +216,114 @@ export function PackingChecklist() {
         ))}
       </div>
 
-      {/* Checklist Grid */}
+      {/* Items Grid */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
         {displayedItems.map((item) => {
           const isChecked = checkedIds[item.id];
           const isForbidden = item.prohibited;
 
           return (
-            <div
+            <button
+              type="button"
               key={item.id}
-              onClick={() => toggleItem(item.id)}
-              className={`p-4 rounded-xl border transition-all cursor-pointer flex flex-col justify-between ${
+              onClick={() => !isForbidden && toggleItem(item.id)}
+              className={`text-left p-4 rounded-xl border transition-colors flex flex-col justify-between ${
                 isForbidden
-                  ? 'bg-rose-950/20 border-rose-800/60 hover:bg-rose-950/30'
+                  ? 'bg-[#D84F29]/8 border-[#D84F29]/35 cursor-default'
                   : isChecked
-                  ? 'bg-emerald-950/30 border-emerald-700/60 text-white'
-                  : 'bg-[#0b2239] border-[#182b3d] hover:border-cyan-500/40 text-slate-300'
+                  ? 'bg-[#1B7A5E]/10 border-[#1B7A5E]/40'
+                  : 'bg-[#FAFBF4] border-[#D4D7C5] hover:border-[#1B576E] cursor-pointer'
               }`}
             >
               <div>
                 <div className="flex items-start justify-between gap-3 mb-2">
-                  <h4 className={`text-sm font-bold ${isForbidden ? 'text-rose-400' : isChecked ? 'text-emerald-300' : 'text-white'}`}>
+                  <h4
+                    className={`text-sm font-bold ${
+                      isForbidden
+                        ? 'text-[#BD3F1D]'
+                        : isChecked
+                        ? 'text-[#1B7A5E]'
+                        : 'text-[#09384E]'
+                    }`}
+                  >
                     {item.name}
                   </h4>
                   {isForbidden ? (
-                    <XCircle className="w-5 h-5 text-rose-400 shrink-0 mt-0.5" />
+                    <XCircle className="w-5 h-5 text-[#D84F29] shrink-0 mt-0.5" />
                   ) : (
                     <CheckCircle2
                       className={`w-5 h-5 shrink-0 mt-0.5 ${
-                        isChecked ? 'text-emerald-400 fill-emerald-400/20' : 'text-slate-500'
+                        isChecked ? 'text-[#1B7A5E]' : 'text-[#9CBBC4]'
                       }`}
                     />
                   )}
                 </div>
-                <p className="text-xs text-slate-300 leading-relaxed">{item.description}</p>
+                <p className="text-xs text-[#2D4E5E] leading-relaxed">{item.description}</p>
               </div>
 
-              <div className="mt-3 pt-2 border-t border-[#182b3d] flex items-center justify-between text-[10px]">
-                <span className={`uppercase font-bold ${isForbidden ? 'text-rose-400' : 'text-cyan-400'}`}>
+              <div className="mt-3 pt-2.5 border-t border-[#D4D7C5] flex items-center justify-between font-mono text-[10px]">
+                <span
+                  className={`uppercase font-bold ${
+                    isForbidden ? 'text-[#BD3F1D]' : 'text-[#8C6B2C]'
+                  }`}
+                >
                   {isForbidden ? 'STRICTLY PROHIBITED' : item.category}
                 </span>
-                <span className="text-slate-400">
-                  {isForbidden ? 'Leave at home' : isChecked ? 'Packed in duffel' : 'Click to check'}
+                <span className="text-[#53717F]">
+                  {isForbidden ? 'Leave ashore' : isChecked ? 'Packed' : 'Click to pack'}
                 </span>
               </div>
-            </div>
+            </button>
           );
         })}
       </div>
 
-      {/* Safety & Seasickness Protocol Callouts */}
+      {/* Safety & Seasickness Cards */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        <div className="bg-[#0b2239] border border-[#182b3d] rounded-2xl p-6 shadow-xl">
-          <h3 className="text-lg font-bold text-white mb-3 flex items-center gap-2">
-            <Pill className="w-5 h-5 text-amber-400" />
-            <span>The 4-Step "Zero Seasickness" Rule</span>
+        <div className="bg-[#FAFBF4] border border-[#D4D7C5] rounded-2xl p-6 shadow-sm">
+          <h3 className="font-display text-2xl tracking-[0.04em] text-[#09384E] uppercase mb-3 flex items-center gap-2">
+            <Pill className="w-5 h-5 text-[#8C6B2C]" />
+            <span>The 4-Step Zero-Seasickness Rule</span>
           </h3>
-          <ol className="space-y-2 text-xs text-slate-300 list-decimal list-inside leading-relaxed">
-            <li><strong className="text-white">Pre-medicate early:</strong> Put on the Scopolamine patch 4 hours before casting off lines (or take Bonine 1 hr before).</li>
-            <li><strong className="text-white">Stay outside in fresh air:</strong> Do not go down into cabins during rough seas. Sit in the cockpit facing the horizon.</li>
-            <li><strong className="text-white">Take the helm:</strong> Steering the yacht immediately synchronizes your eyes and inner-ear vestibular balance.</li>
-            <li><strong className="text-white">Hydrate with electrolytes:</strong> Drink cold water with Nuun or Liquid IV tabs; eat plain saltine crackers and ginger chews.</li>
+          <ol className="space-y-2.5 text-xs text-[#2D4E5E] list-decimal list-inside leading-relaxed">
+            <li>
+              <strong className="text-[#09384E]">Pre-medicate early:</strong> Apply a Scopolamine patch 4 hours before casting off (or Bonine 1 hour prior).
+            </li>
+            <li>
+              <strong className="text-[#09384E]">Stay topside in fresh air:</strong> Keep eyes on the open horizon from the cockpit rather than going below.
+            </li>
+            <li>
+              <strong className="text-[#09384E]">Take the helm:</strong> Steering syncs your eyes and inner-ear balance within minutes.
+            </li>
+            <li>
+              <strong className="text-[#09384E]">Hydrate with electrolytes:</strong> Sip cold water with Nuun tabs alongside plain crackers and ginger chews.
+            </li>
           </ol>
         </div>
 
-        <div className="bg-[#0b2239] border border-[#182b3d] rounded-2xl p-6 shadow-xl">
-          <h3 className="text-lg font-bold text-white mb-3 flex items-center gap-2">
-            <Shield className="w-5 h-5 text-emerald-400" />
-            <span>Offshore Harness & Jackline Rules</span>
+        <div className="bg-[#FAFBF4] border border-[#D4D7C5] rounded-2xl p-6 shadow-sm">
+          <h3 className="font-display text-2xl tracking-[0.04em] text-[#09384E] uppercase mb-3 flex items-center gap-2">
+            <Shield className="w-5 h-5 text-[#1B7A5E]" />
+            <span>Offshore Harness &amp; Jackline Rules</span>
           </h3>
-          <ul className="space-y-2 text-xs text-slate-300 leading-relaxed">
+          <ul className="space-y-2.5 text-xs text-[#2D4E5E] leading-relaxed">
             <li className="flex items-start gap-2">
-              <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
-              <span>We provide Spinlock Deckvest 6D Type V hydrostatic inflatable lifejackets with integrated safety tethers for all crew.</span>
+              <CheckCircle2 className="w-4 h-4 text-[#1B7A5E] shrink-0 mt-0.5" />
+              <span>
+                Spinlock Deckvest 6D hydrostatic inflatable PFDs with integrated safety tethers provided for every person aboard.
+              </span>
             </li>
             <li className="flex items-start gap-2">
-              <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
-              <span>Tethers must be clipped into deck jacklines whenever stepping out of the cockpit at night or in winds exceeding 20 knots.</span>
+              <CheckCircle2 className="w-4 h-4 text-[#1B7A5E] shrink-0 mt-0.5" />
+              <span>
+                Clip tethers into deck jacklines whenever leaving the cockpit after sunset or in winds above 20 knots.
+              </span>
             </li>
             <li className="flex items-start gap-2">
-              <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
-              <span>One hand for yourself, one hand for the ship at all times while moving on deck.</span>
+              <CheckCircle2 className="w-4 h-4 text-[#1B7A5E] shrink-0 mt-0.5" />
+              <span>
+                One hand for yourself, one hand for the ship at all times while moving forward on deck.
+              </span>
             </li>
           </ul>
         </div>

@@ -9,28 +9,48 @@ const config: Config = {
   ],
   theme: {
     extend: {
+      fontFamily: {
+        display: ["var(--font-display)", "sans-serif"],
+        sans: ["var(--font-sans)", "system-ui", "sans-serif"],
+        mono: ["var(--font-mono)", "ui-monospace", "monospace"],
+      },
       colors: {
         background: "var(--background)",
         foreground: "var(--foreground)",
-        ocean: {
-          950: "#040d16",
-          900: "#081726",
-          850: "#0b2239",
-          800: "#102a45",
-          700: "#182b3d",
-          600: "#1e3a54",
-          500: "#2b4c6f",
+        sailcloth: {
+          50: "#FAFBF4",
+          100: "#F2F4E7",
+          200: "#E8EBD8",
+          300: "#D4D7C5",
         },
-        compass: {
-          gold: "#f59e0b",
-          amber: "#d97706",
-          light: "#fbbf24",
+        seafoam: {
+          100: "#E3F0F0",
+          200: "#CBE3E6",
+          300: "#A5CED4",
         },
-        cyan: {
-          highseas: "#38bdf8",
+        pelagic: {
+          950: "#05202E",
+          900: "#09384E",
+          800: "#0E465F",
+          700: "#1B576E",
+          600: "#2C6B7E",
+          500: "#367684",
         },
-        emerald: {
-          voyage: "#10b981",
+        brass: {
+          300: "#D6B778",
+          400: "#C39F58",
+          500: "#B08B4B",
+          600: "#8C6B2C",
+          700: "#6E521F",
+        },
+        coral: {
+          400: "#E56540",
+          500: "#D84F29",
+          600: "#BD3F1D",
+        },
+        reef: {
+          500: "#1B7A5E",
+          600: "#145F49",
         },
       },
     },

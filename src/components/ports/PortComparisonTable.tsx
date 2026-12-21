@@ -7,14 +7,11 @@ import PassportStampSVG from './PassportStampSVG';
 import {
   ArrowUpDown,
   Search,
-  MapPin,
   Calendar,
   Wind,
-  Anchor,
   Plane,
   ArrowRight,
   UserPlus,
-  Sparkles,
 } from 'lucide-react';
 
 interface PortComparisonTableProps {
@@ -30,31 +27,29 @@ export default function PortComparisonTable({ ports }: PortComparisonTableProps)
   const [sortField, setSortField] = useState<SortField>('order');
   const [sortDirection, setSortDirection] = useState<SortDirection>('asc');
 
-  // Filter ports based on region and search query
   const filteredPorts = useMemo(() => {
     return ports.filter((port) => {
-      // Region filter
       if (selectedRegion === 'pacific' && port.id > 3) return false;
       if (selectedRegion === 'caribbean' && (port.id < 4 || port.id > 6)) return false;
       if (selectedRegion === 'atlantic' && (port.id < 7 || port.id > 8)) return false;
       if (selectedRegion === 'mediterranean' && port.id < 9) return false;
 
-      // Search query filter
       if (searchQuery.trim()) {
         const q = searchQuery.toLowerCase();
-        const matchesName = port.name.toLowerCase().includes(q) || port.shortName.toLowerCase().includes(q);
-        const matchesRegion = port.region.toLowerCase().includes(q);
-        const matchesWind = port.prevailingWind.toLowerCase().includes(q);
-        const matchesAirport = port.familyGuide.nearestAirport.toLowerCase().includes(q);
-        const matchesTagline = port.tagline.toLowerCase().includes(q);
-        return matchesName || matchesRegion || matchesWind || matchesAirport || matchesTagline;
+        return (
+          port.name.toLowerCase().includes(q) ||
+          port.shortName.toLowerCase().includes(q) ||
+          port.region.toLowerCase().includes(q) ||
+          port.prevailingWind.toLowerCase().includes(q) ||
+          port.familyGuide.nearestAirport.toLowerCase().includes(q) ||
+          port.tagline.toLowerCase().includes(q)
+        );
       }
 
       return true;
     });
   }, [ports, selectedRegion, searchQuery]);
 
-  // Sort filtered ports
   const sortedPorts = useMemo(() => {
     return [...filteredPorts].sort((a, b) => {
       let comparison = 0;
@@ -89,13 +84,11 @@ export default function PortComparisonTable({ ports }: PortComparisonTableProps)
   };
 
   return (
-    <div className="space-y-6">
-      {/* Controls Bar: Search & Region Filter Tabs */}
-      <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-4">
-        {/* Region Pills */}
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-2 md:pb-0 no-scrollbar">
+    <div className="space-y-4">
+      <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
+        <div className="flex items-center gap-1.5 overflow-x-auto pb-1 md:pb-0 no-scrollbar">
           {[
-            { id: 'all', label: 'All 12 Ports' },
+            { id: 'all', label: 'All 12 Milestones' },
             { id: 'pacific', label: 'Pacific Coast (4)' },
             { id: 'caribbean', label: 'Caribbean & Bahamas (3)' },
             { id: 'atlantic', label: 'Atlantic Crossing (2)' },
@@ -103,11 +96,12 @@ export default function PortComparisonTable({ ports }: PortComparisonTableProps)
           ].map((tab) => (
             <button
               key={tab.id}
+              type="button"
               onClick={() => setSelectedRegion(tab.id)}
-              className={`px-3.5 py-2 rounded-xl text-xs font-semibold whitespace-nowrap transition-all ${
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors ${
                 selectedRegion === tab.id
-                  ? 'bg-sky-500 text-slate-950 font-bold shadow-md shadow-sky-500/20'
-                  : 'bg-slate-900/80 text-slate-400 hover:text-slate-200 border border-slate-800'
+                  ? 'bg-[#09384E] text-[#FAFBF4]'
+                  : 'bg-[#FAFBF4] text-[#2D4E5E] hover:text-[#09384E] border border-[#D4D7C5]'
               }`}
             >
               {tab.label}
@@ -115,175 +109,113 @@ export default function PortComparisonTable({ ports }: PortComparisonTableProps)
           ))}
         </div>
 
-        {/* Search Bar */}
-        <div className="relative min-w-[260px]">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+        <div className="relative min-w-[240px]">
+          <Search className="w-4 h-4 text-[#53717F] absolute left-3 top-1/2 -translate-y-1/2" />
           <input
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search port, airport, wind, region..."
-            className="w-full bg-[#081726] border border-[#1e3a54] rounded-xl pl-9 pr-4 py-2 text-xs text-slate-200 placeholder:text-slate-500 focus:outline-none focus:border-sky-400"
+            placeholder="Filter ledger by port, wind, airport..."
+            className="w-full bg-[#FAFBF4] border border-[#D4D7C5] rounded-lg pl-9 pr-3 py-2 text-xs text-[#09384E] placeholder:text-[#53717F] focus:outline-none focus:border-[#09384E]"
           />
         </div>
       </div>
 
-      {/* Comparison Master Matrix Table */}
-      <div className="bg-[#0b2239] border border-[#1e3a54] rounded-2xl overflow-hidden shadow-2xl">
+      <div className="rounded-2xl border border-[#D4D7C5] bg-[#FAFBF4] overflow-hidden shadow-sm">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
-            <thead className="bg-[#081726] border-b border-[#1e3a54] text-slate-400 uppercase font-mono text-[11px]">
+            <thead className="bg-[#09384E] text-[#FAFBF4] uppercase font-mono text-[11px]">
               <tr>
-                <th
-                  onClick={() => handleSort('order')}
-                  className="py-3.5 px-4 cursor-pointer hover:text-sky-300 transition-colors whitespace-nowrap"
-                >
+                <th onClick={() => handleSort('order')} className="py-3.5 px-4 cursor-pointer whitespace-nowrap">
                   <div className="flex items-center gap-1">
-                    <span># & Port</span>
-                    <ArrowUpDown className="w-3 h-3" />
+                    <span># Milestone</span>
+                    <ArrowUpDown className="w-3 h-3 text-[#C39F58]" />
                   </div>
                 </th>
                 <th className="py-3.5 px-4 whitespace-nowrap">Region</th>
                 <th className="py-3.5 px-4 whitespace-nowrap">Arrival Window</th>
-                <th
-                  onClick={() => handleSort('legNM')}
-                  className="py-3.5 px-4 cursor-pointer hover:text-sky-300 transition-colors whitespace-nowrap"
-                >
+                <th onClick={() => handleSort('legNM')} className="py-3.5 px-4 cursor-pointer whitespace-nowrap">
                   <div className="flex items-center gap-1">
                     <span>Leg NM</span>
-                    <ArrowUpDown className="w-3 h-3" />
+                    <ArrowUpDown className="w-3 h-3 text-[#C39F58]" />
                   </div>
                 </th>
-                <th
-                  onClick={() => handleSort('cumNM')}
-                  className="py-3.5 px-4 cursor-pointer hover:text-sky-300 transition-colors whitespace-nowrap"
-                >
+                <th onClick={() => handleSort('cumNM')} className="py-3.5 px-4 cursor-pointer whitespace-nowrap">
                   <div className="flex items-center gap-1">
                     <span>Cum NM</span>
-                    <ArrowUpDown className="w-3 h-3" />
+                    <ArrowUpDown className="w-3 h-3 text-[#C39F58]" />
                   </div>
                 </th>
                 <th className="py-3.5 px-4 whitespace-nowrap">Prevailing Wind</th>
-                <th
-                  onClick={() => handleSort('funIndex')}
-                  className="py-3.5 px-4 cursor-pointer hover:text-sky-300 transition-colors whitespace-nowrap"
-                >
+                <th onClick={() => handleSort('funIndex')} className="py-3.5 px-4 cursor-pointer whitespace-nowrap">
                   <div className="flex items-center gap-1">
-                    <span>Fun Index</span>
-                    <ArrowUpDown className="w-3 h-3" />
+                    <span>Fun</span>
+                    <ArrowUpDown className="w-3 h-3 text-[#C39F58]" />
                   </div>
                 </th>
                 <th className="py-3.5 px-4 whitespace-nowrap">Fly-In Airport</th>
-                <th className="py-3.5 px-4 text-right whitespace-nowrap">Quick Actions</th>
+                <th className="py-3.5 px-4 text-right whitespace-nowrap">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-800/80">
+            <tbody className="divide-y divide-[#E5E7D8]">
               {sortedPorts.map((port) => (
-                <tr
-                  key={port.slug}
-                  className="hover:bg-slate-900/50 transition-colors group"
-                >
-                  {/* Order, Stamp & Port Name */}
-                  <td className="py-4 px-4 whitespace-nowrap">
+                <tr key={port.slug} className="hover:bg-[#F2F4E7] transition-colors">
+                  <td className="py-3.5 px-4 whitespace-nowrap">
                     <div className="flex items-center gap-3">
-                      <div className="shrink-0">
-                        <PassportStampSVG slug={port.slug} size={42} />
-                      </div>
+                      <PassportStampSVG slug={port.slug} size={40} />
                       <div>
                         <div className="flex items-center gap-1.5">
-                          <span className="font-mono text-sky-400 font-bold">
-                            {port.orderNumber}
-                          </span>
-                          <Link
-                            href={`/ports/${port.slug}`}
-                            className="font-bold text-slate-100 hover:text-sky-300 transition-colors"
-                          >
+                          <span className="font-mono font-bold text-[#8C6B2C]">{port.orderNumber}</span>
+                          <Link href={`/ports/${port.slug}`} className="font-bold text-[#09384E] hover:text-[#D84F29]">
                             {port.shortName}
                           </Link>
                         </div>
-                        <span className="text-[10px] text-slate-400 font-mono">
-                          {port.coordinates.formatted}
-                        </span>
+                        <span className="text-[10px] text-[#53717F] font-mono">{port.coordinates.formatted}</span>
                       </div>
                     </div>
                   </td>
-
-                  {/* Region */}
-                  <td className="py-4 px-4 whitespace-nowrap text-slate-300">
-                    <span className="truncate max-w-[140px] block" title={port.region}>
-                      {port.region.split('•')[0].trim()}
+                  <td className="py-3.5 px-4 whitespace-nowrap text-[#2D4E5E]">
+                    {port.region.split('•')[0].trim()}
+                  </td>
+                  <td className="py-3.5 px-4 whitespace-nowrap">
+                    <span className="inline-flex items-center gap-1 rounded-md bg-[#F2F4E7] border border-[#D4D7C5] px-2 py-0.5 text-[#09384E] font-mono font-medium">
+                      <Calendar className="w-3 h-3 text-[#8C6B2C]" />
+                      {port.arrivalWindow}
                     </span>
                   </td>
-
-                  {/* Arrival Window */}
-                  <td className="py-4 px-4 whitespace-nowrap">
-                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-slate-950 border border-slate-800 text-amber-300 font-medium">
-                      <Calendar className="w-3 h-3 text-amber-400" />
-                      <span>{port.arrivalWindow}</span>
-                    </span>
-                  </td>
-
-                  {/* Leg NM */}
-                  <td className="py-4 px-4 whitespace-nowrap font-mono font-bold text-slate-200">
+                  <td className="py-3.5 px-4 whitespace-nowrap font-mono font-bold text-[#09384E] tabular-nums">
                     {port.legNM} NM
                   </td>
-
-                  {/* Cum NM */}
-                  <td className="py-4 px-4 whitespace-nowrap font-mono text-slate-400">
+                  <td className="py-3.5 px-4 whitespace-nowrap font-mono text-[#53717F] tabular-nums">
                     {port.cumNM} NM
                   </td>
-
-                  {/* Prevailing Wind */}
-                  <td className="py-4 px-4 whitespace-nowrap">
-                    <div className="flex items-center gap-1.5 text-sky-300 font-mono">
-                      <Wind className="w-3.5 h-3.5 text-sky-400 shrink-0" />
-                      <span className="truncate max-w-[130px]" title={port.prevailingWind}>
-                        {port.prevailingWind}
-                      </span>
+                  <td className="py-3.5 px-4 whitespace-nowrap font-mono text-[#1B576E]">
+                    <div className="flex items-center gap-1.5">
+                      <Wind className="w-3.5 h-3.5 shrink-0" />
+                      <span className="truncate max-w-[130px]">{port.prevailingWind}</span>
                     </div>
                   </td>
-
-                  {/* Fun Index */}
-                  <td className="py-4 px-4 whitespace-nowrap">
-                    <div className="flex items-center gap-2">
-                      <div className="w-14 h-2 bg-slate-950 rounded-full overflow-hidden border border-slate-800">
-                        <div
-                          className="h-full bg-gradient-to-r from-amber-500 to-yellow-400 rounded-full"
-                          style={{ width: `${port.funIndex}%` }}
-                        />
-                      </div>
-                      <span className="font-mono font-bold text-amber-400">
-                        {port.funIndex}
-                      </span>
+                  <td className="py-3.5 px-4 whitespace-nowrap font-mono font-bold text-[#D84F29] tabular-nums">
+                    {port.funIndex}
+                  </td>
+                  <td className="py-3.5 px-4 whitespace-nowrap font-mono text-[#09384E]">
+                    <div className="flex items-center gap-1.5">
+                      <Plane className="w-3.5 h-3.5 text-[#1B576E] shrink-0" />
+                      <span>{port.familyGuide.nearestAirport.split(' ')[0]}</span>
                     </div>
                   </td>
-
-                  {/* Airport */}
-                  <td className="py-4 px-4 whitespace-nowrap">
-                    <div className="flex items-center gap-1.5 text-slate-300">
-                      <Plane className="w-3.5 h-3.5 text-sky-400 shrink-0" />
-                      <span className="font-mono text-slate-100 font-semibold truncate max-w-[120px]" title={port.familyGuide.nearestAirport}>
-                        {port.familyGuide.nearestAirport.split(' ')[0]}
-                      </span>
-                    </div>
-                  </td>
-
-                  {/* Actions */}
-                  <td className="py-4 px-4 whitespace-nowrap text-right">
+                  <td className="py-3.5 px-4 whitespace-nowrap text-right">
                     <div className="flex items-center justify-end gap-2">
                       <Link
                         href={`/ports/${port.slug}`}
-                        className="px-2.5 py-1.5 rounded-lg text-xs font-semibold text-sky-300 hover:text-white bg-sky-950/60 hover:bg-sky-900 border border-sky-800/60 transition-all inline-flex items-center gap-1"
-                        title="View Full Dossier"
+                        className="px-2.5 py-1.5 rounded-lg text-xs font-bold text-[#09384E] bg-[#F2F4E7] hover:bg-[#09384E] hover:text-[#FAFBF4] border border-[#C8CBB8] transition-colors inline-flex items-center gap-1"
                       >
                         <span>Dossier</span>
                         <ArrowRight className="w-3 h-3" />
                       </Link>
-
                       <Link
                         href={`/join?port=${port.slug}`}
-                        className="px-2.5 py-1.5 rounded-lg text-xs font-bold text-slate-950 bg-gradient-to-r from-amber-400 to-yellow-400 hover:from-amber-300 hover:to-yellow-300 transition-all shadow-sm shadow-amber-500/20 inline-flex items-center gap-1"
-                        title={`Claim Berth in ${port.shortName}`}
+                        className="px-2.5 py-1.5 rounded-lg text-xs font-bold text-[#FAFBF4] bg-[#D84F29] hover:bg-[#BD3F1D] transition-colors inline-flex items-center gap-1"
                       >
                         <UserPlus className="w-3 h-3" />
                         <span>Claim</span>
@@ -295,10 +227,9 @@ export default function PortComparisonTable({ ports }: PortComparisonTableProps)
             </tbody>
           </table>
         </div>
-
         {sortedPorts.length === 0 && (
-          <div className="p-8 text-center text-slate-400">
-            No ports found matching &ldquo;{searchQuery}&rdquo;.
+          <div className="p-8 text-center text-[#53717F]">
+            No milestones found matching &ldquo;{searchQuery}&rdquo;.
           </div>
         )}
       </div>

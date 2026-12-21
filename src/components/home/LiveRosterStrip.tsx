@@ -2,101 +2,102 @@
 
 import Link from 'next/link';
 import { SEEDED_ROSTER_ENTRIES } from '@/data/roster-seed';
+import { Anchor, ArrowRight, Users, Radio, BedDouble, Compass } from 'lucide-react';
 
 export default function LiveRosterStrip() {
   const skipperEntry = SEEDED_ROSTER_ENTRIES[0];
 
   const highlights = [
-    { label: 'Confirmed Crew', value: '2 Confirmed', sub: 'Captain & First Mate' },
-    { label: 'Legs Available', value: '12 Legs Open', sub: 'Pacific to Mediterranean' },
-    { label: 'Private Cabins', value: '3 Cabins Total', sub: '1 Master + 2 Aft Doubles' },
-    { label: 'Connectivity', value: 'Starlink Gen 3', sub: '50–150 Mbps Offshore' },
+    { label: 'Confirmed Crew', value: '2 Confirmed', sub: 'Captain & First Mate', icon: Users },
+    { label: 'Milestones Open', value: '12 Legs Open', sub: 'Pacific to Mediterranean', icon: Compass },
+    { label: 'Private Cabins', value: '3 Staterooms', sub: '1 Master + 2 Aft Doubles', icon: BedDouble },
+    { label: 'Offshore Wi-Fi', value: 'Starlink Gen 3', sub: '50–150 Mbps Underway', icon: Radio },
   ];
 
   return (
-    <section className="rounded-2xl border border-[#182b3d] bg-gradient-to-b from-[#0b2239] to-[#081726] p-5 sm:p-8 shadow-2xl space-y-6">
-      {/* Header */}
-      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
+    <section className="rounded-2xl border border-[#D4D7C5] bg-[#FAFBF4] p-6 sm:p-8 shadow-sm space-y-6">
+      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-[#E5E7D8] pb-5">
         <div>
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/10 px-3 py-1 text-xs font-mono font-medium text-emerald-400 border border-emerald-500/20">
-            <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
-            Live Crew &amp; Berth Status
-          </span>
-          <h2 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight mt-2">
-            Who&apos;s Aboard &amp; Cabin Availability
+          <h2 className="font-display text-4xl sm:text-5xl tracking-[0.03em] text-[#09384E] leading-none">
+            SHIP&apos;S MANIFEST &amp; BERTH AVAILABILITY
           </h2>
-          <p className="text-xs sm:text-sm text-slate-300 mt-1 max-w-2xl">
-            Berths are strictly limited to ensure safety, private cabin space, and maximum comfort underway and in anchorages.
+          <p className="text-sm text-[#2D4E5E] mt-2 max-w-2xl">
+            Berths are capped at 4 underway for comfortable double watches and up to 6 guests at anchor. Private cabins are allocated in order of confirmed RSVPs.
           </p>
         </div>
 
         <Link
           href="/join"
-          className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-[#0284c7] to-[#38bdf8] px-5 py-2.5 text-xs font-bold text-[#081726] shadow-lg shadow-[#38bdf8]/20 hover:scale-105 active:scale-95 transition shrink-0"
+          className="inline-flex items-center gap-2 rounded-full bg-[#D84F29] px-6 py-3 text-sm font-bold text-[#FAFBF4] hover:bg-[#BD3F1D] transition-colors shrink-0 self-start md:self-auto"
         >
-          <span>Claim a Berth / RSVP Now →</span>
+          <span>Join the Roster</span>
+          <ArrowRight className="h-4 w-4" />
         </Link>
       </div>
 
-      {/* Highlights Grid */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-        {highlights.map((h) => (
-          <div
-            key={h.label}
-            className="rounded-xl border border-[#182b3d] bg-[#081726]/80 p-3.5 space-y-1"
-          >
-            <div className="text-[11px] font-mono text-slate-400">{h.label}</div>
-            <div className="text-base font-extrabold text-white">{h.value}</div>
-            <div className="text-[11px] text-slate-400">{h.sub}</div>
-          </div>
-        ))}
+      {/* Key Capacity Metrics */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+        {highlights.map((h) => {
+          const Icon = h.icon;
+          return (
+            <div
+              key={h.label}
+              className="rounded-xl border border-[#D4D7C5] bg-[#F2F4E7] p-4 space-y-1"
+            >
+              <div className="flex items-center justify-between">
+                <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-[#53717F]">
+                  {h.label}
+                </span>
+                <Icon className="h-4 w-4 text-[#8C6B2C]" />
+              </div>
+              <div className="font-display text-2xl sm:text-3xl text-[#09384E] tracking-wide">
+                {h.value}
+              </div>
+              <div className="text-xs text-[#53717F]">{h.sub}</div>
+            </div>
+          );
+        })}
       </div>
 
-      {/* Lead Skipper & Seeded Crew Card */}
-      <div className="rounded-xl border border-[#1e3a54] bg-[#0e2a47]/70 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div className="flex items-start sm:items-center gap-3.5">
-          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#0b2239] border border-[#1e3a54] text-xl">
-            ⚓
+      {/* Skipper Entry Row */}
+      <div className="rounded-xl border border-[#09384E] bg-[#09384E] text-[#EDF1ED] p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="flex items-start sm:items-center gap-4">
+          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full border border-[#C39F58] bg-[#062535] text-[#C39F58]">
+            <Anchor className="h-5 w-5" />
           </div>
           <div>
-            <div className="flex items-center gap-2">
-              <span className="text-sm sm:text-base font-bold text-white">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="font-display text-2xl tracking-[0.04em] text-[#FAFBF4]">
                 {skipperEntry.display_name}
               </span>
-              <span className="rounded-full bg-amber-400/20 px-2.5 py-0.5 text-[10px] font-mono font-bold text-amber-300 border border-amber-400/30">
+              <span className="rounded-full border border-[#C39F58] px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase text-[#C39F58]">
                 SKIPPER
               </span>
             </div>
-            <p className="text-xs text-slate-300 mt-1 italic">
-              &quot;{skipperEntry.hype_note}&quot;
+            <p className="text-xs sm:text-sm text-[#CBE3E6] mt-1 italic">
+              &ldquo;{skipperEntry.hype_note}&rdquo;
             </p>
-            <div className="text-[11px] font-mono text-[#38bdf8] mt-1">
-              Confirmed for all 12 legs • Santa Barbara to Italy
+            <div className="font-mono text-[11px] text-[#A5CED4] mt-1">
+              Confirmed for all 12 milestones &bull; Santa Barbara to Amalfi Coast
             </div>
           </div>
         </div>
 
-        <div className="flex items-center gap-2 shrink-0">
-          <Link
-            href="/join"
-            className="rounded-lg border border-[#38bdf8] bg-[#38bdf8]/10 px-3.5 py-2 text-xs font-semibold text-[#38bdf8] hover:bg-[#38bdf8] hover:text-[#081726] transition"
-          >
-            Join the Roster →
-          </Link>
-        </div>
+        <Link
+          href="/join"
+          className="inline-flex items-center justify-center gap-1.5 rounded-full border border-[#C39F58] px-4 py-2 text-xs font-bold text-[#FAFBF4] hover:bg-[#C39F58] hover:text-[#09384E] transition-colors shrink-0"
+        >
+          <span>Add Your Name</span>
+          <ArrowRight className="h-3.5 w-3.5" />
+        </Link>
       </div>
 
-      {/* Berth Allocation Policy Callout */}
-      <div className="rounded-xl border border-[#182b3d] bg-[#081726] p-4 text-xs text-slate-400 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 font-mono">
-        <div>
-          <span className="text-slate-200 font-semibold">Berth Policy: </span>
-          Maximum 4 crew underway for double watches; up to 6 guests at anchor. Private cabins allocated in order of confirmed RSVPs.
-        </div>
-        <Link
-          href="/yacht"
-          className="text-[#38bdf8] hover:underline shrink-0"
-        >
-          Inspect Jeanneau 49 Cabins →
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs font-mono text-[#53717F]">
+        <span>
+          Berth Policy: Max 4 crew on ocean passages; up to 6 guests at anchor. Zero prior experience needed for harbor visits.
+        </span>
+        <Link href="/yacht" className="font-bold text-[#09384E] hover:text-[#D84F29] underline shrink-0">
+          Tour Jeanneau 49 Cabins &rarr;
         </Link>
       </div>
     </section>

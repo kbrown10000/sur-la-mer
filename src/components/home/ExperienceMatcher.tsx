@@ -2,13 +2,14 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
+import { Compass, Palmtree, Music, Wifi, ArrowRight } from 'lucide-react';
 
 interface ExperienceCategory {
   id: string;
   title: string;
-  icon: string;
   badge: string;
   tagline: string;
+  iconKey: 'salt' | 'island' | 'fiesta' | 'nomad';
   recommendedPorts: {
     slug: string;
     portName: string;
@@ -24,9 +25,9 @@ const CATEGORIES: ExperienceCategory[] = [
   {
     id: 'offshore_salt',
     title: 'Offshore Bluewater Salt',
-    icon: '🌊',
     badge: 'Serious Ocean Miles',
-    tagline: 'True bluewater watch-standing, downwind trade surfing, and open ocean milestones.',
+    iconKey: 'salt',
+    tagline: 'True bluewater watch-standing, downwind trade-wind surfing, and open-ocean milestones.',
     recommendedPorts: [
       {
         slug: 'cabo-san-lucas',
@@ -43,7 +44,7 @@ const CATEGORIES: ExperienceCategory[] = [
         legNum: 9,
         timing: 'May 12–Jun 1, 2028',
         matchScore: 100,
-        highlight: 'The 1,850 NM blue water badge of honor riding the Azores High westerly train.',
+        highlight: 'The 1,850 NM bluewater badge of honor riding the Azores High westerly train.',
         comfortVibe: '11-day passage • Peter Café Sport • Seawall mural tradition',
       },
       {
@@ -52,17 +53,17 @@ const CATEGORIES: ExperienceCategory[] = [
         legNum: 10,
         timing: 'Early June 2028',
         matchScore: 94,
-        highlight: '1,030 NM passage rounding Cape St. Vincent and navigating the tidal flood into the Med.',
-        comfortVibe: 'Pillars of Hercules • Flood tide boost • Barbary rock monkeys',
+        highlight: '1,030 NM passage rounding Cape St. Vincent and riding the tidal flood into the Med.',
+        comfortVibe: 'Pillars of Hercules • Flood tide boost • Rock harbor',
       },
     ],
   },
   {
     id: 'island_hopping',
     title: 'Tropical Island Hopping',
-    icon: '🏝️',
     badge: 'Warm Water & Sandbars',
-    tagline: 'Shallow turquoise lagoons, private palm islets, snorkeling, and zero heavy seas.',
+    iconKey: 'island',
+    tagline: 'Shallow turquoise lagoons, private palm islets, reef snorkeling, and flat anchorages.',
     recommendedPorts: [
       {
         slug: 'exuma-cays',
@@ -88,7 +89,7 @@ const CATEGORIES: ExperienceCategory[] = [
         legNum: 11,
         timing: 'Late June 2028',
         matchScore: 96,
-        highlight: 'Pine-fringed turquoise caletas, Cabrera Archipelago national park, and Mediterranean warmth.',
+        highlight: 'Pine-fringed turquoise caletas, Cabrera Archipelago National Park, and warm summer sails.',
         comfortVibe: 'Cala Macarella • Tapas ashore • Gentle summer breezes',
       },
     ],
@@ -96,9 +97,9 @@ const CATEGORIES: ExperienceCategory[] = [
   {
     id: 'harbor_party',
     title: 'Harbor Fiestas & Culture',
-    icon: '🎉',
-    badge: 'Nightlife, Wine & Food',
-    tagline: 'World-renowned music festivals, local seafood feasts, historic fortresses, and cliffside dining.',
+    badge: 'Festivals, Wine & Food',
+    iconKey: 'fiesta',
+    tagline: 'Seasonal regattas, local seafood feasts, historic stone harbors, and cliffside dining.',
     recommendedPorts: [
       {
         slug: 'amalfi-italy',
@@ -106,8 +107,8 @@ const CATEGORIES: ExperienceCategory[] = [
         legNum: 12,
         timing: 'Jul–Aug 2028',
         matchScore: 100,
-        highlight: 'The grand finale! Sunset Prosecco under Capri Faraglioni and Positano cliffside dinners.',
-        comfortVibe: 'World’s best dining • Limoncello • Ravello Concerts',
+        highlight: 'The grand finale: sunset Prosecco under Capri Faraglioni and Positano cliffside dinners.',
+        comfortVibe: 'World-class dining • Limoncello • Ravello Concerts',
       },
       {
         slug: 'zihuatanejo',
@@ -115,8 +116,8 @@ const CATEGORIES: ExperienceCategory[] = [
         legNum: 3,
         timing: 'Late Nov–Dec 2027',
         matchScore: 95,
-        highlight: 'Playa La Ropa beachfront dining, Zihua Guitar Festival vibe, and warm tropical evenings.',
-        comfortVibe: 'Gentle surf • Palm tree beach bars • Mexican hospitality',
+        highlight: 'Playa La Ropa beachfront dining, live guitar nights, and warm tropical harbor evenings.',
+        comfortVibe: 'Gentle surf • Palm beach bars • Mexican hospitality',
       },
       {
         slug: 'bermuda',
@@ -124,17 +125,17 @@ const CATEGORIES: ExperienceCategory[] = [
         legNum: 8,
         timing: 'Late Apr–May 10, 2028',
         matchScore: 92,
-        highlight: 'Bermuda Peppercorn ceremony, British colonial harbor pubs, Dark ’n Stormies, and pink sand.',
-        comfortVibe: 'Town Cut history • Swizzle Inn • World-class yachting clubs',
+        highlight: 'Bermuda Peppercorn ceremony, historic harbor pubs, Dark ’n Stormies, and pink sand.',
+        comfortVibe: 'Town Cut history • Swizzle Inn • Classic yachting clubs',
       },
     ],
   },
   {
     id: 'remote_work',
     title: 'Remote Work & Digital Nomad',
-    icon: '💻',
     badge: 'Starlink Gen 3 Onboard',
-    tagline: 'High-speed satellite internet, flat working anchorages, convenient airports, and spacious nav station.',
+    iconKey: 'nomad',
+    tagline: 'High-speed maritime satellite Wi-Fi, calm bays, direct airports, and a dedicated nav desk.',
     recommendedPorts: [
       {
         slug: 'costa-rica',
@@ -142,7 +143,7 @@ const CATEGORIES: ExperienceCategory[] = [
         legNum: 4,
         timing: 'Jan 2028',
         matchScore: 96,
-        highlight: 'Glass-calm fjord anchoring in Golfito with 100 Mbps Starlink connection surrounded by rainforest.',
+        highlight: 'Glass-calm fjord anchoring in Golfito with 100 Mbps Starlink surrounded by rainforest.',
         comfortVibe: 'Calm work days • Monkeys in canopy • Eco-lodge coffee',
       },
       {
@@ -151,8 +152,8 @@ const CATEGORIES: ExperienceCategory[] = [
         legNum: 6,
         timing: 'Early Mar 2028',
         matchScore: 94,
-        highlight: 'Seven Mile Beach fiber internet cafes, duty-free provisions, and modern US-friendly infrastructure.',
-        comfortVibe: 'Direct flights to Miami • Modern hospitals • Coworking spots',
+        highlight: 'Seven Mile Beach cafes, duty-free provisioning, and effortless US direct flights.',
+        comfortVibe: 'Direct flights to Miami • Modern infrastructure • Clear reefs',
       },
       {
         slug: 'santa-barbara',
@@ -160,144 +161,125 @@ const CATEGORIES: ExperienceCategory[] = [
         legNum: 1,
         timing: 'Late Oct 2027',
         matchScore: 95,
-        highlight: 'Launch pad with full cell service, marina Wi-Fi, and convenient coffee shops along State Street.',
+        highlight: 'Launch pad with full shore power, marina Wi-Fi, and easy Channel Islands shakedown.',
         comfortVibe: 'American Riviera • Local airport (SBA) • Shakedown comfort',
       },
     ],
   },
 ];
 
+function CategoryIcon({ iconKey, active }: { iconKey: ExperienceCategory['iconKey']; active: boolean }) {
+  const cls = `h-5 w-5 ${active ? 'text-[#C39F58]' : 'text-[#1B576E]'}`;
+  if (iconKey === 'salt') return <Compass className={cls} />;
+  if (iconKey === 'island') return <Palmtree className={cls} />;
+  if (iconKey === 'fiesta') return <Music className={cls} />;
+  return <Wifi className={cls} />;
+}
+
 export default function ExperienceMatcher() {
   const [selectedCatId, setSelectedCatId] = useState<string>('offshore_salt');
-
-  const activeCategory =
-    CATEGORIES.find((c) => c.id === selectedCatId) || CATEGORIES[0];
+  const activeCategory = CATEGORIES.find((c) => c.id === selectedCatId) || CATEGORIES[0];
 
   return (
-    <section className="rounded-2xl border border-[#182b3d] bg-[#081726] p-5 sm:p-8 shadow-2xl space-y-6">
-      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
+    <section className="space-y-6">
+      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-[#C9CDBB] pb-5">
         <div>
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-[#38bdf8]/10 px-3 py-1 text-xs font-mono font-medium text-[#38bdf8] border border-[#38bdf8]/20">
-            🧭 Match Your Sailing Style
-          </span>
-          <h2 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight mt-2">
-            Which Leg Fits Your Dream Adventure?
+          <h2 className="font-display text-4xl sm:text-5xl tracking-[0.03em] text-[#09384E] leading-none">
+            WHICH LEG FITS YOUR DREAM ADVENTURE?
           </h2>
-          <p className="text-xs sm:text-sm text-slate-300 mt-1 max-w-2xl">
-            Whether you want 1,000 miles of blue water night watches or a boutique rendezvous in turquoise anchorages, select your vibe to discover your perfect passage.
+          <p className="text-sm sm:text-base text-[#2D4E5E] mt-2 max-w-2xl">
+            Pick your vibe — from 1,850-mile transatlantic night watches to boutique harbor rendezvous with waterfront hotels and local festivals.
           </p>
         </div>
 
         <Link
           href="/join"
-          className="rounded-lg bg-[#38bdf8] px-4 py-2 text-xs font-bold text-[#081726] hover:bg-[#38bdf8]/90 transition shrink-0"
+          className="inline-flex items-center gap-2 rounded-full bg-[#D84F29] px-5 py-2.5 text-sm font-bold text-[#FAFBF4] hover:bg-[#BD3F1D] transition-colors shrink-0 self-start md:self-auto"
         >
-          Claim Berth / RSVP →
+          <span>Claim a Berth</span>
+          <ArrowRight className="h-4 w-4" />
         </Link>
       </div>
 
-      {/* Persona Category Tabs */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-2.5">
+      {/* Category Selector Strip */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
         {CATEGORIES.map((cat) => {
           const isSelected = cat.id === selectedCatId;
           return (
             <button
               key={cat.id}
+              type="button"
               onClick={() => setSelectedCatId(cat.id)}
-              className={`p-3.5 rounded-xl border text-left transition-all cursor-pointer ${
+              className={`rounded-xl border p-4 text-left transition-all cursor-pointer ${
                 isSelected
-                  ? 'border-[#38bdf8] bg-[#0e2a47] shadow-lg shadow-[#38bdf8]/15 ring-1 ring-[#38bdf8]'
-                  : 'border-[#182b3d] bg-[#0b2239] hover:border-slate-600 hover:bg-[#0b2239]/80'
+                  ? 'border-[#09384E] bg-[#09384E] text-[#FAFBF4] shadow-md'
+                  : 'border-[#D4D7C5] bg-[#FAFBF4] text-[#09384E] hover:border-[#987B48]'
               }`}
             >
-              <div className="flex items-center justify-between">
-                <span className="text-2xl">{cat.icon}</span>
+              <div className="flex items-center justify-between gap-2">
+                <CategoryIcon iconKey={cat.iconKey} active={isSelected} />
                 <span
-                  className={`text-[10px] font-mono px-2 py-0.5 rounded-full ${
-                    isSelected
-                      ? 'bg-[#38bdf8] text-[#081726] font-bold'
-                      : 'bg-[#182b3d] text-slate-400'
+                  className={`font-mono text-[10px] font-bold uppercase tracking-wider ${
+                    isSelected ? 'text-[#C39F58]' : 'text-[#53717F]'
                   }`}
                 >
                   {cat.badge}
                 </span>
               </div>
-              <div className="mt-2 text-xs sm:text-sm font-bold text-white">
-                {cat.title}
-              </div>
+              <div className="mt-3 text-base font-bold leading-snug">{cat.title}</div>
             </button>
           );
         })}
       </div>
 
-      {/* Selected Category Detail & Recommended Ports */}
-      <div className="space-y-4 pt-2">
-        <div className="rounded-xl border border-[#1e3a54] bg-[#0b2239]/60 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div>
-            <div className="text-xs font-mono text-[#38bdf8] font-semibold">
-              Selected Vibe: {activeCategory.title}
-            </div>
-            <div className="text-sm text-slate-200 mt-0.5">
-              {activeCategory.tagline}
-            </div>
-          </div>
-          <div className="text-xs font-mono text-slate-400 shrink-0">
-            Starlink Maritime 50–150 Mbps Onboard
-          </div>
-        </div>
-
-        {/* 3 Port Cards for this category */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          {activeCategory.recommendedPorts.map((port) => (
-            <div
-              key={port.slug}
-              className="rounded-xl border border-[#182b3d] bg-gradient-to-b from-[#0b2239] to-[#081726] p-4 flex flex-col justify-between gap-4 transition hover:border-[#38bdf8]/50 group"
-            >
-              <div className="space-y-2">
-                <div className="flex items-center justify-between">
-                  <span className="rounded bg-[#38bdf8]/15 px-2 py-0.5 text-[10px] font-mono font-bold text-[#38bdf8]">
-                    LEG {String(port.legNum).padStart(2, '0')}
-                  </span>
-                  <span className="rounded-full bg-emerald-500/20 px-2 py-0.5 text-[10px] font-mono font-bold text-emerald-400 border border-emerald-500/30">
-                    {port.matchScore}% MATCH
-                  </span>
-                </div>
-
-                <div>
-                  <h3 className="text-base font-bold text-white group-hover:text-[#38bdf8] transition-colors">
-                    {port.portName}
-                  </h3>
-                  <div className="text-xs font-mono text-slate-400 mt-0.5">
-                    {port.timing}
-                  </div>
-                </div>
-
-                <p className="text-xs text-slate-300 leading-relaxed">
-                  {port.highlight}
-                </p>
-
-                <div className="text-[11px] font-mono text-amber-300/90 pt-1">
-                  ✨ {port.comfortVibe}
-                </div>
+      {/* Active Category Recommended Milestones */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+        {activeCategory.recommendedPorts.map((port) => (
+          <div
+            key={port.slug}
+            className="rounded-2xl border border-[#D4D7C5] bg-[#FAFBF4] p-5 flex flex-col justify-between gap-4 shadow-sm hover:border-[#987B48] transition-colors"
+          >
+            <div className="space-y-3">
+              <div className="flex items-center justify-between font-mono text-xs">
+                <span className="font-bold text-[#8C6B2C]">
+                  MILESTONE {String(port.legNum).padStart(2, '0')}
+                </span>
+                <span className="font-bold text-[#1B7A5E] tabular-nums">
+                  {port.matchScore}% FIT
+                </span>
               </div>
 
-              <div className="pt-3 border-t border-[#182b3d] flex items-center justify-between gap-2">
-                <Link
-                  href={`/ports/${port.slug}`}
-                  className="text-xs text-slate-400 hover:text-white transition"
-                >
-                  View Dossier →
-                </Link>
-                <Link
-                  href={`/join?port=${port.slug}`}
-                  className="rounded-lg bg-[#38bdf8] px-3 py-1.5 text-xs font-bold text-[#081726] hover:bg-[#38bdf8]/90 transition"
-                >
-                  Claim Berth →
-                </Link>
+              <div>
+                <h3 className="font-display text-2xl tracking-[0.03em] text-[#09384E]">
+                  {port.portName}
+                </h3>
+                <div className="font-mono text-xs text-[#53717F] mt-0.5">{port.timing}</div>
+              </div>
+
+              <p className="text-sm text-[#2D4E5E] leading-relaxed">{port.highlight}</p>
+
+              <div className="font-mono text-[11px] text-[#1B576E] pt-1">
+                {port.comfortVibe}
               </div>
             </div>
-          ))}
-        </div>
+
+            <div className="pt-4 border-t border-[#E5E7D8] flex items-center justify-between gap-3">
+              <Link
+                href={`/ports/${port.slug}`}
+                className="text-xs font-bold text-[#09384E] hover:text-[#D84F29] underline"
+              >
+                Open Dossier
+              </Link>
+              <Link
+                href={`/join?port=${port.slug}`}
+                className="inline-flex items-center gap-1 rounded-full bg-[#D84F29] px-3.5 py-1.5 text-xs font-bold text-[#FAFBF4] hover:bg-[#BD3F1D] transition-colors"
+              >
+                <span>Reserve Spot</span>
+                <ArrowRight className="h-3 w-3" />
+              </Link>
+            </div>
+          </div>
+        ))}
       </div>
     </section>
   );

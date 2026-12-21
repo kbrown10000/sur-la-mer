@@ -3,52 +3,123 @@
 @tailwind utilities;
 
 :root {
-  --background: #081726;
-  --foreground: #f1f5f9;
-  --card: #0b2239;
-  --card-border: #182b3d;
-  --content: #0e2a47;
-  --border: #1e3a54;
-  --primary: #38bdf8;
-  --primary-foreground: #081726;
-  --muted-foreground: #94a3b8;
-  --accent: #f59e0b;
-  --success: #10b981;
-  --warning: #f59e0b;
-  --error: #ef4444;
-  --chart-1: #38bdf8;
-  --chart-2: #10b981;
-  --chart-3: #818cf8;
-  --chart-4: #f59e0b;
+  --background: #F2F4E7;
+  --foreground: #09384E;
+  --chart-card: #FAFBF4;
+  --chart-seafoam: #E3F0F0;
+  --chart-pelagic: #09384E;
+  --chart-pelagic-deep: #05202E;
+  --chart-teal: #1B576E;
+  --chart-brass: #B08B4B;
+  --chart-brass-dark: #8C6B2C;
+  --chart-coral: #D84F29;
+  --chart-coral-hover: #BD3F1D;
+  --chart-rule: #D4D7C5;
+  --chart-reef: #1B7A5E;
 }
 
-body {
-  color: var(--foreground);
-  background: var(--background);
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  min-height: 100vh;
+@layer base {
+  html {
+    background-color: var(--background);
+    color: var(--foreground);
+    scroll-behavior: smooth;
+  }
+
+  body {
+    background-color: var(--background);
+    color: var(--foreground);
+    font-family: var(--font-sans), system-ui, -apple-system, sans-serif;
+    overflow-x: clip;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  ::selection {
+    background-color: #D84F29;
+    color: #FAFBF4;
+  }
+
+  :focus-visible {
+    outline: 2px solid #D84F29;
+    outline-offset: 2px;
+  }
+
+  a {
+    text-underline-offset: 3px;
+  }
 }
 
-/* Custom scrollbars */
+/* Custom nautical chartroom scrollbar */
 ::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
-}
-::-webkit-scrollbar-track {
-  background: #081726;
-}
-::-webkit-scrollbar-thumb {
-  background: #1e3a54;
-  border-radius: 4px;
-}
-::-webkit-scrollbar-thumb:hover {
-  background: #2b4c6f;
+  width: 9px;
+  height: 9px;
 }
 
+::-webkit-scrollbar-track {
+  background: #E8EBD8;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #9DB4BE;
+  border-radius: 999px;
+  border: 2px solid #E8EBD8;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #1B576E;
+}
+
+/* Subtle nautical chart graticule background */
+.chart-grid-bg {
+  background-color: #F2F4E7;
+  background-image:
+    linear-gradient(to right, rgba(9, 56, 78, 0.055) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(9, 56, 78, 0.055) 1px, transparent 1px);
+  background-size: 64px 64px;
+}
+
+/* Horizontal brass latitude-degree tick ruler */
+.brass-latitude-ruler {
+  height: 16px;
+  background-color: #F5F3E6;
+  border-top: 1px solid #C8B484;
+  border-bottom: 2px solid #987B48;
+  background-image:
+    repeating-linear-gradient(
+      to right,
+      transparent 0px,
+      transparent 9px,
+      rgba(152, 123, 72, 0.55) 9px,
+      rgba(152, 123, 72, 0.55) 10px
+    ),
+    repeating-linear-gradient(
+      to right,
+      transparent 0px,
+      transparent 49px,
+      #8C6B2C 49px,
+      #8C6B2C 50.5px
+    );
+  background-size: 100% 7px, 100% 14px;
+  background-position: left bottom, left bottom;
+  background-repeat: repeat-x;
+}
+
+/* Tabular display figures */
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Hide scrollbars cleanly for horizontal milestone rails */
 .no-scrollbar::-webkit-scrollbar {
   display: none;
 }
 .no-scrollbar {
   -ms-overflow-style: none;
   scrollbar-width: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
 }

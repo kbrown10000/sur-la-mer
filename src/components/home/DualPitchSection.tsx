@@ -1,137 +1,152 @@
 import Link from 'next/link';
+import { Anchor, Compass, Check, ArrowRight, Sun } from 'lucide-react';
 
 export default function DualPitchSection() {
   const saltPerks = [
-    { title: 'Passage Watch-Standing', desc: 'True double-watch 4-on / 8-off rotation under shooting stars and ocean dawns.' },
-    { title: 'Downwind Trade Sleigh Rides', desc: 'Fly the asymmetrical cruising spinnaker in sock & pole-out the genoa in 18–25 kt trades.' },
-    { title: 'Passage Badges of Honor', desc: 'Baja Ha-Ha run (860 NM), Panama Canal lock line-handling, and the Azores transatlantic crossing (1,850 NM).' },
-    { title: 'Advanced Navigation & Weather', desc: 'Starlink real-time GRIB routing, PredictWind weather routing, and radar night collision watch.' },
+    {
+      title: 'Real Offshore Watch-Standing',
+      desc: '4-on / 8-off double-watch rotations under open-ocean stars and trade-wind sunrises.',
+    },
+    {
+      title: 'Downwind Sleigh Rides',
+      desc: 'Fly the asymmetrical cruising spinnaker and poled-out genoa across 18–25 kt trades.',
+    },
+    {
+      title: 'Bucket-List Sea Badges',
+      desc: 'Baja 860 NM run, Panama Canal lock line-handling, and the 1,850 NM Azores transatlantic.',
+    },
+    {
+      title: 'Modern Bluewater Tech',
+      desc: 'Starlink Gen 3 GRIB weather routing, PredictWind offshore models, and Doppler radar.',
+    },
   ];
 
   const familyPerks = [
-    { title: 'Step Directly Onto the Boat', desc: 'Fly into international hubs (Cabo, Panama City, Nassau, Bermuda, Naples) and meet us steps from the terminal.' },
-    { title: 'Private 3-Cabin Comfort', desc: 'Forward owner’s suite with walk-around island queen & en-suite stall shower, plus twin private aft double cabins.' },
-    { title: 'Turquoise Lagoon Paradise', desc: 'Drop the swim platform ladder into 80°F crystal water in the Exumas, San Blas, and Amalfi.' },
-    { title: 'Boutique Dining & Culture', desc: 'Dinghy ashore for beachside grilled lobster, cliffside trattorias, and world-class wine cellars.' },
+    {
+      title: 'Fly Right Into the Harbor',
+      desc: 'Direct flights to Cabo, Panama City, Nassau, Bermuda, Palma, and Naples — step onto the dinghy dock.',
+    },
+    {
+      title: 'Three Private Staterooms + Harborfront Stays',
+      desc: 'Stay aboard in our Jeanneau 49 private double cabins or book curated waterfront suites steps from the marina.',
+    },
+    {
+      title: 'Warm Turquoise Anchorages',
+      desc: 'Drop the swim ladder into 80°F water in the Exumas, San Blas reefs, Mallorca caletas, and Capri.',
+    },
+    {
+      title: 'Festivals, Lobsters & Cliffside Wine',
+      desc: 'Time your visit with SailFest, Nit de Sant Joan bonfires, Ravello concerts, and Amalfi limoncello.',
+    },
   ];
 
   return (
-    <section className="space-y-6">
-      <div className="text-center max-w-3xl mx-auto space-y-2">
-        <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-400/10 px-3 py-1 text-xs font-mono font-medium text-amber-400 border border-amber-400/20">
-          ⛵ Two Ways to Move the Blue Dot
-        </span>
-        <h2 className="text-2xl sm:text-4xl font-extrabold text-white tracking-tight">
-          Whether You Stand Watch or Sip Limoncello
+    <section className="space-y-8">
+      <div className="max-w-3xl space-y-2">
+        <h2 className="font-display text-4xl sm:text-5xl tracking-[0.03em] text-[#09384E] leading-none">
+          STAND WATCH AT SEA OR RENDEZVOUS IN HARBOR
         </h2>
-        <p className="text-xs sm:text-sm text-slate-300">
-          S/V Sur La Mer is outfitted to deliver both serious ocean seamanship and unforgettable boutique harbor rendezvous for visiting family and friends.
+        <p className="text-sm sm:text-base text-[#2D4E5E]">
+          Two ways to move the blue dot: log serious bluewater miles on deck, or fly in with zero sailing experience for sunlit island weeks and legendary harbor celebrations.
         </p>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        {/* Left Card: Offshore Salt Crew */}
-        <div className="relative overflow-hidden rounded-2xl border border-[#1e3a54] bg-gradient-to-b from-[#0b2239] via-[#081726] to-[#040d16] p-6 sm:p-8 flex flex-col justify-between shadow-2xl">
-          {/* Subtle accent glow */}
-          <div className="absolute top-0 right-0 w-48 h-48 bg-[#0284c7]/10 blur-3xl pointer-events-none rounded-full" />
-
-          <div className="space-y-6">
-            <div className="flex items-center justify-between">
-              <span className="rounded-full bg-[#38bdf8]/15 px-3 py-1 text-xs font-mono font-bold text-[#38bdf8] border border-[#38bdf8]/30">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        {/* Offshore Salt Crew — Deep Pelagic Navy Chartroom Panel */}
+        <div className="rounded-2xl border-2 border-[#09384E] bg-[#09384E] text-[#EDF1ED] p-6 sm:p-8 flex flex-col justify-between space-y-6 shadow-md">
+          <div className="space-y-5">
+            <div className="flex items-center justify-between border-b border-[#1B576E] pb-4">
+              <div className="font-mono text-xs font-bold uppercase tracking-[0.14em] text-[#C39F58]">
                 FOR OFFSHORE SAILORS
-              </span>
-              <span className="text-2xl">🌊</span>
+              </div>
+              <Compass className="h-6 w-6 text-[#C39F58]" />
             </div>
 
             <div>
-              <h3 className="text-xl sm:text-2xl font-black text-white tracking-tight">
-                The Offshore Salt Crew
+              <h3 className="font-display text-3xl sm:text-4xl tracking-[0.04em] text-[#FAFBF4]">
+                THE OFFSHORE SALT CREW
               </h3>
-              <p className="text-xs sm:text-sm text-slate-300 mt-1">
-                Log real offshore nautical miles, refine your blue water seamanship, and feel the raw magic of mid-ocean passages.
+              <p className="text-sm text-[#CBE3E6] mt-1">
+                Log real ocean passages, sharpen your offshore seamanship, and earn your stripes across two oceans.
               </p>
             </div>
 
-            <div className="space-y-3.5 pt-2">
+            <ul className="space-y-3.5">
               {saltPerks.map((perk) => (
-                <div key={perk.title} className="flex items-start gap-3 text-xs">
-                  <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#0e2a47] text-[#38bdf8] font-bold">
-                    ✓
+                <li key={perk.title} className="flex items-start gap-3">
+                  <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#1B576E] text-[#C39F58]">
+                    <Check className="h-3.5 w-3.5" />
                   </span>
                   <div>
-                    <div className="font-bold text-white">{perk.title}</div>
-                    <div className="text-slate-400 mt-0.5">{perk.desc}</div>
+                    <div className="text-sm font-bold text-[#FAFBF4]">{perk.title}</div>
+                    <div className="text-xs text-[#A5CED4] mt-0.5 leading-relaxed">{perk.desc}</div>
                   </div>
-                </div>
+                </li>
               ))}
-            </div>
+            </ul>
 
-            <div className="rounded-xl border border-[#182b3d] bg-[#081726] p-3.5 text-xs text-slate-300 font-mono">
-              <span className="text-amber-400 font-semibold">Gear Provided: </span>
-              Inflatable Spinlock Deckvests + tethers, jacklines, Starlink Wi-Fi for GRIBs, full galley watch-meals.
+            <div className="rounded-xl border border-[#1B576E] bg-[#062535] p-3.5 text-xs font-mono text-[#CBE3E6]">
+              <span className="text-[#C39F58] font-bold">GEAR PROVIDED: </span>
+              Spinlock Deckvests + tethers, jacklines, PredictWind GRIBs, full watch-galley provisioning.
             </div>
           </div>
 
-          <div className="pt-8">
-            <Link
-              href="/join?type=sail_leg"
-              className="flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#0284c7] to-[#38bdf8] px-5 py-3 text-center text-xs font-bold text-[#081726] shadow-lg shadow-[#38bdf8]/20 hover:scale-[1.02] active:scale-95 transition"
-            >
-              <span>Apply for an Offshore Passage Berth →</span>
-            </Link>
-          </div>
+          <Link
+            href="/join?type=sail_leg"
+            className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-[#D84F29] px-5 py-3.5 text-sm font-bold text-[#FAFBF4] hover:bg-[#BD3F1D] transition-colors"
+          >
+            <span>Apply for an Offshore Passage Berth</span>
+            <ArrowRight className="h-4 w-4" />
+          </Link>
         </div>
 
-        {/* Right Card: Visiting Family & Island Hoppers */}
-        <div className="relative overflow-hidden rounded-2xl border border-amber-500/30 bg-gradient-to-b from-[#182b3d]/90 via-[#0b2239] to-[#040d16] p-6 sm:p-8 flex flex-col justify-between shadow-2xl">
-          {/* Subtle accent glow */}
-          <div className="absolute top-0 right-0 w-48 h-48 bg-amber-500/10 blur-3xl pointer-events-none rounded-full" />
-
-          <div className="space-y-6">
-            <div className="flex items-center justify-between">
-              <span className="rounded-full bg-amber-400/15 px-3 py-1 text-xs font-mono font-bold text-amber-400 border border-amber-400/30">
-                FOR FAMILY &amp; FRIENDS
-              </span>
-              <span className="text-2xl">🥂</span>
+        {/* Visiting Family & Friends — Warm Sunlit Sailcloth & Brass Panel */}
+        <div className="rounded-2xl border-2 border-[#B08B4B] bg-[#FAFBF4] text-[#09384E] p-6 sm:p-8 flex flex-col justify-between space-y-6 shadow-sm">
+          <div className="space-y-5">
+            <div className="flex items-center justify-between border-b border-[#D4D7C5] pb-4">
+              <div className="font-mono text-xs font-bold uppercase tracking-[0.14em] text-[#8C6B2C]">
+                FOR VISITING FAMILY &amp; FRIENDS
+              </div>
+              <Sun className="h-6 w-6 text-[#B08B4B]" />
             </div>
 
             <div>
-              <h3 className="text-xl sm:text-2xl font-black text-white tracking-tight">
-                Visiting Family &amp; Island Hoppers
+              <h3 className="font-display text-3xl sm:text-4xl tracking-[0.04em] text-[#09384E]">
+                HARBOR RENDEZVOUS &amp; ISLAND HOPPING
               </h3>
-              <p className="text-xs sm:text-sm text-slate-300 mt-1">
-                Zero sailing experience required. Fly in on easy direct flights, stay in luxury cabins, and explore postcard harbors with us.
+              <p className="text-sm text-[#2D4E5E] mt-1">
+                Zero sailing experience required. Fly straight into paradise, enjoy calm day sails, and toast sunsets in historic ports.
               </p>
             </div>
 
-            <div className="space-y-3.5 pt-2">
+            <ul className="space-y-3.5">
               {familyPerks.map((perk) => (
-                <div key={perk.title} className="flex items-start gap-3 text-xs">
-                  <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-amber-500/20 text-amber-400 font-bold">
-                    ✓
+                <li key={perk.title} className="flex items-start gap-3">
+                  <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#E8EBD8] text-[#8C6B2C]">
+                    <Check className="h-3.5 w-3.5" />
                   </span>
                   <div>
-                    <div className="font-bold text-white">{perk.title}</div>
-                    <div className="text-slate-400 mt-0.5">{perk.desc}</div>
+                    <div className="text-sm font-bold text-[#09384E]">{perk.title}</div>
+                    <div className="text-xs text-[#2D4E5E] mt-0.5 leading-relaxed">{perk.desc}</div>
                   </div>
-                </div>
+                </li>
               ))}
-            </div>
+            </ul>
 
-            <div className="rounded-xl border border-amber-500/20 bg-[#081726] p-3.5 text-xs text-slate-300 font-mono">
-              <span className="text-[#38bdf8] font-semibold">Visitor Comfort: </span>
-              Stand-up paddleboards, snorkeling sets, tender with 15HP outboard, en-suite hot water showers, Starlink FaceTime.
+            <div className="rounded-xl border border-[#D4D7C5] bg-[#F2F4E7] p-3.5 text-xs font-mono text-[#2D4E5E]">
+              <span className="text-[#09384E] font-bold">ONBOARD COMFORT: </span>
+              Paddleboards, snorkel kits, 15HP dinghy tender, hot en-suite showers, Starlink FaceTime.
             </div>
           </div>
 
-          <div className="pt-8">
-            <Link
-              href="/join?type=port_visit"
-              className="flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-amber-500 to-amber-400 px-5 py-3 text-center text-xs font-bold text-[#081726] shadow-lg shadow-amber-400/20 hover:scale-[1.02] active:scale-95 transition"
-            >
-              <span>RSVP for a Port Visit Rendezvous →</span>
-            </Link>
-          </div>
+          <Link
+            href="/join?type=port_visit"
+            className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-[#09384E] px-5 py-3.5 text-sm font-bold text-[#FAFBF4] hover:bg-[#0E465F] transition-colors"
+          >
+            <Anchor className="h-4 w-4 text-[#C39F58]" />
+            <span>RSVP for a Harbor Visit Rendezvous</span>
+            <ArrowRight className="h-4 w-4" />
+          </Link>
         </div>
       </div>
     </section>

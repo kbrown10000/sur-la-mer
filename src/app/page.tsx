@@ -1,114 +1,135 @@
 'use client';
 
-import { useState } from 'react';
-import Link from 'next/link';
+import { useState, useEffect, useCallback } from 'react';
 import HeroSection from '@/components/home/HeroSection';
-import OceanMapCanvas from '@/components/home/OceanMapCanvas';
 import TelemetryHUD from '@/components/home/TelemetryHUD';
 import PassageGraphSVG from '@/components/home/PassageGraphSVG';
 import ExperienceMatcher from '@/components/home/ExperienceMatcher';
 import DualPitchSection from '@/components/home/DualPitchSection';
 import LiveRosterStrip from '@/components/home/LiveRosterStrip';
+import { PASSAGE_LEGS } from '@/components/home/passage-data';
+
+const SPEED_OPTIONS = [1, 2, 3.5];
 
 export default function HomePage() {
   const [progress, setProgress] = useState<number>(0);
-  const [activePortIndex, setActivePortIndex] = useState<number>(0);
+  const [isPlaying, setIsPlaying] = useState<boolean>(false);
+  const [speedIndex, setSpeedIndex] = useState<number>(0);
+  const [showWind, setShowWind] = useState<boolean>(true);
+  const [showCurrents, setShowCurrents] = useState<boolean>(true);
+  const [showStorms, setShowStorms] = useState<boolean>(true);
+  const [mapMode, setMapMode] = useState<'globe' | 'flat'>('globe');
 
-  const handleProgressChange = (newProgress: number) => {
-    setProgress(newProgress);
-    const leg = Math.min(11, Math.floor(newProgress / 100));
-    setActivePortIndex(leg);
-  };
+  const speedMultiplier = SPEED_OPTIONS[speedIndex];
+  const activePortIndex = Math.min(
+    PASSAGE_LEGS.length - 1,
+    Math.max(0, Math.round(progress / 100))
+  );
 
-  const handleSelectPort = (idx: number) => {
-    setActivePortIndex(idx);
-    setProgress(idx * 100);
-  };
+  // Smooth requestAnimationFrame voyage playback loop
+  useEffect(() => {
+    if (!isPlaying) return;
+    let animId: number;
+    let lastTime = performance.now();
+
+    const step = (now: number) => {
+      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      lastTime = now;
+
+      setProgress((prev) => {
+        const next = prev + dt * 55 * speedMultiplier;
+        if (next >= 1100) {
+          setIsPlaying(false);
+          return 1100;
+        }
+        return next;
+      });
+
+      animId = requestAnimationFrame(step);
+    };
+
+    animId = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(animId);
+  }, [isPlaying, speedMultiplier]);
+
+  const handleSelectPort = useCallback((idx: number) => {
+    const clamped = Math.max(0, Math.min(PASSAGE_LEGS.length - 1, idx));
+    setIsPlaying(false);
+    setProgress(clamped * 100);
+  }, []);
+
+  const handleProgressChange = useCallback((val: number) => {
+    setIsPlaying(false);
+    setProgress(Math.max(0, Math.min(1100, val)));
+  }, []);
+
+  const handleTogglePlay = useCallback(() => {
+    setProgress((prev) => (prev >= 1098 ? 0 : prev));
+    setIsPlaying((prev) => !prev);
+  }, []);
+
+  const handleCycleSpeed = useCallback(() => {
+    setSpeedIndex((prev) => (prev + 1) % SPEED_OPTIONS.length);
+  }, []);
 
   return (
-    <div className="space-y-12 pb-20">
-      {/* 1. Epic Hero Section */}
-      <HeroSection />
+    <div className="min-h-screen bg-[#F2F4E7] text-[#09384E]">
+      {/* 1. MONUMENTAL 3D GLOBE HERO + TELEMETRY & HARBOR STAMPS BAR */}
+      <HeroSection
+        progress={progress}
+        isPlaying={isPlaying}
+        speedMultiplier={speedMultiplier}
+        showWind={showWind}
+        showCurrents={showCurrents}
+        showStorms={showStorms}
+        activePortIndex={activePortIndex}
+        mapMode={mapMode}
+        onMapModeChange={setMapMode}
+        onSelectPort={handleSelectPort}
+        onTogglePlay={handleTogglePlay}
+        onCycleSpeed={handleCycleSpeed}
+        onToggleWind={() => setShowWind((v) => !v)}
+        onToggleCurrents={() => setShowCurrents((v) => !v)}
+        onToggleStorms={() => setShowStorms((v) => !v)}
+      />
 
-      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 space-y-14">
-        {/* 2. Interactive Passage Command Center */}
-        <div className="space-y-6">
-          <div className="text-center sm:text-left space-y-1">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-[#38bdf8]/10 px-3 py-1 text-xs font-mono font-medium text-[#38bdf8] border border-[#38bdf8]/20">
-              🛰️ Live Passage Command Center
-            </span>
-            <h2 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">
-              Interactive Ocean Chart &amp; Voyage Telemetry
-            </h2>
-            <p className="text-xs sm:text-sm text-slate-400 max-w-3xl">
-              Scrub through the 10-month voyage or click any of the 12 ports to observe the simulated wind streams, current ribbons, vessel heading, and telemetry HUD.
-            </p>
-          </div>
-
-          {/* Interactive Mercator Canvas */}
-          <OceanMapCanvas
-            progress={progress}
-            onProgressChange={handleProgressChange}
-            activePortIndex={activePortIndex}
-            onSelectPort={handleSelectPort}
-          />
-
-          {/* Synchronized Telemetry HUD */}
+      {/* 2. 12 MAJOR MILESTONES TIMELINE & SEASONAL METEOROLOGY BAND */}
+      <section className="bg-[#E3F0F0]/60 border-b border-[#CBE3E6]">
+        <div className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-10 py-12 sm:py-16 space-y-8">
           <TelemetryHUD
             progress={progress}
             activePortIndex={activePortIndex}
+            onSelectPort={handleSelectPort}
+            onProgressChange={handleProgressChange}
           />
 
-          {/* Multi-Layer Seasonal Passage Graph */}
           <PassageGraphSVG
             activePortIndex={activePortIndex}
             onSelectPort={handleSelectPort}
           />
         </div>
+      </section>
 
-        {/* 3. Experience Matcher Quiz / Filter */}
-        <ExperienceMatcher />
+      {/* 3. SAILING STYLE MATCHER BAND */}
+      <section className="chart-grid-bg border-b border-[#D4D7C5]">
+        <div className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-10 py-14 sm:py-20">
+          <ExperienceMatcher />
+        </div>
+      </section>
 
-        {/* 4. Dual Pitch: Offshore Salt Crew vs Visiting Family */}
-        <DualPitchSection />
+      {/* 4. OFFSHORE SALT VS. HARBOR RENDEZVOUS BAND */}
+      <section className="bg-[#E3F0F0]/55 border-b border-[#CBE3E6]">
+        <div className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-10 py-14 sm:py-20">
+          <DualPitchSection />
+        </div>
+      </section>
 
-        {/* 5. Live Roster & Cabin Availability Strip */}
-        <LiveRosterStrip />
-
-        {/* 6. Grand Call to Action Banner */}
-        <section className="relative overflow-hidden rounded-3xl border border-[#1e3a54] bg-gradient-to-r from-[#0b2239] via-[#0e2a47] to-[#081726] p-8 sm:p-12 text-center shadow-2xl">
-          <div className="absolute top-0 right-1/4 w-72 h-72 bg-[#38bdf8]/10 blur-3xl pointer-events-none rounded-full" />
-          <div className="relative z-10 max-w-3xl mx-auto space-y-4">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/15 px-3 py-1 text-xs font-mono font-bold text-emerald-400 border border-emerald-500/30">
-              <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
-              Late October 2027 – August 2028
-            </span>
-            <h2 className="text-3xl sm:text-4xl font-extrabold text-white tracking-tight">
-              Cast Off With Us. 9,350 Nautical Miles Awaits.
-            </h2>
-            <p className="text-sm sm:text-base text-slate-300 max-w-2xl mx-auto leading-relaxed">
-              Don’t let the voyage of a lifetime sail without you. Reserve your cabin for an offshore passage or claim your berth for a boutique port rendezvous today.
-            </p>
-            <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-3">
-              <Link
-                href="/join"
-                className="w-full sm:w-auto rounded-xl bg-gradient-to-r from-[#0284c7] via-[#0ea5e9] to-[#38bdf8] px-8 py-3.5 text-sm font-extrabold text-[#081726] shadow-xl shadow-[#38bdf8]/20 hover:scale-105 active:scale-95 transition"
-              >
-                Claim a Berth / RSVP Now →
-              </Link>
-              <Link
-                href="/ports"
-                className="w-full sm:w-auto rounded-xl border border-[#1e3a54] bg-[#0b2239] px-6 py-3.5 text-sm font-bold text-slate-200 hover:text-white hover:border-[#38bdf8] transition"
-              >
-                Explore All 12 Ports
-              </Link>
-            </div>
-            <div className="text-xs font-mono text-slate-500 pt-2">
-              S/V Sur La Mer • Jeanneau Sun Odyssey 49 • Move the Blue Dot
-            </div>
-          </div>
-        </section>
-      </div>
+      {/* 5. LIVE SHIP'S MANIFEST & BERTH AVAILABILITY */}
+      <section className="bg-[#F2F4E7]">
+        <div className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-10 py-14 sm:py-20">
+          <LiveRosterStrip />
+        </div>
+      </section>
     </div>
   );
 }

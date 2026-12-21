@@ -1,19 +1,47 @@
 'use client';
 
-import { useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { useState } from 'react';
+import { Menu, X } from 'lucide-react';
+
+const NAV_LINKS = [
+  { href: '/', label: 'Passage Map' },
+  { href: '/ports', label: '12 Milestones' },
+  { href: '/yacht', label: 'The Yacht' },
+  { href: '/playbook', label: 'Playbooks' },
+];
+
+function CompassRoseMark() {
+  return (
+    <svg
+      width="38"
+      height="38"
+      viewBox="0 0 40 40"
+      fill="none"
+      aria-hidden="true"
+      className="shrink-0 transition-transform duration-500 group-hover:rotate-45"
+    >
+      <circle cx="20" cy="20" r="16.5" stroke="#987B48" strokeWidth="1.4" />
+      <circle cx="20" cy="20" r="13" stroke="#B08B4B" strokeWidth="0.9" strokeDasharray="2 2" />
+      {/* 4 major cardinal points */}
+      <polygon points="20,2 23,17 20,20 17,17" fill="#09384E" />
+      <polygon points="20,38 23,23 20,20 17,23" fill="#B08B4B" />
+      <polygon points="38,20 23,17 20,20 23,23" fill="#09384E" />
+      <polygon points="2,20 17,17 20,20 17,23" fill="#B08B4B" />
+      {/* 4 minor intercardinal points */}
+      <polygon points="31.5,8.5 22,18 20,20 22,22" fill="#B08B4B" opacity="0.8" />
+      <polygon points="8.5,8.5 18,18 20,20 18,22" fill="#1B576E" opacity="0.7" />
+      <polygon points="31.5,31.5 22,22 20,20 18,22" fill="#1B576E" opacity="0.7" />
+      <polygon points="8.5,31.5 18,22 20,20 18,18" fill="#B08B4B" opacity="0.8" />
+      <circle cx="20" cy="20" r="2.6" fill="#FAFBF4" stroke="#09384E" strokeWidth="1.5" />
+    </svg>
+  );
+}
 
 export default function Navbar() {
   const pathname = usePathname();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-
-  const navLinks = [
-    { href: '/', label: 'Passage Map' },
-    { href: '/ports', label: '12 Ports' },
-    { href: '/yacht', label: 'The Yacht' },
-    { href: '/playbook', label: 'Playbooks & Prep' },
-  ];
 
   const isActive = (href: string) => {
     if (href === '/') return pathname === '/';
@@ -21,144 +49,105 @@ export default function Navbar() {
   };
 
   return (
-    <header className="sticky top-0 z-50 w-full border-b border-[#182b3d] bg-[#081726]/95 backdrop-blur-md">
-      <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
-        {/* Brand / Logo */}
+    <header className="sticky top-0 z-50 w-full bg-[#F5F4E8]/95 backdrop-blur-md">
+      <div className="mx-auto flex h-[68px] max-w-[1440px] items-center justify-between px-4 sm:px-6 lg:px-10">
+        {/* Brand Emblem + Engraved Wordmark */}
         <Link
           href="/"
-          className="flex items-center gap-3 transition hover:opacity-90 group"
-          onClick={() => setMobileMenuOpen(false)}
+          className="group flex items-center gap-2.5 sm:gap-3 focus:outline-none shrink-0"
         >
-          <div className="relative flex h-8 w-8 items-center justify-center rounded-lg border border-[#1e3a54] bg-[#0b2239]">
-            {/* Pulsing blue dot */}
-            <span className="h-3 w-3 rounded-full bg-[#38bdf8] shadow-[0_0_12px_#38bdf8]" />
-            <span className="absolute h-4 w-4 animate-ping rounded-full bg-[#38bdf8]/40" />
-          </div>
-          <div>
-            <div className="flex items-center gap-2">
-              <span className="text-base font-extrabold tracking-wider text-white group-hover:text-[#38bdf8] transition-colors">
-                S/V SUR LA MER
-              </span>
-              <span className="hidden sm:inline-flex items-center rounded-full bg-[#38bdf8]/10 px-2 py-0.5 text-[10px] font-mono font-medium text-[#38bdf8] border border-[#38bdf8]/20">
-                J49 • 9,350 NM
-              </span>
-            </div>
-            <div className="hidden xs:block text-[10px] font-mono tracking-tight text-slate-400">
-              Santa Barbara → Amalfi Coast
-            </div>
+          <CompassRoseMark />
+          <div className="flex flex-col leading-none">
+            <span className="font-display text-[22px] sm:text-[28px] tracking-[0.06em] text-[#09384E] leading-none whitespace-nowrap">
+              S/V SUR LA MER
+            </span>
+            <span className="font-mono text-[10px] font-medium uppercase tracking-[0.14em] text-[#53717F] mt-0.5 hidden sm:block">
+              Jeanneau 49 &bull; 9,350 NM
+            </span>
           </div>
         </Link>
 
-        {/* Desktop Nav Links */}
-        <nav className="hidden md:flex items-center gap-1 lg:gap-2">
-          {navLinks.map((link) => {
-            const active = isActive(link.href);
-            return (
-              <Link
-                key={link.href}
-                href={link.href}
-                className={`relative px-3.5 py-2 rounded-lg text-xs font-semibold tracking-wide transition-all ${
-                  active
-                    ? 'text-white bg-[#0e2a47] border border-[#1e3a54]'
-                    : 'text-slate-300 hover:text-white hover:bg-[#0b2239]/60'
-                }`}
-              >
-                {link.label}
-                {active && (
-                  <span className="absolute bottom-0 left-1/2 h-0.5 w-6 -translate-x-1/2 rounded-full bg-[#38bdf8]" />
-                )}
-              </Link>
-            );
-          })}
-        </nav>
+        {/* Desktop Nav Links & Signal-Buoy Coral CTA */}
+        <div className="hidden md:flex items-center gap-7 lg:gap-9">
+          <nav className="flex items-center gap-6 lg:gap-8" aria-label="Primary navigation">
+            {NAV_LINKS.map((link) => {
+              const active = isActive(link.href);
+              return (
+                <Link
+                  key={link.href}
+                  href={link.href}
+                  className={`relative py-1 text-[15px] font-semibold tracking-tight transition-colors ${
+                    active
+                      ? 'text-[#09384E] after:absolute after:left-0 after:right-0 after:-bottom-1 after:h-[2.5px] after:bg-[#D84F29] after:rounded-full'
+                      : 'text-[#2D4E5E] hover:text-[#09384E]'
+                  }`}
+                >
+                  {link.label}
+                </Link>
+              );
+            })}
+          </nav>
 
-        {/* Desktop Action CTA */}
-        <div className="hidden md:flex items-center gap-3">
           <Link
             href="/join"
-            className="group relative inline-flex items-center gap-2 overflow-hidden rounded-lg bg-gradient-to-r from-[#0284c7] to-[#38bdf8] px-4 py-2 text-xs font-bold text-[#081726] shadow-lg shadow-[#38bdf8]/20 transition-all hover:scale-105 hover:shadow-[#38bdf8]/35 active:scale-95"
+            className="inline-flex items-center justify-center rounded-full bg-[#D84F29] px-6 py-2.5 text-[15px] font-bold tracking-tight text-[#FAFBF4] shadow-sm transition-all hover:bg-[#BD3F1D] hover:-translate-y-0.5 active:translate-y-0"
           >
-            <span className="relative flex h-2 w-2">
-              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
-              <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-500" />
-            </span>
-            <span>Claim a Berth / RSVP</span>
+            Claim a Berth
           </Link>
         </div>
 
-        {/* Mobile Hamburger Button */}
-        <div className="flex md:hidden items-center gap-2">
+        {/* Mobile Menu Controls */}
+        <div className="flex items-center gap-2 md:hidden shrink-0">
           <Link
             href="/join"
-            className="inline-flex items-center gap-1.5 rounded-lg bg-[#38bdf8] px-2.5 py-1.5 text-[11px] font-bold text-[#081726] hover:bg-[#38bdf8]/90"
+            className="rounded-full bg-[#D84F29] px-3.5 py-2 text-xs font-bold text-[#FAFBF4] hover:bg-[#BD3F1D] transition-colors whitespace-nowrap"
           >
-            <span>RSVP</span>
+            Claim a Berth
           </Link>
           <button
             type="button"
-            onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-            className="inline-flex items-center justify-center rounded-lg border border-[#1e3a54] bg-[#0b2239] p-2 text-slate-300 hover:text-white hover:border-[#38bdf8]"
+            onClick={() => setMobileMenuOpen((prev) => !prev)}
+            className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-[#D4D7C5] bg-[#FAFBF4] text-[#09384E] hover:bg-[#E8EBD8] transition-colors"
             aria-label="Toggle navigation menu"
+            aria-expanded={mobileMenuOpen}
           >
-            {mobileMenuOpen ? (
-              <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-              </svg>
-            ) : (
-              <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />
-              </svg>
-            )}
+            {mobileMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
           </button>
         </div>
       </div>
 
-      {/* Mobile Drawer Overlay */}
+      {/* Signature Nautical Brass Latitude-Degree Ruler */}
+      <div className="brass-latitude-ruler w-full" aria-hidden="true" />
+
+      {/* Mobile Dropdown Navigation */}
       {mobileMenuOpen && (
-        <div className="md:hidden border-t border-[#182b3d] bg-[#081726]/98 px-4 py-5 shadow-2xl backdrop-blur-xl">
-          <div className="space-y-1 pb-4 border-b border-[#182b3d]">
-            {navLinks.map((link) => {
+        <div className="border-b-2 border-[#987B48] bg-[#FAFBF4] px-4 py-4 md:hidden shadow-xl">
+          <nav className="flex flex-col space-y-1" aria-label="Mobile navigation">
+            {NAV_LINKS.map((link) => {
               const active = isActive(link.href);
               return (
                 <Link
                   key={link.href}
                   href={link.href}
                   onClick={() => setMobileMenuOpen(false)}
-                  className={`flex items-center justify-between rounded-lg px-3.5 py-2.5 text-sm font-semibold transition ${
+                  className={`rounded-lg px-3.5 py-2.5 text-sm font-semibold transition-colors ${
                     active
-                      ? 'bg-[#0e2a47] text-[#38bdf8] border border-[#1e3a54]'
-                      : 'text-slate-200 hover:bg-[#0b2239] hover:text-white'
+                      ? 'bg-[#09384E] text-[#FAFBF4]'
+                      : 'text-[#09384E] hover:bg-[#E8EBD8]'
                   }`}
                 >
-                  <span>{link.label}</span>
-                  {active && (
-                    <span className="h-1.5 w-1.5 rounded-full bg-[#38bdf8]" />
-                  )}
+                  {link.label}
                 </Link>
               );
             })}
-          </div>
-
-          <div className="pt-4 space-y-3">
             <Link
               href="/join"
               onClick={() => setMobileMenuOpen(false)}
-              className="flex w-full items-center justify-center gap-2 rounded-lg bg-gradient-to-r from-[#0284c7] to-[#38bdf8] px-4 py-3 text-center text-sm font-bold text-[#081726] shadow-lg shadow-[#38bdf8]/20"
+              className="mt-2 rounded-lg bg-[#D84F29] px-3.5 py-2.5 text-center text-sm font-bold text-[#FAFBF4] hover:bg-[#BD3F1D] transition-colors"
             >
-              <span className="relative flex h-2 w-2">
-                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
-                <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-500" />
-              </span>
-              <span>Claim a Berth / RSVP for a Port Visit</span>
+              Claim a Berth / RSVP
             </Link>
-
-            <div className="rounded-lg border border-[#182b3d] bg-[#0b2239]/60 p-3 text-center text-xs text-slate-400">
-              <span className="text-slate-200 font-semibold">Jeanneau Sun Odyssey 49</span> • 9,350 NM • 12 Ports
-              <div className="mt-1 text-[11px] text-slate-500">
-                Late Oct 2027 – Aug 2028 • Starlink Maritime Onboard
-              </div>
-            </div>
-          </div>
+          </nav>
         </div>
       )}
     </header>

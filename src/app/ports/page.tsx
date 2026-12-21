@@ -6,16 +6,13 @@ import { CANONICAL_PORTS } from '@/data/ports';
 import PortCard from '@/components/ports/PortCard';
 import PortComparisonTable from '@/components/ports/PortComparisonTable';
 import {
-  Compass,
   LayoutGrid,
   Table as TableIcon,
   Search,
   Anchor,
-  Navigation,
-  Globe2,
-  Sparkles,
   ArrowRight,
   UserPlus,
+  Route,
 } from 'lucide-react';
 
 export default function PortsDirectoryPage() {
@@ -23,23 +20,22 @@ export default function PortsDirectoryPage() {
   const [viewMode, setViewMode] = useState<'grid' | 'table'>('grid');
   const [searchQuery, setSearchQuery] = useState<string>('');
 
-  // Filter ports based on region and search query
   const filteredPorts = useMemo(() => {
     return CANONICAL_PORTS.filter((port) => {
-      // Region filter
       if (selectedRegion === 'pacific' && port.id > 3) return false;
       if (selectedRegion === 'caribbean' && (port.id < 4 || port.id > 6)) return false;
       if (selectedRegion === 'atlantic' && (port.id < 7 || port.id > 8)) return false;
       if (selectedRegion === 'mediterranean' && port.id < 9) return false;
 
-      // Search query filter
       if (searchQuery.trim()) {
         const q = searchQuery.toLowerCase();
-        const matchesName = port.name.toLowerCase().includes(q) || port.shortName.toLowerCase().includes(q);
-        const matchesRegion = port.region.toLowerCase().includes(q);
-        const matchesWind = port.prevailingWind.toLowerCase().includes(q);
-        const matchesTagline = port.tagline.toLowerCase().includes(q);
-        return matchesName || matchesRegion || matchesWind || matchesTagline;
+        return (
+          port.name.toLowerCase().includes(q) ||
+          port.shortName.toLowerCase().includes(q) ||
+          port.region.toLowerCase().includes(q) ||
+          port.prevailingWind.toLowerCase().includes(q) ||
+          port.tagline.toLowerCase().includes(q)
+        );
       }
 
       return true;
@@ -47,53 +43,53 @@ export default function PortsDirectoryPage() {
   }, [selectedRegion, searchQuery]);
 
   return (
-    <div className="min-h-screen bg-[#081726] text-slate-100 py-12 px-4 sm:px-6 lg:px-8">
-      <div className="max-w-7xl mx-auto space-y-12">
-        {/* Hero Section */}
-        <div className="relative text-center space-y-6 pt-4 pb-8">
-          <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-sky-950/80 border border-sky-800/80 text-sky-300 text-xs font-mono uppercase tracking-widest">
-            <Compass className="w-3.5 h-3.5 text-sky-400 animate-spin-slow" />
-            <span>Voyage Master Directory • 12 Canonical Landfalls</span>
+    <div className="min-h-screen chart-grid-bg text-[#09384E] py-12 px-4 sm:px-6 lg:px-10">
+      <div className="max-w-[1440px] mx-auto space-y-10">
+        {/* Header */}
+        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 border-b border-[#C9CDBB] pb-8">
+          <div className="space-y-3 max-w-3xl">
+            <h1 className="font-display text-5xl sm:text-6xl lg:text-7xl tracking-[0.02em] text-[#09384E] leading-[0.94]">
+              12 MAJOR MILESTONES. 9,350 NAUTICAL MILES.
+            </h1>
+            <p className="text-base sm:text-lg text-[#2D4E5E] leading-relaxed">
+              From Santa Barbara through the Panama Canal, across the Azores High, to the sunlit cliffs of Capri and Amalfi. Inspect every milestone&apos;s custom passport stamp, 3+ anchorages, arrival festivals, and harborfront stays.
+            </p>
           </div>
 
-          <h1 className="text-4xl sm:text-5xl lg:text-6xl font-black tracking-tight text-white max-w-4xl mx-auto leading-tight">
-            12 Ports.{' '}
-            <span className="text-transparent bg-clip-text bg-gradient-to-r from-sky-400 via-teal-300 to-amber-300">
-              9,350 Nautical Miles.
-            </span>
-          </h1>
-
-          <p className="text-base sm:text-lg text-slate-300 max-w-2xl mx-auto leading-relaxed">
-            From the American Riviera through the Panama Canal, across the Atlantic Azores High, to the sun-drenched cliffs of Capri and Amalfi. Explore sailor dossiers, anchorages, and visitor guides.
-          </p>
-
-          {/* Quick Metrics Strip */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 max-w-3xl mx-auto pt-4">
-            <div className="bg-[#0b2239] border border-[#1e3a54] rounded-2xl p-4 text-center">
-              <span className="text-2xl font-black font-mono text-sky-300">12</span>
-              <span className="text-xs text-slate-400 block mt-0.5">Legendary Ports</span>
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 shrink-0">
+            <div className="rounded-xl border border-[#D4D7C5] bg-[#FAFBF4] px-4 py-3 text-center">
+              <span className="font-display text-3xl text-[#09384E] tabular-nums block">12</span>
+              <span className="font-mono text-[10px] uppercase text-[#53717F]">Milestones</span>
             </div>
-            <div className="bg-[#0b2239] border border-[#1e3a54] rounded-2xl p-4 text-center">
-              <span className="text-2xl font-black font-mono text-emerald-300">36+</span>
-              <span className="text-xs text-slate-400 block mt-0.5">Named Anchorages</span>
+            <div className="rounded-xl border border-[#D4D7C5] bg-[#FAFBF4] px-4 py-3 text-center">
+              <span className="font-display text-3xl text-[#1B7A5E] tabular-nums block">36+</span>
+              <span className="font-mono text-[10px] uppercase text-[#53717F]">Anchorages</span>
             </div>
-            <div className="bg-[#0b2239] border border-[#1e3a54] rounded-2xl p-4 text-center">
-              <span className="text-2xl font-black font-mono text-amber-300">9,350</span>
-              <span className="text-xs text-slate-400 block mt-0.5">Expedition Miles</span>
+            <div className="rounded-xl border border-[#D4D7C5] bg-[#FAFBF4] px-4 py-3 text-center">
+              <span className="font-display text-3xl text-[#D84F29] tabular-nums block">9,350</span>
+              <span className="font-mono text-[10px] uppercase text-[#53717F]">Nautical Miles</span>
             </div>
-            <div className="bg-[#0b2239] border border-[#1e3a54] rounded-2xl p-4 text-center">
-              <span className="text-2xl font-black font-mono text-cyan-300">4</span>
-              <span className="text-xs text-slate-400 block mt-0.5">Ocean Basins</span>
+            <div className="rounded-xl border border-[#D4D7C5] bg-[#FAFBF4] px-4 py-3 text-center">
+              <span className="font-display text-3xl text-[#8C6B2C] tabular-nums block">4</span>
+              <span className="font-mono text-[10px] uppercase text-[#53717F]">Ocean Basins</span>
             </div>
           </div>
         </div>
 
-        {/* Filters, Search & View Mode Switcher */}
-        <div className="bg-[#0b2239] border border-[#1e3a54] rounded-2xl p-4 sm:p-5 flex flex-col md:flex-row items-stretch md:items-center justify-between gap-4 shadow-xl">
-          {/* Region Tabs */}
-          <div className="flex items-center gap-1.5 overflow-x-auto pb-2 md:pb-0 no-scrollbar">
+        {/* Phase 2 Roadmap Note */}
+        <div className="rounded-xl border border-[#C8B484] bg-[#FAFBF4] px-5 py-4 flex items-start gap-3 text-xs sm:text-sm text-[#2D4E5E]">
+          <Route className="h-5 w-5 text-[#8C6B2C] shrink-0 mt-0.5" />
+          <div>
+            <strong className="text-[#09384E]">Milestone Architecture + Phase 2 Intermediate Countries: </strong>
+            The 12 landfalls below are S/V Sur La Mer&apos;s anchor milestones. Intermediate coastal countries and cruising stops between them (Baja bays, Huatulco, Guatemala, El Salvador, Nicaragua, Providencia, Cuba, Madeira, Algarve Portugal, Sardinia &amp; Ponza) are mapped on our Phase 2 cruising roadmap.
+          </div>
+        </div>
+
+        {/* Filters, Search & Grid/Table Toggle */}
+        <div className="rounded-2xl border border-[#D4D7C5] bg-[#FAFBF4] p-4 flex flex-col md:flex-row items-stretch md:items-center justify-between gap-4 shadow-sm">
+          <div className="flex items-center gap-1.5 overflow-x-auto pb-1 md:pb-0 no-scrollbar">
             {[
-              { id: 'all', label: 'All Ports (12)' },
+              { id: 'all', label: 'All Milestones (12)' },
               { id: 'pacific', label: 'Pacific Coast (4)' },
               { id: 'caribbean', label: 'Caribbean & Bahamas (3)' },
               { id: 'atlantic', label: 'Atlantic Crossing (2)' },
@@ -101,11 +97,12 @@ export default function PortsDirectoryPage() {
             ].map((tab) => (
               <button
                 key={tab.id}
+                type="button"
                 onClick={() => setSelectedRegion(tab.id)}
-                className={`px-3.5 py-2 rounded-xl text-xs font-semibold whitespace-nowrap transition-all ${
+                className={`px-3.5 py-2 rounded-lg text-xs font-bold whitespace-nowrap transition-colors ${
                   selectedRegion === tab.id
-                    ? 'bg-sky-500 text-slate-950 font-bold shadow-md shadow-sky-500/20'
-                    : 'bg-[#081726] text-slate-400 hover:text-slate-200 border border-[#1e3a54]'
+                    ? 'bg-[#09384E] text-[#FAFBF4]'
+                    : 'bg-[#F2F4E7] text-[#2D4E5E] hover:text-[#09384E] border border-[#D4D7C5]'
                 }`}
               >
                 {tab.label}
@@ -113,41 +110,42 @@ export default function PortsDirectoryPage() {
             ))}
           </div>
 
-          {/* Right Controls: Search & Grid/Table Toggle */}
           <div className="flex items-center gap-3">
-            {/* Search Input */}
             <div className="relative flex-1 md:w-64">
-              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+              <Search className="w-4 h-4 text-[#53717F] absolute left-3 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search ports, winds..."
-                className="w-full bg-[#081726] border border-[#1e3a54] rounded-xl pl-9 pr-3 py-2 text-xs text-slate-200 placeholder:text-slate-500 focus:outline-none focus:border-sky-400"
+                placeholder="Search milestones, winds..."
+                className="w-full bg-[#F2F4E7] border border-[#D4D7C5] rounded-lg pl-9 pr-3 py-2 text-xs text-[#09384E] placeholder:text-[#53717F] focus:outline-none focus:border-[#09384E]"
               />
             </div>
 
-            {/* View Mode Toggle Buttons */}
-            <div className="flex items-center bg-[#081726] border border-[#1e3a54] rounded-xl p-1 shrink-0">
+            <div className="flex items-center bg-[#F2F4E7] border border-[#D4D7C5] rounded-lg p-1 shrink-0">
               <button
+                type="button"
                 onClick={() => setViewMode('grid')}
-                className={`p-1.5 rounded-lg transition-colors ${
+                className={`p-1.5 rounded-md transition-colors ${
                   viewMode === 'grid'
-                    ? 'bg-sky-500 text-slate-950'
-                    : 'text-slate-400 hover:text-slate-200'
+                    ? 'bg-[#09384E] text-[#FAFBF4]'
+                    : 'text-[#53717F] hover:text-[#09384E]'
                 }`}
-                title="Poster Grid View"
+                title="Milestone Poster Grid"
+                aria-label="Poster Grid View"
               >
                 <LayoutGrid className="w-4 h-4" />
               </button>
               <button
+                type="button"
                 onClick={() => setViewMode('table')}
-                className={`p-1.5 rounded-lg transition-colors ${
+                className={`p-1.5 rounded-md transition-colors ${
                   viewMode === 'table'
-                    ? 'bg-sky-500 text-slate-950'
-                    : 'text-slate-400 hover:text-slate-200'
+                    ? 'bg-[#09384E] text-[#FAFBF4]'
+                    : 'text-[#53717F] hover:text-[#09384E]'
                 }`}
-                title="Matrix Table View"
+                title="Admiralty Matrix Ledger"
+                aria-label="Matrix Table View"
               >
                 <TableIcon className="w-4 h-4" />
               </button>
@@ -155,9 +153,9 @@ export default function PortsDirectoryPage() {
           </div>
         </div>
 
-        {/* Content View: Poster Grid OR Matrix Table */}
+        {/* Content */}
         {viewMode === 'grid' ? (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 sm:gap-8">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             {filteredPorts.map((port) => (
               <PortCard key={port.slug} port={port} />
             ))}
@@ -167,37 +165,33 @@ export default function PortsDirectoryPage() {
         )}
 
         {filteredPorts.length === 0 && (
-          <div className="text-center py-16 bg-[#0b2239] border border-[#1e3a54] rounded-2xl p-8">
-            <Anchor className="w-12 h-12 text-slate-600 mx-auto mb-3" />
-            <h3 className="text-lg font-bold text-slate-300">No ports found</h3>
-            <p className="text-sm text-slate-400 mt-1">
-              Try adjusting your region filter or search terms.
+          <div className="text-center py-16 rounded-2xl border border-[#D4D7C5] bg-[#FAFBF4] p-8">
+            <Anchor className="w-10 h-10 text-[#8C6B2C] mx-auto mb-3" />
+            <h3 className="font-display text-2xl text-[#09384E]">NO MILESTONES MATCH YOUR FILTER</h3>
+            <p className="text-sm text-[#53717F] mt-1">
+              Try clearing your search or choosing another ocean basin.
             </p>
           </div>
         )}
 
-        {/* Bottom Callout Banner: Direct Roster Claim Integration */}
-        <div className="bg-gradient-to-r from-sky-950 via-[#0b2239] to-amber-950 border border-sky-500/40 rounded-3xl p-8 md:p-12 shadow-2xl flex flex-col md:flex-row items-center justify-between gap-8">
-          <div className="space-y-3 text-center md:text-left max-w-2xl">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-500/20 text-amber-300 text-xs font-semibold border border-amber-400/30">
-              <Sparkles className="w-3.5 h-3.5 text-amber-400" />
-              <span>Casting Off October 2027</span>
-            </div>
-            <h2 className="text-2xl sm:text-3xl font-extrabold text-white">
-              Claim Your Berth on S/V Sur La Mer
+        {/* Bottom CTA Banner */}
+        <div className="rounded-2xl bg-[#09384E] text-[#EDF1ED] p-8 md:p-10 flex flex-col md:flex-row items-center justify-between gap-6">
+          <div className="space-y-2 text-center md:text-left max-w-2xl">
+            <h2 className="font-display text-3xl sm:text-4xl tracking-[0.04em] text-[#FAFBF4]">
+              CLAIM YOUR BERTH ON S/V SUR LA MER
             </h2>
-            <p className="text-sm sm:text-base text-slate-300 leading-relaxed">
-              Whether you want to stand watch on an ocean passage or meet the yacht for sunset cocktails in Capri, join the expedition roster now to secure your berth.
+            <p className="text-sm sm:text-base text-[#CBE3E6] leading-relaxed">
+              Stand offshore night watches or meet the yacht for sunset cocktails in Capri. Reserve your berth or harbor visit on the live ship&apos;s manifest.
             </p>
           </div>
 
           <Link
             href="/join"
-            className="inline-flex items-center justify-center gap-2.5 px-8 py-4 rounded-xl font-bold text-slate-950 bg-gradient-to-r from-amber-400 via-amber-300 to-yellow-400 hover:from-amber-300 hover:to-yellow-300 transition-all duration-200 shadow-xl shadow-amber-500/20 text-base whitespace-nowrap shrink-0 group"
+            className="inline-flex items-center justify-center gap-2 px-7 py-3.5 rounded-full font-bold text-[#FAFBF4] bg-[#D84F29] hover:bg-[#BD3F1D] transition-colors text-sm whitespace-nowrap shrink-0"
           >
-            <UserPlus className="w-5 h-5" />
+            <UserPlus className="w-4 h-4" />
             <span>Join the Expedition Roster</span>
-            <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
+            <ArrowRight className="w-4 h-4" />
           </Link>
         </div>
       </div>

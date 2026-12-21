@@ -3,23 +3,18 @@
 import React, { useState } from 'react';
 import { BLUEWATER_PLAYBOOKS } from '@/data/playbooks';
 import {
-  Clock,
-  ShieldCheck,
   AlertTriangle,
   Globe2,
-  Calendar,
-  Sparkles,
   Info,
   CheckCircle2,
   Anchor,
 } from 'lucide-react';
 
 export function SchengenClock() {
-  const playbook = BLUEWATER_PLAYBOOKS.find(p => p.id === 'customs-schengen')!;
+  const playbook = BLUEWATER_PLAYBOOKS.find((p) => p.id === 'customs-schengen')!;
 
-  // Interactive Day Allocation sliders
   const [azoresPortugalDays, setAzoresPortugalDays] = useState<number>(18);
-  const [gibraltarDays, setGibraltarDays] = useState<number>(5); // Non-Schengen!
+  const [gibraltarDays, setGibraltarDays] = useState<number>(5);
   const [spainBalearicDays, setSpainBalearicDays] = useState<number>(24);
   const [italyAmalfiDays, setItalyAmalfiDays] = useState<number>(38);
 
@@ -27,84 +22,80 @@ export function SchengenClock() {
   const remainingSchengenDays = 90 - totalSchengenDays;
   const isOverstay = totalSchengenDays > 90;
   const isNearLimit = totalSchengenDays >= 85 && !isOverstay;
-
-  // Percentage for progress arc
   const percentUsed = Math.min(100, Math.round((totalSchengenDays / 90) * 100));
 
   return (
     <div className="space-y-8">
-      {/* Hero Overview */}
-      <div className="bg-[#0b2239] border border-[#182b3d] rounded-2xl p-6 lg:p-8 shadow-xl">
-        <div className="flex items-center gap-2 text-cyan-400 text-xs font-semibold uppercase tracking-wider mb-2">
-          <Clock className="w-4 h-4 text-cyan-400" />
-          <span>European Union & International Maritime Pilotage</span>
-        </div>
-        <h2 className="text-2xl lg:text-3xl font-extrabold text-white">
-          Schengen 90/180-Day Clock & Customs Clearances
+      {/* Overview */}
+      <div className="bg-[#FAFBF4] border border-[#D4D7C5] rounded-2xl p-6 lg:p-8 shadow-sm">
+        <p className="font-mono text-[11px] font-bold uppercase tracking-[0.18em] text-[#8C6B2C] mb-1">
+          EUROPEAN UNION &amp; MARITIME CLEARANCES
+        </p>
+        <h2 className="font-display text-3xl sm:text-4xl tracking-[0.04em] text-[#09384E] uppercase leading-none">
+          SCHENGEN 90/180-DAY CLOCK &amp; CUSTOMS
         </h2>
-        <p className="text-slate-300 text-sm lg:text-base mt-2 leading-relaxed max-w-4xl">
+        <p className="text-[#2D4E5E] text-sm lg:text-base mt-2.5 leading-relaxed max-w-4xl">
           {playbook.summary}
         </p>
 
-        {/* Highlight Key Fact */}
-        <div className="mt-6 bg-[#081726] border border-cyan-500/30 rounded-xl p-4 flex items-start gap-3">
-          <Sparkles className="w-5 h-5 text-amber-400 shrink-0 mt-0.5" />
-          <div className="text-xs text-slate-300 leading-relaxed">
-            <strong className="text-white">Crucial Rule for US & Non-EU Sailors:</strong> Landing in Horta, Azores (Portugal) is your official entry port into the European Schengen Area. Your 90-day visa-free tourist clock starts the moment your passport is stamped by Portuguese border police (AIMA/SEF). All days spent in Portugal, Spain, and Italy count against this single 90-day pool!
+        <div className="mt-6 bg-[#E3F0F0] border border-[#CBE3E6] rounded-xl p-4 flex items-start gap-3">
+          <Info className="w-5 h-5 text-[#1B576E] shrink-0 mt-0.5" />
+          <div className="text-xs text-[#2D4E5E] leading-relaxed">
+            <strong className="text-[#09384E]">Crucial Rule for US &amp; Non-EU Sailors:</strong>{' '}
+            Landfall in Horta, Azores (Portugal) officially starts your 90-day Schengen Area clock upon passport stamp. Days spent across Portugal, Spain, and Italy draw from one shared 90-day allowance—while British Gibraltar pauses the clock.
           </div>
         </div>
       </div>
 
-      {/* Interactive 90-Day Schengen Simulator */}
-      <div className="bg-[#0b2239] border border-[#182b3d] rounded-2xl p-6 lg:p-8 shadow-xl">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6 pb-6 border-b border-[#1e3a54]">
+      {/* Interactive 90-Day Allocator */}
+      <div className="bg-[#FAFBF4] border border-[#D4D7C5] rounded-2xl p-6 lg:p-8 shadow-sm">
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-6 pb-5 border-b border-[#D4D7C5]">
           <div>
-            <h3 className="text-xl font-bold text-white flex items-center gap-2">
-              <Globe2 className="w-5 h-5 text-cyan-400" />
-              <span>Interactive Schengen Visa Day Allocator</span>
+            <h3 className="font-display text-2xl tracking-[0.04em] text-[#09384E] uppercase flex items-center gap-2">
+              <Globe2 className="w-5 h-5 text-[#1B576E]" />
+              <span>Interactive Schengen Day Allocator</span>
             </h3>
-            <p className="text-xs text-slate-400 mt-0.5">
-              Adjust your planned days across European stops. Notice how Gibraltar (British territory) freezes the Schengen clock!
+            <p className="text-xs text-[#2D4E5E] mt-1">
+              Slide planned days across Europe. Notice how Gibraltar freezes the visa countdown!
             </p>
           </div>
 
-          <div className="flex items-center gap-2">
-            <span className={`px-3 py-1.5 rounded-lg text-xs font-bold border flex items-center gap-1.5 ${
+          <span
+            className={`font-mono px-3 py-1.5 rounded-lg text-xs font-bold border flex items-center gap-1.5 shrink-0 ${
               isOverstay
-                ? 'bg-rose-950 text-rose-300 border-rose-800'
+                ? 'bg-[#D84F29]/15 text-[#BD3F1D] border-[#D84F29]/40'
                 : isNearLimit
-                ? 'bg-amber-950 text-amber-300 border-amber-800'
-                : 'bg-emerald-950 text-emerald-300 border-emerald-800'
-            }`}>
-              {isOverstay ? (
-                <>
-                  <AlertTriangle className="w-4 h-4 text-rose-400" /> Overstay Danger!
-                </>
-              ) : isNearLimit ? (
-                <>
-                  <AlertTriangle className="w-4 h-4 text-amber-400" /> Tight Buffer
-                </>
-              ) : (
-                <>
-                  <CheckCircle2 className="w-4 h-4 text-emerald-400" /> Compliant ({remainingSchengenDays} Days Buffer)
-                </>
-              )}
-            </span>
-          </div>
+                ? 'bg-[#B08B4B]/15 text-[#8C6B2C] border-[#B08B4B]/40'
+                : 'bg-[#1B7A5E]/15 text-[#1B7A5E] border-[#1B7A5E]/35'
+            }`}
+          >
+            {isOverstay ? (
+              <>
+                <AlertTriangle className="w-4 h-4" /> Overstay Danger!
+              </>
+            ) : isNearLimit ? (
+              <>
+                <AlertTriangle className="w-4 h-4" /> Tight Buffer
+              </>
+            ) : (
+              <>
+                <CheckCircle2 className="w-4 h-4" /> Compliant ({remainingSchengenDays}d Buffer)
+              </>
+            )}
+          </span>
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
-          {/* Dial / Progress Readout */}
-          <div className="lg:col-span-5 flex flex-col items-center justify-center p-6 bg-[#081726] rounded-2xl border border-[#182b3d]">
+          {/* Gauge */}
+          <div className="lg:col-span-5 flex flex-col items-center justify-center p-6 bg-[#09384E] text-[#F2F4E7] rounded-2xl border border-[#1B576E]">
             <div className="relative w-48 h-48 flex items-center justify-center">
-              {/* Radial Gauge SVG */}
               <svg viewBox="0 0 120 120" className="w-full h-full transform -rotate-90 select-none">
                 <circle
                   cx="60"
                   cy="60"
                   r="50"
                   fill="none"
-                  stroke="#1e3a54"
+                  stroke="#1B576E"
                   strokeWidth="10"
                 />
                 <circle
@@ -112,44 +103,53 @@ export function SchengenClock() {
                   cy="60"
                   r="50"
                   fill="none"
-                  stroke={isOverstay ? '#f43f5e' : isNearLimit ? '#f59e0b' : '#38bdf8'}
+                  stroke={isOverstay ? '#D84F29' : isNearLimit ? '#C39F58' : '#7BE0B8'}
                   strokeWidth="10"
                   strokeDasharray={`${(percentUsed / 100) * 314} 314`}
                   strokeLinecap="round"
-                  className="transition-all duration-500 ease-out"
+                  className="transition-all duration-300 ease-out"
                 />
               </svg>
               <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
-                <span className="text-4xl font-extrabold text-white tracking-tight">
+                <span className="font-display text-5xl text-white tracking-[0.04em] tabular-nums leading-none">
                   {totalSchengenDays}
                 </span>
-                <span className="text-xs text-slate-400 font-semibold">OF 90 DAYS USED</span>
-                <span className={`text-[11px] font-bold mt-1 ${isOverstay ? 'text-rose-400' : 'text-emerald-400'}`}>
-                  {remainingSchengenDays >= 0 ? `${remainingSchengenDays} days remaining` : `${Math.abs(remainingSchengenDays)} days overstay`}
+                <span className="font-mono text-[10px] text-[#CBE3E6] font-bold mt-1">
+                  OF 90 DAYS USED
+                </span>
+                <span
+                  className={`font-mono text-[11px] font-bold mt-1 ${
+                    isOverstay ? 'text-[#F28C6E]' : 'text-[#7BE0B8]'
+                  }`}
+                >
+                  {remainingSchengenDays >= 0
+                    ? `${remainingSchengenDays} days left`
+                    : `${Math.abs(remainingSchengenDays)} days over`}
                 </span>
               </div>
             </div>
 
-            <div className="mt-4 text-center">
-              <div className="text-xs font-semibold text-slate-300">
-                Landfall: <span className="text-cyan-400">May 15 (Horta, Azores)</span>
+            <div className="mt-4 text-center font-mono text-xs">
+              <div className="text-[#CBE3E6]">
+                Entry: <span className="text-[#C39F58] font-bold">May 15 (Horta, Azores)</span>
               </div>
-              <div className="text-xs text-slate-400 mt-0.5">
-                Target Departure: <span className="text-emerald-400">Aug 08 (Capri, Italy)</span>
+              <div className="text-[#CBE3E6] mt-0.5">
+                Finale: <span className="text-[#7BE0B8] font-bold">Aug 08 (Capri, Italy)</span>
               </div>
             </div>
           </div>
 
-          {/* Allocation Sliders */}
+          {/* Sliders */}
           <div className="lg:col-span-7 space-y-4">
-            {/* Slider 1: Azores & Portugal */}
-            <div className="bg-[#081726]/80 p-4 rounded-xl border border-[#1e3a54]">
-              <div className="flex justify-between items-center text-xs mb-1">
-                <span className="font-bold text-white flex items-center gap-1.5">
-                  <span className="w-2.5 h-2.5 rounded-full bg-cyan-400" />
-                  1. Azores & Portugal Mainland (Schengen)
+            <div className="bg-[#F2F4E7] p-4 rounded-xl border border-[#D4D7C5]">
+              <div className="flex justify-between items-center text-xs mb-1.5">
+                <span className="font-bold text-[#09384E] flex items-center gap-2">
+                  <span className="w-2.5 h-2.5 rounded-full bg-[#1B576E]" />
+                  1. Azores &amp; Mainland Portugal (Schengen)
                 </span>
-                <span className="font-mono text-cyan-400 font-bold">{azoresPortugalDays} Days</span>
+                <span className="font-mono text-[#1B576E] font-bold tabular-nums">
+                  {azoresPortugalDays} Days
+                </span>
               </div>
               <input
                 type="range"
@@ -157,19 +157,22 @@ export function SchengenClock() {
                 max="30"
                 value={azoresPortugalDays}
                 onChange={(e) => setAzoresPortugalDays(Number(e.target.value))}
-                className="w-full h-2 bg-[#0b2239] rounded-lg appearance-none cursor-pointer accent-cyan-400"
+                className="w-full h-2 bg-[#E3F0F0] rounded-lg appearance-none cursor-pointer accent-[#1B576E]"
               />
-              <div className="text-[10px] text-slate-400 mt-1">Horta, Faial, Terceira, Sagres & Lagos</div>
+              <div className="text-[11px] text-[#53717F] mt-1">
+                Horta, Faial, Terceira, Sagres &amp; Lagos
+              </div>
             </div>
 
-            {/* Slider 2: Gibraltar (Non-Schengen Clock Freeze!) */}
-            <div className="bg-[#0e2a47] p-4 rounded-xl border border-amber-500/40 relative">
-              <div className="flex justify-between items-center text-xs mb-1">
-                <span className="font-bold text-amber-300 flex items-center gap-1.5">
-                  <span className="w-2.5 h-2.5 rounded-full bg-amber-400" />
+            <div className="bg-[#B08B4B]/12 p-4 rounded-xl border border-[#B08B4B]/45">
+              <div className="flex justify-between items-center text-xs mb-1.5">
+                <span className="font-bold text-[#09384E] flex items-center gap-2">
+                  <span className="w-2.5 h-2.5 rounded-full bg-[#8C6B2C]" />
                   2. Gibraltar Stopover (UK — ZERO Schengen Days!)
                 </span>
-                <span className="font-mono text-amber-300 font-bold">{gibraltarDays} Days (0 Consumed)</span>
+                <span className="font-mono text-[#8C6B2C] font-bold tabular-nums">
+                  {gibraltarDays} Days (0 Used)
+                </span>
               </div>
               <input
                 type="range"
@@ -177,22 +180,23 @@ export function SchengenClock() {
                 max="14"
                 value={gibraltarDays}
                 onChange={(e) => setGibraltarDays(Number(e.target.value))}
-                className="w-full h-2 bg-[#0b2239] rounded-lg appearance-none cursor-pointer accent-amber-400"
+                className="w-full h-2 bg-[#FAFBF4] rounded-lg appearance-none cursor-pointer accent-[#8C6B2C]"
               />
-              <div className="text-[10px] text-amber-200 mt-1 flex items-center gap-1">
-                <Info className="w-3 h-3 text-amber-400 shrink-0" />
-                <span>British Overseas Territory outside Schengen; free clock-pause refuge!</span>
+              <div className="text-[11px] text-[#8C6B2C] font-medium mt-1 flex items-center gap-1">
+                <Info className="w-3.5 h-3.5 shrink-0" />
+                <span>British Overseas Territory outside Schengen — pauses the clock!</span>
               </div>
             </div>
 
-            {/* Slider 3: Spanish Med & Balearics */}
-            <div className="bg-[#081726]/80 p-4 rounded-xl border border-[#1e3a54]">
-              <div className="flex justify-between items-center text-xs mb-1">
-                <span className="font-bold text-white flex items-center gap-1.5">
-                  <span className="w-2.5 h-2.5 rounded-full bg-sky-400" />
-                  3. Spanish Med & Balearics / Mallorca (Schengen)
+            <div className="bg-[#F2F4E7] p-4 rounded-xl border border-[#D4D7C5]">
+              <div className="flex justify-between items-center text-xs mb-1.5">
+                <span className="font-bold text-[#09384E] flex items-center gap-2">
+                  <span className="w-2.5 h-2.5 rounded-full bg-[#367684]" />
+                  3. Spanish Med &amp; Balearics (Schengen)
                 </span>
-                <span className="font-mono text-sky-400 font-bold">{spainBalearicDays} Days</span>
+                <span className="font-mono text-[#1B576E] font-bold tabular-nums">
+                  {spainBalearicDays} Days
+                </span>
               </div>
               <input
                 type="range"
@@ -200,19 +204,22 @@ export function SchengenClock() {
                 max="40"
                 value={spainBalearicDays}
                 onChange={(e) => setSpainBalearicDays(Number(e.target.value))}
-                className="w-full h-2 bg-[#0b2239] rounded-lg appearance-none cursor-pointer accent-sky-400"
+                className="w-full h-2 bg-[#E3F0F0] rounded-lg appearance-none cursor-pointer accent-[#367684]"
               />
-              <div className="text-[10px] text-slate-400 mt-1">Tarifa, Formentera, Cabrera, Palma de Mallorca & Menorca</div>
+              <div className="text-[11px] text-[#53717F] mt-1">
+                Tarifa, Formentera, Cabrera, Palma de Mallorca &amp; Menorca
+              </div>
             </div>
 
-            {/* Slider 4: Italy & Amalfi Coast */}
-            <div className="bg-[#081726]/80 p-4 rounded-xl border border-[#1e3a54]">
-              <div className="flex justify-between items-center text-xs mb-1">
-                <span className="font-bold text-white flex items-center gap-1.5">
-                  <span className="w-2.5 h-2.5 rounded-full bg-emerald-400" />
-                  4. Italy: Sardinia, Capri & Amalfi Coast (Schengen)
+            <div className="bg-[#F2F4E7] p-4 rounded-xl border border-[#D4D7C5]">
+              <div className="flex justify-between items-center text-xs mb-1.5">
+                <span className="font-bold text-[#09384E] flex items-center gap-2">
+                  <span className="w-2.5 h-2.5 rounded-full bg-[#1B7A5E]" />
+                  4. Italy: Sardinia, Capri &amp; Amalfi (Schengen)
                 </span>
-                <span className="font-mono text-emerald-400 font-bold">{italyAmalfiDays} Days</span>
+                <span className="font-mono text-[#1B7A5E] font-bold tabular-nums">
+                  {italyAmalfiDays} Days
+                </span>
               </div>
               <input
                 type="range"
@@ -220,34 +227,39 @@ export function SchengenClock() {
                 max="50"
                 value={italyAmalfiDays}
                 onChange={(e) => setItalyAmalfiDays(Number(e.target.value))}
-                className="w-full h-2 bg-[#0b2239] rounded-lg appearance-none cursor-pointer accent-emerald-400"
+                className="w-full h-2 bg-[#E3F0F0] rounded-lg appearance-none cursor-pointer accent-[#1B7A5E]"
               />
-              <div className="text-[10px] text-slate-400 mt-1">La Maddalena, Ponza, Capri, Positano, Amalfi & final layover</div>
+              <div className="text-[11px] text-[#53717F] mt-1">
+                La Maddalena, Ponza, Capri, Positano &amp; Amalfi finale
+              </div>
             </div>
           </div>
         </div>
       </div>
 
-      {/* Sovereign Clearances Across 9,350 NM */}
-      <div className="bg-[#0b2239] border border-[#182b3d] rounded-2xl p-6 lg:p-8 shadow-xl">
-        <h3 className="text-lg font-bold text-white mb-4 flex items-center gap-2">
-          <Anchor className="w-5 h-5 text-cyan-400" />
-          <span>Complete 7-Nation Customs & Zarpe Clearance Sequence</span>
+      {/* 7-Nation Clearances */}
+      <div className="bg-[#FAFBF4] border border-[#D4D7C5] rounded-2xl p-6 lg:p-8 shadow-sm">
+        <h3 className="font-display text-2xl tracking-[0.04em] text-[#09384E] uppercase mb-4 flex items-center gap-2">
+          <Anchor className="w-5 h-5 text-[#1B576E]" />
+          <span>7-Nation Customs &amp; Zarpe Sequence</span>
         </h3>
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           {playbook.stepsOrRules.map((rule, idx) => (
-            <div key={idx} className="bg-[#081726] p-4 rounded-xl border border-[#1e3a54] flex flex-col justify-between">
+            <div
+              key={idx}
+              className="bg-[#F2F4E7] p-4 rounded-xl border border-[#D4D7C5] flex flex-col justify-between"
+            >
               <div>
-                <div className="flex items-center justify-between mb-2">
-                  <h4 className="text-sm font-bold text-white">{rule.title}</h4>
+                <div className="flex items-center justify-between gap-2 mb-2">
+                  <h4 className="text-sm font-bold text-[#09384E]">{rule.title}</h4>
                   {rule.badge && (
-                    <span className="px-2 py-0.5 rounded bg-cyan-950 text-cyan-400 border border-cyan-800 text-[10px] font-semibold">
+                    <span className="font-mono px-2 py-0.5 rounded bg-[#E3F0F0] text-[#1B576E] border border-[#CBE3E6] text-[10px] font-bold shrink-0">
                       {rule.badge}
                     </span>
                   )}
                 </div>
-                <p className="text-xs text-slate-300 leading-relaxed">{rule.description}</p>
+                <p className="text-xs text-[#2D4E5E] leading-relaxed">{rule.description}</p>
               </div>
             </div>
           ))}

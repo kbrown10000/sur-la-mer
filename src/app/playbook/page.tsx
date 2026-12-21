@@ -9,15 +9,9 @@ import { SchengenClock } from '@/components/playbook/SchengenClock';
 import { PackingChecklist } from '@/components/playbook/PackingChecklist';
 import { BLUEWATER_PLAYBOOKS } from '@/data/playbooks';
 import {
-  Compass,
   Shield,
-  LifeBuoy,
-  Anchor,
-  AlertTriangle,
   ArrowRight,
-  Sparkles,
   ChevronRight,
-  Waves,
   Radio,
   Clock,
   CheckCircle2,
@@ -26,181 +20,233 @@ import {
 export default function PlaybooksPage() {
   const [activeTab, setActiveTab] = useState<string>('hurricane-avoidance');
 
-  const activePlaybook = BLUEWATER_PLAYBOOKS.find(p => p.id === activeTab) || BLUEWATER_PLAYBOOKS[0];
+  const activePlaybook =
+    BLUEWATER_PLAYBOOKS.find((p) => p.id === activeTab) || BLUEWATER_PLAYBOOKS[0];
 
   return (
-    <div className="min-h-screen bg-[#081726] text-slate-100 pb-20">
-      {/* Header & Hero */}
-      <section className="relative overflow-hidden border-b border-[#182b3d] bg-gradient-to-b from-[#0b2239] to-[#081726] py-14 lg:py-20">
+    <div className="min-h-screen bg-[#F2F4E7] text-[#09384E] pb-20">
+      {/* Sunlit Hydrographic Pilot-Book Header */}
+      <section className="relative overflow-hidden border-b border-[#D4D7C5] bg-[#FAFBF4] chart-grid-bg py-12 lg:py-16">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
-          <div className="flex items-center gap-2 text-cyan-400 text-xs font-bold uppercase tracking-widest mb-3">
-            <Compass className="w-4 h-4 text-cyan-400" />
-            <span>Offshore Seamanship Protocols & Tactical Guides</span>
-          </div>
+          <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6">
+            <div>
+              <p className="font-mono text-[11px] font-bold uppercase tracking-[0.2em] text-[#8C6B2C] mb-2">
+                OFFSHORE SEAMANSHIP PROTOCOLS &amp; PILOT MANUALS
+              </p>
+              <h1 className="font-display text-5xl sm:text-6xl lg:text-7xl tracking-[0.04em] text-[#09384E] leading-[0.95] uppercase">
+                BLUEWATER PLAYBOOKS
+              </h1>
+              <p className="text-lg sm:text-xl text-[#1B576E] font-semibold mt-2">
+                5 Tactical Field Manuals for S/V Sur La Mer&apos;s 9,350 NM Ocean Crossing
+              </p>
+              <p className="text-[#2D4E5E] text-sm sm:text-base max-w-3xl mt-3 leading-relaxed">
+                Threading the seasonal hurricane valley, choreographing the Panama Canal locks, respecting the 20-meter Iberian orca contour, managing the European 90-day Schengen clock, and packing right for your first ocean leg.
+              </p>
+            </div>
 
-          <h1 className="text-4xl sm:text-5xl lg:text-6xl font-black text-white tracking-tight">
-            Bluewater Expedition Playbooks
-          </h1>
-          <p className="text-lg sm:text-xl text-cyan-300 font-medium mt-2">
-            5 Essential Field Manuals for S/V Sur La Mer's 9,350 NM Trans-Oceanic Voyage
-          </p>
-          <p className="text-slate-300 text-sm sm:text-base max-w-3xl mt-3 leading-relaxed">
-            From threading the seasonal hurricane valley to navigating Panama Canal locks, adhering to the 20-meter orca contour in Iberia, tracking the 90-day European Schengen visa clock, and onboarding first-time guest sailors.
-          </p>
-
-          {/* Quick CTA button */}
-          <div className="flex items-center gap-4 mt-6">
-            <Link
-              href="/join"
-              className="px-5 py-2.5 rounded-xl bg-cyan-400 hover:bg-cyan-300 text-[#081726] font-bold text-xs uppercase tracking-wider transition-all shadow-lg shadow-cyan-500/20 flex items-center gap-2"
-            >
-              <span>Join As Crew / Guest</span>
-              <ArrowRight className="w-4 h-4" />
-            </Link>
-            <Link
-              href="/yacht"
-              className="px-5 py-2.5 rounded-xl bg-[#0e2a47] hover:bg-[#18395e] border border-[#1e3a54] text-white font-semibold text-xs transition-all flex items-center gap-1.5"
-            >
-              <span>Inspect Jeanneau 49 Specs</span>
-              <ChevronRight className="w-3.5 h-3.5 text-cyan-400" />
-            </Link>
+            <div className="flex flex-wrap items-center gap-3 shrink-0">
+              <Link
+                href="/join"
+                className="px-6 py-3 rounded-full bg-[#D84F29] hover:bg-[#BD3F1D] text-white font-bold text-xs uppercase tracking-[0.14em] transition-colors shadow-sm flex items-center gap-2"
+              >
+                <span>Join As Crew / Guest</span>
+                <ArrowRight className="w-4 h-4" />
+              </Link>
+              <Link
+                href="/yacht"
+                className="px-5 py-3 rounded-full bg-[#FAFBF4] hover:bg-[#E3F0F0] border border-[#D4D7C5] text-[#09384E] font-bold text-xs uppercase tracking-[0.12em] transition-colors flex items-center gap-1.5"
+              >
+                <span>Jeanneau 49 Specs</span>
+                <ChevronRight className="w-3.5 h-3.5 text-[#1B576E]" />
+              </Link>
+            </div>
           </div>
         </div>
       </section>
 
       {/* Main Content Area */}
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
-        {/* Navigation Tab Bar */}
+        {/* Horizontal / Grid Playbook Switcher */}
         <div className="mb-8">
           <PlaybookNav activeId={activeTab} onSelect={setActiveTab} />
         </div>
 
         {/* Tab 1: Hurricane Matrix */}
-        {activeTab === 'hurricane-avoidance' && (
-          <div className="animate-in fade-in duration-300">
-            <HurricaneMatrix />
-          </div>
-        )}
+        {activeTab === 'hurricane-avoidance' && <HurricaneMatrix />}
 
         {/* Tab 2: Panama Canal */}
-        {activeTab === 'panama-canal' && (
-          <div className="animate-in fade-in duration-300">
-            <CanalTimeline />
-          </div>
-        )}
+        {activeTab === 'panama-canal' && <CanalTimeline />}
 
         {/* Tab 3: Iberian Orca Advisory & Gibraltar Tactics */}
         {activeTab === 'iberian-orca' && (
-          <div className="animate-in fade-in duration-300 space-y-8">
-            {/* Hero Overview */}
-            <div className="bg-[#0b2239] border border-[#182b3d] rounded-2xl p-6 lg:p-8 shadow-xl">
-              <div className="flex items-center gap-2 text-cyan-400 text-xs font-semibold uppercase tracking-wider mb-2">
-                <Waves className="w-4 h-4 text-cyan-400" />
-                <span>Marine Wildlife & Strait Pilotage</span>
-              </div>
-              <h2 className="text-2xl lg:text-3xl font-extrabold text-white">
-                Iberian Orca Advisory & Gibraltar Strait Tactics
+          <div className="space-y-8">
+            <div className="bg-[#FAFBF4] border border-[#D4D7C5] rounded-2xl p-6 lg:p-8 shadow-sm">
+              <p className="font-mono text-[11px] font-bold uppercase tracking-[0.18em] text-[#8C6B2C] mb-1">
+                MARINE WILDLIFE &amp; STRAIT PILOTAGE
+              </p>
+              <h2 className="font-display text-3xl sm:text-4xl tracking-[0.04em] text-[#09384E] uppercase leading-none">
+                IBERIAN ORCA ADVISORY &amp; GIBRALTAR TACTICS
               </h2>
-              <p className="text-slate-300 text-sm lg:text-base mt-2 leading-relaxed max-w-4xl">
+              <p className="text-[#2D4E5E] text-sm lg:text-base mt-2.5 leading-relaxed max-w-4xl">
                 {activePlaybook.summary}
               </p>
 
-              {/* Protocol Badges */}
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mt-6 pt-6 border-t border-[#1e3a54]">
-                <div className="bg-[#081726] p-4 rounded-xl border border-[#182b3d]">
-                  <div className="text-xs text-slate-400 uppercase font-semibold">Primary Navigation Rule</div>
-                  <div className="text-lg font-bold text-emerald-400 mt-1">&lt; 20m Depth Contour</div>
-                  <div className="text-xs text-slate-400 mt-1">Interactions statistically near zero in shallow water</div>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mt-6 pt-6 border-t border-[#D4D7C5]">
+                <div className="bg-[#E3F0F0] p-4 rounded-xl border border-[#CBE3E6]">
+                  <div className="font-mono text-[10px] text-[#53717F] uppercase font-bold">
+                    Primary Navigation Rule
+                  </div>
+                  <div className="font-display text-2xl text-[#1B7A5E] mt-1 tracking-[0.03em]">
+                    &lt; 20M DEPTH CONTOUR
+                  </div>
+                  <div className="text-xs text-[#2D4E5E] mt-1">
+                    Interactions statistically near zero inside shallow coastal waters
+                  </div>
                 </div>
 
-                <div className="bg-[#081726] p-4 rounded-xl border border-[#182b3d]">
-                  <div className="text-xs text-slate-400 uppercase font-semibold">Immediate Helm Action</div>
-                  <div className="text-lg font-bold text-amber-400 mt-1">Helm Loose / Autopilot Off</div>
-                  <div className="text-xs text-slate-400 mt-1">Drop sails, silence sonar, stay calm in cockpit</div>
+                <div className="bg-[#E3F0F0] p-4 rounded-xl border border-[#CBE3E6]">
+                  <div className="font-mono text-[10px] text-[#53717F] uppercase font-bold">
+                    Immediate Helm Action
+                  </div>
+                  <div className="font-display text-2xl text-[#8C6B2C] mt-1 tracking-[0.03em]">
+                    HELM LOOSE · AUTOPILOT OFF
+                  </div>
+                  <div className="text-xs text-[#2D4E5E] mt-1">
+                    Drop sails, silence sonar pinging, stay low and calm in cockpit
+                  </div>
                 </div>
 
-                <div className="bg-[#081726] p-4 rounded-xl border border-[#182b3d]">
-                  <div className="text-xs text-slate-400 uppercase font-semibold">Strait of Gibraltar Timing</div>
-                  <div className="text-lg font-bold text-cyan-400 mt-1">Incoming Flood Tide</div>
-                  <div className="text-xs text-cyan-400 mt-1">+2.5 to +3.5 kts speed boost eastward</div>
+                <div className="bg-[#E3F0F0] p-4 rounded-xl border border-[#CBE3E6]">
+                  <div className="font-mono text-[10px] text-[#53717F] uppercase font-bold">
+                    Strait of Gibraltar Timing
+                  </div>
+                  <div className="font-display text-2xl text-[#1B576E] mt-1 tracking-[0.03em]">
+                    INCOMING FLOOD TIDE
+                  </div>
+                  <div className="text-xs text-[#2D4E5E] mt-1">
+                    +2.5 to +3.5 kts eastward inflow boost into the Med
+                  </div>
                 </div>
               </div>
             </div>
 
-            {/* 7-Step Interaction Action Protocol */}
-            <div className="bg-[#0b2239] border border-[#182b3d] rounded-2xl p-6 lg:p-8 shadow-xl">
-              <h3 className="text-xl font-bold text-white mb-4 flex items-center gap-2">
-                <Shield className="w-5 h-5 text-amber-400" />
-                <span>GTOA Interaction Response Protocol (7 Sequential Steps)</span>
+            {/* 8-Step Interaction Protocol */}
+            <div className="bg-[#FAFBF4] border border-[#D4D7C5] rounded-2xl p-6 lg:p-8 shadow-sm">
+              <h3 className="font-display text-2xl tracking-[0.04em] text-[#09384E] uppercase mb-4 flex items-center gap-2">
+                <Shield className="w-5 h-5 text-[#8C6B2C]" />
+                <span>GTOA Interaction Response Protocol</span>
               </h3>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
                 {[
-                  { step: '1', title: 'Disengage Autopilot', desc: 'Immediately hit STANDBY to avoid stress fractures on the autopilot linear drive arm.' },
-                  { step: '2', title: 'Leave Helm Free', desc: 'Let the twin carbon wheels swing freely without hand resistance to minimize rudder torque.' },
-                  { step: '3', title: 'Drop / Furl All Sails', desc: 'Douse the genoa and dump main halyard to stop forward vessel movement through water.' },
-                  { step: '4', title: 'Silence Depth Sounder', desc: 'Turn off active ultrasonic pinging from the transducer which may attract cetaceans.' },
-                  { step: '5', title: 'Keep Low in Cockpit', desc: 'Maintain crew safety away from high coamings or swim platform until pod moves on.' },
-                  { step: '6', title: 'Document & Video', desc: 'Photograph dorsal fin markings for GTOA scientific identification catalog.' },
-                  { step: '7', title: 'Contact Tarifa Traffic', desc: 'Hail maritime safety on VHF Channel 10 or 16 reporting position and interaction duration.' },
-                  { step: '8', title: 'Inspect Emergency Tiller', desc: 'Verify backup stainless tiller in lazarette before resuming coastal passage.' },
+                  {
+                    step: '01',
+                    title: 'Disengage Autopilot',
+                    desc: 'Hit STANDBY immediately to prevent stress loads on the linear drive ram.',
+                  },
+                  {
+                    step: '02',
+                    title: 'Leave Helm Free',
+                    desc: 'Let twin wheels swing freely without hand resistance to reduce rudder torque.',
+                  },
+                  {
+                    step: '03',
+                    title: 'Drop / Furl All Sails',
+                    desc: 'Roll the genoa and douse the main to halt forward momentum through the water.',
+                  },
+                  {
+                    step: '04',
+                    title: 'Silence Depth Sounder',
+                    desc: 'Switch off ultrasonic transducer pings that can attract curious juveniles.',
+                  },
+                  {
+                    step: '05',
+                    title: 'Keep Low in Cockpit',
+                    desc: 'Stay seated inside the cockpit well away from transom and coamings.',
+                  },
+                  {
+                    step: '06',
+                    title: 'Document & Video',
+                    desc: 'Capture dorsal fin markings from safe cover for the GTOA sighting catalog.',
+                  },
+                  {
+                    step: '07',
+                    title: 'Hail Tarifa Traffic',
+                    desc: 'Report coordinates and interaction duration on VHF Channel 10 or 16.',
+                  },
+                  {
+                    step: '08',
+                    title: 'Verify Steering Gear',
+                    desc: 'Inspect rudder quadrant and backup stainless tiller before resuming passage.',
+                  },
                 ].map((item) => (
-                  <div key={item.step} className="bg-[#081726] p-4 rounded-xl border border-[#182b3d]">
+                  <div
+                    key={item.step}
+                    className="bg-[#F2F4E7] p-4 rounded-xl border border-[#D4D7C5]"
+                  >
                     <div className="flex items-center gap-2 mb-2">
-                      <span className="w-6 h-6 rounded-full bg-cyan-950 text-cyan-400 border border-cyan-800 text-xs font-bold flex items-center justify-center">
+                      <span className="font-mono w-7 h-7 rounded-full bg-[#09384E] text-[#C39F58] text-xs font-bold flex items-center justify-center shrink-0">
                         {item.step}
                       </span>
-                      <h4 className="text-xs font-bold text-white">{item.title}</h4>
+                      <h4 className="text-xs font-bold text-[#09384E]">{item.title}</h4>
                     </div>
-                    <p className="text-[11px] text-slate-300 leading-relaxed">{item.desc}</p>
+                    <p className="text-xs text-[#2D4E5E] leading-relaxed">{item.desc}</p>
                   </div>
                 ))}
               </div>
             </div>
 
-            {/* Strait of Gibraltar Pilotage & Tidal Gate */}
+            {/* Gibraltar Tidal Gate & TSS Discipline */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              <div className="bg-[#0b2239] border border-[#182b3d] rounded-2xl p-6 shadow-xl">
-                <h3 className="text-lg font-bold text-white mb-3 flex items-center gap-2">
-                  <Clock className="w-5 h-5 text-cyan-400" />
-                  <span>Strait of Gibraltar Tidal Gate Navigation</span>
+              <div className="bg-[#FAFBF4] border border-[#D4D7C5] rounded-2xl p-6 shadow-sm">
+                <h3 className="font-display text-2xl tracking-[0.04em] text-[#09384E] uppercase mb-3 flex items-center gap-2">
+                  <Clock className="w-5 h-5 text-[#1B576E]" />
+                  <span>Gibraltar Tidal Gate Navigation</span>
                 </h3>
-                <div className="space-y-3 text-xs text-slate-300 leading-relaxed">
+                <div className="space-y-3 text-xs text-[#2D4E5E] leading-relaxed">
                   <p>
-                    The Strait is a narrow marine gorge separating Europe and Africa (only 7.7 NM wide at its narrowest point). Water constantly rushes from the Atlantic into the Mediterranean at 1.5–2.5 kts to replace evaporated Mediterranean seawater.
+                    Only 7.7 NM wide at its narrowest throat, the Strait funnels Atlantic surface water eastward at 1.5–2.5 kts continuously to replenish Mediterranean evaporation.
                   </p>
-                  <div className="bg-[#081726] p-3 rounded-lg border border-[#1e3a54]">
-                    <strong className="text-white block mb-1">Timing the Inflow:</strong>
-                    Depart Tarifa on the incoming flood tide (high water Tarifa). The combined Atlantic current and tidal flood creates a powerful +3.5 knot escalator straight through into Gibraltar Bay.
+                  <div className="bg-[#E3F0F0] p-3.5 rounded-xl border border-[#CBE3E6]">
+                    <strong className="text-[#09384E] block mb-1">Timing the Inflow:</strong>
+                    Depart Tarifa on the incoming flood tide (high water Tarifa). Combined Atlantic inflow and tidal flood deliver a +3.5 knot escalator straight into Gibraltar Bay.
                   </div>
-                  <div className="bg-[#081726] p-3 rounded-lg border border-[#1e3a54]">
-                    <strong className="text-amber-400 block mb-1">Beware the "Levante" Gale:</strong>
-                    When a strong easterly Levante blows at 30+ kts against the incoming 2.5-kt Atlantic current, steep, treacherous standing waves build. Never fight a Levante; wait in Sagres or Lagos for a westerly Poniente.
+                  <div className="bg-[#D84F29]/10 p-3.5 rounded-xl border border-[#D84F29]/30">
+                    <strong className="text-[#BD3F1D] block mb-1">
+                      Respect the &ldquo;Levante&rdquo; Gale:
+                    </strong>
+                    When a 30+ kt easterly Levante opposes the incoming 2.5-kt current, steep standing waves stack across the strait. Wait comfortably in Lagos or Barbate for a westerly Poniente window.
                   </div>
                 </div>
               </div>
 
-              <div className="bg-[#0b2239] border border-[#182b3d] rounded-2xl p-6 shadow-xl">
-                <h3 className="text-lg font-bold text-white mb-3 flex items-center gap-2">
-                  <Radio className="w-5 h-5 text-indigo-400" />
-                  <span>Traffic Separation Scheme (TSS) Discipline</span>
+              <div className="bg-[#FAFBF4] border border-[#D4D7C5] rounded-2xl p-6 shadow-sm">
+                <h3 className="font-display text-2xl tracking-[0.04em] text-[#09384E] uppercase mb-3 flex items-center gap-2">
+                  <Radio className="w-5 h-5 text-[#1B576E]" />
+                  <span>Traffic Separation Scheme (TSS)</span>
                 </h3>
-                <div className="space-y-3 text-xs text-slate-300 leading-relaxed">
+                <div className="space-y-3 text-xs text-[#2D4E5E] leading-relaxed">
                   <p>
-                    With over 100,000 commercial merchant vessels passing annually, the Strait is governed by an internationally enforced Traffic Separation Scheme (TSS).
+                    Over 100,000 commercial ships transit annually through this internationally enforced shipping highway.
                   </p>
                   <ul className="space-y-2">
-                    <li className="flex items-start gap-2 bg-[#081726] p-2.5 rounded-lg border border-[#182b3d]">
-                      <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
-                      <span><strong>COLREGS Rule 10:</strong> Sailing yachts must cross traffic separation lanes strictly at right angles (90 degrees to traffic flow).</span>
+                    <li className="flex items-start gap-2.5 bg-[#F2F4E7] p-3 rounded-xl border border-[#D4D7C5]">
+                      <CheckCircle2 className="w-4 h-4 text-[#1B7A5E] shrink-0 mt-0.5" />
+                      <span>
+                        <strong className="text-[#09384E]">COLREGS Rule 10:</strong> Cross shipping lanes strictly at a 90° heading relative to traffic flow.
+                      </span>
                     </li>
-                    <li className="flex items-start gap-2 bg-[#081726] p-2.5 rounded-lg border border-[#182b3d]">
-                      <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
-                      <span><strong>Dual Radar / AIS Guard Zones:</strong> S/V Sur La Mer runs continuous Doppler radar guard zones with AIS alarms set for 1.5 NM closest point of approach (CPA).</span>
+                    <li className="flex items-start gap-2.5 bg-[#F2F4E7] p-3 rounded-xl border border-[#D4D7C5]">
+                      <CheckCircle2 className="w-4 h-4 text-[#1B7A5E] shrink-0 mt-0.5" />
+                      <span>
+                        <strong className="text-[#09384E]">Dual Radar &amp; AIS Guard Zones:</strong> Continuous Doppler radar with AIS CPA alarms locked at 1.5 NM.
+                      </span>
                     </li>
-                    <li className="flex items-start gap-2 bg-[#081726] p-2.5 rounded-lg border border-[#182b3d]">
-                      <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
-                      <span><strong>Tarifa Traffic Watch:</strong> Continuous radio watch maintained on VHF 10 throughout the entire passage.</span>
+                    <li className="flex items-start gap-2.5 bg-[#F2F4E7] p-3 rounded-xl border border-[#D4D7C5]">
+                      <CheckCircle2 className="w-4 h-4 text-[#1B7A5E] shrink-0 mt-0.5" />
+                      <span>
+                        <strong className="text-[#09384E]">Tarifa Traffic Watch:</strong> Active VHF Ch 10 bridge watch maintained from Cape Trafalgar to Europa Point.
+                      </span>
                     </li>
                   </ul>
                 </div>
@@ -210,47 +256,38 @@ export default function PlaybooksPage() {
         )}
 
         {/* Tab 4: Schengen Clock */}
-        {activeTab === 'customs-schengen' && (
-          <div className="animate-in fade-in duration-300">
-            <SchengenClock />
-          </div>
-        )}
+        {activeTab === 'customs-schengen' && <SchengenClock />}
 
-        {/* Tab 5: Family & Guest Guide */}
-        {activeTab === 'family-guest-guide' && (
-          <div className="animate-in fade-in duration-300">
-            <PackingChecklist />
-          </div>
-        )}
+        {/* Tab 5: Family & Guest Packing Guide */}
+        {activeTab === 'family-guest-guide' && <PackingChecklist />}
 
-        {/* Bottom Call to Action */}
-        <section className="mt-16 bg-gradient-to-r from-[#0b2239] via-[#0f3459] to-[#0b2239] border border-cyan-500/40 rounded-3xl p-8 lg:p-12 shadow-2xl relative overflow-hidden">
+        {/* Bottom Pelagic Navy CTA */}
+        <section className="mt-14 bg-[#09384E] text-[#F2F4E7] border border-[#1B576E] rounded-2xl p-8 lg:p-12 shadow-lg">
           <div className="max-w-3xl">
-            <div className="flex items-center gap-2 text-cyan-400 text-xs font-bold uppercase tracking-widest mb-3">
-              <Sparkles className="w-4 h-4" />
-              <span>Sign Up to Move the Blue Dot</span>
-            </div>
-            <h2 className="text-3xl font-extrabold text-white tracking-tight">
-              Ready to Join the Crew Aboard S/V Sur La Mer?
+            <p className="font-mono text-[11px] font-bold uppercase tracking-[0.2em] text-[#C39F58] mb-2">
+              CREW &amp; GUEST SIGN-UPS OPEN
+            </p>
+            <h2 className="font-display text-4xl sm:text-5xl tracking-[0.04em] text-white uppercase leading-none">
+              READY TO MOVE THE BLUE DOT?
             </h2>
-            <p className="text-slate-300 text-sm sm:text-base mt-2 leading-relaxed">
-              RSVP for an ocean leg, join us in harbor for sunset sails, or meet the boat in paradise. Berths and cabin allocations are limited for safety and comfort.
+            <p className="text-[#CBE3E6] text-sm sm:text-base mt-3 leading-relaxed">
+              RSVP for an offshore passage watch, line-handle through the Panama Canal, or fly in for harborfront evenings across 12 iconic milestones.
             </p>
 
-            <div className="flex flex-wrap items-center gap-4 mt-6">
+            <div className="flex flex-wrap items-center gap-3 mt-7">
               <Link
                 href="/join"
-                className="px-6 py-3.5 rounded-xl bg-cyan-400 hover:bg-cyan-300 text-[#081726] font-bold text-sm tracking-wide transition-all shadow-xl shadow-cyan-500/25 flex items-center gap-2"
+                className="px-6 py-3.5 rounded-full bg-[#D84F29] hover:bg-[#BD3F1D] text-white font-bold text-xs uppercase tracking-[0.14em] transition-colors shadow-md flex items-center gap-2"
               >
                 <span>Reserve Your Berth Now</span>
                 <ArrowRight className="w-4 h-4" />
               </Link>
               <Link
                 href="/yacht"
-                className="px-6 py-3.5 rounded-xl bg-[#0e2a47] hover:bg-[#18395e] border border-[#1e3a54] text-white font-semibold text-sm transition-all flex items-center gap-2"
+                className="px-6 py-3.5 rounded-full bg-[#062535] hover:bg-[#1B576E] border border-[#367684] text-[#F2F4E7] font-bold text-xs uppercase tracking-[0.12em] transition-colors flex items-center gap-2"
               >
                 <span>Tour the Jeanneau 49 Deck</span>
-                <ChevronRight className="w-4 h-4 text-cyan-400" />
+                <ChevronRight className="w-4 h-4 text-[#C39F58]" />
               </Link>
             </div>
           </div>

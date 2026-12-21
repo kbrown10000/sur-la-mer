@@ -12,21 +12,20 @@ export default function PassageGraphSVG({
   onSelectPort,
 }: PassageGraphSVGProps) {
   const W = 920;
-  const H = 220;
-  const padL = 46;
-  const padR = 46;
-  const padT = 26;
-  const padB = 48;
+  const H = 228;
+  const padL = 48;
+  const padR = 48;
+  const padT = 28;
+  const padB = 50;
   const plotW = W - padL - padR;
   const plotH = H - padT - padB;
   const stepX = plotW / (PASSAGE_LEGS.length - 1);
 
   const xAt = (i: number) => padL + i * stepX;
-  const yWind = (kts: number) => padT + plotH * (1 - kts / 32); // 0..32 kts
-  const ySpeed = (kts: number) => padT + plotH * (1 - kts / 10); // 0..10 kts
-  const yRisk = (pct: number) => padT + plotH * (1 - pct / 100); // 0..100%
+  const yWind = (kts: number) => padT + plotH * (1 - kts / 32);
+  const ySpeed = (kts: number) => padT + plotH * (1 - kts / 10);
+  const yRisk = (pct: number) => padT + plotH * (1 - pct / 100);
 
-  // Build Wind Min-Max Ribbon polygon points
   let windPoly = '';
   PASSAGE_LEGS.forEach((p, i) => {
     windPoly += `${xAt(i).toFixed(1)},${yWind(p.windMax).toFixed(1)} `;
@@ -35,60 +34,52 @@ export default function PassageGraphSVG({
     windPoly += `${xAt(i).toFixed(1)},${yWind(PASSAGE_LEGS[i].windMin).toFixed(1)} `;
   }
 
-  // Peak Hurricane Danger envelope (the dangerous off-season peak we avoid)
   let peakDangerPath = `M ${xAt(0).toFixed(1)} ${padT + plotH} `;
   PASSAGE_LEGS.forEach((p, i) => {
     peakDangerPath += `L ${xAt(i).toFixed(1)} ${yRisk(p.peakDangerHere).toFixed(1)} `;
   });
   peakDangerPath += `L ${xAt(PASSAGE_LEGS.length - 1).toFixed(1)} ${padT + plotH} Z`;
 
-  // J49 Target Speed polyline points
   const speedPts = PASSAGE_LEGS.map(
     (p, i) => `${xAt(i).toFixed(1)},${ySpeed(p.boatSpeed).toFixed(1)}`
   ).join(' ');
 
   return (
-    <div className="rounded-2xl border border-[#182b3d] bg-[#081726] p-4 sm:p-5 shadow-xl space-y-3">
-      {/* Header and Legend */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+    <div className="rounded-2xl border border-[#D4D7C5] bg-[#FAFBF4] p-5 sm:p-6 shadow-sm space-y-4">
+      <div className="flex flex-col md:flex-row md:items-end justify-between gap-3">
         <div>
-          <h3 className="text-sm sm:text-base font-bold text-white flex items-center gap-2">
-            <span>Seasonal Wind, Boat Speed &amp; Hurricane Valley Graph</span>
-            <span className="text-[11px] font-mono text-slate-400 font-normal hidden sm:inline">
-              (Click column to jump)
-            </span>
+          <h3 className="font-display text-2xl sm:text-3xl tracking-[0.04em] text-[#09384E]">
+            SEASONAL WIND, J49 SPEED &amp; HURRICANE VALLEY CHART
           </h3>
-          <p className="text-xs text-slate-400">
-            Notice how our timing threads the green safety valley between Eastern Pacific and Atlantic storm peaks.
+          <p className="text-xs sm:text-sm text-[#2D4E5E] mt-0.5">
+            Departure timing threads the calm trade-wind corridor between Eastern Pacific and Atlantic hurricane peaks. Click any milestone column to fly the globe there.
           </p>
         </div>
 
-        {/* Legend */}
-        <div className="flex flex-wrap items-center gap-3 text-[11px]">
+        <div className="flex flex-wrap items-center gap-3.5 text-[11px] font-mono text-[#2D4E5E]">
           <span className="inline-flex items-center gap-1.5">
-            <span className="h-2.5 w-3.5 rounded-sm bg-[#38bdf8]/40 border border-[#38bdf8]" />
-            <span className="text-slate-300">Wind Band (kts)</span>
+            <span className="h-2.5 w-3.5 rounded-sm bg-[#367684]/30 border border-[#1B576E]" />
+            <span>Wind Band</span>
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <span className="h-1 w-3.5 rounded bg-emerald-400" />
-            <span className="text-slate-300">J49 Speed</span>
+            <span className="h-1 w-4 rounded bg-[#1B7A5E]" />
+            <span>J49 Speed</span>
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <span className="h-2.5 w-3.5 rounded-sm bg-rose-500/20 border border-rose-500/50" />
-            <span className="text-slate-300">Peak Storm Risk (Avoided)</span>
+            <span className="h-2.5 w-3.5 rounded-sm bg-[#D84F29]/15 border border-[#D84F29]/60" />
+            <span>Avoided Storm Peak</span>
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <span className="h-2.5 w-2.5 rounded-full bg-amber-400" />
-            <span className="text-slate-300">Fun Index</span>
+            <span className="h-2.5 w-2.5 rounded-full bg-[#B08B4B]" />
+            <span>Fun Index</span>
           </span>
         </div>
       </div>
 
-      {/* SVG Canvas Container */}
       <div className="w-full overflow-x-auto no-scrollbar">
         <div className="min-w-[760px]">
           <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-auto block select-none">
-            {/* Horizontal Grid Lines */}
+            {/* Horizontal Chart Grid Lines */}
             {[0, 8, 16, 24, 32].map((kts) => {
               const y = yWind(kts);
               return (
@@ -98,7 +89,7 @@ export default function PassageGraphSVG({
                     y1={y}
                     x2={W - padR}
                     y2={y}
-                    stroke="#182b3d"
+                    stroke="#D4D7C5"
                     strokeDasharray="3 3"
                   />
                   <text
@@ -107,7 +98,7 @@ export default function PassageGraphSVG({
                     textAnchor="end"
                     fontSize="10"
                     fontFamily="monospace"
-                    fill="#64748b"
+                    fill="#53717F"
                   >
                     {kts}kt
                   </text>
@@ -115,7 +106,7 @@ export default function PassageGraphSVG({
               );
             })}
 
-            {/* Right Speed Scale (kts) */}
+            {/* Right Speed Scale */}
             {[4, 6, 8, 10].map((s) => {
               const y = ySpeed(s);
               return (
@@ -126,7 +117,7 @@ export default function PassageGraphSVG({
                   textAnchor="start"
                   fontSize="10"
                   fontFamily="monospace"
-                  fill="#34d399"
+                  fill="#1B7A5E"
                 >
                   {s}kt
                 </text>
@@ -136,27 +127,27 @@ export default function PassageGraphSVG({
             {/* Peak Hurricane Danger Envelope */}
             <path
               d={peakDangerPath}
-              fill="rgba(244, 63, 94, 0.12)"
-              stroke="rgba(244, 63, 94, 0.45)"
+              fill="rgba(216, 79, 41, 0.11)"
+              stroke="rgba(216, 79, 41, 0.55)"
               strokeDasharray="4 3"
-              strokeWidth="1.5"
+              strokeWidth="1.4"
             />
             <text
               x={xAt(5.5)}
-              y={padT + 18}
+              y={padT + 16}
               textAnchor="middle"
-              fontSize="11"
-              fontWeight="600"
-              fill="rgba(244, 63, 94, 0.85)"
+              fontSize="10.5"
+              fontWeight="700"
+              fill="#BD3F1D"
             >
-              ⚠ Off-Season Hurricane Peaks (Safely Avoided by Voyage Timing!)
+              OFF-SEASON HURRICANE PEAKS (AVOIDED BY TIMING)
             </text>
 
             {/* Wind Speed Ribbon */}
             <polygon
               points={windPoly}
-              fill="rgba(56, 189, 248, 0.22)"
-              stroke="#38bdf8"
+              fill="rgba(54, 118, 132, 0.2)"
+              stroke="#1B576E"
               strokeWidth="1.6"
             />
 
@@ -164,13 +155,13 @@ export default function PassageGraphSVG({
             <polyline
               points={speedPts}
               fill="none"
-              stroke="#10b981"
-              strokeWidth="2.5"
+              stroke="#1B7A5E"
+              strokeWidth="2.6"
               strokeLinecap="round"
               strokeLinejoin="round"
             />
 
-            {/* Interactive Port Columns */}
+            {/* Interactive Milestone Columns */}
             {PASSAGE_LEGS.map((p, i) => {
               const cx = xAt(i);
               const colW = stepX;
@@ -182,34 +173,31 @@ export default function PassageGraphSVG({
               return (
                 <g
                   key={p.short}
-                  className="cursor-pointer transition-opacity"
+                  className="cursor-pointer"
                   onClick={() => onSelectPort(i)}
                 >
-                  {/* Hover & Active Column Highlight */}
                   <rect
                     x={cx - colW / 2}
                     y={padT}
                     width={colW}
                     height={plotH}
-                    fill={isActive ? '#38bdf8' : 'transparent'}
-                    fillOpacity={isActive ? 0.12 : 0}
-                    className="hover:fill-[#38bdf8] hover:fill-opacity-10 transition-colors"
+                    fill={isActive ? '#1B576E' : 'transparent'}
+                    fillOpacity={isActive ? 0.1 : 0}
                   />
 
-                  {/* Vertical Guide Line */}
                   <line
                     x1={cx}
                     y1={padT}
                     x2={cx}
                     y2={padT + plotH}
-                    stroke={isActive ? '#38bdf8' : '#182b3d'}
+                    stroke={isActive ? '#D84F29' : '#D4D7C5'}
                     strokeWidth={isActive ? 2 : 1}
                   />
 
-                  {/* Wind Direction Arrow */}
+                  {/* Wind Direction Vector */}
                   <g transform={`translate(${cx}, ${midWindY}) rotate(${p.windDeg})`}>
-                    <line x1="0" y1="-6" x2="0" y2="6" stroke="#38bdf8" strokeWidth="2" />
-                    <polygon points="0,8 -3.5,2 3.5,2" fill="#38bdf8" />
+                    <line x1="0" y1="-6" x2="0" y2="6" stroke="#09384E" strokeWidth="1.8" />
+                    <polygon points="0,8 -3.5,2 3.5,2" fill="#09384E" />
                   </g>
 
                   {/* J49 Speed Node */}
@@ -217,41 +205,32 @@ export default function PassageGraphSVG({
                     cx={cx}
                     cy={spY}
                     r={isActive ? 6 : 4}
-                    fill="#10b981"
-                    stroke="#081726"
+                    fill="#1B7A5E"
+                    stroke="#FAFBF4"
                     strokeWidth="1.8"
                   />
 
-                  {/* Fun Index Badge Dot */}
-                  <circle
-                    cx={cx}
-                    cy={padT - 10}
-                    r={funR}
-                    fill="#f59e0b"
-                    fillOpacity="0.9"
-                  />
+                  {/* Fun Index Brass Dot */}
+                  <circle cx={cx} cy={padT - 10} r={funR} fill="#B08B4B" />
 
-                  {/* X Axis: Short Port Name */}
                   <text
                     x={cx}
                     y={padT + plotH + 18}
                     textAnchor="middle"
                     fontSize="11"
-                    fontFamily="sans-serif"
-                    fontWeight={isActive ? '700' : '500'}
-                    fill={isActive ? '#38bdf8' : '#e2e8f0'}
+                    fontWeight={isActive ? '700' : '600'}
+                    fill={isActive ? '#D84F29' : '#09384E'}
                   >
                     {p.short.split(' ')[0]}
                   </text>
 
-                  {/* X Axis: Arrival Month */}
                   <text
                     x={cx}
                     y={padT + plotH + 34}
                     textAnchor="middle"
                     fontSize="10"
                     fontFamily="monospace"
-                    fill="#94a3b8"
+                    fill="#53717F"
                   >
                     {p.monthLabel.replace('Late ', '').replace('Early ', '')}
                   </text>

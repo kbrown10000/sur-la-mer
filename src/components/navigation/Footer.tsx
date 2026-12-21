@@ -1,171 +1,118 @@
 import Link from 'next/link';
+import { CANONICAL_PORTS } from '@/data/ports';
+import { ArrowRight, Compass, Radio } from 'lucide-react';
 
 export default function Footer() {
-  const portsList = [
-    { num: '01', name: 'Santa Barbara, CA', slug: 'santa-barbara' },
-    { num: '02', name: 'Cabo San Lucas', slug: 'cabo-san-lucas' },
-    { num: '03', name: 'Zihuatanejo, MX', slug: 'zihuatanejo' },
-    { num: '04', name: 'Costa Rica (Osa)', slug: 'costa-rica' },
-    { num: '05', name: 'Panama & San Blas', slug: 'panama-san-blas' },
-    { num: '06', name: 'Grand Cayman', slug: 'grand-cayman' },
-    { num: '07', name: 'Exuma Cays, Bahamas', slug: 'exuma-cays' },
-    { num: '08', name: 'Bermuda (St. George’s)', slug: 'bermuda' },
-    { num: '09', name: 'Horta, Faial, Azores', slug: 'horta-azores' },
-    { num: '10', name: 'Gibraltar & Strait', slug: 'gibraltar' },
-    { num: '11', name: 'Mallorca & Menorca', slug: 'mallorca' },
-    { num: '12', name: 'Capri & Amalfi, Italy', slug: 'amalfi-italy' },
-  ];
-
-  const playbooks = [
-    { title: 'Dual-Hurricane Avoidance', href: '/playbook#hurricane' },
-    { title: 'Panama Canal Transit Guide', href: '/playbook#canal' },
-    { title: 'Iberian Orca Advisory', href: '/playbook#orcas' },
-    { title: 'Schengen 90/180-Day Clock', href: '/playbook#schengen' },
-    { title: 'Guest Packing & Mal de Mer Protocol', href: '/playbook#packing' },
-  ];
-
   return (
-    <footer className="border-t border-[#182b3d] bg-[#040d16] text-slate-400">
-      {/* Top Banner Call-to-Action */}
-      <div className="border-b border-[#182b3d]/60 bg-gradient-to-r from-[#081726] via-[#0b2239] to-[#081726] py-10 px-4 sm:px-6 lg:px-8">
-        <div className="mx-auto max-w-7xl flex flex-col md:flex-row items-center justify-between gap-6">
-          <div className="space-y-1.5 text-center md:text-left">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/10 px-3 py-1 text-xs font-mono font-medium text-emerald-400 border border-emerald-500/20">
-              <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
-              RSVP Open for Offshore Crew &amp; Visiting Families
-            </span>
-            <h3 className="text-xl sm:text-2xl font-bold text-white tracking-tight">
-              Ready to jump aboard or rendezvous in port?
-            </h3>
-            <p className="text-xs sm:text-sm text-slate-300 max-w-2xl">
-              Whether you want to stand night watches across the Atlantic or sip limoncello at anchor in Capri, claim your cabin or RSVP for a harbor visit today.
-            </p>
-          </div>
-          <div className="flex flex-wrap items-center gap-3 shrink-0">
-            <Link
-              href="/join"
-              className="rounded-lg bg-gradient-to-r from-[#0284c7] to-[#38bdf8] px-5 py-2.5 text-xs font-bold text-[#081726] shadow-lg shadow-[#38bdf8]/20 transition-all hover:scale-105 active:scale-95"
-            >
-              Claim a Berth / RSVP Now →
-            </Link>
-            <Link
-              href="/ports"
-              className="rounded-lg border border-[#1e3a54] bg-[#0b2239] px-4 py-2.5 text-xs font-semibold text-slate-200 hover:text-white hover:border-[#38bdf8] transition"
-            >
-              Explore 12 Ports
-            </Link>
-          </div>
-        </div>
-      </div>
+    <footer className="relative bg-[#09384E] text-[#EDF1ED]">
+      {/* Top Brass Latitude Hairline */}
+      <div className="h-1.5 w-full bg-gradient-to-r from-[#8C6B2C] via-[#C39F58] to-[#8C6B2C]" />
 
-      {/* Main Footer Directory */}
-      <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
-        <div className="grid grid-cols-1 gap-10 md:grid-cols-2 lg:grid-cols-5">
-          {/* Col 1: Expedition Summary */}
-          <div className="space-y-4 lg:col-span-2">
-            <div className="flex items-center gap-3">
-              <div className="flex h-7 w-7 items-center justify-center rounded-lg border border-[#1e3a54] bg-[#0b2239]">
-                <span className="h-2 w-2 rounded-full bg-[#38bdf8]" />
-              </div>
-              <span className="text-base font-extrabold tracking-wider text-white">
+      <div className="mx-auto max-w-[1440px] px-4 py-14 sm:px-6 lg:px-10">
+        <div className="grid grid-cols-1 gap-10 lg:grid-cols-12">
+          {/* Vessel Thesis & CTA */}
+          <div className="lg:col-span-4 space-y-4">
+            <div className="flex items-center gap-2.5">
+              <Compass className="h-6 w-6 text-[#C39F58]" />
+              <span className="font-display text-3xl tracking-[0.06em] text-[#FAFBF4]">
                 S/V SUR LA MER
               </span>
             </div>
-            <p className="text-xs text-slate-400 leading-relaxed max-w-md">
-              A 9,350 nautical mile trans-oceanic passage from Santa Barbara, California to the Amalfi Coast of Italy aboard our Jeanneau Sun Odyssey 49. Sailing across 4 seas, 12 canonical ports, and 30+ secluded anchorages from late October 2027 through August 2028.
+            <p className="text-sm text-[#CBE3E6] leading-relaxed max-w-sm">
+              A 10-month, 9,350-nautical-mile voyage from Santa Barbara to the Amalfi Coast aboard a Philippe Briand–designed Jeanneau Sun Odyssey 49. Built to move the blue dot off the couch and across two oceans.
             </p>
-            <div className="rounded-lg border border-[#182b3d] bg-[#081726] p-3 text-xs text-slate-300 space-y-1">
-              <div className="font-semibold text-white">Vessel Specifications:</div>
-              <div className="text-[11px] font-mono text-slate-400">
-                Jeanneau Sun Odyssey 49 (Philippe Briand) • LOA 49&apos; 1&quot; • Beam 14&apos; 8&quot; • Draft 7&apos; 1&quot; • 600Ah LiFePO4 • 800W Solar • 60 L/hr Watermaker • Starlink Maritime Gen 3
-              </div>
+            <div className="font-mono text-xs text-[#C39F58] space-y-1 pt-1">
+              <div>LATE OCT 2027 &mdash; AUG 2028</div>
+              <div>12 MAJOR MILESTONES &bull; 36+ ANCHORAGES</div>
+            </div>
+            <div className="pt-2">
+              <Link
+                href="/join"
+                className="inline-flex items-center gap-2 rounded-full bg-[#D84F29] px-5 py-2.5 text-sm font-bold text-[#FAFBF4] transition-colors hover:bg-[#BD3F1D]"
+              >
+                <span>Reserve Your Spot</span>
+                <ArrowRight className="h-4 w-4" />
+              </Link>
             </div>
           </div>
 
-          {/* Col 2: The 12 Ports */}
-          <div>
-            <h4 className="text-xs font-bold uppercase tracking-wider text-slate-200">
-              The 12 Ports
-            </h4>
-            <ul className="mt-3 space-y-1.5 text-xs font-mono">
-              {portsList.slice(0, 6).map((p) => (
-                <li key={p.slug}>
-                  <Link
-                    href={`/ports/${p.slug}`}
-                    className="hover:text-[#38bdf8] transition flex items-center gap-1.5"
-                  >
-                    <span className="text-slate-500">{p.num}</span>
-                    <span>{p.name}</span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </div>
-
-          {/* Col 3: Ports Continued */}
-          <div>
-            <h4 className="text-xs font-bold uppercase tracking-wider text-slate-200">
-              Transatlantic &amp; Med
-            </h4>
-            <ul className="mt-3 space-y-1.5 text-xs font-mono">
-              {portsList.slice(6).map((p) => (
-                <li key={p.slug}>
-                  <Link
-                    href={`/ports/${p.slug}`}
-                    className="hover:text-[#38bdf8] transition flex items-center gap-1.5"
-                  >
-                    <span className="text-slate-500">{p.num}</span>
-                    <span>{p.name}</span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </div>
-
-          {/* Col 4: Resources & Crew */}
-          <div>
-            <h4 className="text-xs font-bold uppercase tracking-wider text-slate-200">
-              Expedition Resources
-            </h4>
-            <ul className="mt-3 space-y-2 text-xs">
-              {playbooks.map((item) => (
-                <li key={item.href}>
-                  <Link
-                    href={item.href}
-                    className="hover:text-white transition block"
-                  >
-                    {item.title}
-                  </Link>
-                </li>
-              ))}
-              <li className="pt-2 border-t border-[#182b3d]">
+          {/* 12 Major Milestones Index */}
+          <div className="lg:col-span-5 space-y-4">
+            <div className="flex items-center justify-between border-b border-[#1B576E] pb-2">
+              <h3 className="font-display text-xl tracking-[0.08em] text-[#C39F58]">
+                12 MAJOR VOYAGE MILESTONES
+              </h3>
+              <Link
+                href="/ports"
+                className="font-mono text-xs text-[#CBE3E6] hover:text-[#FAFBF4] underline"
+              >
+                Full Atlas
+              </Link>
+            </div>
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-x-4 gap-y-2 text-xs">
+              {CANONICAL_PORTS.map((port) => (
                 <Link
-                  href="/yacht"
-                  className="text-[#38bdf8] hover:text-[#38bdf8]/80 transition font-semibold"
+                  key={port.slug}
+                  href={`/ports/${port.slug}`}
+                  className="group flex items-baseline gap-1.5 text-[#CBE3E6] hover:text-[#FAFBF4] transition-colors"
                 >
-                  Jeanneau 49 3-Cabin Deck Plan →
+                  <span className="font-mono text-[10px] text-[#C39F58] tabular-nums">
+                    {port.orderNumber}
+                  </span>
+                  <span className="truncate group-hover:underline">{port.shortName}</span>
+                </Link>
+              ))}
+            </div>
+            <p className="text-[11px] font-mono text-[#8FB3BF] pt-1">
+              Phase 2 Roadmap: 15+ intermediate coastal nations &amp; waystations (Baja bays, Guatemala, El Salvador, Nicaragua, Cuba, Portugal, Sardinia) planned between milestones.
+            </p>
+          </div>
+
+          {/* Vessel & Seamanship Links */}
+          <div className="lg:col-span-3 space-y-4">
+            <div className="border-b border-[#1B576E] pb-2">
+              <h3 className="font-display text-xl tracking-[0.08em] text-[#C39F58]">
+                CHARTROOM DESK
+              </h3>
+            </div>
+            <ul className="space-y-2.5 text-sm">
+              <li>
+                <Link href="/" className="text-[#CBE3E6] hover:text-[#FAFBF4] hover:underline">
+                  Interactive 3D Globe &amp; Chart
                 </Link>
               </li>
               <li>
-                <Link
-                  href="/join"
-                  className="text-emerald-400 hover:text-emerald-300 transition font-semibold"
-                >
-                  Live Berth Roster &amp; RSVP →
+                <Link href="/ports" className="text-[#CBE3E6] hover:text-[#FAFBF4] hover:underline">
+                  12 Milestone Dossiers &amp; Stays
+                </Link>
+              </li>
+              <li>
+                <Link href="/yacht" className="text-[#CBE3E6] hover:text-[#FAFBF4] hover:underline">
+                  Jeanneau 49 Specs &amp; Polars
+                </Link>
+              </li>
+              <li>
+                <Link href="/playbook" className="text-[#CBE3E6] hover:text-[#FAFBF4] hover:underline">
+                  5 Bluewater Playbooks
+                </Link>
+              </li>
+              <li>
+                <Link href="/join" className="text-[#D84F29] font-semibold hover:text-[#E56540] hover:underline">
+                  Crew &amp; Family Berth Sign-Up
                 </Link>
               </li>
             </ul>
+            <div className="rounded-lg border border-[#1B576E] bg-[#062535] p-3 text-xs font-mono text-[#A5CED4] flex items-center gap-2.5">
+              <Radio className="h-4 w-4 text-[#C39F58] shrink-0" />
+              <span>Starlink Gen 3 Maritime &bull; PredictWind Offshore Routing</span>
+            </div>
           </div>
         </div>
 
-        {/* Bottom Disclaimer & Copyright */}
-        <div className="mt-12 border-t border-[#182b3d] pt-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-500">
-          <div>
-            &copy; {new Date().getFullYear()} S/V Sur La Mer Expedition. Move the Blue Dot. All rights reserved.
-          </div>
-          <div className="text-[11px] text-slate-500">
-            Strict Non-PII Isolation Policy • Real-Time Satellite Telemetry
-          </div>
+        {/* Bottom Copyright & Telemetry Line */}
+        <div className="mt-12 flex flex-col sm:flex-row items-center justify-between gap-3 border-t border-[#1B576E] pt-6 text-xs font-mono text-[#8FB3BF]">
+          <div>S/V SUR LA MER &bull; SANTA BARBARA (34&deg;24&apos;N) TO AMALFI (40&deg;38&apos;N)</div>
+          <div>MOVE THE BLUE DOT &bull; 9,350 NM EXPEDITION HUB</div>
         </div>
       </div>
     </footer>

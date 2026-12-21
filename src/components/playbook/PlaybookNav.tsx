@@ -2,40 +2,69 @@
 
 import React from 'react';
 import { BLUEWATER_PLAYBOOKS } from '@/data/playbooks';
+import {
+  CloudLightning,
+  Ship,
+  Waves,
+  Globe2,
+  Luggage,
+  Compass,
+} from 'lucide-react';
 
 interface PlaybookNavProps {
   activeId: string;
   onSelect: (id: string) => void;
 }
 
+const PLAYBOOK_ICONS: Record<string, React.ReactNode> = {
+  'hurricane-avoidance': <CloudLightning className="w-5 h-5" />,
+  'panama-canal': <Ship className="w-5 h-5" />,
+  'iberian-orca': <Waves className="w-5 h-5" />,
+  'customs-schengen': <Globe2 className="w-5 h-5" />,
+  'family-guest-guide': <Luggage className="w-5 h-5" />,
+};
+
 export function PlaybookNav({ activeId, onSelect }: PlaybookNavProps) {
   return (
-    <div className="bg-[#0b2239] border border-[#182b3d] rounded-2xl p-3 shadow-xl">
-      <div className="flex md:flex-col gap-2 overflow-x-auto no-scrollbar">
+    <div className="bg-[#FAFBF4] border border-[#D4D7C5] rounded-2xl p-2.5 shadow-sm">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2">
         {BLUEWATER_PLAYBOOKS.map((pb) => {
           const isActive = activeId === pb.id;
+          const icon = PLAYBOOK_ICONS[pb.id] || <Compass className="w-5 h-5" />;
 
           return (
             <button
               key={pb.id}
               onClick={() => onSelect(pb.id)}
-              className={`text-left p-3.5 rounded-xl border transition-all shrink-0 md:shrink flex items-center justify-between min-w-[220px] md:min-w-0 ${
+              className={`text-left p-3.5 rounded-xl border transition-colors flex items-center gap-3 ${
                 isActive
-                  ? 'bg-cyan-500/15 border-cyan-400 text-white shadow-lg ring-1 ring-cyan-400/40'
-                  : 'bg-[#081726]/60 border-[#1e3a54] text-slate-300 hover:bg-[#0e2a47] hover:border-slate-500'
+                  ? 'bg-[#09384E] border-[#09384E] text-[#F2F4E7] shadow-sm'
+                  : 'bg-[#F2F4E7] border-[#D4D7C5] text-[#09384E] hover:bg-[#E3F0F0] hover:border-[#1B576E]'
               }`}
             >
-              <div className="flex items-center gap-3">
-                <span className="text-2xl select-none" role="img" aria-hidden="true">
-                  {pb.icon}
-                </span>
-                <div>
-                  <div className="text-[10px] uppercase font-bold text-cyan-400 tracking-wider">
-                    {pb.category}
-                  </div>
-                  <div className="text-xs lg:text-sm font-bold text-white line-clamp-1">
-                    {pb.title}
-                  </div>
+              <div
+                className={`p-2 rounded-lg shrink-0 ${
+                  isActive
+                    ? 'bg-[#062535] text-[#C39F58]'
+                    : 'bg-[#FAFBF4] text-[#1B576E] border border-[#D4D7C5]'
+                }`}
+              >
+                {icon}
+              </div>
+              <div className="min-w-0">
+                <div
+                  className={`font-mono text-[10px] uppercase font-bold tracking-wider truncate ${
+                    isActive ? 'text-[#C39F58]' : 'text-[#8C6B2C]'
+                  }`}
+                >
+                  {pb.category}
+                </div>
+                <div
+                  className={`text-xs font-bold line-clamp-1 mt-0.5 ${
+                    isActive ? 'text-white' : 'text-[#09384E]'
+                  }`}
+                >
+                  {pb.title}
                 </div>
               </div>
             </button>

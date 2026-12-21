@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useMemo } from 'react';
-import { RosterEntry, ParticipationType, RosterStatus, RosterListResponse } from '@/types/rsvp';
+import { RosterEntry, RosterListResponse } from '@/types/rsvp';
 import { CANONICAL_PORTS } from '@/data/ports';
 import { CanonicalPortSlug } from '@/types/ports';
 import { PARTICIPATION_LABELS, EXPERIENCE_LABELS } from '@/lib/rsvp-schema';
@@ -10,20 +10,13 @@ import {
   Anchor,
   Compass,
   Sailboat,
-  Filter,
   Search,
   RefreshCw,
-  Sparkles,
-  ShieldAlert,
-  Clock,
-  Heart,
   Calendar,
 } from 'lucide-react';
 
 interface LiveRosterBoardProps {
-  /** Optimistic new entry added immediately after form submission */
   newEntry?: RosterEntry | null;
-  /** Initial selected port filter if arriving via ?port=slug */
   initialPortFilter?: CanonicalPortSlug | null;
 }
 
@@ -36,13 +29,11 @@ export default function LiveRosterBoard({
   const [isDemoMode, setIsDemoMode] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
 
-  // Filters
   const [selectedPort, setSelectedPort] = useState<string>(initialPortFilter || 'all');
   const [selectedRole, setSelectedRole] = useState<string>('all');
   const [selectedStatus, setSelectedStatus] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState('');
 
-  // Fetch roster entries from /api/roster
   const fetchRoster = async () => {
     try {
       setRefreshing(true);
@@ -66,101 +57,52 @@ export default function LiveRosterBoard({
     fetchRoster();
   }, []);
 
-  // Sync initialPortFilter if it changes
   useEffect(() => {
-    if (initialPortFilter) {
-      setSelectedPort(initialPortFilter);
-    }
+    if (initialPortFilter) setSelectedPort(initialPortFilter);
   }, [initialPortFilter]);
 
-  // Insert optimistic entry if provided
   useEffect(() => {
     if (newEntry) {
-      setEntries((prev) => {
-        if (prev.some((e) => e.id === newEntry.id)) {
-          return prev;
-        }
-        return [newEntry, ...prev];
-      });
+      setEntries((prev) => (prev.some((e) => e.id === newEntry.id) ? prev : [newEntry, ...prev]));
     }
   }, [newEntry]);
 
-  // Port name lookup map
   const portNameMap = useMemo(() => {
     const map = new Map<string, string>();
-    for (const p of CANONICAL_PORTS) {
-      map.set(p.slug, p.shortName);
-    }
+    for (const p of CANONICAL_PORTS) map.set(p.slug, p.shortName);
     return map;
   }, []);
 
-  // Filtered entries
   const filteredEntries = useMemo(() => {
     return entries.filter((entry) => {
-      // Port filter
-      if (selectedPort !== 'all') {
-        if (!entry.port_slugs.includes(selectedPort as CanonicalPortSlug)) {
-          return false;
-        }
-      }
-
-      // Role filter
-      if (selectedRole !== 'all') {
-        if (entry.participation_type !== selectedRole) {
-          return false;
-        }
-      }
-
-      // Status filter
-      if (selectedStatus !== 'all') {
-        if (entry.status !== selectedStatus) {
-          return false;
-        }
-      }
-
-      // Search query
+      if (selectedPort !== 'all' && !entry.port_slugs.includes(selectedPort as CanonicalPortSlug)) return false;
+      if (selectedRole !== 'all' && entry.participation_type !== selectedRole) return false;
+      if (selectedStatus !== 'all' && entry.status !== selectedStatus) return false;
       if (searchQuery.trim()) {
         const q = searchQuery.toLowerCase();
         const matchesName = entry.display_name.toLowerCase().includes(q);
         const matchesHype = entry.hype_note?.toLowerCase().includes(q) ?? false;
-        const matchesPorts = entry.port_slugs.some((slug) => {
-          const name = portNameMap.get(slug) || slug;
-          return name.toLowerCase().includes(q);
-        });
-        if (!matchesName && !matchesHype && !matchesPorts) {
-          return false;
-        }
+        const matchesPorts = entry.port_slugs.some((slug) =>
+          (portNameMap.get(slug) || slug).toLowerCase().includes(q)
+        );
+        if (!matchesName && !matchesHype && !matchesPorts) return false;
       }
-
       return true;
     });
   }, [entries, selectedPort, selectedRole, selectedStatus, searchQuery, portNameMap]);
 
-  // Summary Metrics
   const metrics = useMemo(() => {
     const totalPeople = entries.reduce((acc, curr) => acc + (curr.party_size || 1), 0);
-    const oceanCrew = entries.filter(
-      (e) => e.participation_type === 'sail_leg' || e.participation_type === 'both'
-    ).length;
-    const portGuests = entries.filter(
-      (e) => e.participation_type === 'port_visit' || e.participation_type === 'both'
-    ).length;
+    const oceanCrew = entries.filter((e) => e.participation_type === 'sail_leg' || e.participation_type === 'both').length;
+    const portGuests = entries.filter((e) => e.participation_type === 'port_visit' || e.participation_type === 'both').length;
     const coveredPorts = new Set(entries.flatMap((e) => e.port_slugs)).size;
-
-    return {
-      totalPeople,
-      totalEntries: entries.length,
-      oceanCrew,
-      portGuests,
-      coveredPorts,
-    };
+    return { totalPeople, totalEntries: entries.length, oceanCrew, portGuests, coveredPorts };
   }, [entries]);
 
   const formatDate = (isoString?: string) => {
     if (!isoString) return 'Active';
     try {
-      const date = new Date(isoString);
-      return date.toLocaleDateString('en-US', {
+      return new Date(isoString).toLocaleDateString('en-US', {
         month: 'short',
         day: 'numeric',
         year: 'numeric',
@@ -171,198 +113,175 @@ export default function LiveRosterBoard({
   };
 
   return (
-    <div className="rounded-2xl border border-[#1e3a54] bg-[#081726]/95 p-6 sm:p-8 shadow-2xl backdrop-blur">
-      {/* Header & Controls */}
-      <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 border-b border-[#1e3a54] pb-6 mb-6">
+    <div className="rounded-2xl border border-[#D4D7C5] bg-[#FAFBF4] p-6 sm:p-8 shadow-sm">
+      <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 border-b border-[#E5E7D8] pb-5 mb-6">
         <div>
-          <div className="flex items-center gap-2">
-            <span className="flex h-2.5 w-2.5 rounded-full bg-emerald-400 animate-ping" />
-            <span className="text-xs font-bold uppercase tracking-wider text-emerald-400">
-              Live Expedition Manifest
-            </span>
+          <div className="flex items-center gap-2 font-mono text-xs font-bold uppercase text-[#1B7A5E]">
+            <span className="h-2 w-2 rounded-full bg-[#1B7A5E]" />
+            <span>Live Ship&apos;s Manifest</span>
             {isDemoMode && (
-              <span className="rounded-full bg-amber-500/10 border border-amber-500/30 px-2 py-0.5 text-[10px] font-semibold text-amber-300">
-                Offline Seed Mode
+              <span className="rounded bg-[#F2F4E7] border border-[#C8B484] px-2 py-0.5 text-[10px] text-[#8C6B2C]">
+                Session Seed Mode
               </span>
             )}
           </div>
-          <h3 className="mt-1 text-2xl font-black text-white">Public Voyage Roster</h3>
-          <p className="mt-1 text-xs text-slate-300">
-            Real-time crew &amp; guest directory across all 12 ports. PII is strictly filtered at the
-            database boundary.
+          <h3 className="font-display text-3xl sm:text-4xl tracking-[0.03em] text-[#09384E] mt-1">
+            PUBLIC VOYAGE ROSTER
+          </h3>
+          <p className="text-xs text-[#2D4E5E] mt-0.5">
+            Who&apos;s sailing and meeting us across all 12 milestones. Personal contact info is never displayed.
           </p>
         </div>
 
         <button
+          type="button"
           onClick={fetchRoster}
           disabled={refreshing}
-          className="self-start md:self-auto inline-flex items-center gap-2 rounded-xl border border-slate-700 bg-[#0b2239] px-3.5 py-2 text-xs font-semibold text-slate-300 hover:border-cyan-400 hover:text-white transition disabled:opacity-50"
+          className="self-start md:self-auto inline-flex items-center gap-2 rounded-full border border-[#C8CBB8] bg-[#F2F4E7] px-4 py-2 text-xs font-bold text-[#09384E] hover:bg-[#09384E] hover:text-[#FAFBF4] transition-colors disabled:opacity-50"
         >
           <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? 'animate-spin' : ''}`} />
           <span>Refresh Manifest</span>
         </button>
       </div>
 
-      {/* Manifest Metrics HUD */}
+      {/* Metrics Strip */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-6">
-        <div className="rounded-xl border border-[#1e3a54] bg-[#0b2239]/60 p-3.5">
-          <div className="text-[11px] font-medium text-slate-400 uppercase tracking-wider flex items-center gap-1.5">
-            <Users className="h-3.5 w-3.5 text-cyan-400" />
+        <div className="rounded-xl border border-[#D4D7C5] bg-[#F2F4E7] p-3.5">
+          <div className="font-mono text-[10px] uppercase text-[#53717F] flex items-center gap-1.5">
+            <Users className="h-3.5 w-3.5 text-[#1B576E]" />
             <span>Berths Claimed</span>
           </div>
-          <div className="mt-1.5 text-xl font-extrabold text-white">
+          <div className="mt-1 font-display text-2xl text-[#09384E] tabular-nums">
             {metrics.totalPeople}{' '}
-            <span className="text-xs font-normal text-slate-400">
-              ({metrics.totalEntries} entries)
-            </span>
+            <span className="font-mono text-xs text-[#53717F]">({metrics.totalEntries})</span>
           </div>
         </div>
-
-        <div className="rounded-xl border border-[#1e3a54] bg-[#0b2239]/60 p-3.5">
-          <div className="text-[11px] font-medium text-slate-400 uppercase tracking-wider flex items-center gap-1.5">
-            <Sailboat className="h-3.5 w-3.5 text-cyan-400" />
+        <div className="rounded-xl border border-[#D4D7C5] bg-[#F2F4E7] p-3.5">
+          <div className="font-mono text-[10px] uppercase text-[#53717F] flex items-center gap-1.5">
+            <Sailboat className="h-3.5 w-3.5 text-[#1B576E]" />
             <span>Offshore Crew</span>
           </div>
-          <div className="mt-1.5 text-xl font-extrabold text-cyan-400">
-            {metrics.oceanCrew}
-          </div>
+          <div className="mt-1 font-display text-2xl text-[#1B576E] tabular-nums">{metrics.oceanCrew}</div>
         </div>
-
-        <div className="rounded-xl border border-[#1e3a54] bg-[#0b2239]/60 p-3.5">
-          <div className="text-[11px] font-medium text-slate-400 uppercase tracking-wider flex items-center gap-1.5">
-            <Anchor className="h-3.5 w-3.5 text-emerald-400" />
+        <div className="rounded-xl border border-[#D4D7C5] bg-[#F2F4E7] p-3.5">
+          <div className="font-mono text-[10px] uppercase text-[#53717F] flex items-center gap-1.5">
+            <Anchor className="h-3.5 w-3.5 text-[#1B7A5E]" />
             <span>Harbor Guests</span>
           </div>
-          <div className="mt-1.5 text-xl font-extrabold text-emerald-400">
-            {metrics.portGuests}
-          </div>
+          <div className="mt-1 font-display text-2xl text-[#1B7A5E] tabular-nums">{metrics.portGuests}</div>
         </div>
-
-        <div className="rounded-xl border border-[#1e3a54] bg-[#0b2239]/60 p-3.5">
-          <div className="text-[11px] font-medium text-slate-400 uppercase tracking-wider flex items-center gap-1.5">
-            <Compass className="h-3.5 w-3.5 text-amber-400" />
-            <span>Ports Represented</span>
+        <div className="rounded-xl border border-[#D4D7C5] bg-[#F2F4E7] p-3.5">
+          <div className="font-mono text-[10px] uppercase text-[#53717F] flex items-center gap-1.5">
+            <Compass className="h-3.5 w-3.5 text-[#8C6B2C]" />
+            <span>Milestones Covered</span>
           </div>
-          <div className="mt-1.5 text-xl font-extrabold text-amber-400">
-            {metrics.coveredPorts} / 12
-          </div>
+          <div className="mt-1 font-display text-2xl text-[#D84F29] tabular-nums">{metrics.coveredPorts} / 12</div>
         </div>
       </div>
 
-      {/* Filter Toolbar */}
+      {/* Filters */}
       <div className="flex flex-col md:flex-row gap-3 mb-6">
-        {/* Search */}
         <div className="relative flex-1">
-          <Search className="absolute left-3.5 top-3 h-4 w-4 text-slate-400" />
+          <Search className="absolute left-3.5 top-2.5 h-4 w-4 text-[#53717F]" />
           <input
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search by name, hype note, or port..."
-            className="w-full rounded-xl border border-[#1e3a54] bg-[#081726] pl-10 pr-4 py-2.5 text-xs text-white placeholder-slate-500 focus:border-cyan-400 focus:outline-none"
+            placeholder="Search by name, hype note, or milestone..."
+            className="w-full rounded-lg border border-[#D4D7C5] bg-[#F2F4E7] pl-10 pr-4 py-2 text-xs text-[#09384E] placeholder:text-[#78929E] focus:border-[#09384E] focus:outline-none"
           />
         </div>
-
-        {/* Port Filter Dropdown */}
-        <div className="w-full md:w-56">
-          <select
-            value={selectedPort}
-            onChange={(e) => setSelectedPort(e.target.value)}
-            className="w-full rounded-xl border border-[#1e3a54] bg-[#0b2239] px-3 py-2.5 text-xs text-white focus:border-cyan-400 focus:outline-none"
-          >
-            <option value="all">All 12 Ports</option>
-            {CANONICAL_PORTS.map((p) => (
-              <option key={p.slug} value={p.slug}>
-                #{p.orderNumber} {p.shortName}
-              </option>
-            ))}
-          </select>
-        </div>
-
-        {/* Role Filter */}
-        <div className="w-full md:w-44">
-          <select
-            value={selectedRole}
-            onChange={(e) => setSelectedRole(e.target.value)}
-            className="w-full rounded-xl border border-[#1e3a54] bg-[#0b2239] px-3 py-2.5 text-xs text-white focus:border-cyan-400 focus:outline-none"
-          >
-            <option value="all">All Roles</option>
-            <option value="sail_leg">Sail Crew</option>
-            <option value="port_visit">Port Guest</option>
-            <option value="both">Both / Flexible</option>
-          </select>
-        </div>
-
-        {/* Status Filter */}
-        <div className="w-full md:w-36">
-          <select
-            value={selectedStatus}
-            onChange={(e) => setSelectedStatus(e.target.value)}
-            className="w-full rounded-xl border border-[#1e3a54] bg-[#0b2239] px-3 py-2.5 text-xs text-white focus:border-cyan-400 focus:outline-none"
-          >
-            <option value="all">All Statuses</option>
-            <option value="confirmed">Confirmed</option>
-            <option value="interested">Interested</option>
-            <option value="skipper">Skipper</option>
-          </select>
-        </div>
+        <select
+          value={selectedPort}
+          onChange={(e) => setSelectedPort(e.target.value)}
+          className="w-full md:w-52 rounded-lg border border-[#D4D7C5] bg-[#F2F4E7] px-3 py-2 text-xs font-semibold text-[#09384E] focus:border-[#09384E] focus:outline-none"
+        >
+          <option value="all">All 12 Milestones</option>
+          {CANONICAL_PORTS.map((p) => (
+            <option key={p.slug} value={p.slug}>
+              #{p.orderNumber} {p.shortName}
+            </option>
+          ))}
+        </select>
+        <select
+          value={selectedRole}
+          onChange={(e) => setSelectedRole(e.target.value)}
+          className="w-full md:w-44 rounded-lg border border-[#D4D7C5] bg-[#F2F4E7] px-3 py-2 text-xs font-semibold text-[#09384E] focus:border-[#09384E] focus:outline-none"
+        >
+          <option value="all">All Roles</option>
+          <option value="sail_leg">Sail Crew</option>
+          <option value="port_visit">Harbor Guest</option>
+          <option value="both">Both / Flexible</option>
+        </select>
+        <select
+          value={selectedStatus}
+          onChange={(e) => setSelectedStatus(e.target.value)}
+          className="w-full md:w-36 rounded-lg border border-[#D4D7C5] bg-[#F2F4E7] px-3 py-2 text-xs font-semibold text-[#09384E] focus:border-[#09384E] focus:outline-none"
+        >
+          <option value="all">All Statuses</option>
+          <option value="confirmed">Confirmed</option>
+          <option value="interested">Interested</option>
+          <option value="skipper">Skipper</option>
+        </select>
       </div>
 
-      {/* Roster Cards List */}
+      {/* Roster Grid */}
       {loading ? (
-        <div className="py-16 text-center text-slate-400">
-          <div className="inline-block h-8 w-8 animate-spin rounded-full border-2 border-cyan-400 border-t-transparent mb-3" />
-          <p className="text-xs font-medium">Loading live vessel manifest...</p>
+        <div className="py-12 text-center text-[#53717F] font-mono text-xs">
+          Loading live vessel manifest...
         </div>
       ) : filteredEntries.length === 0 ? (
-        <div className="rounded-xl border border-dashed border-[#1e3a54] py-12 px-4 text-center">
-          <Sailboat className="mx-auto h-8 w-8 text-slate-600 mb-2" />
-          <p className="text-sm font-semibold text-slate-300">No matching voyagers found</p>
-          <p className="text-xs text-slate-500 mt-1">
-            Try adjusting your search filters or be the first to claim a berth for this leg!
+        <div className="rounded-xl border border-dashed border-[#C8CBB8] py-12 px-4 text-center">
+          <Sailboat className="mx-auto h-8 w-8 text-[#8C6B2C] mb-2" />
+          <p className="text-sm font-bold text-[#09384E]">No matching voyagers yet</p>
+          <p className="text-xs text-[#53717F] mt-1">
+            Be the first to claim a berth on this milestone using the form above!
           </p>
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {filteredEntries.map((entry) => {
             const roleMeta = PARTICIPATION_LABELS[entry.participation_type];
-            const expMeta = entry.sailing_experience
-              ? EXPERIENCE_LABELS[entry.sailing_experience]
-              : null;
+            const expMeta = entry.sailing_experience ? EXPERIENCE_LABELS[entry.sailing_experience] : null;
             const isSkipper = entry.status === 'skipper';
 
             return (
               <div
                 key={entry.id}
-                className={`flex flex-col justify-between rounded-xl border p-4 transition ${
+                className={`flex flex-col justify-between rounded-xl border p-4 ${
                   isSkipper
-                    ? 'border-amber-500/40 bg-gradient-to-br from-amber-950/20 via-[#0b2239] to-[#081726]'
-                    : 'border-[#1e3a54] bg-[#0b2239]/40 hover:border-cyan-500/30'
+                    ? 'border-[#09384E] bg-[#09384E] text-[#FAFBF4]'
+                    : 'border-[#D4D7C5] bg-[#F2F4E7] text-[#09384E]'
                 }`}
               >
                 <div>
-                  {/* Top Bar: Name, Status & Party */}
                   <div className="flex items-start justify-between gap-2 mb-2">
                     <div>
                       <div className="flex items-center gap-2">
-                        <span className="font-bold text-sm text-white">
-                          {entry.display_name}
-                        </span>
+                        <span className="font-bold text-sm">{entry.display_name}</span>
                         {isSkipper && (
-                          <span className="rounded bg-amber-400/20 border border-amber-400/40 px-1.5 py-0.5 text-[10px] font-extrabold text-amber-300 uppercase tracking-wider">
+                          <span className="rounded border border-[#C39F58] px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#C39F58] uppercase">
                             Skipper
                           </span>
                         )}
                       </div>
-                      <div className="flex items-center gap-2 mt-0.5">
+                      <div className="flex items-center gap-1.5 mt-1">
                         <span
-                          className={`inline-block rounded-full border px-2 py-0.5 text-[10px] font-semibold ${roleMeta.badge}`}
+                          className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                            isSkipper
+                              ? 'bg-[#1B576E] text-[#FAFBF4]'
+                              : 'bg-[#E3F0F0] text-[#09384E] border border-[#A5CED4]'
+                          }`}
                         >
                           {roleMeta.short}
                         </span>
                         {expMeta && (
                           <span
-                            className={`hidden sm:inline-block rounded-full border px-2 py-0.5 text-[10px] ${expMeta.badge}`}
+                            className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                              isSkipper
+                                ? 'bg-[#062535] text-[#CBE3E6]'
+                                : 'bg-[#FAFBF4] text-[#53717F] border border-[#D4D7C5]'
+                            }`}
                           >
                             {expMeta.label.split(' ')[0]}
                           </span>
@@ -370,51 +289,61 @@ export default function LiveRosterBoard({
                       </div>
                     </div>
 
-                    <div className="text-right shrink-0">
-                      <span className="inline-flex items-center gap-1 rounded-md bg-[#081726] border border-white/10 px-2 py-0.5 text-xs font-bold text-amber-400">
-                        <Users className="h-3 w-3" />
-                        {entry.party_size}
-                      </span>
-                    </div>
+                    <span
+                      className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 font-mono text-xs font-bold ${
+                        isSkipper
+                          ? 'bg-[#062535] text-[#C39F58]'
+                          : 'bg-[#FAFBF4] border border-[#D4D7C5] text-[#D84F29]'
+                      }`}
+                    >
+                      <Users className="h-3 w-3" />
+                      {entry.party_size}
+                    </span>
                   </div>
 
-                  {/* Hype Note */}
                   {entry.hype_note && (
-                    <p className="mt-2 text-xs italic text-slate-300 leading-relaxed bg-[#081726]/40 rounded-lg p-2.5 border border-white/5">
+                    <p
+                      className={`mt-2 text-xs italic leading-relaxed rounded-lg p-2.5 ${
+                        isSkipper
+                          ? 'bg-[#062535] text-[#CBE3E6]'
+                          : 'bg-[#FAFBF4] text-[#2D4E5E] border border-[#E5E7D8]'
+                      }`}
+                    >
                       &ldquo;{entry.hype_note}&rdquo;
                     </p>
                   )}
                 </div>
 
-                {/* Footer: Ports & Date */}
-                <div className="mt-3 pt-3 border-t border-white/5 flex flex-col gap-2">
+                <div
+                  className={`mt-3 pt-3 border-t flex flex-col gap-2 ${
+                    isSkipper ? 'border-[#1B576E]' : 'border-[#D4D7C5]'
+                  }`}
+                >
                   <div className="flex flex-wrap gap-1">
-                    {entry.port_slugs.map((slug) => {
-                      const portName = portNameMap.get(slug) || slug;
-                      return (
-                        <span
-                          key={slug}
-                          className="rounded bg-[#081726] border border-[#1e3a54] px-1.5 py-0.5 text-[10px] font-medium text-slate-300"
-                        >
-                          {portName}
-                        </span>
-                      );
-                    })}
+                    {entry.port_slugs.map((slug) => (
+                      <span
+                        key={slug}
+                        className={`rounded px-1.5 py-0.5 font-mono text-[10px] font-semibold ${
+                          isSkipper
+                            ? 'bg-[#062535] text-[#A5CED4]'
+                            : 'bg-[#FAFBF4] border border-[#D4D7C5] text-[#09384E]'
+                        }`}
+                      >
+                        {portNameMap.get(slug) || slug}
+                      </span>
+                    ))}
                   </div>
-
-                  <div className="flex items-center justify-between text-[10px] text-slate-300">
+                  <div
+                    className={`flex items-center justify-between font-mono text-[10px] ${
+                      isSkipper ? 'text-[#A5CED4]' : 'text-[#53717F]'
+                    }`}
+                  >
                     <span className="flex items-center gap-1">
-                      <Calendar className="h-3 w-3 text-slate-300" />
+                      <Calendar className="h-3 w-3" />
                       {formatDate(entry.created_at)}
                     </span>
-                    <span className="text-slate-300 capitalize flex items-center gap-1">
-                      <span
-                        className={`h-1.5 w-1.5 rounded-full ${
-                          entry.status === 'confirmed' || entry.status === 'skipper'
-                            ? 'bg-emerald-400'
-                            : 'bg-cyan-400'
-                        }`}
-                      />
+                    <span className="capitalize flex items-center gap-1 font-bold">
+                      <span className="h-1.5 w-1.5 rounded-full bg-[#1B7A5E]" />
                       {entry.status}
                     </span>
                   </div>
