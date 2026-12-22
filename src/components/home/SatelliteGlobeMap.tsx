@@ -36,6 +36,13 @@ import {
   Crosshair,
 } from 'lucide-react';
 
+export interface GlobeCustomFocusTarget {
+  lon: number;
+  lat: number;
+  anchorage: AnchorageFeatureProperties;
+  nonce: number;
+}
+
 export interface SatelliteGlobeMapProps {
   progress: number;
   isPlaying: boolean;
@@ -45,6 +52,7 @@ export interface SatelliteGlobeMapProps {
   activePortIndex: number;
   onSelectPort: (idx: number) => void;
   flyToCoveNonce?: number;
+  customFocusTarget?: GlobeCustomFocusTarget | null;
   onWebGLError?: () => void;
 }
 
@@ -86,6 +94,7 @@ export default function SatelliteGlobeMap({
   activePortIndex,
   onSelectPort,
   flyToCoveNonce = 0,
+  customFocusTarget = null,
   onWebGLError,
 }: SatelliteGlobeMapProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -114,6 +123,7 @@ export default function SatelliteGlobeMap({
   onSelectPortRef.current = onSelectPort;
 
   const prevCoveNonceRef = useRef(flyToCoveNonce);
+  const prevCustomNonceRef = useRef(customFocusTarget?.nonce ?? 0);
   const prevPortIdxRef = useRef(activePortIndex);
   const lastPlaybackCameraTsRef = useRef(0);
 
@@ -182,6 +192,8 @@ export default function SatelliteGlobeMap({
           holding: anchorage.holding,
           cruiserLore: anchorage.cruiserLore,
           isActivePort: true,
+          source: 'milestone',
+          imageUrl: anchorage.imageUrl,
         });
       }
     },
@@ -446,30 +458,37 @@ export default function SatelliteGlobeMap({
         },
       });
 
-      // 6. All 36+ Individual Anchorages (revealed progressively as you zoom in)
+      // 6. All 70+ Verified Anchorages (36+ Milestone Havens + 40+ Coastal Leg Stops)
       map.addLayer({
         id: LAYER_IDS.anchorageHalo,
         type: 'circle',
         source: SOURCE_IDS.anchorages,
-        minzoom: 5.2,
+        minzoom: 4.5,
         paint: {
           'circle-radius': [
             'interpolate',
             ['linear'],
             ['zoom'],
-            5.5,
+            4.5,
             5,
             11,
             12,
           ],
           'circle-color': [
             'case',
+            ['==', ['get', 'source'], 'coastal-leg'],
+            'rgba(121, 240, 250, 0.28)',
             ['get', 'isActivePort'],
             'rgba(229, 204, 143, 0.36)',
-            'rgba(121, 240, 250, 0.22)',
+            'rgba(242, 244, 231, 0.22)',
           ],
           'circle-stroke-width': 1.2,
-          'circle-stroke-color': '#E5CC8F',
+          'circle-stroke-color': [
+            'case',
+            ['==', ['get', 'source'], 'coastal-leg'],
+            '#79F0FA',
+            '#E5CC8F',
+          ],
         },
       });
 
@@ -477,19 +496,21 @@ export default function SatelliteGlobeMap({
         id: LAYER_IDS.anchorageDot,
         type: 'circle',
         source: SOURCE_IDS.anchorages,
-        minzoom: 5.2,
+        minzoom: 4.5,
         paint: {
           'circle-radius': [
             'interpolate',
             ['linear'],
             ['zoom'],
-            5.5,
-            3.5,
+            4.5,
+            3.4,
             11,
             6.8,
           ],
           'circle-color': [
             'case',
+            ['==', ['get', 'source'], 'coastal-leg'],
+            '#79F0FA',
             ['get', 'isActivePort'],
             '#E5CC8F',
             '#FAFBF4',
@@ -795,6 +816,31 @@ export default function SatelliteGlobeMap({
     }
   }, [flyToCoveNonce, activePortIndex, isMapLoaded, flyIntoHarbor]);
 
+  // Fly straight into any coastal leg stop triggered via "Fly Globe" in LegAnchoragesShowcase
+  useEffect(() => {
+    if (!customFocusTarget || !isMapLoaded) return;
+    if (customFocusTarget.nonce === prevCustomNonceRef.current) return;
+    prevCustomNonceRef.current = customFocusTarget.nonce;
+
+    const map = mapRef.current;
+    if (!map) return;
+
+    setIsHarborView(true);
+    setSelectedAnchorage(customFocusTarget.anchorage);
+    if (terrainEnabledRef.current && map.isStyleLoaded()) {
+      map.setTerrain({ source: TERRAIN_SOURCE_ID, exaggeration: 1.35 });
+    }
+
+    map.flyTo({
+      center: [customFocusTarget.lon, customFocusTarget.lat],
+      zoom: 12.8,
+      pitch: 58,
+      bearing: -18,
+      duration: 2200,
+      essential: true,
+    });
+  }, [customFocusTarget, isMapLoaded]);
+
   // Sync terrain toggle
   useEffect(() => {
     const map = mapRef.current;
@@ -844,7 +890,7 @@ export default function SatelliteGlobeMap({
       )}
 
       {/* Harbor Cove Quick-Hop Pill Rail (visible when zoomed into a milestone harbor) */}
-      {isHarborView && (
+      {isHarborView && selectedAnchorage?.source !== 'coastal-leg' && (
         <div className="absolute top-3 left-3 sm:top-4 sm:left-4 z-20 max-w-[calc(100%-220px)] space-y-1.5">
           <div className="inline-flex items-center gap-1.5 rounded-full border border-[#C39F58]/70 bg-[#09384E]/90 px-3 py-1 font-mono text-[10px] font-bold uppercase tracking-wider text-[#E5CC8F] backdrop-blur-sm">
             <Anchor className="h-3 w-3 text-[#79F0FA]" />
@@ -863,7 +909,7 @@ export default function SatelliteGlobeMap({
                   className={`rounded-full border px-2.5 py-1 text-[11px] font-semibold backdrop-blur-sm transition-colors ${
                     selected
                       ? 'border-[#D84F29] bg-[#D84F29] text-[#FAFBF4] shadow-sm'
-                      : 'border-[#C39F58]/60 bg-[#09384E]/82 text-[#EDF1ED] hover:border-[#E5CC8F] hover:bg-[#09384E]'
+                      : 'border-[#C39F58]/60 bg-[#09384E]/85 text-[#EDF1ED] hover:border-[#E5CC8F] hover:bg-[#09384E]'
                   }`}
                 >
                   0{idx + 1}. {anch.name.split('—')[0].trim()}
@@ -876,7 +922,7 @@ export default function SatelliteGlobeMap({
 
       {/* Selected Anchorage Sunlit Chartroom Info Card */}
       {selectedAnchorage && (
-        <div className="absolute bottom-14 left-3 sm:bottom-14 sm:left-4 z-20 w-[285px] sm:w-[310px] rounded-xl border border-[#B08B4B] bg-[#FAFBF4]/96 text-[#09384E] shadow-[0_14px_34px_rgba(9,56,78,0.28)] backdrop-blur-md overflow-hidden">
+        <div className="absolute bottom-14 left-3 sm:bottom-14 sm:left-4 z-20 w-[285px] sm:w-[310px] rounded-xl border border-[#B08B4B] bg-[#FAFBF4] text-[#09384E] shadow-[0_14px_34px_rgba(9,56,78,0.34)] overflow-hidden">
           <div className="flex items-center justify-between gap-2 bg-[#09384E] px-3.5 py-2 text-[#FAFBF4]">
             <div className="flex items-center gap-1.5 min-w-0">
               <Anchor className="h-3.5 w-3.5 text-[#E5CC8F] shrink-0" />
@@ -893,6 +939,20 @@ export default function SatelliteGlobeMap({
               <X className="h-3.5 w-3.5" />
             </button>
           </div>
+          {selectedAnchorage.imageUrl && (
+            <div className="relative h-24 w-full overflow-hidden border-b border-[#D4D7C5] bg-[#E3F0F0]">
+              <img
+                src={selectedAnchorage.imageUrl}
+                alt={selectedAnchorage.name}
+                className="h-full w-full object-cover"
+              />
+              {selectedAnchorage.milepostLabel && (
+                <span className="absolute bottom-1.5 left-2 rounded bg-[#09384E]/85 px-1.5 py-0.5 font-mono text-[9px] font-bold text-[#FAFBF4]">
+                  {selectedAnchorage.milepostLabel}
+                </span>
+              )}
+            </div>
+          )}
           <div className="p-3.5 space-y-2.5">
             <div>
               <h4 className="font-display text-xl leading-tight tracking-[0.02em] text-[#09384E]">
@@ -953,7 +1013,7 @@ export default function SatelliteGlobeMap({
           <button
             type="button"
             onClick={() => flyIntoHarbor(activePortIndex, 0)}
-            className="inline-flex items-center gap-1.5 rounded-full border border-[#E5CC8F] bg-[#09384E]/92 px-3 py-1.5 font-mono text-[10.5px] font-bold uppercase tracking-wider text-[#FAFBF4] shadow-md backdrop-blur-sm hover:bg-[#D84F29] hover:border-[#D84F29] transition-colors"
+            className="inline-flex items-center gap-1.5 rounded-full border border-[#E5CC8F] bg-[#09384E]/90 px-3 py-1.5 font-mono text-[10.5px] font-bold uppercase tracking-wider text-[#FAFBF4] shadow-md backdrop-blur-sm hover:bg-[#D84F29] hover:border-[#D84F29] transition-colors"
             title={`Fly from space directly into ${activeLeg.short}`}
           >
             <Crosshair className="h-3.5 w-3.5 text-[#79F0FA]" />
@@ -963,7 +1023,7 @@ export default function SatelliteGlobeMap({
           <button
             type="button"
             onClick={() => flyBackToOrbit(activePortIndex)}
-            className="inline-flex items-center gap-1.5 rounded-full border border-[#E5CC8F] bg-[#09384E]/92 px-3 py-1.5 font-mono text-[10.5px] font-bold uppercase tracking-wider text-[#E5CC8F] shadow-md backdrop-blur-sm hover:bg-[#062535] transition-colors"
+            className="inline-flex items-center gap-1.5 rounded-full border border-[#E5CC8F] bg-[#09384E]/90 px-3 py-1.5 font-mono text-[10.5px] font-bold uppercase tracking-wider text-[#E5CC8F] shadow-md backdrop-blur-sm hover:bg-[#062535] transition-colors"
             title="Return to full 3D orbital Earth view"
           >
             <Compass className="h-3.5 w-3.5 text-[#79F0FA]" />
@@ -977,7 +1037,7 @@ export default function SatelliteGlobeMap({
           onClick={() => setTerrainEnabled((v) => !v)}
           className={`hidden sm:inline-flex items-center gap-1 rounded-full border px-2.5 py-1.5 font-mono text-[10px] font-bold uppercase tracking-wider backdrop-blur-sm transition-colors ${
             terrainEnabled
-              ? 'border-[#C39F58]/80 bg-[#09384E]/88 text-[#E5CC8F]'
+              ? 'border-[#C39F58]/80 bg-[#09384E]/90 text-[#E5CC8F]'
               : 'border-[#C39F58]/40 bg-[#09384E]/60 text-[#CBE3E6]/80'
           }`}
           title="Toggle 3D coastal mountain & cliff terrain when zoomed into harbors"
@@ -991,7 +1051,7 @@ export default function SatelliteGlobeMap({
         <button
           type="button"
           onClick={() => handleZoomStep(1.4)}
-          className="flex h-8 w-8 items-center justify-center rounded-full border border-[#C39F58]/60 bg-[#09384E]/88 text-[#FAFBF4] hover:bg-[#09384E] transition-colors backdrop-blur-sm"
+          className="flex h-8 w-8 items-center justify-center rounded-full border border-[#C39F58]/60 bg-[#09384E]/90 text-[#FAFBF4] hover:bg-[#09384E] transition-colors backdrop-blur-sm"
           title="Zoom in"
           aria-label="Zoom in satellite globe"
         >
@@ -1000,7 +1060,7 @@ export default function SatelliteGlobeMap({
         <button
           type="button"
           onClick={() => handleZoomStep(-1.4)}
-          className="flex h-8 w-8 items-center justify-center rounded-full border border-[#C39F58]/60 bg-[#09384E]/88 text-[#FAFBF4] hover:bg-[#09384E] transition-colors backdrop-blur-sm"
+          className="flex h-8 w-8 items-center justify-center rounded-full border border-[#C39F58]/60 bg-[#09384E]/90 text-[#FAFBF4] hover:bg-[#09384E] transition-colors backdrop-blur-sm"
           title="Zoom out"
           aria-label="Zoom out satellite globe"
         >
@@ -1009,7 +1069,7 @@ export default function SatelliteGlobeMap({
         <button
           type="button"
           onClick={() => flyBackToOrbit()}
-          className="flex h-8 w-8 items-center justify-center rounded-full border border-[#C39F58]/60 bg-[#09384E]/88 text-[#FAFBF4] hover:bg-[#09384E] transition-colors backdrop-blur-sm"
+          className="flex h-8 w-8 items-center justify-center rounded-full border border-[#C39F58]/60 bg-[#09384E]/90 text-[#FAFBF4] hover:bg-[#09384E] transition-colors backdrop-blur-sm"
           title="Reset orbital Earth view"
           aria-label="Reset satellite globe view"
         >

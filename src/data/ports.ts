@@ -855,6 +855,19 @@ export const CANONICAL_PORTS: CanonicalPort[] = [
         shelterQuality: 'Protected by outer barrier reef from Caribbean trade swell',
         cruiserLore: 'Castaway paradise: uninhabited palm sandbars where Guna fishermen paddle wooden canoes selling lobster.',
         vibeBadge: 'Castaway Reef',
+        imageUrl: '/images/leg-4/cayos-holandeses.jpg',
+        imageAlt:
+          'Coconut palms rising off a white-sand coral cay surrounded by turquoise shallows in San Blas, Panama',
+        imageCredit: 'Diego Baravelli (Wikimedia Commons, CC BY-SA 4.0)',
+        experienceSummary:
+          'A seven-mile outer barrier reef calms the entire Caribbean into "The Swimming Pool" — 82°F turquoise sandbars with 60-foot clarity, zero roads, and Guna canoes paddling up with fresh lobster.',
+        thingsToDo: [
+          'Drift-snorkel the outer coral wall alongside spotted eagle rays, nurse sharks, and giant brain coral',
+          'Buy live spiny lobster and hand-sewn reverse-appliqué molas directly from Guna families in dugout ulus',
+          'String hammocks on uninhabited BBQ Island and paddleboard across Coco Bandero’s turquoise flats',
+        ],
+        localFoodDrink: 'Live grilled spiny lobster with garlic-lime butter & fresh green coconut spiked with Ron Abuelo 12yr',
+        dinghyTip: 'Navigate strictly in overhead sunlight (0900–1500) with polarized sunglasses to spot every turquoise coral head.',
       },
       {
         name: 'Shelter Bay Marina / Gatun Lake Mooring',
@@ -867,6 +880,19 @@ export const CANONICAL_PORTS: CanonicalPort[] = [
         shelterQuality: '100% enclosed freshwater staging haven for Panama Canal transit',
         cruiserLore: 'Where yachts scrub hulls clean of saltwater growth in freshwater lake while waiting for canal advisor.',
         vibeBadge: 'Canal Staging',
+        imageUrl: '/images/leg-4/panama-canal.jpg',
+        imageAlt:
+          'Sunlit panorama of the Panama Canal Miraflores Locks with an ocean ship transiting between lush green rainforest hills',
+        imageCredit: 'Jaime Massot Hernández (Wikimedia Commons, CC BY-SA 4.0)',
+        experienceSummary:
+          'Lift 85 feet through Miraflores and Pedro Miguel locks into freshwater Gatun Lake, spend the night rafted amid rainforest toucans, then drop into the Atlantic right beside jungle-wrapped Shelter Bay Marina.',
+        thingsToDo: [
+          'Transit the iconic Miraflores, Pedro Miguel, and Gatun Locks in center-chamber yacht formation',
+          'Explore cliffside 16th-century UNESCO Fort San Lorenzo overlooking the Chagres River mouth',
+          'Spot three-toed sloths and toucans along Fort Sherman jungle trails straight from Shelter Bay Marina',
+        ],
+        localFoodDrink: 'Afro-Caribbean rondón seafood coconut stew & celebratory Atlantic-crossover champagne at The Dock',
+        dinghyTip: 'No dinghy launch inside the Canal Zone; berth securely in Shelter Bay Marina’s floating slips on the Caribbean exit.',
       },
       {
         name: 'Las Perlas / Isla Contadora (Pacific)',
@@ -879,6 +905,19 @@ export const CANONICAL_PORTS: CanonicalPort[] = [
         shelterQuality: 'Excellent lee shore behind white-sand islets',
         cruiserLore: 'Pirate pearl-diver islands 30 NM before Panama City; crystal waters and deserted coves.',
         vibeBadge: 'Pearl Islands',
+        imageUrl: '/images/leg-4/las-perlas.jpg',
+        imageAlt:
+          'Aerial view of turquoise coves, white beaches, and anchored yachts around Isla Contadora in Panama’s Las Perlas Archipelago',
+        imageCredit: 'Dronepicr (Wikimedia Commons, CC BY 3.0)',
+        experienceSummary:
+          'Two hundred pearl-diver islands barely 35 miles from Panama City’s skyline — powdery white coves at Contadora, Chapera, and Mogo Mogo for your final serene Pacific anchorages.',
+        thingsToDo: [
+          'Anchor off deserted Isla Chapera and Mogo Mogo for crystal-clear rock-reef snorkeling and beach picnics',
+          'Loop Isla Contadora’s 13 beaches by golf cart, including secluded Playa Ejecutiva and Playa Cacique',
+          'Time your 5-hour sprint northwest to La Playita and Casco Viejo for Panama Canal admeasurement',
+        ],
+        localFoodDrink: 'Grilled garlic-butter pearl-island lobster tail with arroz con guandú & chilled Seco chichitas',
+        dinghyTip: 'Pull the dinghy high up Playa Cacique sand — the Bay of Panama tide climbs up to 15 feet in 6 hours!',
       },
       {
         name: 'Isla Coiba Marine National Park',
@@ -891,6 +930,19 @@ export const CANONICAL_PORTS: CanonicalPort[] = [
         shelterQuality: 'Protected from northern swells behind volcanic headlands',
         cruiserLore: 'Former penal colony turned Galapagos of Central America: hammerhead sharks and crocodiles.',
         vibeBadge: 'Coiba Reserve',
+        imageUrl: '/images/leg-4/isla-coiba.jpg',
+        imageAlt:
+          'Turquoise coral bay, white-sand beach, and rainforest islets of UNESCO Isla Coiba National Park in Panama',
+        imageCredit: 'Dronepicr (Wikimedia Commons, CC BY 2.0)',
+        experienceSummary:
+          'Untouched for a century as an island penal colony, Coiba now guards the largest coral reef on the Pacific coast of the Americas — teeming with turtles, reef sharks, and scarlet macaws.',
+        thingsToDo: [
+          'Snorkel or dive Granito de Oro islet surrounded by hawksbill turtles, white-tip reef sharks, and giant schools of jacks',
+          'Check in at the Gambute Ranger Station and hike the Monkey Trail ridge overlook above turquoise bays',
+          'Tour the eerie jungle-reclaimed ruins of Panama’s 1919 Coiba Penal Colony with a park naturalist',
+        ],
+        localFoodDrink: 'Fresh-caught Pacific wahoo grilled on S/V Sur La Mer’s stern BBQ with mango salsa & cold Balboa beer',
+        dinghyTip: 'Land on the sandy beach right in front of the Gambute Ranger Station; stay well away from estuary river mouths.',
       },
     ],
     seasonalEvents: [

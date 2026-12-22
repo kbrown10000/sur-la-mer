@@ -6,9 +6,10 @@ import {
   STORM_ZONES,
 } from '@/data/route-track';
 import { CANONICAL_PORTS } from '@/data/ports';
+import { COASTAL_LEG_GUIDES } from '@/data/coastal-legs';
 import { PASSAGE_LEGS, CANONICAL_SLUGS_MAP } from '@/components/home/passage-data';
 import { getBoatPosition } from '@/lib/voyage-math';
-import type { CanonicalPort } from '@/types/ports';
+import type { CanonicalPort, CoastalLegGuide } from '@/types/ports';
 
 const DEG2RAD = Math.PI / 180;
 const RAD2DEG = 180 / Math.PI;
@@ -42,6 +43,59 @@ export interface AnchorageFeatureProperties {
   cruiserLore: string;
   isActivePort: boolean;
   isSelected?: boolean;
+  source?: 'milestone' | 'coastal-leg';
+  legId?: string;
+  legNumber?: number;
+  stopId?: string;
+  milepostLabel?: string;
+  imageUrl?: string;
+}
+
+/**
+ * Parses both Decimal Degrees (e.g. "34.40°N, 119.69°W") and
+ * Degrees & Decimal Minutes (e.g. "16°47.8′N, 099°50.2′W") into numeric { lat, lon }.
+ */
+export function parseFormattedCoords(
+  formatted: string
+): { lat: number; lon: number } | null {
+  if (!formatted) return null;
+
+  const parsePart = (raw: string, posDir: string, negDir: string): number | null => {
+    const cleaned = raw.trim().toUpperCase();
+    const dirMatch = cleaned.match(/[NSEW]$/);
+    if (!dirMatch) return null;
+    const dir = dirMatch[0];
+    if (dir !== posDir && dir !== negDir) return null;
+
+    // Degrees + decimal minutes (+ optional seconds): e.g. 16°47.8′N or 16°47'30"N
+    const ddmMatch = cleaned.match(
+      /^(\d+(?:\.\d+)?)\s*°\s*(\d+(?:\.\d+)?)\s*[′'](?:\s*(\d+(?:\.\d+)?)\s*[″"])?\s*[NSEW]$/
+    );
+    if (ddmMatch) {
+      const deg = Number(ddmMatch[1]);
+      const min = Number(ddmMatch[2]);
+      const sec = ddmMatch[3] ? Number(ddmMatch[3]) : 0;
+      const value = deg + min / 60 + sec / 3600;
+      return Number((dir === negDir ? -value : value).toFixed(4));
+    }
+
+    // Decimal degrees: e.g. 34.40°N
+    const ddMatch = cleaned.match(/^(\d+(?:\.\d+)?)\s*°?\s*[NSEW]$/);
+    if (ddMatch) {
+      const value = Number(ddMatch[1]);
+      return Number((dir === negDir ? -value : value).toFixed(4));
+    }
+
+    return null;
+  };
+
+  const parts = formatted.split(',');
+  if (parts.length !== 2) return null;
+  const lat = parsePart(parts[0], 'N', 'S');
+  const lon = parsePart(parts[1], 'E', 'W');
+  if (lat === null || lon === null) return null;
+  if (lat < -90 || lat > 90 || lon < -180 || lon > 180) return null;
+  return { lat, lon };
 }
 
 export interface CurrentFeatureProperties {
@@ -360,16 +414,20 @@ export function buildMilestonesGeoJSON(
 }
 
 /**
- * All 36+ verified anchorages across the 12 Canonical Ports, revealed automatically
- * as visitors zoom into coasts or click "Dive Into Harbor".
+ * All verified anchorages across the entire voyage: combines all 36+ anchorages
+ * from the 12 Canonical Ports AND all coastal passage stops from COASTAL_LEG_GUIDES
+ * (Legs 1–4 and any future legs), deduplicating colocated harbor pins.
  */
 export function buildAnchoragesGeoJSON(
   activePortIndex: number
 ): FeatureCollection<Point, AnchorageFeatureProperties> {
   const features: Feature<Point, AnchorageFeatureProperties>[] = [];
+  const placedCoords: [number, number][] = [];
 
+  // 1. Canonical Port Milestone Anchorages (36+)
   CANONICAL_PORTS.forEach((port, portIndex) => {
     port.anchorages.forEach((anchorage, anchorageIndex) => {
+      placedCoords.push([anchorage.lon, anchorage.lat]);
       features.push({
         type: 'Feature',
         properties: {
@@ -387,6 +445,8 @@ export function buildAnchoragesGeoJSON(
           holding: anchorage.holding,
           cruiserLore: anchorage.cruiserLore,
           isActivePort: portIndex === activePortIndex,
+          source: 'milestone',
+          imageUrl: anchorage.imageUrl,
         },
         geometry: {
           type: 'Point',
@@ -396,9 +456,145 @@ export function buildAnchoragesGeoJSON(
     });
   });
 
+  // 2. Intermediate Coastal Leg Stops (Legs 1–4+, ~40 stops)
+  COASTAL_LEG_GUIDES.forEach((leg) => {
+    const fallbackPortIdx = Math.max(
+      0,
+      CANONICAL_PORTS.findIndex((p) => p.slug === leg.defaultJoinPort)
+    );
+
+    leg.stops.forEach((stop, stopIdx) => {
+      const parsed = parseFormattedCoords(stop.formattedCoords);
+      if (!parsed) return;
+
+      // Skip if colocated within ~2 NM (0.035 deg) of a canonical milestone anchorage
+      const isDuplicate = placedCoords.some(
+        ([lon, lat]) =>
+          Math.abs(lon - parsed.lon) < 0.035 && Math.abs(lat - parsed.lat) < 0.035
+      );
+      if (isDuplicate) return;
+
+      placedCoords.push([parsed.lon, parsed.lat]);
+
+      const resolvedSlug = stop.portSlug || leg.defaultJoinPort;
+      const resolvedPortIdx = stop.portSlug
+        ? Math.max(0, CANONICAL_PORTS.findIndex((p) => p.slug === stop.portSlug))
+        : fallbackPortIdx;
+
+      features.push({
+        type: 'Feature',
+        properties: {
+          id: `coastal-${leg.id}-${stop.id}`,
+          name: stop.name,
+          portSlug: resolvedSlug,
+          portShortName: `Leg ${leg.legNumber} · ${stop.shortName}`,
+          portIndex: resolvedPortIdx,
+          anchorageIndex: stopIdx,
+          depthFt: stop.depthFt,
+          vhfChannel: stop.vhfChannel,
+          vibeBadge: stop.vibeBadge,
+          formattedCoords: stop.formattedCoords,
+          shelterQuality: stop.shelterQuality,
+          holding: stop.holding,
+          cruiserLore: stop.subtitle,
+          isActivePort:
+            resolvedPortIdx === activePortIndex ||
+            leg.legNumber - 1 === activePortIndex,
+          source: 'coastal-leg',
+          legId: leg.id,
+          legNumber: leg.legNumber,
+          stopId: stop.id,
+          milepostLabel: stop.milepostLabel,
+          imageUrl: stop.imageUrl,
+        },
+        geometry: {
+          type: 'Point',
+          coordinates: [parsed.lon, parsed.lat],
+        },
+      });
+    });
+  });
+
   return {
     type: 'FeatureCollection',
     features,
+  };
+}
+
+export interface ResolvedCoastalStop {
+  id: string;
+  order: string;
+  name: string;
+  shortName: string;
+  formattedCoords: string;
+  lat: number;
+  lon: number;
+  depthFt: number;
+  vhfChannel: string;
+  vibeBadge: string;
+  shelterQuality: string;
+  milepostLabel: string;
+  isBonusSideTrip?: boolean;
+}
+
+/**
+ * Resolves all stops of a CoastalLegGuide into numeric coordinates plus a
+ * densified great-circle GeoJSON LineString along the main coastal passage.
+ */
+export function buildCoastalLegGeoJSON(leg: CoastalLegGuide): {
+  stops: ResolvedCoastalStop[];
+  track: Feature<LineString>;
+} {
+  const stops: ResolvedCoastalStop[] = [];
+  const mainCoords: [number, number][] = [];
+
+  leg.stops.forEach((stop) => {
+    const parsed = parseFormattedCoords(stop.formattedCoords);
+    if (!parsed) return;
+    stops.push({
+      id: stop.id,
+      order: stop.order,
+      name: stop.name,
+      shortName: stop.shortName,
+      formattedCoords: stop.formattedCoords,
+      lat: parsed.lat,
+      lon: parsed.lon,
+      depthFt: stop.depthFt,
+      vhfChannel: stop.vhfChannel,
+      vibeBadge: stop.vibeBadge,
+      shelterQuality: stop.shelterQuality,
+      milepostLabel: stop.milepostLabel,
+      isBonusSideTrip: stop.isBonusSideTrip,
+    });
+    if (!stop.isBonusSideTrip) {
+      mainCoords.push([parsed.lon, parsed.lat]);
+    }
+  });
+
+  const safeCoords: [number, number][] =
+    mainCoords.length >= 2
+      ? densifyGreatCircleCoords(mainCoords, 1.0)
+      : mainCoords.length === 1
+        ? [mainCoords[0], mainCoords[0]]
+        : [
+            [-119.69, 34.4],
+            [-109.91, 22.88],
+          ];
+
+  return {
+    stops,
+    track: {
+      type: 'Feature',
+      properties: {
+        legId: leg.id,
+        legNumber: leg.legNumber,
+        title: leg.heading,
+      },
+      geometry: {
+        type: 'LineString',
+        coordinates: safeCoords,
+      },
+    },
   };
 }
 

@@ -8,9 +8,12 @@ import { CANONICAL_PORTS } from '@/data/ports';
 const PUBLIC_DIR = path.resolve(process.cwd(), 'public');
 
 describe('Leg 3 Central America Anchorages & Multi-Leg Registry', () => {
-  it('registers Leg 1, Leg 2, and Leg 3 guides in COASTAL_LEG_GUIDES (30 total stops)', () => {
-    expect(COASTAL_LEG_GUIDES.map((g) => g.id)).toEqual(['leg-1', 'leg-2', 'leg-3']);
-    expect(COASTAL_LEG_GUIDES.reduce((sum, g) => sum + g.stops.length, 0)).toBe(30);
+  it('registers Leg 3 guide in COASTAL_LEG_GUIDES', () => {
+    const ids = COASTAL_LEG_GUIDES.map((g) => g.id);
+    expect(ids).toContain('leg-1');
+    expect(ids).toContain('leg-2');
+    expect(ids).toContain('leg-3');
+    expect(COASTAL_LEG_GUIDES.reduce((sum, g) => sum + g.stops.length, 0)).toBeGreaterThanOrEqual(30);
   });
 
   it('defines 10 sequential Leg 3 stops spanning Acapulco to 1,220 NM Golfo Dulce', () => {

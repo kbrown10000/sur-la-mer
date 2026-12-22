@@ -53,100 +53,140 @@ export default function DualPitchSection() {
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Offshore Salt Crew — Deep Pelagic Navy Chartroom Panel */}
-        <div className="rounded-2xl border-2 border-[#09384E] bg-[#09384E] text-[#EDF1ED] p-6 sm:p-8 flex flex-col justify-between space-y-6 shadow-md">
-          <div className="space-y-5">
-            <div className="flex items-center justify-between border-b border-[#1B576E] pb-4">
-              <div className="font-mono text-xs font-bold uppercase tracking-[0.14em] text-[#C39F58]">
-                FOR OFFSHORE SAILORS
+        <div className="rounded-2xl border-2 border-[#09384E] bg-[#09384E] text-[#EDF1ED] overflow-hidden flex flex-col justify-between shadow-md">
+          <div>
+            {/* Real Helm Underway Header Photograph */}
+            <div className="relative aspect-[16/9] w-full overflow-hidden bg-[#062535] border-b border-[#1B576E]">
+              <img
+                src="/images/vessel/helm-santa-barbara-channel.jpg"
+                alt="At the helm of S/V Sur La Mer underway across the Santa Barbara Channel"
+                loading="lazy"
+                style={{ objectPosition: '54% 24%' }}
+                className="h-full w-full object-cover"
+              />
+              <div className="pointer-events-none absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-[#09384E] via-[#09384E]/45 to-transparent" />
+              <div className="absolute bottom-3 left-6 right-6 flex items-center justify-between gap-2">
+                <span className="font-mono text-[11px] font-bold uppercase tracking-[0.14em] text-[#C39F58]">
+                  FOR OFFSHORE SAILORS
+                </span>
+                <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-[#CBE3E6]">
+                  Santa Barbara Channel · Underway
+                </span>
               </div>
-              <Compass className="h-6 w-6 text-[#C39F58]" />
             </div>
 
-            <div>
-              <h3 className="font-display text-3xl sm:text-4xl tracking-[0.04em] text-[#FAFBF4]">
-                THE OFFSHORE SALT CREW
-              </h3>
-              <p className="text-sm text-[#CBE3E6] mt-1">
-                Log real ocean passages, sharpen your offshore seamanship, and earn your stripes across two oceans.
-              </p>
-            </div>
+            <div className="p-6 sm:p-8 space-y-5">
+              <div className="flex items-start justify-between gap-4 border-b border-[#1B576E] pb-4">
+                <div>
+                  <h3 className="font-display text-3xl sm:text-4xl tracking-[0.04em] text-[#FAFBF4]">
+                    THE OFFSHORE SALT CREW
+                  </h3>
+                  <p className="text-sm text-[#CBE3E6] mt-1">
+                    Log real ocean passages, sharpen your offshore seamanship, and earn your stripes across two oceans.
+                  </p>
+                </div>
+                <Compass className="h-6 w-6 text-[#C39F58] shrink-0 mt-1" />
+              </div>
 
-            <ul className="space-y-3.5">
-              {saltPerks.map((perk) => (
-                <li key={perk.title} className="flex items-start gap-3">
-                  <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#1B576E] text-[#C39F58]">
-                    <Check className="h-3.5 w-3.5" />
-                  </span>
-                  <div>
-                    <div className="text-sm font-bold text-[#FAFBF4]">{perk.title}</div>
-                    <div className="text-xs text-[#A5CED4] mt-0.5 leading-relaxed">{perk.desc}</div>
-                  </div>
-                </li>
-              ))}
-            </ul>
+              <ul className="space-y-3.5">
+                {saltPerks.map((perk) => (
+                  <li key={perk.title} className="flex items-start gap-3">
+                    <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#1B576E] text-[#C39F58]">
+                      <Check className="h-3.5 w-3.5" />
+                    </span>
+                    <div>
+                      <div className="text-sm font-bold text-[#FAFBF4]">{perk.title}</div>
+                      <div className="text-xs text-[#A5CED4] mt-0.5 leading-relaxed">{perk.desc}</div>
+                    </div>
+                  </li>
+                ))}
+              </ul>
 
-            <div className="rounded-xl border border-[#1B576E] bg-[#062535] p-3.5 text-xs font-mono text-[#CBE3E6]">
-              <span className="text-[#C39F58] font-bold">GEAR PROVIDED: </span>
-              Spinlock Deckvests + tethers, jacklines, PredictWind GRIBs, full watch-galley provisioning.
+              <div className="rounded-xl border border-[#1B576E] bg-[#062535] p-3.5 text-xs font-mono text-[#CBE3E6]">
+                <span className="text-[#C39F58] font-bold">GEAR PROVIDED: </span>
+                Spinlock Deckvests + tethers, jacklines, PredictWind GRIBs, full watch-galley provisioning.
+              </div>
             </div>
           </div>
 
-          <Link
-            href="/join?type=sail_leg"
-            className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-[#D84F29] px-5 py-3.5 text-sm font-bold text-[#FAFBF4] hover:bg-[#BD3F1D] transition-colors"
-          >
-            <span>Apply for an Offshore Passage Berth</span>
-            <ArrowRight className="h-4 w-4" />
-          </Link>
+          <div className="px-6 pb-6 sm:px-8 sm:pb-8">
+            <Link
+              href="/join?type=sail_leg"
+              className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-[#D84F29] px-5 py-3.5 text-sm font-bold text-[#FAFBF4] hover:bg-[#BD3F1D] transition-colors"
+            >
+              <span>Apply for an Offshore Passage Berth</span>
+              <ArrowRight className="h-4 w-4" />
+            </Link>
+          </div>
         </div>
 
         {/* Visiting Family & Friends — Warm Sunlit Sailcloth & Brass Panel */}
-        <div className="rounded-2xl border-2 border-[#B08B4B] bg-[#FAFBF4] text-[#09384E] p-6 sm:p-8 flex flex-col justify-between space-y-6 shadow-sm">
-          <div className="space-y-5">
-            <div className="flex items-center justify-between border-b border-[#D4D7C5] pb-4">
-              <div className="font-mono text-xs font-bold uppercase tracking-[0.14em] text-[#8C6B2C]">
-                FOR VISITING FAMILY &amp; FRIENDS
+        <div className="rounded-2xl border-2 border-[#B08B4B] bg-[#FAFBF4] text-[#09384E] overflow-hidden flex flex-col justify-between shadow-sm">
+          <div>
+            {/* Real Channel Islands Cockpit Brunch Header Photograph */}
+            <div className="relative aspect-[16/9] w-full overflow-hidden bg-[#E3F0F0] border-b border-[#D4D7C5]">
+              <img
+                src="/images/vessel/cockpit-brunch-channel-islands.jpg"
+                alt="Fresh fruit platter and cockpit brunch aboard S/V Sur La Mer anchored off the Channel Islands"
+                loading="lazy"
+                style={{ objectPosition: '50% 38%' }}
+                className="h-full w-full object-cover"
+              />
+              <div className="pointer-events-none absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-[#062535]/85 via-[#062535]/25 to-transparent" />
+              <div className="absolute bottom-3 left-6 right-6 flex items-center justify-between gap-2">
+                <span className="font-mono text-[11px] font-bold uppercase tracking-[0.14em] text-[#C39F58]">
+                  FOR VISITING FAMILY &amp; FRIENDS
+                </span>
+                <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-[#FAFBF4]/90">
+                  Channel Islands · At Anchor
+                </span>
               </div>
-              <Sun className="h-6 w-6 text-[#B08B4B]" />
             </div>
 
-            <div>
-              <h3 className="font-display text-3xl sm:text-4xl tracking-[0.04em] text-[#09384E]">
-                HARBOR RENDEZVOUS &amp; ISLAND HOPPING
-              </h3>
-              <p className="text-sm text-[#2D4E5E] mt-1">
-                Zero sailing experience required. Fly straight into paradise, enjoy calm day sails, and toast sunsets in historic ports.
-              </p>
-            </div>
+            <div className="p-6 sm:p-8 space-y-5">
+              <div className="flex items-start justify-between gap-4 border-b border-[#D4D7C5] pb-4">
+                <div>
+                  <h3 className="font-display text-3xl sm:text-4xl tracking-[0.04em] text-[#09384E]">
+                    HARBOR RENDEZVOUS &amp; ISLAND HOPPING
+                  </h3>
+                  <p className="text-sm text-[#2D4E5E] mt-1">
+                    Zero sailing experience required. Fly straight into paradise, enjoy calm day sails, and toast sunsets in historic ports.
+                  </p>
+                </div>
+                <Sun className="h-6 w-6 text-[#B08B4B] shrink-0 mt-1" />
+              </div>
 
-            <ul className="space-y-3.5">
-              {familyPerks.map((perk) => (
-                <li key={perk.title} className="flex items-start gap-3">
-                  <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#E8EBD8] text-[#8C6B2C]">
-                    <Check className="h-3.5 w-3.5" />
-                  </span>
-                  <div>
-                    <div className="text-sm font-bold text-[#09384E]">{perk.title}</div>
-                    <div className="text-xs text-[#2D4E5E] mt-0.5 leading-relaxed">{perk.desc}</div>
-                  </div>
-                </li>
-              ))}
-            </ul>
+              <ul className="space-y-3.5">
+                {familyPerks.map((perk) => (
+                  <li key={perk.title} className="flex items-start gap-3">
+                    <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#E8EBD8] text-[#8C6B2C]">
+                      <Check className="h-3.5 w-3.5" />
+                    </span>
+                    <div>
+                      <div className="text-sm font-bold text-[#09384E]">{perk.title}</div>
+                      <div className="text-xs text-[#2D4E5E] mt-0.5 leading-relaxed">{perk.desc}</div>
+                    </div>
+                  </li>
+                ))}
+              </ul>
 
-            <div className="rounded-xl border border-[#D4D7C5] bg-[#F2F4E7] p-3.5 text-xs font-mono text-[#2D4E5E]">
-              <span className="text-[#09384E] font-bold">ONBOARD COMFORT: </span>
-              Paddleboards, snorkel kits, 15HP dinghy tender, hot en-suite showers, Starlink FaceTime.
+              <div className="rounded-xl border border-[#D4D7C5] bg-[#F2F4E7] p-3.5 text-xs font-mono text-[#2D4E5E]">
+                <span className="text-[#09384E] font-bold">ONBOARD COMFORT: </span>
+                Paddleboards, snorkel kits, 15HP dinghy tender, hot en-suite showers, Starlink FaceTime.
+              </div>
             </div>
           </div>
 
-          <Link
-            href="/join?type=port_visit"
-            className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-[#09384E] px-5 py-3.5 text-sm font-bold text-[#FAFBF4] hover:bg-[#0E465F] transition-colors"
-          >
-            <Anchor className="h-4 w-4 text-[#C39F58]" />
-            <span>RSVP for a Harbor Visit Rendezvous</span>
-            <ArrowRight className="h-4 w-4" />
-          </Link>
+          <div className="px-6 pb-6 sm:px-8 sm:pb-8">
+            <Link
+              href="/join?type=port_visit"
+              className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-[#09384E] px-5 py-3.5 text-sm font-bold text-[#FAFBF4] hover:bg-[#0E465F] transition-colors"
+            >
+              <Anchor className="h-4 w-4 text-[#C39F58]" />
+              <span>RSVP for a Harbor Visit Rendezvous</span>
+              <ArrowRight className="h-4 w-4" />
+            </Link>
+          </div>
         </div>
       </div>
     </section>

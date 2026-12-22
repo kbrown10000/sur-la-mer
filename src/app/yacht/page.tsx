@@ -6,6 +6,7 @@ import { DeckPlanSVG } from '@/components/yacht/DeckPlanSVG';
 import { PolarChartSVG } from '@/components/yacht/PolarChartSVG';
 import { SystemsChecklist } from '@/components/yacht/SystemsChecklist';
 import { ProvisioningCalculator } from '@/components/yacht/ProvisioningCalculator';
+import VesselPhotoGallery from '@/components/vessel/VesselPhotoGallery';
 import {
   ChevronRight,
   ArrowRight,
@@ -36,7 +37,7 @@ export default function YachtCommandDeckPage() {
                 Jeanneau Sun Odyssey 49 — 3-Cabin Bluewater Owner Version
               </p>
               <p className="text-[#2D4E5E] text-sm sm:text-base max-w-3xl mt-3 leading-relaxed">
-                Outfitted for fast, comfortable ocean passages from Santa Barbara to the Amalfi Coast: 800W solar array, 600Ah LiFePO4 house bank, Rainman reverse-osmosis watermaker, dual autopilots, and Starlink Maritime broadband from harbor to mid-ocean.
+                Deep pelagic-navy hull, gold cove stripe, and bluewater-outfitted for fast, comfortable ocean passages from Santa Barbara to the Amalfi Coast: 800W solar array, 600Ah LiFePO4 house bank, stainless stern davits with West Marine tender, Rainman reverse-osmosis watermaker, dual autopilots, and Starlink Maritime broadband from harbor to mid-ocean.
               </p>
             </div>
 
@@ -131,6 +132,7 @@ export default function YachtCommandDeckPage() {
           {/* Quick Jump Anchors */}
           <div className="flex flex-wrap items-center gap-2.5 mt-6">
             {[
+              { href: '#photo-dossier', label: 'Photo Dossier' },
               { href: '#deck-plan', label: 'Deck Cutaway' },
               { href: '#polar-speeds', label: 'VPP Polar Speeds' },
               { href: '#systems-checklist', label: 'Systems & Spares' },
@@ -151,6 +153,10 @@ export default function YachtCommandDeckPage() {
 
       {/* Main Content Sections */}
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 space-y-12">
+        <section id="photo-dossier" className="scroll-mt-24">
+          <VesselPhotoGallery variant="yacht" />
+        </section>
+
         <section id="deck-plan" className="scroll-mt-24">
           <DeckPlanSVG />
         </section>

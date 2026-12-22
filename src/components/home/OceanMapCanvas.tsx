@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { Globe, Map as MapIcon } from 'lucide-react';
 import FlatChartCanvas from './FlatChartCanvas';
+import type { GlobeCustomFocusTarget } from './SatelliteGlobeMap';
 import { hasWebGL2Support } from '@/lib/maplibre-style';
 
 const SatelliteGlobeMap = dynamic(() => import('./SatelliteGlobeMap'), {
@@ -30,6 +31,7 @@ export interface OceanMapCanvasProps {
   onMapModeChange?: (mode: 'globe' | 'flat') => void;
   compactHeight?: boolean;
   flyToCoveNonce?: number;
+  customFocusTarget?: GlobeCustomFocusTarget | null;
 }
 
 export default function OceanMapCanvas({
@@ -44,6 +46,7 @@ export default function OceanMapCanvas({
   onMapModeChange,
   compactHeight = false,
   flyToCoveNonce = 0,
+  customFocusTarget = null,
 }: OceanMapCanvasProps) {
   const [internalMode, setInternalMode] = useState<'globe' | 'flat'>('globe');
   const [webglReady, setWebglReady] = useState<boolean | null>(null);
@@ -76,6 +79,7 @@ export default function OceanMapCanvas({
           activePortIndex={activePortIndex}
           onSelectPort={onSelectPort}
           flyToCoveNonce={flyToCoveNonce}
+          customFocusTarget={customFocusTarget}
           onWebGLError={() => setWebglReady(false)}
         />
       ) : (

@@ -28,7 +28,7 @@ const jetbrainsMono = JetBrains_Mono({
 export const metadata: Metadata = {
   title: "S/V Sur La Mer — Move the Blue Dot (9,350 NM Santa Barbara to Italy)",
   description:
-    "Sail 9,350 nautical miles aboard S/V Sur La Mer, a Jeanneau Sun Odyssey 49. Interactive 3D globe passage chart, 12 major voyage milestones, 36+ branded anchorages, seasonal festivals, and crew & family berth sign-ups.",
+    "Jeff Burton and Kevin Brown chose in their mid-fifties to live now—moving the blue dot off the home screen and around Planet Earth across 9,350 nautical miles aboard S/V Sur La Mer.",
 };
 
 export default function RootLayout({

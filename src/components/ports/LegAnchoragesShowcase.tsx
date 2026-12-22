@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useMemo, useRef, useState } from 'react';
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import {
   Anchor,
@@ -19,20 +20,45 @@ import {
   Utensils,
   Wind,
   Calendar,
+  Camera,
+  Globe,
+  Crosshair,
 } from 'lucide-react';
 import { COASTAL_LEG_GUIDES, COASTAL_LEG_GUIDE_MAP } from '@/data/coastal-legs';
-import type { CoastalLegGuide } from '@/types/ports';
+import { parseFormattedCoords } from '@/lib/globe-geojson';
+import type { CoastalLegGuide, LegAnchorageStop } from '@/types/ports';
+
+const CoastalStopCoveMap = dynamic(() => import('./CoastalStopCoveMap'), {
+  ssr: false,
+  loading: () => (
+    <div className="flex h-full w-full items-center justify-center bg-[#E3F0F0]">
+      <div className="flex items-center gap-2 rounded-full border border-[#B08B4B] bg-[#09384E] px-3.5 py-1.5 font-mono text-[11px] text-[#FAFBF4]">
+        <Globe className="h-3.5 w-3.5 animate-spin text-[#79F0FA]" />
+        <span>Loading 3D Satellite Cove&hellip;</span>
+      </div>
+    </div>
+  ),
+});
+
+export interface CoastalGlobeFocusPayload {
+  lon: number;
+  lat: number;
+  stop: LegAnchorageStop;
+  leg: CoastalLegGuide;
+}
 
 interface LegAnchoragesShowcaseProps {
   initialLegId?: CoastalLegGuide['id'];
   initialStopId?: string;
   compactHeader?: boolean;
+  onFlyHeroGlobeToStop?: (payload: CoastalGlobeFocusPayload) => void;
 }
 
 export default function LegAnchoragesShowcase({
   initialLegId = 'leg-1',
   initialStopId,
   compactHeader = false,
+  onFlyHeroGlobeToStop,
 }: LegAnchoragesShowcaseProps) {
   const [activeLegId, setActiveLegId] = useState<CoastalLegGuide['id']>(initialLegId);
   const activeLeg = COASTAL_LEG_GUIDE_MAP[activeLegId] || COASTAL_LEG_GUIDES[0];
@@ -41,6 +67,7 @@ export default function LegAnchoragesShowcase({
   const [activeStopId, setActiveStopId] = useState<string>(
     initialStopId || activeLeg.stops[0].id
   );
+  const [mediaView, setMediaView] = useState<'photo' | 'satellite3d'>('photo');
   const [copiedCoords, setCopiedCoords] = useState(false);
   const spotlightRef = useRef<HTMLDivElement | null>(null);
 
@@ -98,6 +125,18 @@ export default function LegAnchoragesShowcase({
     navigator.clipboard?.writeText(activeStop.formattedCoords);
     setCopiedCoords(true);
     setTimeout(() => setCopiedCoords(false), 2000);
+  };
+
+  const handleFlyHeroGlobe = () => {
+    if (!onFlyHeroGlobeToStop) return;
+    const parsed = parseFormattedCoords(activeStop.formattedCoords);
+    if (!parsed) return;
+    onFlyHeroGlobeToStop({
+      lon: parsed.lon,
+      lat: parsed.lat,
+      stop: activeStop,
+      leg: activeLeg,
+    });
   };
 
   return (
@@ -291,31 +330,83 @@ export default function LegAnchoragesShowcase({
         className="rounded-2xl border border-[#C9CDBB] bg-[#FAFBF4] overflow-hidden shadow-sm"
       >
         <div className="grid grid-cols-1 lg:grid-cols-12">
-          {/* Left Column: Real Photograph + Hydrographic Specs */}
+          {/* Left Column: Real Photograph / 3D Satellite Cove Switcher + Hydrographic Specs */}
           <div className="lg:col-span-6 bg-[#F2F4E7] border-b lg:border-b-0 lg:border-r border-[#D4D7C5] flex flex-col justify-between">
             <div>
-              <div className="relative aspect-[16/10] w-full overflow-hidden bg-[#E3F0F0]">
-                <img
-                  src={activeStop.imageUrl}
-                  alt={activeStop.imageAlt}
-                  className="h-full w-full object-cover"
-                />
-                <div className="absolute top-3 left-3 flex flex-wrap items-center gap-2">
+              <div
+                className={`relative w-full overflow-hidden bg-[#E3F0F0] transition-all ${
+                  mediaView === 'satellite3d'
+                    ? 'h-[310px] sm:h-[360px]'
+                    : 'aspect-[16/10]'
+                }`}
+              >
+                {mediaView === 'satellite3d' ? (
+                  <CoastalStopCoveMap
+                    leg={activeLeg}
+                    activeStopId={activeStop.id}
+                    onSelectStop={(id) => handleSelectStop(id)}
+                  />
+                ) : (
+                  <>
+                    <img
+                      src={activeStop.imageUrl}
+                      alt={activeStop.imageAlt}
+                      className="h-full w-full object-cover"
+                    />
+                    <div className="absolute bottom-2.5 right-2.5 max-w-[92%] rounded-md bg-[#09384E]/80 backdrop-blur-sm px-2.5 py-1 font-mono text-[10px] text-[#FAFBF4] truncate">
+                      Photo: {activeStop.imageCredit}
+                    </div>
+                  </>
+                )}
+
+                {/* Top-Left Stop Badge */}
+                <div className="pointer-events-none absolute top-3 left-3 z-20 flex flex-wrap items-center gap-1.5 max-w-[60%]">
                   <span className="rounded-md bg-[#09384E]/90 px-2.5 py-1 font-mono text-[11px] font-bold text-[#FAFBF4] tabular-nums">
                     STOP {activeStop.order} &bull; {activeStop.milepostLabel}
                   </span>
-                  <span className="rounded-md bg-[#FAFBF4]/95 border border-[#D4D7C5] px-2.5 py-1 text-[11px] font-bold text-[#09384E]">
-                    {activeStop.vibeBadge}
-                  </span>
+                  {mediaView === 'photo' && (
+                    <span className="hidden sm:inline-block rounded-md bg-[#FAFBF4]/95 border border-[#D4D7C5] px-2.5 py-1 text-[11px] font-bold text-[#09384E]">
+                      {activeStop.vibeBadge}
+                    </span>
+                  )}
                 </div>
-                <div className="absolute bottom-2.5 right-2.5 max-w-[92%] rounded-md bg-[#09384E]/80 backdrop-blur-sm px-2.5 py-1 font-mono text-[10px] text-[#FAFBF4] truncate">
-                  Photo: {activeStop.imageCredit}
+
+                {/* Top-Right Brushed-Brass PHOTO / 3D SATELLITE Switcher */}
+                <div
+                  className="absolute top-2.5 right-2.5 z-20 inline-flex items-center rounded-full border border-[#C39F58] bg-gradient-to-b from-[#9E7936] to-[#7B5D25] p-0.5 shadow-md"
+                  role="group"
+                  aria-label="Anchorage view mode"
+                >
+                  <button
+                    type="button"
+                    onClick={() => setMediaView('photo')}
+                    className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 font-mono text-[10px] font-bold uppercase tracking-wider transition-all ${
+                      mediaView === 'photo'
+                        ? 'bg-[#E5CC8F] text-[#09384E] shadow-sm'
+                        : 'text-[#FAFBF4]/90 hover:text-[#FAFBF4]'
+                    }`}
+                  >
+                    <Camera className="h-3 w-3" />
+                    <span>Photo</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setMediaView('satellite3d')}
+                    className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 font-mono text-[10px] font-bold uppercase tracking-wider transition-all ${
+                      mediaView === 'satellite3d'
+                        ? 'bg-[#E5CC8F] text-[#09384E] shadow-sm'
+                        : 'text-[#FAFBF4]/90 hover:text-[#FAFBF4]'
+                    }`}
+                  >
+                    <Globe className="h-3 w-3" />
+                    <span>3D Satellite</span>
+                  </button>
                 </div>
               </div>
 
               <div className="p-5 sm:p-6 space-y-4">
-                {/* GPS Coordinate Strip */}
-                <div className="flex items-center justify-between text-xs font-mono text-[#09384E] bg-[#FAFBF4] rounded-xl px-3.5 py-2.5 border border-[#D4D7C5]">
+                {/* GPS Coordinate Strip with 3D Cove & Hero Globe Actions */}
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-mono text-[#09384E] bg-[#FAFBF4] rounded-xl px-3.5 py-2.5 border border-[#D4D7C5]">
                   <div className="flex items-center gap-2 truncate">
                     <MapPin className="w-4 h-4 text-[#D84F29] shrink-0" />
                     <span className="font-bold">{activeStop.formattedCoords}</span>
@@ -323,23 +414,51 @@ export default function LegAnchoragesShowcase({
                       &bull; {activeStop.country}
                     </span>
                   </div>
-                  <button
-                    type="button"
-                    onClick={handleCopyCoords}
-                    className="inline-flex items-center gap-1 text-[11px] font-bold text-[#1B576E] hover:text-[#D84F29] ml-2 shrink-0"
-                  >
-                    {copiedCoords ? (
-                      <>
-                        <Check className="w-3.5 h-3.5 text-[#1B7A5E]" />
-                        <span className="text-[#1B7A5E]">Copied</span>
-                      </>
-                    ) : (
-                      <>
-                        <Copy className="w-3.5 h-3.5" />
-                        <span>Copy GPS</span>
-                      </>
+                  <div className="flex items-center gap-3 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setMediaView((v) => (v === 'satellite3d' ? 'photo' : 'satellite3d'))
+                      }
+                      className="inline-flex items-center gap-1 text-[11px] font-bold text-[#8C6B2C] hover:text-[#D84F29] transition-colors"
+                      title={
+                        mediaView === 'satellite3d'
+                          ? 'Switch back to verified anchorage photograph'
+                          : `Inspect ${activeStop.shortName} in 3D satellite terrain`
+                      }
+                    >
+                      <Crosshair className="w-3.5 h-3.5" />
+                      <span>{mediaView === 'satellite3d' ? 'Photo' : '3D Cove'}</span>
+                    </button>
+                    {onFlyHeroGlobeToStop && (
+                      <button
+                        type="button"
+                        onClick={handleFlyHeroGlobe}
+                        className="inline-flex items-center gap-1 text-[11px] font-bold text-[#1B576E] hover:text-[#D84F29] transition-colors"
+                        title={`Fly the main 3D Earth globe directly into ${activeStop.shortName}`}
+                      >
+                        <Globe className="w-3.5 h-3.5" />
+                        <span className="hidden sm:inline">Fly Globe</span>
+                      </button>
                     )}
-                  </button>
+                    <button
+                      type="button"
+                      onClick={handleCopyCoords}
+                      className="inline-flex items-center gap-1 text-[11px] font-bold text-[#1B576E] hover:text-[#D84F29]"
+                    >
+                      {copiedCoords ? (
+                        <>
+                          <Check className="w-3.5 h-3.5 text-[#1B7A5E]" />
+                          <span className="text-[#1B7A5E]">Copied</span>
+                        </>
+                      ) : (
+                        <>
+                          <Copy className="w-3.5 h-3.5" />
+                          <span>Copy GPS</span>
+                        </>
+                      )}
+                    </button>
+                  </div>
                 </div>
 
                 {/* 4-Cell Hydrographic Telemetry */}

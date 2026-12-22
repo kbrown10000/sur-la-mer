@@ -9,6 +9,8 @@ import {
   buildMilestonesGeoJSON,
   buildAnchoragesGeoJSON,
   buildPortAnchoragesGeoJSON,
+  buildCoastalLegGeoJSON,
+  parseFormattedCoords,
   buildCurrentsGeoJSON,
   buildStormZonesGeoJSON,
   getStormHeat,
@@ -21,6 +23,7 @@ import {
   SATELLITE_SOURCE_ID,
 } from '@/lib/maplibre-style';
 import { CANONICAL_PORTS } from '@/data/ports';
+import { COASTAL_LEG_GUIDES } from '@/data/coastal-legs';
 import { ROUTE_TRACK, PORT_TRACK_INDICES } from '@/data/route-track';
 import { getBoatPosition } from '@/lib/voyage-math';
 import { CANONICAL_PORT_SLUGS } from '@/types/ports';
@@ -94,17 +97,55 @@ describe('3D Satellite Globe GeoJSON & Geometry Utilities', () => {
     expect(visitedCount).toBe(5); // indices 0, 1, 2, 3, 4
   });
 
-  it('builds all 36+ verified anchorages across the 12 canonical ports', () => {
+  it('parses both Decimal Degrees and Degrees & Decimal Minutes coordinate strings', () => {
+    // Decimal Degrees (Legs 1–2 format)
+    expect(parseFormattedCoords('34.40°N, 119.69°W')).toEqual({
+      lat: 34.4,
+      lon: -119.69,
+    });
+
+    // Degrees & Decimal Minutes with Unicode prime (Legs 3–4 format)
+    const acapulco = parseFormattedCoords('16°47.8′N, 099°50.2′W');
+    expect(acapulco).not.toBeNull();
+    expect(acapulco!.lat).toBeCloseTo(16.7967, 3);
+    expect(acapulco!.lon).toBeCloseTo(-99.8367, 3);
+
+    // Southern & Eastern hemispheres with ASCII apostrophe + seconds
+    const amalfiSouthEast = parseFormattedCoords("33°51'25\"S, 151°12'54\"E");
+    expect(amalfiSouthEast).not.toBeNull();
+    expect(amalfiSouthEast!.lat).toBeLessThan(-33.8);
+    expect(amalfiSouthEast!.lon).toBeGreaterThan(151.2);
+
+    // Invalid inputs return null cleanly
+    expect(parseFormattedCoords('')).toBeNull();
+    expect(parseFormattedCoords('invalid coords')).toBeNull();
+    expect(parseFormattedCoords('95.0°N, 10.0°W')).toBeNull();
+  });
+
+  it('builds unified anchorages combining all 36+ canonical havens and deduplicated coastal stops', () => {
     const fc = buildAnchoragesGeoJSON(6);
-    const totalExpected = CANONICAL_PORTS.reduce(
+    const totalCanonical = CANONICAL_PORTS.reduce(
       (sum, port) => sum + port.anchorages.length,
       0
     );
-    expect(totalExpected).toBeGreaterThanOrEqual(36);
-    expect(fc.features).toHaveLength(totalExpected);
+    expect(totalCanonical).toBeGreaterThanOrEqual(36);
 
-    const activePortAnch = fc.features.filter((f) => f.properties.isActivePort);
-    expect(activePortAnch.length).toBe(CANONICAL_PORTS[6].anchorages.length);
+    const milestoneFeatures = fc.features.filter(
+      (f) => f.properties.source === 'milestone'
+    );
+    const coastalFeatures = fc.features.filter(
+      (f) => f.properties.source === 'coastal-leg'
+    );
+
+    expect(milestoneFeatures).toHaveLength(totalCanonical);
+    expect(coastalFeatures.length).toBeGreaterThanOrEqual(20);
+    expect(fc.features.length).toBe(totalCanonical + coastalFeatures.length);
+    expect(fc.features.length).toBeGreaterThanOrEqual(55);
+
+    const activeMilestoneAnch = milestoneFeatures.filter(
+      (f) => f.properties.isActivePort
+    );
+    expect(activeMilestoneAnch.length).toBe(CANONICAL_PORTS[6].anchorages.length);
 
     fc.features.forEach((feat) => {
       const [lon, lat] = feat.geometry.coordinates;
@@ -113,6 +154,35 @@ describe('3D Satellite Globe GeoJSON & Geometry Utilities', () => {
       expect(lat).toBeGreaterThanOrEqual(-90);
       expect(lat).toBeLessThanOrEqual(90);
       expect(feat.properties.depthFt).toBeGreaterThan(0);
+    });
+
+    // Coastal leg stops include leg metadata and verified photography URLs
+    coastalFeatures.forEach((feat) => {
+      expect(feat.properties.legId).toBeTruthy();
+      expect(feat.properties.legNumber).toBeGreaterThanOrEqual(1);
+      expect(feat.properties.stopId).toBeTruthy();
+      expect(feat.properties.imageUrl).toBeTruthy();
+    });
+  });
+
+  it('resolves every single coastal stop across all COASTAL_LEG_GUIDES into valid coordinates and tracks', () => {
+    expect(COASTAL_LEG_GUIDES.length).toBeGreaterThanOrEqual(4);
+
+    COASTAL_LEG_GUIDES.forEach((leg) => {
+      const { stops, track } = buildCoastalLegGeoJSON(leg);
+      // Every stop in every leg must parse cleanly with zero silent drops
+      expect(stops).toHaveLength(leg.stops.length);
+
+      stops.forEach((stop) => {
+        expect(stop.lat).toBeGreaterThan(-90);
+        expect(stop.lat).toBeLessThan(90);
+        expect(stop.lon).toBeGreaterThan(-180);
+        expect(stop.lon).toBeLessThan(180);
+        expect(stop.depthFt).toBeGreaterThan(0);
+      });
+
+      expect(track.geometry.type).toBe('LineString');
+      expect(track.geometry.coordinates.length).toBeGreaterThanOrEqual(2);
     });
   });
 

@@ -59,6 +59,12 @@ export type Leg3Zone =
   | 'nicaragua'
   | 'costa-rica';
 
+export type Leg4Zone =
+  | 'pacific-panama'
+  | 'panama-canal'
+  | 'caribbean-panama'
+  | 'san-blas';
+
 export interface LegAnchorageStop {
   id: string;
   order: string;
@@ -90,7 +96,7 @@ export interface LegAnchorageStop {
 }
 
 export interface CoastalLegGuide {
-  id: 'leg-1' | 'leg-2' | 'leg-3';
+  id: 'leg-1' | 'leg-2' | 'leg-3' | 'leg-4';
   legNumber: number;
   shortTabLabel: string;
   routeLabel: string;

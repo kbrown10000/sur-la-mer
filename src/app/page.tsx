@@ -2,12 +2,17 @@
 
 import { useState, useEffect, useCallback } from 'react';
 import HeroSection from '@/components/home/HeroSection';
+import BlueDotManifesto from '@/components/home/BlueDotManifesto';
 import TelemetryHUD from '@/components/home/TelemetryHUD';
 import PassageGraphSVG from '@/components/home/PassageGraphSVG';
 import ExperienceMatcher from '@/components/home/ExperienceMatcher';
 import DualPitchSection from '@/components/home/DualPitchSection';
 import LiveRosterStrip from '@/components/home/LiveRosterStrip';
-import LegAnchoragesShowcase from '@/components/ports/LegAnchoragesShowcase';
+import LegAnchoragesShowcase, {
+  type CoastalGlobeFocusPayload,
+} from '@/components/ports/LegAnchoragesShowcase';
+import type { GlobeCustomFocusTarget } from '@/components/home/SatelliteGlobeMap';
+import { CANONICAL_PORTS } from '@/data/ports';
 import { PASSAGE_LEGS } from '@/components/home/passage-data';
 
 const SPEED_OPTIONS = [1, 2, 3.5];
@@ -20,6 +25,8 @@ export default function HomePage() {
   const [showCurrents, setShowCurrents] = useState<boolean>(true);
   const [showStorms, setShowStorms] = useState<boolean>(true);
   const [mapMode, setMapMode] = useState<'globe' | 'flat'>('globe');
+  const [customFocusTarget, setCustomFocusTarget] =
+    useState<GlobeCustomFocusTarget | null>(null);
 
   const speedMultiplier = SPEED_OPTIONS[speedIndex];
   const activePortIndex = Math.min(
@@ -73,6 +80,61 @@ export default function HomePage() {
     setSpeedIndex((prev) => (prev + 1) % SPEED_OPTIONS.length);
   }, []);
 
+  const handleSailFromManifesto = useCallback(() => {
+    setMapMode('globe');
+    setProgress((prev) => (prev >= 1098 ? 0 : prev));
+    setIsPlaying(true);
+    if (typeof window !== 'undefined') {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  }, []);
+
+  const handleFlyHeroGlobeToCoastalStop = useCallback(
+    ({ lon, lat, stop, leg }: CoastalGlobeFocusPayload) => {
+      setIsPlaying(false);
+      setMapMode('globe');
+
+      const resolvedSlug = stop.portSlug || leg.defaultJoinPort;
+      const portIdx = Math.max(
+        0,
+        CANONICAL_PORTS.findIndex((p) => p.slug === resolvedSlug)
+      );
+
+      setCustomFocusTarget((prev) => ({
+        lon,
+        lat,
+        nonce: (prev?.nonce ?? 0) + 1,
+        anchorage: {
+          id: `coastal-${leg.id}-${stop.id}`,
+          name: stop.name,
+          portSlug: resolvedSlug,
+          portShortName: `Leg ${leg.legNumber} · ${stop.shortName}`,
+          portIndex: portIdx,
+          anchorageIndex: 0,
+          depthFt: stop.depthFt,
+          vhfChannel: stop.vhfChannel,
+          vibeBadge: stop.vibeBadge,
+          formattedCoords: stop.formattedCoords,
+          shelterQuality: stop.shelterQuality,
+          holding: stop.holding,
+          cruiserLore: stop.subtitle,
+          isActivePort: true,
+          source: 'coastal-leg',
+          legId: leg.id,
+          legNumber: leg.legNumber,
+          stopId: stop.id,
+          milepostLabel: stop.milepostLabel,
+          imageUrl: stop.imageUrl,
+        },
+      }));
+
+      if (typeof window !== 'undefined') {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+    },
+    []
+  );
+
   return (
     <div className="min-h-screen bg-[#F2F4E7] text-[#09384E]">
       {/* 1. MONUMENTAL 3D GLOBE HERO + TELEMETRY & HARBOR STAMPS BAR */}
@@ -92,7 +154,11 @@ export default function HomePage() {
         onToggleWind={() => setShowWind((v) => !v)}
         onToggleCurrents={() => setShowCurrents((v) => !v)}
         onToggleStorms={() => setShowStorms((v) => !v)}
+        customFocusTarget={customFocusTarget}
       />
+
+      {/* 1.5. MOVE THE BLUE DOT AROUND THE BLUE DOT — MANIFESTO */}
+      <BlueDotManifesto onSailRoute={handleSailFromManifesto} />
 
       {/* 2. 12 MAJOR MILESTONES TIMELINE & SEASONAL METEOROLOGY BAND */}
       <section className="bg-[#E3F0F0]/60 border-b border-[#CBE3E6]">
@@ -114,7 +180,9 @@ export default function HomePage() {
       {/* 3. LEG 1 PHOTO-EDITORIAL ANCHORAGES & ASHORE EXPERIENCES */}
       <section className="bg-[#F2F4E7] border-b border-[#D4D7C5]">
         <div className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-10 py-14 sm:py-20">
-          <LegAnchoragesShowcase />
+          <LegAnchoragesShowcase
+            onFlyHeroGlobeToStop={handleFlyHeroGlobeToCoastalStop}
+          />
         </div>
       </section>
 

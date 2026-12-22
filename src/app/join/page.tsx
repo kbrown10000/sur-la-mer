@@ -63,7 +63,7 @@ function JoinPortalContent() {
                 CLAIM YOUR BERTH ON S/V SUR LA MER
               </h1>
               <p className="text-base sm:text-lg text-[#2D4E5E] max-w-2xl leading-relaxed">
-                Don&apos;t stay stuck staring at Google Maps from the couch. Pick your ocean passage or harbor rendezvous across our 12 major milestones and step onto the ship&apos;s manifest.
+                Trade the stationary Google Maps dot pinned to your house for open water. Join Jeff Burton &amp; Kevin Brown on an ocean passage or harbor rendezvous across our 12 major milestones and step onto the ship&apos;s manifest.
               </p>
 
               {selectedPortData && (
@@ -95,6 +95,52 @@ function JoinPortalContent() {
 
       {/* Main Content */}
       <div className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-10 pt-10 space-y-12">
+        {/* Authentic Vessel & Crew Snapshot Strip */}
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          {[
+            {
+              src: '/images/vessel/sur-la-mer-slip.jpg',
+              alt: 'S/V Sur La Mer in Santa Barbara Harbor with deep navy hull and gold stripe',
+              label: 'THE BOAT · S/V SUR LA MER',
+              sub: 'Santa Barbara Harbor',
+              pos: '50% 52%',
+            },
+            {
+              src: '/images/vessel/helm-joy-underway.jpg',
+              alt: 'Smiling crew member in offshore foul-weather gear underway at the helm',
+              label: 'UNDERWAY · OFFSHORE WATCH',
+              sub: 'Open Pacific Water',
+              pos: '50% 22%',
+            },
+            {
+              src: '/images/vessel/cockpit-brunch-channel-islands.jpg',
+              alt: 'Cockpit brunch aboard S/V Sur La Mer anchored off the Channel Islands',
+              label: 'AT ANCHOR · HARBOR RENDEZVOUS',
+              sub: 'Channel Islands Cockpit Table',
+              pos: '50% 38%',
+            },
+          ].map((shot) => (
+            <div
+              key={shot.src}
+              className="relative aspect-[16/10] overflow-hidden rounded-2xl border border-[#D4D7C5] bg-[#062535] shadow-sm"
+            >
+              <img
+                src={shot.src}
+                alt={shot.alt}
+                style={{ objectPosition: shot.pos }}
+                className="h-full w-full object-cover"
+              />
+              <div className="pointer-events-none absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-[#062535]/90 via-[#062535]/35 to-transparent" />
+              <div className="absolute inset-x-0 bottom-0 px-4 py-3">
+                <div className="font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-[#C39F58]">
+                  {shot.label}
+                </div>
+                <div className="text-xs font-semibold text-[#FAFBF4]">{shot.sub}</div>
+              </div>
+            </div>
+          ))}
+        </div>
+
         {/* Boarding Pass Form */}
         <RsvpForm initialPortSlug={initialPortSlug} onSuccess={handleRsvpSuccess} />
 

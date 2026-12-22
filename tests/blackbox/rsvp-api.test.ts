@@ -43,7 +43,7 @@ describe('Black-Box: RSVP API & Public Roster Integration Tests', () => {
 
     const skipper = json.entries.find((e) => e.status === 'skipper');
     expect(skipper).toBeDefined();
-    expect(skipper?.display_name).toContain('Captain & Crew');
+    expect(skipper?.display_name).toContain('Jeff Burton & Kevin Brown');
     expect(skipper?.port_slugs).toHaveLength(12);
   });
 

@@ -17,7 +17,7 @@ web
 
 ## Positioning
 
-**"Move the Blue Dot":** Rejecting the Google Maps couch-dreamer trap of staring at a stationary blue dot at home with a boat, *S/V Sur La Mer* turns a real trans-oceanic passage plan into a participatory expedition where every single anchorage has its own distinct identity, real seasonal harbor festivals, waterfront stays steps from the boat, and transparent offshore preparation.
+**"Move the Blue Dot Around the Blue Dot":** A double analogy—the stationary Google Maps location-history dot of someone who never leaves the house because they are coding with AI agents, and Planet Earth itself. In their mid-fifties, Jeff Burton and Kevin Brown made a deliberate choice to live now and move the blue dot across oceans aboard *S/V Sur La Mer*, turning a 9,350 NM trans-oceanic passage into a participatory expedition with distinct anchorages, seasonal harbor festivals, waterfront stays, and transparent offshore preparation.
 
 ## Operating Context
 
@@ -45,9 +45,9 @@ web
 
 ## Evidence on Hand
 
-- Complete structured datasets in `src/data/ports.ts`, `src/data/route-track.ts`, `src/data/yacht-specs.ts`, `src/data/playbooks.ts`, `src/data/roster-seed.ts`.
+- Complete structured datasets in `src/data/ports.ts`, `src/data/route-track.ts`, `src/data/yacht-specs.ts`, `src/data/playbooks.ts`, `src/data/roster-seed.ts`, and `src/data/vessel-gallery.ts`.
 - Full technical spec at `docs/superpowers/specs/2026-12-20-sur-la-mer-voyage-site-design.md`.
-- Absence: No real personal crew photography is supplied yet; any visual photography/illustration generated for the redesign must represent authentic sailing/harbor scenes without inventing commercial testimonials, prices not grounded in our estimates, or fake endorsements.
+- Real vessel & crew photography live in `public/images/vessel/` (6 authentic photographs of *S/V Sur La Mer* in Santa Barbara Harbor, underway in the Santa Barbara Channel, anchored off the Channel Islands, stern davits/tender, and cockpit brunch).
 
 ## Product Principles
 

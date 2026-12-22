@@ -19,7 +19,7 @@ export default function Footer() {
               </span>
             </div>
             <p className="text-sm text-[#CBE3E6] leading-relaxed max-w-sm">
-              A 10-month, 9,350-nautical-mile voyage from Santa Barbara to the Amalfi Coast aboard a Philippe Briand–designed Jeanneau Sun Odyssey 49. Built to move the blue dot off the couch and across two oceans.
+              Jeff Burton and Kevin Brown chose in their mid-fifties to live now&mdash;trading a stationary Google Maps dot stuck at home coding with agents for a 10-month, 9,350-nautical-mile voyage across Planet Earth aboard <em>S/V Sur La Mer</em>.
             </p>
             <div className="font-mono text-xs text-[#C39F58] space-y-1 pt-1">
               <div>LATE OCT 2027 &mdash; AUG 2028</div>

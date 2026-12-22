@@ -2,13 +2,13 @@
 
 import Link from 'next/link';
 import { SEEDED_ROSTER_ENTRIES } from '@/data/roster-seed';
-import { Anchor, ArrowRight, Users, Radio, BedDouble, Compass } from 'lucide-react';
+import { ArrowRight, Users, Radio, BedDouble, Compass } from 'lucide-react';
 
 export default function LiveRosterStrip() {
   const skipperEntry = SEEDED_ROSTER_ENTRIES[0];
 
   const highlights = [
-    { label: 'Confirmed Crew', value: '2 Confirmed', sub: 'Captain & First Mate', icon: Users },
+    { label: 'Confirmed Crew', value: '2 Confirmed', sub: 'Jeff Burton & Kevin Brown', icon: Users },
     { label: 'Milestones Open', value: '12 Legs Open', sub: 'Pacific to Mediterranean', icon: Compass },
     { label: 'Private Cabins', value: '3 Staterooms', sub: '1 Master + 2 Aft Doubles', icon: BedDouble },
     { label: 'Offshore Wi-Fi', value: 'Starlink Gen 3', sub: '50–150 Mbps Underway', icon: Radio },
@@ -62,8 +62,21 @@ export default function LiveRosterStrip() {
       {/* Skipper Entry Row */}
       <div className="rounded-xl border border-[#09384E] bg-[#09384E] text-[#EDF1ED] p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="flex items-start sm:items-center gap-4">
-          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full border border-[#C39F58] bg-[#062535] text-[#C39F58]">
-            <Anchor className="h-5 w-5" />
+          <div className="flex -space-x-3 shrink-0">
+            <img
+              src="/images/vessel/helm-joy-underway.jpg"
+              alt="Crew at the helm in offshore gear"
+              loading="lazy"
+              style={{ objectPosition: '50% 22%' }}
+              className="h-14 w-14 rounded-full border-2 border-[#C39F58] object-cover shadow-md"
+            />
+            <img
+              src="/images/vessel/helm-santa-barbara-channel.jpg"
+              alt="Crew steering underway off Santa Barbara"
+              loading="lazy"
+              style={{ objectPosition: '54% 22%' }}
+              className="h-14 w-14 rounded-full border-2 border-[#C39F58] object-cover shadow-md"
+            />
           </div>
           <div>
             <div className="flex flex-wrap items-center gap-2">
@@ -71,7 +84,7 @@ export default function LiveRosterStrip() {
                 {skipperEntry.display_name}
               </span>
               <span className="rounded-full border border-[#C39F58] px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase text-[#C39F58]">
-                SKIPPER
+                CO-SKIPPERS
               </span>
             </div>
             <p className="text-xs sm:text-sm text-[#CBE3E6] mt-1 italic">

@@ -354,7 +354,7 @@ export default function PortCoveExplorer({
           <button
             type="button"
             onClick={handleTogglePitch}
-            className="inline-flex items-center gap-1 rounded-full border border-[#C39F58]/70 bg-[#09384E]/88 px-2.5 py-1 font-mono text-[10px] font-bold uppercase tracking-wider text-[#FAFBF4] backdrop-blur-sm hover:bg-[#09384E]"
+            className="inline-flex items-center gap-1 rounded-full border border-[#C39F58]/70 bg-[#09384E]/90 px-2.5 py-1 font-mono text-[10px] font-bold uppercase tracking-wider text-[#FAFBF4] backdrop-blur-sm hover:bg-[#09384E]"
           >
             <Eye className="h-3 w-3 text-[#79F0FA]" />
             <span>{isTilted ? 'Top-Down' : '3D Tilt'}</span>
@@ -362,7 +362,7 @@ export default function PortCoveExplorer({
           <button
             type="button"
             onClick={handleFitAllAnchorages}
-            className="inline-flex items-center gap-1 rounded-full border border-[#C39F58]/70 bg-[#09384E]/88 px-2.5 py-1 font-mono text-[10px] font-bold uppercase tracking-wider text-[#FAFBF4] backdrop-blur-sm hover:bg-[#09384E]"
+            className="inline-flex items-center gap-1 rounded-full border border-[#C39F58]/70 bg-[#09384E]/90 px-2.5 py-1 font-mono text-[10px] font-bold uppercase tracking-wider text-[#FAFBF4] backdrop-blur-sm hover:bg-[#09384E]"
             title="Frame all anchorages in this milestone"
           >
             <RotateCcw className="h-3 w-3" />
@@ -372,7 +372,7 @@ export default function PortCoveExplorer({
 
         {/* Bottom-Left Active Anchorage Telemetry Pill */}
         {activeAnchorage && (
-          <div className="pointer-events-none absolute bottom-3 left-3 z-20 max-w-[82%] sm:max-w-md rounded-xl border border-[#B08B4B]/80 bg-[#09384E]/88 px-3.5 py-2.5 text-[#FAFBF4] shadow-lg backdrop-blur-md">
+          <div className="pointer-events-none absolute bottom-3 left-3 z-20 max-w-[82%] sm:max-w-md rounded-xl border border-[#B08B4B]/80 bg-[#09384E]/90 px-3.5 py-2.5 text-[#FAFBF4] shadow-lg backdrop-blur-md">
             <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[11px]">
               <span className="inline-flex items-center gap-1 font-bold text-[#E5CC8F]">
                 <Anchor className="h-3 w-3 text-[#D84F29]" />

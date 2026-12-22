@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import OceanMapCanvas from './OceanMapCanvas';
+import type { GlobeCustomFocusTarget } from './SatelliteGlobeMap';
 import { PASSAGE_LEGS, CANONICAL_SLUGS_MAP } from './passage-data';
 import { CANONICAL_PORTS } from '@/data/ports';
 import {
@@ -33,6 +34,7 @@ interface HeroSectionProps {
   onToggleWind: () => void;
   onToggleCurrents: () => void;
   onToggleStorms: () => void;
+  customFocusTarget?: GlobeCustomFocusTarget | null;
 }
 
 const FEATURED_STAMPS = [
@@ -114,6 +116,7 @@ export default function HeroSection({
   onToggleWind,
   onToggleCurrents,
   onToggleStorms,
+  customFocusTarget = null,
 }: HeroSectionProps) {
   const [flyToCoveNonce, setFlyToCoveNonce] = useState(0);
   const activeLeg = PASSAGE_LEGS[activePortIndex] || PASSAGE_LEGS[0];
@@ -159,6 +162,9 @@ export default function HeroSection({
             </h1>
             <p className="text-[15px] sm:text-[17px] font-medium text-[#1B4254] tracking-tight">
               Oct 2027 &ndash; Aug 2028 &bull; Jeanneau Sun Odyssey 49 &bull; 12 Major Milestones
+            </p>
+            <p className="text-[13px] sm:text-[14px] leading-relaxed text-[#2D4E5E] max-w-[46ch]">
+              Jeff Burton &amp; Kevin Brown chose to trade a stationary Google Maps dot stuck at home coding with agents for 9,350 miles across Planet Earth.
             </p>
           </div>
 
@@ -322,6 +328,7 @@ export default function HeroSection({
             mapMode={mapMode}
             onMapModeChange={onMapModeChange}
             flyToCoveNonce={flyToCoveNonce}
+            customFocusTarget={customFocusTarget}
           />
         </div>
       </div>

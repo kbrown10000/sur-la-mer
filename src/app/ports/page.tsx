@@ -81,30 +81,34 @@ export default function PortsDirectoryPage() {
           <div className="flex items-start gap-3">
             <Route className="h-5 w-5 text-[#8C6B2C] shrink-0 mt-0.5" />
             <div>
-              <strong className="text-[#09384E]">Legs 1–3 Coastal Anchorages Now Live (30 Photo-Documented Stops &bull; 5 Countries): </strong>
-              Explore every bay from Santa Barbara down Baja to Cabo (Leg 1), across the Sea of Cortez &amp; Mexican Gold Coast to Zihuatanejo (Leg 2), and through Oaxaca, Guatemala, El Salvador, Nicaragua, and Costa Rica’s Golfo Dulce fjord (Leg 3). Legs 4–11 are queued next.
+              <strong className="text-[#09384E]">Legs 1–4 Coastal Anchorages Now Live (40 Photo-Documented Stops &bull; Pacific → Caribbean): </strong>
+              Explore every bay from California down Baja (Leg 1), the Mexican Gold Coast (Leg 2), Central America to Costa Rica (Leg 3), and across the Panama Canal into the coral cays of San Blas (Leg 4). Legs 5–11 are queued next.
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-2 shrink-0">
             <Link
               href="/ports/santa-barbara#leg-1-anchorages"
-              className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-full bg-[#09384E] hover:bg-[#1B576E] text-[#FAFBF4] text-xs font-bold whitespace-nowrap transition-colors"
+              className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-full bg-[#09384E] hover:bg-[#1B576E] text-[#FAFBF4] text-xs font-bold whitespace-nowrap transition-colors"
             >
               <span>Leg 1</span>
-              <ArrowRight className="w-3.5 h-3.5" />
             </Link>
             <Link
               href="/ports/zihuatanejo#leg-1-anchorages"
-              className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-full bg-[#1B576E] hover:bg-[#09384E] text-[#FAFBF4] text-xs font-bold whitespace-nowrap transition-colors"
+              className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-full bg-[#1B576E] hover:bg-[#09384E] text-[#FAFBF4] text-xs font-bold whitespace-nowrap transition-colors"
             >
               <span>Leg 2</span>
-              <ArrowRight className="w-3.5 h-3.5" />
             </Link>
             <Link
               href="/ports/costa-rica#leg-1-anchorages"
+              className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-full bg-[#1B7A5E] hover:bg-[#145E48] text-[#FAFBF4] text-xs font-bold whitespace-nowrap transition-colors"
+            >
+              <span>Leg 3</span>
+            </Link>
+            <Link
+              href="/ports/panama-san-blas#leg-1-anchorages"
               className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-full bg-[#D84F29] hover:bg-[#BD3F1D] text-[#FAFBF4] text-xs font-bold whitespace-nowrap transition-colors"
             >
-              <span>Leg 3 Guide</span>
+              <span>Leg 4 Guide</span>
               <ArrowRight className="w-3.5 h-3.5" />
             </Link>
           </div>
