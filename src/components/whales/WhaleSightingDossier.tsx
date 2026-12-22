@@ -108,12 +108,27 @@ export default function WhaleSightingDossier({
               <p className="font-sans italic text-xs text-[#53717F] mb-3">
                 {activeSpeciesObj.scientificName} &middot; {activeSpeciesObj.family}
               </p>
-              <div className="p-4 rounded-xl bg-[#E3F0F0]/60 border border-[#D4D7C5]/60 mb-4 flex items-center justify-center">
+              <figure className="relative aspect-[16/10] w-full overflow-hidden rounded-xl border border-[#D4D7C5] bg-[#062535] mb-3 shadow-xs">
+                <img
+                  src={activeSpeciesObj.imageUrl}
+                  alt={activeSpeciesObj.imageAlt}
+                  style={{ objectPosition: activeSpeciesObj.imagePosition || 'center center' }}
+                  className="h-full w-full object-cover"
+                />
+                <div className="pointer-events-none absolute inset-x-0 bottom-0 h-14 bg-gradient-to-t from-[#062535]/85 to-transparent" />
+                <figcaption className="absolute inset-x-0 bottom-0 px-3 py-1.5 font-mono text-[9px] text-[#E3F0F0]/90 truncate">
+                  {activeSpeciesObj.imageCredit}
+                </figcaption>
+              </figure>
+              <div className="px-3 py-2 rounded-xl bg-[#E3F0F0]/60 border border-[#D4D7C5]/60 mb-4 flex items-center justify-between gap-3">
+                <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-[#1B576E]">
+                  Blow: {activeSpeciesObj.blowHeightFt}
+                </span>
                 <WhaleSilhouetteSVG
                   speciesId={activeSpeciesObj.id}
                   color={activeSpeciesObj.color}
                   strokeColor={activeSpeciesObj.strokeColor}
-                  className="w-full max-w-[200px] h-auto drop-shadow-sm"
+                  className="w-24 h-auto flex-shrink-0 drop-shadow-xs"
                 />
               </div>
               <p className="font-sans text-xs sm:text-sm text-[#2D4E5E] leading-relaxed mb-4">
@@ -186,6 +201,15 @@ export default function WhaleSightingDossier({
 
   const hasOrca = selectedZone.speciesPresence.some((p) => p.speciesId === 'orca');
 
+  // Featured species photo for the selected zone: prefer the active species if present, else top-listed species
+  const featuredPresence =
+    (selectedSpecies !== 'all'
+      ? selectedZone.speciesPresence.find((p) => p.speciesId === selectedSpecies)
+      : undefined) || selectedZone.speciesPresence[0];
+  const featuredSpecies = featuredPresence
+    ? WHALE_SPECIES.find((s) => s.id === featuredPresence.speciesId)
+    : undefined;
+
   return (
     <div className="bg-[#FAFBF4] border border-[#09384E] rounded-2xl p-6 flex flex-col justify-between h-full shadow-md overflow-y-auto max-h-[720px]">
       <div>
@@ -217,6 +241,27 @@ export default function WhaleSightingDossier({
             </button>
           )}
         </div>
+
+        {/* Featured Whale Species Photograph for this Zone */}
+        {featuredSpecies && (
+          <figure className="relative aspect-[16/9] w-full overflow-hidden rounded-xl border border-[#D4D7C5] bg-[#062535] mb-4 shadow-xs">
+            <img
+              src={featuredSpecies.imageUrl}
+              alt={featuredSpecies.imageAlt}
+              style={{ objectPosition: featuredSpecies.imagePosition || 'center center' }}
+              className="h-full w-full object-cover"
+            />
+            <div className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-[#062535]/90 via-[#062535]/35 to-transparent" />
+            <figcaption className="absolute inset-x-0 bottom-0 px-3 py-2 flex items-end justify-between gap-2">
+              <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-[#FAFBF4] truncate">
+                Featured: {featuredSpecies.commonName}
+              </span>
+              <span className="font-mono text-[9px] text-[#CBE3E6]/90 truncate max-w-[55%] text-right">
+                {featuredSpecies.imageCredit}
+              </span>
+            </figcaption>
+          </figure>
+        )}
 
         {/* Milestone & Coordinate Badges */}
         <div className="flex flex-wrap items-center gap-2 mb-4 font-mono text-xs">
@@ -357,7 +402,7 @@ export default function WhaleSightingDossier({
               </span>
             </div>
             <p className="font-sans text-xs text-[#E3F0F0] leading-relaxed mb-3">
-              Active tuna-hunting Gladis subpopulation corridor. *S/V Sur La Mer* adheres to the
+              Active tuna-hunting Gladis subpopulation corridor. <em>S/V Sur La Mer</em> adheres to the
               mandatory shallow-water coastal contour protocol (&lt;20m depth) and daily GT Orca
               Atlantica radio updates.
             </p>

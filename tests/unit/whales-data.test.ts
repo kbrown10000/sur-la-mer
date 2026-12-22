@@ -1,4 +1,6 @@
 import { describe, it, expect } from 'vitest';
+import fs from 'node:fs';
+import path from 'node:path';
 import {
   WHALE_SPECIES,
   WHALE_THEATERS,
@@ -46,6 +48,13 @@ describe('Whales Data & GeoJSON Infrastructure', () => {
         expect(species.identificationTips.length).toBeGreaterThanOrEqual(3);
         expect(species.color).toMatch(hexColorRegex);
         expect(species.strokeColor).toMatch(hexColorRegex);
+        expect(species.imageUrl).toMatch(/^\/images\/whales\/[a-z-]+\.jpg$/);
+        expect(species.imageAlt.trim().length).toBeGreaterThan(15);
+        expect(species.imageCredit.trim().length).toBeGreaterThan(5);
+
+        const diskPath = path.join(process.cwd(), 'public', species.imageUrl.replace(/^\//, ''));
+        expect(fs.existsSync(diskPath)).toBe(true);
+        expect(fs.statSync(diskPath).size).toBeGreaterThan(20_000);
       }
     });
   });

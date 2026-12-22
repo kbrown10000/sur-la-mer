@@ -26,6 +26,10 @@ export const WHALE_SPECIES: WhaleSpecies[] = [
     ],
     color: '#0E7490', // Coastal Teal
     strokeColor: '#155E75',
+    imageUrl: '/images/whales/humpback-whale.jpg',
+    imageAlt: 'Humpback whale launching into a full airborne breach above deep ocean swell with spray trailing from its long pectoral fin',
+    imageCredit: 'NOAA National Marine Sanctuaries · Public Domain',
+    imagePosition: 'center 45%',
   },
   {
     id: 'gray',
@@ -47,6 +51,10 @@ export const WHALE_SPECIES: WhaleSpecies[] = [
     ],
     color: '#B08B4B', // Burnished Brass
     strokeColor: '#8C6B2C',
+    imageUrl: '/images/whales/gray-whale.jpg',
+    imageAlt: 'Barnacle-encrusted Eastern Pacific gray whale tail fluke rising above sunlit Magdalena Bay waters',
+    imageCredit: 'Carlos Valenzuela · Wikimedia Commons (CC BY-SA 4.0)',
+    imagePosition: 'center 48%',
   },
   {
     id: 'blue',
@@ -68,6 +76,10 @@ export const WHALE_SPECIES: WhaleSpecies[] = [
     ],
     color: '#1D4ED8', // Pelagic Azure
     strokeColor: '#1E40AF',
+    imageUrl: '/images/whales/blue-whale.jpg',
+    imageAlt: 'Aerial view of a massive blue whale surfacing in deep ocean water with misty blow and turquoise rostrum',
+    imageCredit: 'NOAA Photo Library · Public Domain',
+    imagePosition: 'center 48%',
   },
   {
     id: 'sperm',
@@ -90,6 +102,10 @@ export const WHALE_SPECIES: WhaleSpecies[] = [
     ],
     color: '#4338CA', // Deep Indigo Slate
     strokeColor: '#3730A3',
+    imageUrl: '/images/whales/sperm-whale.jpg',
+    imageAlt: 'Broad triangular sperm whale tail fluke lifted vertically above turquoise ocean water with seawater cascading off the trailing edge',
+    imageCredit: 'Bernard Spragg · Wikimedia Commons (Public Domain)',
+    imagePosition: 'center 46%',
   },
   {
     id: 'fin',
@@ -111,6 +127,10 @@ export const WHALE_SPECIES: WhaleSpecies[] = [
     ],
     color: '#1B7A5E', // Reef Emerald
     strokeColor: '#135944',
+    imageUrl: '/images/whales/fin-whale.jpg',
+    imageAlt: 'Streamlined fin whale surfacing in deep cobalt blue water showing its creamy white right lower jaw and tall vertical spout',
+    imageCredit: 'Aqqa Rosing-Asvid / Visit Greenland · Wikimedia Commons (CC BY 2.0)',
+    imagePosition: 'center 52%',
   },
   {
     id: 'pilot',
@@ -133,6 +153,10 @@ export const WHALE_SPECIES: WhaleSpecies[] = [
     ],
     color: '#B45309', // Warm Amber Ochre
     strokeColor: '#92400E',
+    imageUrl: '/images/whales/pilot-whale.jpg',
+    imageAlt: 'Pilot whale gliding just beneath glassy Atlantic surface water showing its rounded melon forehead and thick swept dorsal fin',
+    imageCredit: 'Cayambe · Wikimedia Commons (CC BY-SA 3.0)',
+    imagePosition: 'center 52%',
   },
   {
     id: 'orca',
@@ -155,6 +179,10 @@ export const WHALE_SPECIES: WhaleSpecies[] = [
     ],
     color: '#1E293B', // Charcoal Pelagic
     strokeColor: '#0F172A',
+    imageUrl: '/images/whales/orca-whale.jpg',
+    imageAlt: 'Two wild orcas breaching in tandem from open ocean swell showing distinct black-and-white patterning, white eyepatches, and tall dorsal fins',
+    imageCredit: 'Robert Pittman · NOAA (Public Domain)',
+    imagePosition: 'center 38%',
   },
 ];
 

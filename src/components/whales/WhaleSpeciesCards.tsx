@@ -42,7 +42,7 @@ export default function WhaleSpeciesCards({
         <p className="font-sans text-sm sm:text-base text-[#2D4E5E] max-w-3xl mt-2 leading-relaxed">
           From the nutrient-rich upwelling trenches of California and the shallow warm nurseries of Costa Rica
           to the 3,000-meter abyssal canyons of the Azores Whale Triangle and Gibraltar shelf breaks,
-          every species on *S/V Sur La Mer*&apos;s horizon carries a distinctive blow signature, dive behavior,
+          every species on <em>S/V Sur La Mer</em>&apos;s horizon carries a distinctive blow signature, dive behavior,
           and migratory timetable.
         </p>
       </div>
@@ -55,50 +55,75 @@ export default function WhaleSpeciesCards({
             <article
               key={species.id}
               id={`species-card-${species.id}`}
-              className={`rounded-2xl border transition-all duration-300 flex flex-col justify-between overflow-hidden ${
+              className={`group rounded-2xl border transition-all duration-300 flex flex-col justify-between overflow-hidden ${
                 isSelected
                   ? 'bg-[#FAFBF4] border-[#09384E] shadow-md ring-2 ring-[#09384E]/20'
                   : 'bg-[#FAFBF4] border-[#D4D7C5] hover:border-[#8C6B2C]/50 hover:shadow-sm'
               }`}
             >
-              {/* Header & Species Identity */}
-              <div className="p-6 pb-4">
-                <div className="flex items-start justify-between gap-3 mb-2">
-                  <div>
-                    <div className="flex items-center gap-2 mb-1">
-                      <span
-                        className="inline-block w-3 h-3 rounded-full flex-shrink-0"
-                        style={{ backgroundColor: species.color }}
-                        aria-hidden="true"
-                      />
-                      <span className="font-mono text-[11px] font-bold uppercase tracking-wider text-[#8C6B2C]">
-                        {species.family}
-                      </span>
-                    </div>
-                    <h3 className="font-display text-2xl text-[#09384E] tracking-wide leading-none">
-                      {species.commonName}
-                    </h3>
-                    <p className="font-sans italic text-xs text-[#53717F] mt-0.5">
-                      {species.scientificName}
-                    </p>
-                  </div>
-
+              <div>
+                {/* Real Wildlife Photograph Banner */}
+                <figure className="relative aspect-[16/10] w-full overflow-hidden bg-[#062535] border-b border-[#D4D7C5]">
+                  <img
+                    src={species.imageUrl}
+                    alt={species.imageAlt}
+                    loading="lazy"
+                    style={{ objectPosition: species.imagePosition || 'center center' }}
+                    className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
+                  />
+                  <div className="pointer-events-none absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-[#062535]/85 via-[#062535]/30 to-transparent" />
                   {isSelected && (
-                    <span className="font-mono text-[10px] uppercase font-bold tracking-wider px-2.5 py-0.5 rounded-full bg-[#09384E] text-[#F2F4E7] flex-shrink-0">
-                      Active
+                    <span className="absolute top-3 right-3 font-mono text-[10px] uppercase font-bold tracking-wider px-2.5 py-0.5 rounded-full bg-[#09384E]/95 text-[#FAFBF4] border border-[#C39F58]/60 shadow-sm">
+                      Active on Map
                     </span>
                   )}
-                </div>
+                  <figcaption className="absolute inset-x-0 bottom-0 px-3.5 py-2 flex items-end justify-between gap-2">
+                    <span className="font-mono text-[9px] tracking-wide text-[#E3F0F0]/90 truncate">
+                      {species.imageCredit}
+                    </span>
+                  </figcaption>
+                </figure>
 
-                {/* Silhouette SVG well */}
-                <div className="my-4 p-4 rounded-xl bg-[#E3F0F0]/50 border border-[#D4D7C5]/60 flex items-center justify-center min-h-[120px]">
-                  <WhaleSilhouetteSVG
-                    speciesId={species.id}
-                    color={species.color}
-                    strokeColor={species.strokeColor}
-                    className="w-full max-w-[210px] h-auto drop-shadow-sm"
-                  />
-                </div>
+                {/* Header & Species Identity */}
+                <div className="p-6 pb-4">
+                  <div className="flex items-start justify-between gap-3 mb-3">
+                    <div>
+                      <div className="flex items-center gap-2 mb-1">
+                        <span
+                          className="inline-block w-3 h-3 rounded-full flex-shrink-0"
+                          style={{ backgroundColor: species.color }}
+                          aria-hidden="true"
+                        />
+                        <span className="font-mono text-[11px] font-bold uppercase tracking-wider text-[#8C6B2C]">
+                          {species.family}
+                        </span>
+                      </div>
+                      <h3 className="font-display text-2xl text-[#09384E] tracking-wide leading-none">
+                        {species.commonName}
+                      </h3>
+                      <p className="font-sans italic text-xs text-[#53717F] mt-0.5">
+                        {species.scientificName}
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Compact Spout & Fluke Field-ID Silhouette Strip */}
+                  <div className="mb-4 px-3.5 py-2.5 rounded-xl bg-[#E3F0F0]/55 border border-[#D4D7C5]/70 flex items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-[#1B576E] block">
+                        Spout &amp; Profile ID
+                      </span>
+                      <span className="font-sans text-[11px] text-[#2D4E5E] leading-snug line-clamp-2 block mt-0.5">
+                        {species.blowDescription}
+                      </span>
+                    </div>
+                    <WhaleSilhouetteSVG
+                      speciesId={species.id}
+                      color={species.color}
+                      strokeColor={species.strokeColor}
+                      className="w-24 sm:w-28 h-auto flex-shrink-0 drop-shadow-xs"
+                    />
+                  </div>
 
                 {/* Physical Specifications Grid (Tabular-nums) */}
                 <div className="grid grid-cols-2 gap-2 p-3 rounded-xl bg-[#F2F4E7]/70 border border-[#D4D7C5]/50 mb-4 font-mono text-xs text-[#09384E]">
@@ -160,6 +185,7 @@ export default function WhaleSpeciesCards({
                     {species.voyageHighlight}
                   </p>
                 </div>
+              </div>
               </div>
 
               {/* Action Footer */}

@@ -66,7 +66,7 @@ export default function WhaleCalendarMatrix({
             Voyage Whale Calendar Matrix
           </h2>
           <p className="font-sans text-sm text-[#2D4E5E] max-w-2xl mt-1 leading-relaxed">
-            Honest seasonal timing for *S/V Sur La Mer*&apos;s arrival windows across all 12 milestones.
+            Honest seasonal timing for <em>S/V Sur La Mer</em>&apos;s arrival windows across all 12 milestones.
             Click any populated cell to focus that habitat zone on the chart.
           </p>
         </div>

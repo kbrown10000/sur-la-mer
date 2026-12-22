@@ -40,6 +40,10 @@ export interface WhaleSpecies {
   identificationTips: string[];
   color: string; // Hex color for map styling
   strokeColor: string;
+  imageUrl: string;
+  imageAlt: string;
+  imageCredit: string;
+  imagePosition?: string;
 }
 
 export interface WhaleTheater {

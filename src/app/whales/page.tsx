@@ -64,7 +64,7 @@ export default function WhalesPage() {
           </h1>
 
           <p className="font-sans text-base sm:text-lg text-[#2D4E5E] leading-relaxed mb-6">
-            Along *S/V Sur La Mer*&apos;s passage from Santa Barbara through the Panama Canal to the Amalfi Coast
+            Along <em>S/V Sur La Mer</em>&apos;s passage from Santa Barbara through the Panama Canal to the Amalfi Coast
             (Late October 2027 – August 2028), the yacht transits some of the most prolific cetacean habitats
             on Earth. From autumn feeding aggregations in the Channel Islands and tropical calving bays in Costa Rica
             to the 3,000-meter abyssal trenches of the Azores Whale Triangle and Gibraltar&apos;s resident pilot whales,
@@ -109,7 +109,7 @@ export default function WhalesPage() {
           </h2>
           <p className="font-sans text-sm sm:text-base text-[#2D4E5E] mt-3 leading-relaxed">
             Crossing global cetacean habitats requires heightened navigator vigilance, respectful distance,
-            and strict adherence to international marine stewardship protocols. *S/V Sur La Mer* operates
+            and strict adherence to international marine stewardship protocols. <em>S/V Sur La Mer</em> operates
             under four non-negotiable principles at sea.
           </p>
         </div>
@@ -207,7 +207,7 @@ export default function WhalesPage() {
             Witness the Ocean&apos;s Greatest Wanderers
           </h2>
           <p className="font-sans text-sm sm:text-base text-[#CBE3E6] max-w-2xl mx-auto mb-8 leading-relaxed">
-            Every leg of *S/V Sur La Mer*&apos;s 9,350-nautical-mile journey offers berths for guest crew,
+            Every leg of <em>S/V Sur La Mer</em>&apos;s 9,350-nautical-mile journey offers berths for guest crew,
             friends, and passionate sailors. Join us for a single coastal stage or a major ocean crossing.
           </p>
 
