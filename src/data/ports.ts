@@ -1468,6 +1468,18 @@ export const CANONICAL_PORTS: CanonicalPort[] = [
         shelterQuality: '360-degree all-weather hurricane hole behind colonial town',
         cruiserLore: 'Historic haven where centuries of transatlantic fleets gathered to stage for the Azores crossing.',
         vibeBadge: 'Atlantic Staging',
+        imageUrl: '/images/leg-7/st-georges-harbour.jpg',
+        imageAlt: 'Coral-pink UNESCO St. George’s Town Hall framed by twin historic naval cannons in King’s Square, Bermuda',
+        imageCredit: 'HellcatSRT (Wikimedia Commons, CC BY-SA 4.0)',
+        experienceSummary:
+          'Thread the sheer 40-foot limestone cliffs of Town Cut after 600 miles across the Sargasso Sea and glide into glassy 400-year-old St. George’s Harbour.',
+        thingsToDo: [
+          'Clear Bermuda Customs alongside replica 1609 ship Deliverance on Ordnance Island and stroll cobblestone King’s Square.',
+          'Tour 1612 St. Peter’s Church, the Unfinished Church, and coastal Fort St. Catherine.',
+          'Swap Azores High routing charts with fellow Atlantic crews at St. George’s Dinghy & Sports Club.',
+        ],
+        localFoodDrink: 'Goslings Black Seal Dark ’n’ Stormys, spicy Bermuda fish chowder with sherry peppers, and wahoo bites at Wahoo’s Bistro.',
+        dinghyTip: 'Check in first at the Ordnance Island Customs dock (fly Q-flag); afterward use the friendly St. George’s Dinghy & Sports Club wharf.',
       },
       {
         name: 'Castle Harbour (South St. George)',
@@ -1480,6 +1492,18 @@ export const CANONICAL_PORTS: CanonicalPort[] = [
         shelterQuality: 'Protected by outer islands from northern weather',
         cruiserLore: 'Azure lagoon dotted with 17th-century fortifications, king’s castle ruins, and secluded coves.',
         vibeBadge: 'Historic Lagoon',
+        imageUrl: '/images/leg-7/castle-harbour-tobacco-bay.jpg',
+        imageAlt: 'Sculpted limestone sea stacks and calm translucent turquoise snorkeling cove at Tobacco Bay in St. George’s, Bermuda',
+        imageCredit: 'Captain-tucker (Wikimedia Commons, CC BY-SA 3.0)',
+        experienceSummary:
+          'An emerald dreamscape of eroded limestone spires, 1612 King’s Castle ramparts, underground Crystal Caves, and calm turquoise snorkeling coves.',
+        thingsToDo: [
+          'Snorkel through the dramatic limestone arches and spires of nearby Tobacco Bay teeming with parrotfish.',
+          'Hike Walsingham Nature Reserve (Tom Moore’s Jungle) to swim in Blue Hole grotto and explore Crystal Caves.',
+          'Explore the 1612 King’s Castle ruins and deserted coves of Cooper’s Island Nature Reserve.',
+        ],
+        localFoodDrink: 'Chilled Rum Swizzles at Tobacco Bay Beach Bar or historic Bermudian dining at 1652 Tom Moore’s Tavern.',
+        dinghyTip: 'Navigate Castle Harbour coral boiler heads strictly in overhead sun (1000–1500), or keep S/V Sur La Mer snug in St. George’s and explore by tender & scooter.',
       },
       {
         name: 'Spanish Wells / Eleuthera Staging Roadstead',
@@ -1492,6 +1516,18 @@ export const CANONICAL_PORTS: CanonicalPort[] = [
         shelterQuality: 'Protected departure anchorage before open Atlantic crossing to Bermuda',
         cruiserLore: 'Where cruisers top off water and fuel before waiting for a SW spring cold front to ride to Bermuda.',
         vibeBadge: 'Springboard',
+        imageUrl: '/images/leg-7/spanish-wells-eleuthera.jpg',
+        imageAlt: 'Sunlit turquoise harbor channel at Spanish Wells on St. George’s Cay lined with pastel cottages and sailboats',
+        imageCredit: 'Rüdiger Stehn (Wikimedia Commons, CC BY-SA 2.0)',
+        experienceSummary:
+          'The spotless Bahamian lobster-fleet harbor where offshore crews top off diesel, fresh groceries, and water before jumping north to Bermuda.',
+        thingsToDo: [
+          'Take the fast water taxi over to Harbour Island’s Dunmore Town to walk three miles of blush-pink sand.',
+          'Rent a golf cart to cruise immaculate Spanish Wells lanes out to Russell Island’s turquoise sandbar.',
+          'Complete full offshore supermarket, diesel, and water reprovisioning at Food Fair and Spanish Wells Yacht Haven.',
+        ],
+        localFoodDrink: 'Fresh spiny lobster tail and conch burgers at Wreckers Waterfront Bar in Spanish Wells.',
+        dinghyTip: 'Tie at Spanish Wells Yacht Haven or neat town channel docks; approach from the west to stay clear of Devil’s Backbone reef.',
       },
     ],
     seasonalEvents: [

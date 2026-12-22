@@ -271,36 +271,41 @@ export default async function PortDetailPage({ params, searchParams }: PageProps
               port.slug === 'costa-rica' ||
               port.slug === 'panama-san-blas' ||
               port.slug === 'grand-cayman' ||
-              port.slug === 'exuma-cays') && (
+              port.slug === 'exuma-cays' ||
+              port.slug === 'bermuda') && (
               <div className="pt-8 border-t border-[#C9CDBB]">
                 <LegAnchoragesShowcase
                   initialLegId={
-                    port.slug === 'exuma-cays'
-                      ? 'leg-6'
-                      : port.slug === 'grand-cayman'
-                        ? 'leg-5'
-                        : port.slug === 'panama-san-blas'
-                          ? 'leg-4'
-                          : port.slug === 'costa-rica'
-                            ? 'leg-3'
-                            : port.slug === 'zihuatanejo'
-                              ? 'leg-2'
-                              : 'leg-1'
+                    port.slug === 'bermuda'
+                      ? 'leg-7'
+                      : port.slug === 'exuma-cays'
+                        ? 'leg-6'
+                        : port.slug === 'grand-cayman'
+                          ? 'leg-5'
+                          : port.slug === 'panama-san-blas'
+                            ? 'leg-4'
+                            : port.slug === 'costa-rica'
+                              ? 'leg-3'
+                              : port.slug === 'zihuatanejo'
+                                ? 'leg-2'
+                                : 'leg-1'
                   }
                   initialStopId={
-                    port.slug === 'exuma-cays'
-                      ? 'warderick-wells-exuma-park'
-                      : port.slug === 'grand-cayman'
-                        ? 'george-town-seven-mile'
-                        : port.slug === 'panama-san-blas'
-                          ? 'cayos-holandeses'
-                          : port.slug === 'costa-rica'
-                            ? 'bahia-drake-corcovado'
-                            : port.slug === 'zihuatanejo'
-                              ? 'zihuatanejo-bay'
-                              : port.slug === 'cabo-san-lucas'
-                                ? 'medano-bay-cabo'
-                                : 'santa-barbara-harbor'
+                    port.slug === 'bermuda'
+                      ? 'st-georges-harbour-town-cut'
+                      : port.slug === 'exuma-cays'
+                        ? 'warderick-wells-exuma-park'
+                        : port.slug === 'grand-cayman'
+                          ? 'george-town-seven-mile'
+                          : port.slug === 'panama-san-blas'
+                            ? 'cayos-holandeses'
+                            : port.slug === 'costa-rica'
+                              ? 'bahia-drake-corcovado'
+                              : port.slug === 'zihuatanejo'
+                                ? 'zihuatanejo-bay'
+                                : port.slug === 'cabo-san-lucas'
+                                  ? 'medano-bay-cabo'
+                                  : 'santa-barbara-harbor'
                   }
                   compactHeader
                 />

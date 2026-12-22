@@ -77,6 +77,12 @@ export type Leg6Zone =
   | 'northern-exumas'
   | 'central-southern-exumas';
 
+export type Leg7Zone =
+  | 'eleuthera-staging'
+  | 'abacos-springboard'
+  | 'st-georges-east-end'
+  | 'great-sound-west-end';
+
 export interface LegAnchorageStop {
   id: string;
   order: string;
@@ -108,7 +114,7 @@ export interface LegAnchorageStop {
 }
 
 export interface CoastalLegGuide {
-  id: 'leg-1' | 'leg-2' | 'leg-3' | 'leg-4' | 'leg-5' | 'leg-6';
+  id: 'leg-1' | 'leg-2' | 'leg-3' | 'leg-4' | 'leg-5' | 'leg-6' | 'leg-7';
   legNumber: number;
   shortTabLabel: string;
   routeLabel: string;
