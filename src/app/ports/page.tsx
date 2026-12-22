@@ -81,8 +81,8 @@ export default function PortsDirectoryPage() {
           <div className="flex items-start gap-3">
             <Route className="h-5 w-5 text-[#8C6B2C] shrink-0 mt-0.5" />
             <div>
-              <strong className="text-[#09384E]">Legs 1–9 Coastal Anchorages Now Live (90 Photo-Documented Stops &bull; California → Gibraltar): </strong>
-              Explore every cove from Santa Barbara down Baja (Leg 1), Mexican Gold Coast (Leg 2), Central America (Leg 3), Panama &amp; San Blas (Leg 4), Providencia &amp; Cayman Islands (Leg 5), Dry Tortugas &amp; Exumas (Leg 6), Eleuthera &amp; Bermuda (Leg 7), all nine islands of the Azores (Leg 8), and Madeira, Portugal’s Algarve, Cádiz, Tangier &amp; Gibraltar (Leg 9). Legs 10–11 (Mallorca &amp; Amalfi) are queued next.
+              <strong className="text-[#09384E]">Legs 1–10 Coastal Anchorages Now Live (100 Photo-Documented Stops &bull; California → Balearics): </strong>
+              Explore every cove from Santa Barbara down Baja (Leg 1), Mexican Gold Coast (Leg 2), Central America (Leg 3), Panama &amp; San Blas (Leg 4), Providencia &amp; Cayman Islands (Leg 5), Dry Tortugas &amp; Exumas (Leg 6), Eleuthera &amp; Bermuda (Leg 7), all nine Azores islands (Leg 8), Madeira, Algarve &amp; Gibraltar (Leg 9), and Costa del Sol, Formentera, Ibiza, Mallorca &amp; Menorca (Leg 10). Only the Leg 11 Grand Finale (Sardinia, Capri &amp; Amalfi) remains!
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-1.5 shrink-0">
@@ -136,9 +136,15 @@ export default function PortsDirectoryPage() {
             </Link>
             <Link
               href="/ports/gibraltar#leg-1-anchorages"
+              className="inline-flex items-center justify-center px-3 py-2 rounded-full bg-[#B45309] hover:bg-[#92400E] text-[#FAFBF4] text-xs font-bold whitespace-nowrap transition-colors"
+            >
+              <span>Leg 9</span>
+            </Link>
+            <Link
+              href="/ports/mallorca#leg-1-anchorages"
               className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-full bg-[#D84F29] hover:bg-[#BD3F1D] text-[#FAFBF4] text-xs font-bold whitespace-nowrap transition-colors"
             >
-              <span>Leg 9 Gibraltar</span>
+              <span>Leg 10 Balearics</span>
               <ArrowRight className="w-3.5 h-3.5" />
             </Link>
           </div>

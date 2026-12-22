@@ -173,7 +173,12 @@ export default function LegAnchoragesShowcase({
         </div>
 
         <span className="font-mono text-[11px] text-[#53717F] px-2">
-          {totalLiveStops} Photo-Verified Anchorages Live &bull; Legs {COASTAL_LEG_GUIDES.length + 1}–11 Queued
+          {totalLiveStops} Photo-Verified Anchorages Live &bull;{' '}
+          {COASTAL_LEG_GUIDES.length >= 11
+            ? 'All 11 Legs Complete (9,350 NM)'
+            : COASTAL_LEG_GUIDES.length === 10
+              ? 'Leg 11 Finale Queued'
+              : `Legs ${COASTAL_LEG_GUIDES.length + 1}–11 Queued`}
         </span>
       </div>
 

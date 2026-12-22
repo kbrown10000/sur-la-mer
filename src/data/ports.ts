@@ -2075,6 +2075,18 @@ export const CANONICAL_PORTS: CanonicalPort[] = [
         shelterQuality: 'Protected from east and south; iconic turquoise anchorage',
         cruiserLore: 'The Caribbean of the Mediterranean: wading between yachts in knee-deep neon turquoise water.',
         vibeBadge: 'Neon Lagoon',
+        imageUrl: '/images/leg-10/formentera-espalmador.jpg',
+        imageAlt: 'Sunlit aerial view of the white sand dunes of S’Espalmador and translucent turquoise lagoons stretching toward Formentera',
+        imageCredit: 'Wikimedia Commons / Beni Marull (CC BY-SA 4.0)',
+        experienceSummary:
+          'A powdery white sandspit flanked on both sides by luminous neon-turquoise shallows kept crystal clear by ancient Posidonia meadows — our unforgettable Caribbean-style Balearics welcome.',
+        thingsToDo: [
+          'Anchor strictly on bright white sand patches (or eco-buoys) and wade across the translucent S’Espalmador sandbar.',
+          'Rent e-bikes from La Savina to explore Cap de Barbaria lighthouse and the cliffside village of El Pilar de la Mola.',
+          'Snorkel the red sandstone coves of Cala Saona at sunset.',
+        ],
+        localFoodDrink: 'Ensalada payesa, grilled lobster paella at a Ses Illetes beach chiringuito, and chilled hierbas ibicencas.',
+        dinghyTip: 'Use only the marked buoyed dinghy access lanes into Ses Illetes beaches and never anchor on dark Posidonia seagrass.',
       },
       {
         name: 'Cabrera Archipelago National Park',
@@ -2087,6 +2099,18 @@ export const CANONICAL_PORTS: CanonicalPort[] = [
         shelterQuality: 'Landlocked natural fjord harbor beneath 14th-century castle',
         cruiserLore: 'Uninhabited pirate haven where night reveals millions of stars and zero light pollution.',
         vibeBadge: 'National Park',
+        imageUrl: '/images/leg-10/cabrera-national-park.jpg',
+        imageAlt: 'Sheltered turquoise natural fjord harbor, stone landing pier, and pine-covered hills of Cabrera Archipelago National Park',
+        imageCredit: 'Wikimedia Commons / CC BY-SA 3.0',
+        experienceSummary:
+          'An uninhabited Mediterranean marine sanctuary with zero hotels or cars — just 50 permitted yachts inside a turquoise castle fjord, afternoon swims inside the glowing Blue Cave, and Milky Way starlight overhead.',
+        thingsToDo: [
+          'Take the dinghy at 4:00 PM into Sa Cova Blava (the Blue Cave) when low western sunlight illuminates the water neon blue.',
+          'Hike up to the 14th-century Castell de Cabrera overlooking the entire uninhabited archipelago.',
+          'Snorkel protected reserve waters teeming with friendly giant groupers and barracuda.',
+        ],
+        localFoodDrink: 'Cold Mahou beer and chilled hierbas mallorquinas at the solitary harbourfront La Cantina before cooking fresh catch aboard.',
+        dinghyTip: 'Tie at the designated visitor dock beside the Park Ranger station; book your national park buoy online exactly 20 days ahead.',
       },
       {
         name: 'Port de Sóller & Sa Calobra Gorge',
@@ -2099,6 +2123,18 @@ export const CANONICAL_PORTS: CanonicalPort[] = [
         shelterQuality: 'Circular natural mountain amphitheater beneath the Serra de Tramuntana',
         cruiserLore: 'Take the 1912 wooden electric tram from the harbor through citrus groves into mountain village.',
         vibeBadge: 'Tramuntana Fjord',
+        imageUrl: '/images/leg-10/port-de-soller-mallorca.jpg',
+        imageAlt: 'Sunlit mountain view across terraced olive groves down into the horseshoe harbor and lighthouse of Port de Sóller, Mallorca',
+        imageCredit: 'Wikimedia Commons / Geir Hval (CC BY-SA 4.0)',
+        experienceSummary:
+          'The only sheltered horseshoe harbor along Mallorca’s dramatic 4,000-foot UNESCO Serra de Tramuntana cliffs — ringed by citrus groves, linked by a 1912 wooden tram, and just 8 NM from Sa Calobra’s sheer slot canyon.',
+        thingsToDo: [
+          'Ride the 1912 wooden electric tram straight from the waterfront through orange groves into Sóller’s plaza.',
+          'Day-sail 8 NM northeast in calm morning seas to anchor off Sa Calobra and walk into the towering Torrent de Pareis gorge.',
+          'Hike to Cap Gros lighthouse for sunset views across the Balearic Sea.',
+        ],
+        localFoodDrink: 'Sweet seared red Sóller prawns, fresh-pressed Sóller orange juice, and artisan Mallorcan almond gelato.',
+        dinghyTip: 'Land at the public dinghy pontoon inside the eastern marina breakwater right beside the historic tram stop.',
       },
       {
         name: 'Cala Macarella & Mahón (Menorca)',
@@ -2111,6 +2147,18 @@ export const CANONICAL_PORTS: CanonicalPort[] = [
         shelterQuality: 'Calm water protected from prevailing winds by high pine cliffs',
         cruiserLore: 'Famous cliffside cove where boats appear to float on air over crystal turquoise water.',
         vibeBadge: 'Floating Boat',
+        imageUrl: '/images/leg-10/cala-macarella-menorca.jpg',
+        imageAlt: 'Cruising sailboats anchored over translucent turquoise water inside a pine-rimmed Menorcan limestone cliff cove at Cala Galdana near Cala Macarella',
+        imageCredit: 'Wikimedia Commons / Ben Salter (CC BY 2.0)',
+        experienceSummary:
+          'UNESCO Biosphere Reserve coves where translucent turquoise water over pure white sand makes sailboats look suspended in midair, paired with Admiral Nelson’s 3-mile natural fjord at Port de Mahón.',
+        thingsToDo: [
+          'Swim at dawn in glassy empty waters off Cala Macarella and pocket-sized Macarelleta before day boats arrive.',
+          'Hike the pine-shaded Camí de Cavalls coastal bridleway linking Macarella, Cala Galdana, and wild Cala Turqueta.',
+          'Taste oak-aged Gin Xoriguer right on the stone quay of nearby Port de Mahón.',
+        ],
+        localFoodDrink: 'Menorcan spiny lobster stew (caldereta de langosta), aged Mahón cheese, and frosty Pomada gin-lemonade.',
+        dinghyTip: 'Anchor cleanly on white sand outside yellow swim lines and idle the dinghy into the marked shore corridor.',
       },
     ],
     seasonalEvents: [
