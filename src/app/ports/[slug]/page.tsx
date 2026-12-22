@@ -265,21 +265,12 @@ export default async function PortDetailPage({ params, searchParams }: PageProps
             </div>
             <PortAnchoragesSection port={port} />
 
-            {(port.slug === 'santa-barbara' ||
-              port.slug === 'cabo-san-lucas' ||
-              port.slug === 'zihuatanejo' ||
-              port.slug === 'costa-rica' ||
-              port.slug === 'panama-san-blas' ||
-              port.slug === 'grand-cayman' ||
-              port.slug === 'exuma-cays' ||
-              port.slug === 'bermuda' ||
-              port.slug === 'horta-azores' ||
-              port.slug === 'gibraltar' ||
-              port.slug === 'mallorca') && (
-              <div className="pt-8 border-t border-[#C9CDBB]">
-                <LegAnchoragesShowcase
-                  initialLegId={
-                    port.slug === 'mallorca'
+            <div className="pt-8 border-t border-[#C9CDBB]">
+              <LegAnchoragesShowcase
+                initialLegId={
+                  port.slug === 'amalfi-italy'
+                    ? 'leg-11'
+                    : port.slug === 'mallorca'
                       ? 'leg-10'
                       : port.slug === 'gibraltar'
                         ? 'leg-9'
@@ -298,9 +289,11 @@ export default async function PortDetailPage({ params, searchParams }: PageProps
                                     : port.slug === 'zihuatanejo'
                                       ? 'leg-2'
                                       : 'leg-1'
-                  }
-                  initialStopId={
-                    port.slug === 'mallorca'
+                }
+                initialStopId={
+                  port.slug === 'amalfi-italy'
+                    ? 'positano-vertical-cliff-bay'
+                    : port.slug === 'mallorca'
                       ? 'palma-de-mallorca-la-seu'
                       : port.slug === 'gibraltar'
                         ? 'gibraltar-ocean-village-rock'
@@ -321,11 +314,10 @@ export default async function PortDetailPage({ params, searchParams }: PageProps
                                       : port.slug === 'cabo-san-lucas'
                                         ? 'medano-bay-cabo'
                                         : 'santa-barbara-harbor'
-                  }
-                  compactHeader
-                />
-              </div>
-            )}
+                }
+                compactHeader
+              />
+            </div>
           </section>
         )}
 

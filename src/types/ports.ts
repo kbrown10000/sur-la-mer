@@ -101,6 +101,12 @@ export type Leg10Zone =
   | 'mallorca-cabrera'
   | 'menorca-balearics';
 
+export type Leg11Zone =
+  | 'sardinia-bonifacio'
+  | 'pontine-flegrean'
+  | 'capri-sorrento'
+  | 'amalfi-grand-finale';
+
 export interface LegAnchorageStop {
   id: string;
   order: string;
@@ -132,7 +138,18 @@ export interface LegAnchorageStop {
 }
 
 export interface CoastalLegGuide {
-  id: 'leg-1' | 'leg-2' | 'leg-3' | 'leg-4' | 'leg-5' | 'leg-6' | 'leg-7' | 'leg-8' | 'leg-9' | 'leg-10';
+  id:
+    | 'leg-1'
+    | 'leg-2'
+    | 'leg-3'
+    | 'leg-4'
+    | 'leg-5'
+    | 'leg-6'
+    | 'leg-7'
+    | 'leg-8'
+    | 'leg-9'
+    | 'leg-10'
+    | 'leg-11';
   legNumber: number;
   shortTabLabel: string;
   routeLabel: string;
