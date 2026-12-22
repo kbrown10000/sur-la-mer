@@ -32,6 +32,49 @@ export interface Anchorage {
   shelterQuality: string;
   cruiserLore: string;
   vibeBadge: string;
+  imageUrl?: string;
+  imageAlt?: string;
+  imageCredit?: string;
+  experienceSummary?: string;
+  thingsToDo?: string[];
+  localFoodDrink?: string;
+  dinghyTip?: string;
+}
+
+export type Leg1Zone =
+  | 'channel-islands'
+  | 'northern-baja'
+  | 'mid-baja'
+  | 'mag-bay-cabo';
+
+export interface LegAnchorageStop {
+  id: string;
+  order: string;
+  milepostNM: number;
+  milepostLabel: string;
+  zone: Leg1Zone;
+  zoneLabel: string;
+  country: string;
+  name: string;
+  shortName: string;
+  subtitle: string;
+  formattedCoords: string;
+  depthFt: number;
+  holding: string;
+  vhfChannel: string;
+  shelterQuality: string;
+  vibeBadge: string;
+  recommendedStay: string;
+  imageUrl: string;
+  imageAlt: string;
+  imageCredit: string;
+  experienceStory: string;
+  thingsToDo: string[];
+  localFoodDrink: string;
+  dinghyAndLanding: string;
+  skipperTip: string;
+  portSlug?: CanonicalPortSlug;
+  isBonusSideTrip?: boolean;
 }
 
 export interface LodgingOption {

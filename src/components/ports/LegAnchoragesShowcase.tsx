@@ -1,0 +1,522 @@
+'use client';
+
+import React, { useMemo, useRef, useState } from 'react';
+import Link from 'next/link';
+import {
+  Anchor,
+  ArrowRight,
+  ChevronLeft,
+  ChevronRight,
+  Compass,
+  Copy,
+  Check,
+  MapPin,
+  Navigation,
+  Radio,
+  ShieldCheck,
+  Ship,
+  UserPlus,
+  Utensils,
+  Wind,
+  Calendar,
+} from 'lucide-react';
+import {
+  LEG_1_ANCHORAGES,
+  LEG_1_METADATA,
+  LEG_1_ZONE_FILTERS,
+} from '@/data/leg-1-anchorages';
+import type { Leg1Zone } from '@/types/ports';
+
+interface LegAnchoragesShowcaseProps {
+  initialStopId?: string;
+  compactHeader?: boolean;
+}
+
+export default function LegAnchoragesShowcase({
+  initialStopId,
+  compactHeader = false,
+}: LegAnchoragesShowcaseProps) {
+  const [selectedZone, setSelectedZone] = useState<'all' | Leg1Zone>('all');
+  const [activeStopId, setActiveStopId] = useState<string>(
+    initialStopId || LEG_1_ANCHORAGES[0].id
+  );
+  const [copiedCoords, setCopiedCoords] = useState(false);
+  const spotlightRef = useRef<HTMLDivElement | null>(null);
+
+  const visibleStops = useMemo(() => {
+    if (selectedZone === 'all') return LEG_1_ANCHORAGES;
+    return LEG_1_ANCHORAGES.filter((s) => s.zone === selectedZone);
+  }, [selectedZone]);
+
+  const activeIndex = useMemo(() => {
+    const idx = visibleStops.findIndex((s) => s.id === activeStopId);
+    return idx >= 0 ? idx : 0;
+  }, [visibleStops, activeStopId]);
+
+  const activeStop = visibleStops[activeIndex] || LEG_1_ANCHORAGES[0];
+
+  const handleSelectZone = (zone: 'all' | Leg1Zone) => {
+    setSelectedZone(zone);
+    const nextList =
+      zone === 'all'
+        ? LEG_1_ANCHORAGES
+        : LEG_1_ANCHORAGES.filter((s) => s.zone === zone);
+    if (nextList.length > 0 && !nextList.some((s) => s.id === activeStopId)) {
+      setActiveStopId(nextList[0].id);
+    }
+  };
+
+  const handleSelectStop = (id: string, scrollToSpotlight = false) => {
+    setActiveStopId(id);
+    setCopiedCoords(false);
+    if (scrollToSpotlight && spotlightRef.current) {
+      spotlightRef.current.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+  };
+
+  const handleStep = (delta: number) => {
+    const nextIdx = (activeIndex + delta + visibleStops.length) % visibleStops.length;
+    handleSelectStop(visibleStops[nextIdx].id);
+  };
+
+  const handleCopyCoords = () => {
+    navigator.clipboard?.writeText(activeStop.formattedCoords);
+    setCopiedCoords(true);
+    setTimeout(() => setCopiedCoords(false), 2000);
+  };
+
+  return (
+    <div id="leg-1-anchorages" className="space-y-8 scroll-mt-28">
+      {/* Header & Leg 1 Passage Telemetry */}
+      <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 border-b border-[#C9CDBB] pb-6">
+        <div className="space-y-2.5 max-w-3xl">
+          <div className="flex flex-wrap items-center gap-2 font-mono text-xs text-[#8C6B2C] font-bold uppercase tracking-wider">
+            <Compass className="w-4 h-4 text-[#D84F29]" />
+            <span>Leg 1 Coastal Pilot &amp; Anchorage Guide</span>
+            <span className="text-[#C8CBB8]">&bull;</span>
+            <span className="text-[#1B576E]">{LEG_1_METADATA.window}</span>
+          </div>
+
+          <h2
+            className={`font-display tracking-[0.02em] text-[#09384E] leading-[0.95] ${
+              compactHeader
+                ? 'text-3xl sm:text-4xl lg:text-5xl'
+                : 'text-4xl sm:text-5xl lg:text-6xl'
+            }`}
+          >
+            ALONG THE WAY: SANTA BARBARA TO CABO ANCHORAGES
+          </h2>
+
+          <p className="text-sm sm:text-base text-[#2D4E5E] leading-relaxed">
+            {LEG_1_METADATA.summary}
+          </p>
+        </div>
+
+        <div className="grid grid-cols-3 gap-2.5 shrink-0">
+          <div className="rounded-xl border border-[#D4D7C5] bg-[#FAFBF4] px-3.5 py-2.5 text-center">
+            <span className="font-display text-2xl sm:text-3xl text-[#09384E] tabular-nums block leading-none">
+              {LEG_1_METADATA.totalNM}
+            </span>
+            <span className="font-mono text-[10px] uppercase text-[#53717F] mt-1 block">
+              Coastline NM
+            </span>
+          </div>
+          <div className="rounded-xl border border-[#D4D7C5] bg-[#FAFBF4] px-3.5 py-2.5 text-center">
+            <span className="font-display text-2xl sm:text-3xl text-[#D84F29] tabular-nums block leading-none">
+              {LEG_1_ANCHORAGES.length}
+            </span>
+            <span className="font-mono text-[10px] uppercase text-[#53717F] mt-1 block">
+              Anchorages
+            </span>
+          </div>
+          <div className="rounded-xl border border-[#D4D7C5] bg-[#FAFBF4] px-3.5 py-2.5 text-center">
+            <span className="font-display text-2xl sm:text-3xl text-[#1B7A5E] block leading-none">
+              NW 18kt
+            </span>
+            <span className="font-mono text-[10px] uppercase text-[#53717F] mt-1 block">
+              Downwind
+            </span>
+          </div>
+        </div>
+      </div>
+
+      {/* Zone Filter Bar + Prev/Next Stepper */}
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div className="flex items-center gap-1.5 overflow-x-auto pb-1 md:pb-0 no-scrollbar">
+          {LEG_1_ZONE_FILTERS.map((filter) => {
+            const active = selectedZone === filter.id;
+            return (
+              <button
+                key={filter.id}
+                type="button"
+                onClick={() => handleSelectZone(filter.id)}
+                className={`px-3.5 py-2 rounded-lg text-xs font-bold whitespace-nowrap transition-colors ${
+                  active
+                    ? 'bg-[#09384E] text-[#FAFBF4]'
+                    : 'bg-[#FAFBF4] text-[#2D4E5E] hover:text-[#09384E] border border-[#D4D7C5]'
+                }`}
+              >
+                {filter.label}
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="flex items-center gap-2 shrink-0">
+          <span className="font-mono text-xs text-[#53717F] tabular-nums mr-1">
+            Stop {activeIndex + 1} of {visibleStops.length}
+          </span>
+          <button
+            type="button"
+            onClick={() => handleStep(-1)}
+            aria-label="Previous Leg 1 anchorage"
+            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#FAFBF4] border border-[#D4D7C5] text-xs font-bold text-[#09384E] hover:border-[#09384E] transition-colors"
+          >
+            <ChevronLeft className="w-4 h-4" />
+            <span>Prev</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => handleStep(1)}
+            aria-label="Next Leg 1 anchorage"
+            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#09384E] text-xs font-bold text-[#FAFBF4] hover:bg-[#1B576E] transition-colors"
+          >
+            <span>Next Stop</span>
+            <ChevronRight className="w-4 h-4" />
+          </button>
+        </div>
+      </div>
+
+      {/* Interactive Coastal Milepost Track */}
+      <div className="rounded-2xl border border-[#D4D7C5] bg-[#FAFBF4] p-3 sm:p-4 shadow-sm">
+        <div className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar">
+          {visibleStops.map((stop, idx) => {
+            const isActive = stop.id === activeStop.id;
+            return (
+              <React.Fragment key={stop.id}>
+                <button
+                  type="button"
+                  onClick={() => handleSelectStop(stop.id)}
+                  className={`group flex items-center gap-2.5 rounded-xl px-3 py-2 text-left transition-all shrink-0 border ${
+                    isActive
+                      ? 'bg-[#09384E] text-[#FAFBF4] border-[#09384E] shadow-sm'
+                      : 'bg-[#F2F4E7] text-[#09384E] border-[#D4D7C5] hover:border-[#8C6B2C]'
+                  }`}
+                >
+                  <span
+                    className={`flex items-center justify-center w-6 h-6 rounded-md font-mono text-[11px] font-bold shrink-0 ${
+                      isActive
+                        ? 'bg-[#D84F29] text-[#FAFBF4]'
+                        : 'bg-[#FAFBF4] text-[#8C6B2C] border border-[#D4D7C5]'
+                    }`}
+                  >
+                    {stop.order}
+                  </span>
+                  <div className="leading-tight">
+                    <span className="block text-xs font-bold whitespace-nowrap">
+                      {stop.shortName}
+                    </span>
+                    <span
+                      className={`block font-mono text-[10px] tabular-nums ${
+                        isActive ? 'text-[#CBE3E6]' : 'text-[#53717F]'
+                      }`}
+                    >
+                      {stop.isBonusSideTrip ? '+110 NM Bonus' : `${stop.milepostNM} NM`}
+                    </span>
+                  </div>
+                </button>
+                {idx < visibleStops.length - 1 && (
+                  <span className="h-[2px] w-4 bg-[#C8CBB8] shrink-0 hidden sm:block" />
+                )}
+              </React.Fragment>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Featured Anchorage Editorial Spread */}
+      <div
+        ref={spotlightRef}
+        className="rounded-2xl border border-[#C9CDBB] bg-[#FAFBF4] overflow-hidden shadow-sm"
+      >
+        <div className="grid grid-cols-1 lg:grid-cols-12">
+          {/* Left Column: Real Photograph + Hydrographic Specs */}
+          <div className="lg:col-span-6 bg-[#F2F4E7] border-b lg:border-b-0 lg:border-r border-[#D4D7C5] flex flex-col justify-between">
+            <div>
+              <div className="relative aspect-[16/10] w-full overflow-hidden bg-[#E3F0F0]">
+                <img
+                  src={activeStop.imageUrl}
+                  alt={activeStop.imageAlt}
+                  className="h-full w-full object-cover"
+                />
+                <div className="absolute top-3 left-3 flex items-center gap-2">
+                  <span className="rounded-md bg-[#09384E]/90 px-2.5 py-1 font-mono text-[11px] font-bold text-[#FAFBF4] tabular-nums">
+                    STOP {activeStop.order} &bull; {activeStop.milepostLabel}
+                  </span>
+                  <span className="rounded-md bg-[#FAFBF4]/95 border border-[#D4D7C5] px-2.5 py-1 text-[11px] font-bold text-[#09384E]">
+                    {activeStop.vibeBadge}
+                  </span>
+                </div>
+                <div className="absolute bottom-2.5 right-2.5 max-w-[92%] rounded-md bg-[#09384E]/80 backdrop-blur-sm px-2.5 py-1 font-mono text-[10px] text-[#FAFBF4] truncate">
+                  Photo: {activeStop.imageCredit}
+                </div>
+              </div>
+
+              <div className="p-5 sm:p-6 space-y-4">
+                {/* GPS Coordinate Strip */}
+                <div className="flex items-center justify-between text-xs font-mono text-[#09384E] bg-[#FAFBF4] rounded-xl px-3.5 py-2.5 border border-[#D4D7C5]">
+                  <div className="flex items-center gap-2 truncate">
+                    <MapPin className="w-4 h-4 text-[#D84F29] shrink-0" />
+                    <span className="font-bold">{activeStop.formattedCoords}</span>
+                    <span className="text-[#53717F] hidden sm:inline">
+                      &bull; {activeStop.country}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleCopyCoords}
+                    className="inline-flex items-center gap-1 text-[11px] font-bold text-[#1B576E] hover:text-[#D84F29] ml-2 shrink-0"
+                  >
+                    {copiedCoords ? (
+                      <>
+                        <Check className="w-3.5 h-3.5 text-[#1B7A5E]" />
+                        <span className="text-[#1B7A5E]">Copied</span>
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="w-3.5 h-3.5" />
+                        <span>Copy GPS</span>
+                      </>
+                    )}
+                  </button>
+                </div>
+
+                {/* 4-Cell Hydrographic Telemetry */}
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
+                  <div className="rounded-xl border border-[#D4D7C5] bg-[#FAFBF4] p-3">
+                    <div className="flex items-center gap-1 text-[#53717F] mb-1">
+                      <Anchor className="w-3.5 h-3.5 text-[#8C6B2C]" />
+                      <span className="font-mono text-[10px] uppercase">Depth</span>
+                    </div>
+                    <span className="font-mono font-bold text-[#09384E] text-sm tabular-nums block">
+                      {activeStop.depthFt} ft
+                    </span>
+                  </div>
+                  <div className="rounded-xl border border-[#D4D7C5] bg-[#FAFBF4] p-3">
+                    <div className="flex items-center gap-1 text-[#53717F] mb-1">
+                      <Radio className="w-3.5 h-3.5 text-[#1B576E]" />
+                      <span className="font-mono text-[10px] uppercase">VHF</span>
+                    </div>
+                    <span className="font-mono font-bold text-[#09384E] text-sm truncate block">
+                      {activeStop.vhfChannel}
+                    </span>
+                  </div>
+                  <div className="rounded-xl border border-[#D4D7C5] bg-[#FAFBF4] p-3">
+                    <div className="flex items-center gap-1 text-[#53717F] mb-1">
+                      <Calendar className="w-3.5 h-3.5 text-[#1B7A5E]" />
+                      <span className="font-mono text-[10px] uppercase">Stay</span>
+                    </div>
+                    <span className="font-bold text-[#09384E] text-xs truncate block">
+                      {activeStop.recommendedStay}
+                    </span>
+                  </div>
+                  <div className="rounded-xl border border-[#D4D7C5] bg-[#FAFBF4] p-3">
+                    <div className="flex items-center gap-1 text-[#53717F] mb-1">
+                      <Wind className="w-3.5 h-3.5 text-[#1B576E]" />
+                      <span className="font-mono text-[10px] uppercase">Zone</span>
+                    </div>
+                    <span className="font-bold text-[#09384E] text-xs truncate block">
+                      {activeStop.zoneLabel}
+                    </span>
+                  </div>
+                </div>
+
+                {/* Holding, Shelter & Dinghy */}
+                <div className="space-y-2.5 text-xs text-[#2D4E5E]">
+                  <div className="flex items-start gap-2.5 rounded-xl bg-[#E3F0F0]/80 border border-[#CBE3E6] p-3">
+                    <ShieldCheck className="w-4 h-4 text-[#1B576E] shrink-0 mt-0.5" />
+                    <div>
+                      <span className="font-bold text-[#09384E]">Shelter &amp; Holding: </span>
+                      <span>
+                        {activeStop.shelterQuality}. {activeStop.holding}.
+                      </span>
+                    </div>
+                  </div>
+                  <div className="flex items-start gap-2.5 rounded-xl bg-[#FAFBF4] border border-[#D4D7C5] p-3">
+                    <Ship className="w-4 h-4 text-[#8C6B2C] shrink-0 mt-0.5" />
+                    <div>
+                      <span className="font-bold text-[#09384E]">Dinghy &amp; Ashore Access: </span>
+                      <span>{activeStop.dinghyAndLanding}</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Right Column: Actual Cruising Experience & Things To Do */}
+          <div className="lg:col-span-6 p-6 sm:p-8 flex flex-col justify-between space-y-6">
+            <div className="space-y-5">
+              <div>
+                <div className="font-mono text-xs font-bold uppercase tracking-wider text-[#1B576E]">
+                  {activeStop.country} &bull; {activeStop.milepostLabel}
+                </div>
+                <h3 className="font-display text-3xl sm:text-4xl lg:text-5xl tracking-[0.02em] text-[#09384E] leading-none mt-1">
+                  {activeStop.name}
+                </h3>
+                <p className="text-sm font-semibold text-[#53717F] mt-1.5">
+                  {activeStop.subtitle}
+                </p>
+              </div>
+
+              {/* Actual Experience Narrative */}
+              <div className="rounded-xl bg-[#F2F4E7] border border-[#D4D7C5] p-4 sm:p-5 space-y-2">
+                <span className="font-mono text-[11px] font-bold uppercase tracking-wider text-[#8C6B2C] block">
+                  What It Actually Feels Like
+                </span>
+                <p className="text-sm text-[#09384E] leading-relaxed">
+                  {activeStop.experienceStory}
+                </p>
+              </div>
+
+              {/* Things To Do Along The Way */}
+              <div className="space-y-3">
+                <h4 className="font-mono text-xs font-bold uppercase tracking-wider text-[#09384E] flex items-center gap-2">
+                  <Compass className="w-4 h-4 text-[#D84F29]" />
+                  <span>Things To Do Along the Way &amp; Ashore</span>
+                </h4>
+                <ol className="space-y-2.5">
+                  {activeStop.thingsToDo.map((activity, idx) => (
+                    <li
+                      key={idx}
+                      className="flex items-start gap-3 text-sm text-[#2D4E5E] leading-snug"
+                    >
+                      <span className="flex items-center justify-center w-5 h-5 rounded-full bg-[#E3F0F0] border border-[#A5CED4] font-mono text-[10px] font-bold text-[#09384E] shrink-0 mt-0.5">
+                        {idx + 1}
+                      </span>
+                      <span>{activity}</span>
+                    </li>
+                  ))}
+                </ol>
+              </div>
+
+              {/* Eat/Drink + Skipper Approach Tip */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="rounded-xl bg-[#FFF7ED] border border-[#E6C9A2] p-3.5 space-y-1">
+                  <div className="flex items-center gap-1.5 font-mono text-[10px] font-bold uppercase tracking-wider text-[#B45309]">
+                    <Utensils className="w-3.5 h-3.5 text-[#D84F29]" />
+                    <span>Eat &amp; Drink Ashore</span>
+                  </div>
+                  <p className="text-xs font-medium text-[#09384E] leading-relaxed">
+                    {activeStop.localFoodDrink}
+                  </p>
+                </div>
+
+                <div className="rounded-xl bg-[#E3F0F0]/70 border border-[#CBE3E6] p-3.5 space-y-1">
+                  <div className="flex items-center gap-1.5 font-mono text-[10px] font-bold uppercase tracking-wider text-[#1B576E]">
+                    <Navigation className="w-3.5 h-3.5 text-[#1B576E]" />
+                    <span>Skipper Approach Note</span>
+                  </div>
+                  <p className="text-xs text-[#2D4E5E] leading-relaxed">
+                    {activeStop.skipperTip}
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            {/* Bottom Actions */}
+            <div className="pt-4 border-t border-[#E5E7D8] flex flex-wrap items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center gap-2.5">
+                <Link
+                  href={`/join?port=${activeStop.portSlug || 'cabo-san-lucas'}`}
+                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#D84F29] hover:bg-[#BD3F1D] text-[#FAFBF4] text-xs font-bold transition-colors"
+                >
+                  <UserPlus className="w-3.5 h-3.5" />
+                  <span>Sail Leg 1 Aboard Sur La Mer</span>
+                </Link>
+                {activeStop.portSlug && (
+                  <Link
+                    href={`/ports/${activeStop.portSlug}`}
+                    className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full bg-[#F2F4E7] hover:bg-[#E3F0F0] border border-[#C9CDBB] text-[#09384E] text-xs font-bold transition-colors"
+                  >
+                    <span>Milestone Dossier</span>
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </Link>
+                )}
+              </div>
+
+              <button
+                type="button"
+                onClick={() => handleStep(1)}
+                className="inline-flex items-center gap-1.5 text-xs font-bold text-[#1B576E] hover:text-[#D84F29] transition-colors"
+              >
+                <span>Next Anchorage</span>
+                <ArrowRight className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* All Leg 1 Anchorages Visual Photo Grid */}
+      <div className="space-y-4">
+        <div className="flex items-center justify-between">
+          <h3 className="font-display text-2xl sm:text-3xl tracking-[0.03em] text-[#09384E]">
+            ALL LEG 1 ANCHORAGES AT A GLANCE
+          </h3>
+          <span className="font-mono text-xs text-[#53717F]">
+            Click any cove to open full experience &amp; ashore notes
+          </span>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+          {visibleStops.map((stop) => {
+            const isSelected = stop.id === activeStop.id;
+            return (
+              <button
+                key={stop.id}
+                type="button"
+                onClick={() => handleSelectStop(stop.id, true)}
+                className={`group text-left rounded-2xl overflow-hidden border transition-all flex flex-col bg-[#FAFBF4] ${
+                  isSelected
+                    ? 'border-[#D84F29] ring-2 ring-[#D84F29]/25 shadow-md'
+                    : 'border-[#D4D7C5] hover:border-[#8C6B2C] shadow-sm'
+                }`}
+              >
+                <div className="relative aspect-[16/10] w-full overflow-hidden bg-[#E3F0F0]">
+                  <img
+                    src={stop.imageUrl}
+                    alt={stop.imageAlt}
+                    loading="lazy"
+                    className="h-full w-full object-cover group-hover:scale-105 transition-transform duration-300"
+                  />
+                  <span className="absolute top-2 left-2 rounded-md bg-[#09384E]/90 px-2 py-0.5 font-mono text-[10px] font-bold text-[#FAFBF4] tabular-nums">
+                    {stop.order} &bull; {stop.isBonusSideTrip ? 'Bonus' : `${stop.milepostNM} NM`}
+                  </span>
+                </div>
+
+                <div className="p-3.5 flex-1 flex flex-col justify-between space-y-2">
+                  <div>
+                    <h4 className="font-display text-xl tracking-[0.02em] text-[#09384E] leading-tight group-hover:text-[#D84F29] transition-colors">
+                      {stop.shortName}
+                    </h4>
+                    <p className="text-[11px] text-[#53717F] line-clamp-2 mt-1 leading-snug">
+                      {stop.subtitle}
+                    </p>
+                  </div>
+
+                  <div className="pt-2 border-t border-[#E5E7D8] flex items-center justify-between font-mono text-[10px] text-[#1B576E]">
+                    <span className="truncate">{stop.vibeBadge}</span>
+                    <span className="font-bold text-[#8C6B2C] shrink-0">
+                      {stop.depthFt} ft
+                    </span>
+                  </div>
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
+}

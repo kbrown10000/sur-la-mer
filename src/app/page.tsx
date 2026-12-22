@@ -7,6 +7,7 @@ import PassageGraphSVG from '@/components/home/PassageGraphSVG';
 import ExperienceMatcher from '@/components/home/ExperienceMatcher';
 import DualPitchSection from '@/components/home/DualPitchSection';
 import LiveRosterStrip from '@/components/home/LiveRosterStrip';
+import LegAnchoragesShowcase from '@/components/ports/LegAnchoragesShowcase';
 import { PASSAGE_LEGS } from '@/components/home/passage-data';
 
 const SPEED_OPTIONS = [1, 2, 3.5];
@@ -110,7 +111,14 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* 3. SAILING STYLE MATCHER BAND */}
+      {/* 3. LEG 1 PHOTO-EDITORIAL ANCHORAGES & ASHORE EXPERIENCES */}
+      <section className="bg-[#F2F4E7] border-b border-[#D4D7C5]">
+        <div className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-10 py-14 sm:py-20">
+          <LegAnchoragesShowcase />
+        </div>
+      </section>
+
+      {/* 4. SAILING STYLE MATCHER BAND */}
       <section className="chart-grid-bg border-b border-[#D4D7C5]">
         <div className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-10 py-14 sm:py-20">
           <ExperienceMatcher />

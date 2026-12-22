@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { CANONICAL_PORTS } from '@/data/ports';
 import PassportStampSVG from '@/components/ports/PassportStampSVG';
 import AnchorageCard from '@/components/ports/AnchorageCard';
+import LegAnchoragesShowcase from '@/components/ports/LegAnchoragesShowcase';
 import SailorDossier from '@/components/ports/SailorDossier';
 import FamilyVisitorGuide from '@/components/ports/FamilyVisitorGuide';
 import {
@@ -260,6 +261,17 @@ export default async function PortDetailPage({ params, searchParams }: PageProps
                 <AnchorageCard key={idx} anchorage={anchorage} index={idx} portSlug={port.slug} />
               ))}
             </div>
+
+            {(port.slug === 'santa-barbara' || port.slug === 'cabo-san-lucas') && (
+              <div className="pt-8 border-t border-[#C9CDBB]">
+                <LegAnchoragesShowcase
+                  initialStopId={
+                    port.slug === 'cabo-san-lucas' ? 'medano-bay-cabo' : 'santa-barbara-harbor'
+                  }
+                  compactHeader
+                />
+              </div>
+            )}
           </section>
         )}
 

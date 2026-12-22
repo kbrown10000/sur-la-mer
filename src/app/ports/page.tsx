@@ -76,13 +76,22 @@ export default function PortsDirectoryPage() {
           </div>
         </div>
 
-        {/* Phase 2 Roadmap Note */}
-        <div className="rounded-xl border border-[#C8B484] bg-[#FAFBF4] px-5 py-4 flex items-start gap-3 text-xs sm:text-sm text-[#2D4E5E]">
-          <Route className="h-5 w-5 text-[#8C6B2C] shrink-0 mt-0.5" />
-          <div>
-            <strong className="text-[#09384E]">Milestone Architecture + Phase 2 Intermediate Countries: </strong>
-            The 12 landfalls below are S/V Sur La Mer&apos;s anchor milestones. Intermediate coastal countries and cruising stops between them (Baja bays, Huatulco, Guatemala, El Salvador, Nicaragua, Providencia, Cuba, Madeira, Algarve Portugal, Sardinia &amp; Ponza) are mapped on our Phase 2 cruising roadmap.
+        {/* Phase 2 Intermediate Stops Live Banner */}
+        <div className="rounded-xl border border-[#C8B484] bg-[#FAFBF4] px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 text-xs sm:text-sm text-[#2D4E5E]">
+          <div className="flex items-start gap-3">
+            <Route className="h-5 w-5 text-[#8C6B2C] shrink-0 mt-0.5" />
+            <div>
+              <strong className="text-[#09384E]">Leg 1 Coastal Anchorages Now Live (10 Photo-Documented Stops): </strong>
+              Explore every bay from Santa Barbara and the Channel Islands through Ensenada, Isla Cedros, Turtle Bay, Bahía Asunción, and Magdalena Bay to Cabo San Lucas. Intermediate stops for Legs 2–11 (Huatulco, Central America, Providencia, Madeira, Sardinia &amp; Ponza) are queued next.
+            </div>
           </div>
+          <Link
+            href="/ports/santa-barbara#leg-1-anchorages"
+            className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-full bg-[#09384E] hover:bg-[#1B576E] text-[#FAFBF4] text-xs font-bold whitespace-nowrap shrink-0 transition-colors"
+          >
+            <span>Explore Leg 1 Anchorages</span>
+            <ArrowRight className="w-3.5 h-3.5" />
+          </Link>
         </div>
 
         {/* Filters, Search & Grid/Table Toggle */}
