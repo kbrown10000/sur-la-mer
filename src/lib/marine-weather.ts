@@ -3,6 +3,7 @@ import {
   LiveMarineForecastBlock,
   LiveMarineWeatherResponse,
 } from '@/types/pilotage';
+import { PORT_PILOTAGE_BY_SLUG } from '@/data/port-pilotage';
 
 // ---------------------------------------------------------------------------
 // Unit Conversion & Rounding Helpers
@@ -100,155 +101,83 @@ export interface PortWeatherTarget {
   lon: number;
 }
 
-export const PORT_APPROACH_TARGETS: Record<CanonicalPortSlug, PortWeatherTarget[]> = {
-  'santa-barbara': [
-    {
-      slug: 'santa-barbara',
-      approachId: 'sb-harbor',
-      pointLabel: 'Santa Barbara Channel Approach (3 NM S)',
-      lat: 34.38,
-      lon: -119.68,
-    },
-  ],
-  'cabo-san-lucas': [
-    {
-      slug: 'cabo-san-lucas',
-      approachId: 'cabo-harbor',
-      pointLabel: 'Cabo San Lucas Offshore Approach (3 NM S)',
-      lat: 22.84,
-      lon: -109.89,
-    },
-  ],
-  'zihuatanejo': [
-    {
-      slug: 'zihuatanejo',
-      approachId: 'zihua-bay',
-      pointLabel: 'Zihuatanejo Bay Entrance (4 NM S)',
-      lat: 17.58,
-      lon: -101.56,
-    },
-  ],
-  'costa-rica': [
-    {
-      slug: 'costa-rica',
-      approachId: 'golfito-golfo-dulce',
-      pointLabel: 'Golfo Dulce Entrance (5 NM S)',
-      lat: 8.58,
-      lon: -83.56,
-    },
-    {
-      slug: 'costa-rica',
-      approachId: 'bahia-drake',
-      pointLabel: 'Bahía Drake Seaward (4 NM W)',
-      lat: 8.73,
-      lon: -83.72,
-    },
-  ],
+/**
+ * Common shorthand aliases mapped to canonical approach IDs for ergonomic URL queries.
+ */
+const SHORTHAND_ALIASES: Partial<
+  Record<CanonicalPortSlug, Array<{ shorthand: string; canonicalId: string }>>
+> = {
+  'santa-barbara': [{ shorthand: 'sb-harbor', canonicalId: 'sb-harbor-main' }],
+  'cabo-san-lucas': [{ shorthand: 'cabo-harbor', canonicalId: 'cabo-bay-main' }],
+  'costa-rica': [{ shorthand: 'golfito-golfo-dulce', canonicalId: 'golfo-dulce-golfito' }],
   'panama-san-blas': [
-    {
-      slug: 'panama-san-blas',
-      approachId: 'shelter-bay-canal',
-      pointLabel: 'Colón Breakwater Seaward (3 NM N)',
-      lat: 9.42,
-      lon: -79.95,
-    },
-    {
-      slug: 'panama-san-blas',
-      approachId: 'san-blas-holandeses',
-      pointLabel: 'Cayos Holandeses Seaward (4 NM N)',
-      lat: 9.63,
-      lon: -78.75,
-    },
+    { shorthand: 'shelter-bay-canal', canonicalId: 'shelter-bay-colon' },
+    { shorthand: 'san-blas-holandeses', canonicalId: 'san-blas-porvenir' },
   ],
-  'grand-cayman': [
-    {
-      slug: 'grand-cayman',
-      approachId: 'george-town',
-      pointLabel: 'George Town Seaward (3 NM W)',
-      lat: 19.29,
-      lon: -81.42,
-    },
-  ],
+  'grand-cayman': [{ shorthand: 'george-town', canonicalId: 'george-town-main' }],
   'exuma-cays': [
-    {
-      slug: 'exuma-cays',
-      approachId: 'highbourne-cut',
-      pointLabel: 'Highbourne Cut Seaward (3 NM E)',
-      lat: 24.72,
-      lon: -76.78,
-    },
-    {
-      slug: 'exuma-cays',
-      approachId: 'warderick-staniel',
-      pointLabel: 'Exuma Sound off Warderick (3 NM E)',
-      lat: 24.4,
-      lon: -76.5,
-    },
+    { shorthand: 'highbourne-cut', canonicalId: 'highbourne-cut-inbound' },
+    { shorthand: 'warderick-staniel', canonicalId: 'warderick-staniel-corridor' },
   ],
-  'bermuda': [
-    {
-      slug: 'bermuda',
-      approachId: 'st-georges-town-cut',
-      pointLabel: 'St. George Approach (4 NM E)',
-      lat: 32.38,
-      lon: -64.62,
-    },
-  ],
-  'horta-azores': [
-    {
-      slug: 'horta-azores',
-      approachId: 'horta-faial',
-      pointLabel: 'Canal do Faial (3 NM S)',
-      lat: 38.52,
-      lon: -28.58,
-    },
-  ],
-  'gibraltar': [
-    {
-      slug: 'gibraltar',
-      approachId: 'gibraltar-bay',
-      pointLabel: 'Strait of Gibraltar (3 NM S)',
-      lat: 36.1,
-      lon: -5.35,
-    },
-  ],
+  'horta-azores': [{ shorthand: 'horta-faial', canonicalId: 'horta-faial-breakwater' }],
+  'gibraltar': [{ shorthand: 'gibraltar-bay', canonicalId: 'gibraltar-bay-queensway' }],
   'mallorca': [
-    {
-      slug: 'mallorca',
-      approachId: 'palma-bay',
-      pointLabel: 'Bahía de Palma (5 NM S)',
-      lat: 39.48,
-      lon: 2.65,
-    },
-    {
-      slug: 'mallorca',
-      approachId: 'port-de-soller',
-      pointLabel: 'Port de Sóller Seaward (3 NM NW)',
-      lat: 39.82,
-      lon: 2.66,
-    },
+    { shorthand: 'palma-bay', canonicalId: 'palma-bay-darsena' },
+    { shorthand: 'port-de-soller', canonicalId: 'port-de-soller-calm' },
   ],
   'amalfi-italy': [
-    {
-      slug: 'amalfi-italy',
-      approachId: 'salerno-amalfi',
-      pointLabel: 'Golfo di Salerno (4 NM SW)',
-      lat: 40.62,
-      lon: 14.72,
-    },
-    {
-      slug: 'amalfi-italy',
-      approachId: 'capri-positano',
-      pointLabel: 'Capri Bocca Piccola (3 NM S)',
-      lat: 40.54,
-      lon: 14.28,
-    },
+    { shorthand: 'salerno-amalfi', canonicalId: 'salerno-marina-d-arechi' },
+    { shorthand: 'capri-positano', canonicalId: 'capri-marina-grande' },
   ],
 };
+
+function buildPortApproachTargets(): Record<CanonicalPortSlug, PortWeatherTarget[]> {
+  const result = {} as Record<CanonicalPortSlug, PortWeatherTarget[]>;
+
+  for (const slug of CANONICAL_PORT_SLUGS) {
+    const targets: PortWeatherTarget[] = [];
+    const dossier = PORT_PILOTAGE_BY_SLUG[slug];
+
+    if (dossier && dossier.approaches) {
+      for (const app of dossier.approaches) {
+        targets.push({
+          slug,
+          approachId: app.id,
+          pointLabel: app.offshoreWeatherPoint.label,
+          lat: app.offshoreWeatherPoint.lat,
+          lon: app.offshoreWeatherPoint.lon,
+        });
+      }
+    }
+
+    // Add shorthand aliases pointing to the respective weather points
+    const aliases = SHORTHAND_ALIASES[slug] || [];
+    for (const alias of aliases) {
+      const canonicalTarget = targets.find((t) => t.approachId === alias.canonicalId);
+      if (canonicalTarget && !targets.some((t) => t.approachId === alias.shorthand)) {
+        targets.push({
+          slug,
+          approachId: alias.shorthand,
+          pointLabel: canonicalTarget.pointLabel,
+          lat: canonicalTarget.lat,
+          lon: canonicalTarget.lon,
+        });
+      }
+    }
+
+    result[slug] = targets;
+  }
+
+  return result;
+}
+
+export const PORT_APPROACH_TARGETS: Record<CanonicalPortSlug, PortWeatherTarget[]> =
+  buildPortApproachTargets();
 
 /**
  * Validates port slug and optional approach ID against canonical registry.
  * Rejects unknown slugs or arbitrary coordinates to prevent SSRF vulnerabilities.
+ * Supports exact ID match as well as prefix / substring alias matching.
  */
 export function getPortWeatherTarget(
   slug: string,
@@ -265,8 +194,19 @@ export function getPortWeatherTarget(
     return targets[0];
   }
 
-  const found = targets.find((t) => t.approachId === approachId);
-  return found ?? null;
+  // Exact ID match
+  const exact = targets.find((t) => t.approachId === approachId);
+  if (exact) return exact;
+
+  // Prefix / substring match for ergonomic lookup (e.g. 'sb-harbor' matches 'sb-harbor-main', or vice versa)
+  const fuzzy = targets.find(
+    (t) =>
+      approachId.startsWith(t.approachId) ||
+      t.approachId.startsWith(approachId)
+  );
+  if (fuzzy) return fuzzy;
+
+  return null;
 }
 
 // ---------------------------------------------------------------------------

@@ -88,37 +88,55 @@ describe('Live Marine Weather Helper & Route Proxy (Milestone M4)', () => {
       }
     });
 
-    it('supports multi-harbor approaches for the 5 regional ports', () => {
+    it('supports multi-harbor approaches for the 5 regional ports with both canonical and shorthand IDs', () => {
       // Costa Rica: Golfito and Drake
-      const golfito = getPortWeatherTarget('costa-rica', 'golfito-golfo-dulce');
+      const golfitoCanonical = getPortWeatherTarget('costa-rica', 'golfo-dulce-golfito');
+      const golfitoAlias = getPortWeatherTarget('costa-rica', 'golfito-golfo-dulce');
       const drake = getPortWeatherTarget('costa-rica', 'bahia-drake');
-      expect(golfito?.approachId).toBe('golfito-golfo-dulce');
+      expect(golfitoCanonical?.approachId).toBe('golfo-dulce-golfito');
+      expect(golfitoAlias?.approachId).toBe('golfito-golfo-dulce');
       expect(drake?.approachId).toBe('bahia-drake');
-      expect(golfito?.lat).not.toEqual(drake?.lat);
+      expect(golfitoCanonical?.lat).not.toEqual(drake?.lat);
 
       // Panama / San Blas: Shelter Bay and San Blas
-      const shelter = getPortWeatherTarget('panama-san-blas', 'shelter-bay-canal');
-      const sanBlas = getPortWeatherTarget('panama-san-blas', 'san-blas-holandeses');
-      expect(shelter?.approachId).toBe('shelter-bay-canal');
-      expect(sanBlas?.approachId).toBe('san-blas-holandeses');
+      const shelterCanonical = getPortWeatherTarget('panama-san-blas', 'shelter-bay-colon');
+      const shelterAlias = getPortWeatherTarget('panama-san-blas', 'shelter-bay-canal');
+      const sanBlasCanonical = getPortWeatherTarget('panama-san-blas', 'san-blas-porvenir');
+      const sanBlasAlias = getPortWeatherTarget('panama-san-blas', 'san-blas-holandeses');
+      expect(shelterCanonical?.approachId).toBe('shelter-bay-colon');
+      expect(shelterAlias?.approachId).toBe('shelter-bay-canal');
+      expect(sanBlasCanonical?.approachId).toBe('san-blas-porvenir');
+      expect(sanBlasAlias?.approachId).toBe('san-blas-holandeses');
 
       // Exuma Cays: Highbourne and Warderick
-      const highbourne = getPortWeatherTarget('exuma-cays', 'highbourne-cut');
-      const warderick = getPortWeatherTarget('exuma-cays', 'warderick-staniel');
-      expect(highbourne?.approachId).toBe('highbourne-cut');
-      expect(warderick?.approachId).toBe('warderick-staniel');
+      const highbourneCanonical = getPortWeatherTarget('exuma-cays', 'highbourne-cut-inbound');
+      const highbourneAlias = getPortWeatherTarget('exuma-cays', 'highbourne-cut');
+      const warderickCanonical = getPortWeatherTarget('exuma-cays', 'warderick-staniel-corridor');
+      const warderickAlias = getPortWeatherTarget('exuma-cays', 'warderick-staniel');
+      expect(highbourneCanonical?.approachId).toBe('highbourne-cut-inbound');
+      expect(highbourneAlias?.approachId).toBe('highbourne-cut');
+      expect(warderickCanonical?.approachId).toBe('warderick-staniel-corridor');
+      expect(warderickAlias?.approachId).toBe('warderick-staniel');
 
       // Mallorca: Palma Bay and Port de Sóller
-      const palma = getPortWeatherTarget('mallorca', 'palma-bay');
-      const soller = getPortWeatherTarget('mallorca', 'port-de-soller');
-      expect(palma?.approachId).toBe('palma-bay');
-      expect(soller?.approachId).toBe('port-de-soller');
+      const palmaCanonical = getPortWeatherTarget('mallorca', 'palma-bay-darsena');
+      const palmaAlias = getPortWeatherTarget('mallorca', 'palma-bay');
+      const sollerCanonical = getPortWeatherTarget('mallorca', 'port-de-soller-calm');
+      const sollerAlias = getPortWeatherTarget('mallorca', 'port-de-soller');
+      expect(palmaCanonical?.approachId).toBe('palma-bay-darsena');
+      expect(palmaAlias?.approachId).toBe('palma-bay');
+      expect(sollerCanonical?.approachId).toBe('port-de-soller-calm');
+      expect(sollerAlias?.approachId).toBe('port-de-soller');
 
       // Amalfi: Salerno-Amalfi and Capri-Positano
-      const salerno = getPortWeatherTarget('amalfi-italy', 'salerno-amalfi');
-      const capri = getPortWeatherTarget('amalfi-italy', 'capri-positano');
-      expect(salerno?.approachId).toBe('salerno-amalfi');
-      expect(capri?.approachId).toBe('capri-positano');
+      const salernoCanonical = getPortWeatherTarget('amalfi-italy', 'salerno-marina-d-arechi');
+      const salernoAlias = getPortWeatherTarget('amalfi-italy', 'salerno-amalfi');
+      const capriCanonical = getPortWeatherTarget('amalfi-italy', 'capri-marina-grande');
+      const capriAlias = getPortWeatherTarget('amalfi-italy', 'capri-positano');
+      expect(salernoCanonical?.approachId).toBe('salerno-marina-d-arechi');
+      expect(salernoAlias?.approachId).toBe('salerno-amalfi');
+      expect(capriCanonical?.approachId).toBe('capri-marina-grande');
+      expect(capriAlias?.approachId).toBe('capri-positano');
     });
 
     it('rejects unknown port slugs and mismatched approach IDs', () => {
@@ -302,7 +320,7 @@ describe('Live Marine Weather Helper & Route Proxy (Milestone M4)', () => {
       const json = await res.json();
       expect(json.status).toBe('live');
       expect(json.portSlug).toBe('santa-barbara');
-      expect(json.approachId).toBe('sb-harbor');
+      expect(json.approachId).toBe('sb-harbor-main');
     });
 
     it('returns 200 OK with live telemetry and Cache-Control header when upstream succeeds', async () => {
