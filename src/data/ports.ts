@@ -1864,6 +1864,19 @@ export const CANONICAL_PORTS: CanonicalPort[] = [
         shelterQuality: 'Modern marina enclosed behind breakwater under the north face of the Rock',
         cruiserLore: 'Walk across the working airport runway to have tapas in Spain and fish & chips in the UK in one afternoon.',
         vibeBadge: 'Rock Marina',
+        imageUrl: '/images/leg-9/gibraltar-rock.jpg',
+        imageAlt: 'Sunlit panoramic aerial view of the towering Rock of Gibraltar, Ocean Village marinas, Europa Point, and the Strait of Gibraltar',
+        imageCredit: 'Wikimedia Commons / Adam Cli (CC BY-SA 4.0)',
+        experienceSummary:
+          'Rounding Europa Point beneath the 1,398-foot limestone spine of the Rock marks our official entry into the Mediterranean Sea — complete with duty-free diesel, British pubs, Barbary macaques, and Andalusian tapas across the runway.',
+        thingsToDo: [
+          'Ride the Cable Car to the 1,350-ft Skywalk and Windsor Suspension Bridge to meet the wild Barbary macaques.',
+          'Explore the hand-carved 1782 Great Siege Tunnels and illuminated St. Michael’s Cave inside the Rock.',
+          'Walk straight across the active airport runway into La Línea for evening Spanish tapas and jamón ibérico.',
+          'Refuel with Europe’s cheapest duty-free diesel and provision at Gibraltar’s waterfront Morrisons.',
+        ],
+        localFoodDrink: 'British fish & chips with pub bitter in Casemates Square by day; Andalusian tapas and Tinto de Verano across the border at sunset.',
+        dinghyTip: 'Berth directly inside Ocean Village / Marina Bay (VHF 71) or spacious Alcaidesa Marina on the Spanish side (VHF 09) — walk straight into town.',
       },
       {
         name: 'Lagos Marina / Meia Praia (Algarve, Portugal)',
@@ -1876,6 +1889,18 @@ export const CANONICAL_PORTS: CanonicalPort[] = [
         shelterQuality: 'Enclosed harbor reached via opening footbridge; staging haven for the Strait',
         cruiserLore: 'Golden limestone sea caves, Benagil staging, and vibrant cobblestone wine bars.',
         vibeBadge: 'Algarve Caves',
+        imageUrl: '/images/leg-9/lagos-ponta-da-piedade.jpg',
+        imageAlt: 'Sunlit aerial view of the ochre limestone sea arches and turquoise water of Ponta da Piedade headland near Lagos, Algarve',
+        imageCredit: 'Wikimedia Commons / Arne Müseler (CC BY-SA 3.0)',
+        experienceSummary:
+          'Cathedral-sized ochre limestone arches and neon-turquoise sea caves at Ponta da Piedade paired with the liveliest walled Old Town, fresh fish markets, and marine repair hub in southern Portugal.',
+        thingsToDo: [
+          'Paddle kayaks or take the dinghy at dawn through the sunlit sea arches and grottoes of Ponta da Piedade.',
+          'Wander Lagos’s whitewashed walled Old Town, Forte da Ponta da Bandeira, and waterfront Mercado Municipal.',
+          'Run a coastal excursion east to the iconic skylit sea dome of Benagil Cave.',
+        ],
+        localFoodDrink: 'Copper-pot cataplana seafood stew with clams and chorizo, Dom Rodrigo almond pastry, and chilled Alentejo white wine.',
+        dinghyTip: 'Hail Marina de Lagos on VHF 09 to swing the pedestrian footbridge open for slips, or tie the dinghy at the outer reception pontoon.',
       },
       {
         name: 'Sagres / Cape St. Vincent Roadstead',
@@ -1888,6 +1913,18 @@ export const CANONICAL_PORTS: CanonicalPort[] = [
         shelterQuality: 'Sheltered from north winds behind Henry the Navigator’s fortress',
         cruiserLore: 'The southwestern corner of Europe where ancient mariners believed the world ended.',
         vibeBadge: 'World’s End',
+        imageUrl: '/images/leg-9/sagres-cape-st-vincent.jpg',
+        imageAlt: 'Sunlit limestone sea cliffs, turquoise Atlantic cove, and rugged headland near Sagres and Cape St. Vincent in the Algarve',
+        imageCredit: 'Wikimedia Commons / Luc.T (CC BY 2.0)',
+        experienceSummary:
+          'The moment Sur La Mer rounds the 200-foot cliffs of Cape St. Vincent and tucks behind Fortaleza de Sagres, the rolling North Atlantic swell disappears and emerald Algarve waters open beneath Prince Henry’s fortress.',
+        thingsToDo: [
+          'Walk the sheer cliff ramparts and giant 43-meter stone wind compass inside Fortaleza de Sagres.',
+          'Watch golden-hour Atlantic swells crash beneath the iconic crimson lighthouse at Cape St. Vincent.',
+          'Surf or paddleboard mellow Praia da Mareta right inside the sheltered bay.',
+        ],
+        localFoodDrink: 'Charcoal-grilled dourada (sea bream), garlicky Bulhão Pato clams, and crisp Vinho Verde overlooking Mareta Beach.',
+        dinghyTip: 'Land on the concrete ramp inside Porto da Baleeira’s fishing breakwater (stay clear of working trawler piers).',
       },
       {
         name: 'Tarifa Bay Roadstead',
@@ -1900,6 +1937,18 @@ export const CANONICAL_PORTS: CanonicalPort[] = [
         shelterQuality: 'Open roadstead; anchor only in settled summer conditions',
         cruiserLore: 'The southernmost point of continental Europe; world kitesurfing capital facing Morocco across 8 miles.',
         vibeBadge: 'Kite Capital',
+        imageUrl: '/images/leg-9/tarifa-strait.jpg',
+        imageAlt: 'Golden-hour sweep of Playa de Los Lances beach, Atlantic surf, and whitewashed Tarifa facing the Strait of Gibraltar',
+        imageCredit: 'Wikimedia Commons / Andrew Nash (CC BY-SA 2.0)',
+        experienceSummary:
+          'Electric southernmost tip of Europe where the Atlantic meets the Mediterranean, hundreds of kites fill the sky over Playa de Los Lances, and the Rif Mountains of Morocco loom just eight miles across the channel.',
+        thingsToDo: [
+          'Walk the causeway to Isla de Las Palomas with the Atlantic Ocean on your right and the Mediterranean on your left.',
+          'Climb 10th-century Moorish Castillo de Guzmán el Bueno for unobstructed views across to Tangier.',
+          'Explore whitewashed pedestrian plazas behind Puerta de Jerez for surf culture and bluefin tuna tapas.',
+        ],
+        localFoodDrink: 'Chilled Tío Pepe dry sherry, cold Cruzcampo beer, and wild Strait almadraba bluefin sashimi.',
+        dinghyTip: 'Fair-weather stop only: anchor east of the harbor mole and stay well clear of the high-speed Tangier ferry wash.',
       },
     ],
     seasonalEvents: [

@@ -89,6 +89,12 @@ export type Leg8Zone =
   | 'central-triangle'
   | 'eastern-azores';
 
+export type Leg9Zone =
+  | 'madeira-archipelago'
+  | 'algarve-portugal'
+  | 'costa-de-la-luz'
+  | 'strait-of-gibraltar';
+
 export interface LegAnchorageStop {
   id: string;
   order: string;
@@ -120,7 +126,7 @@ export interface LegAnchorageStop {
 }
 
 export interface CoastalLegGuide {
-  id: 'leg-1' | 'leg-2' | 'leg-3' | 'leg-4' | 'leg-5' | 'leg-6' | 'leg-7' | 'leg-8';
+  id: 'leg-1' | 'leg-2' | 'leg-3' | 'leg-4' | 'leg-5' | 'leg-6' | 'leg-7' | 'leg-8' | 'leg-9';
   legNumber: number;
   shortTabLabel: string;
   routeLabel: string;
