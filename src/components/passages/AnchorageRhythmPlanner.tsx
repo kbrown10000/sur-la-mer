@@ -393,9 +393,9 @@ export default function AnchorageRhythmPlanner() {
 
                   <div className="text-right shrink-0">
                     <div className="font-display text-2xl text-[#09384E] leading-none tabular-nums">
-                      {legRes.anchorDays}d
+                      {legRes.anchorDays} DAYS
                     </div>
-                    <div className="font-mono text-[9px] uppercase text-[#53717F]">
+                    <div className="font-mono text-[9px] uppercase text-[#53717F] mt-0.5">
                       at anchor
                     </div>
                   </div>
