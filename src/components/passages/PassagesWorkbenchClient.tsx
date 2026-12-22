@@ -177,7 +177,7 @@ export default function PassagesWorkbenchClient() {
                       {p.totalNM.toLocaleString()} NM
                     </span>
                     <span
-                      className={`font-mono text-[9px] font-bold uppercase px-1.5 py-0.5 rounded ${
+                      className={`font-mono text-[9px] font-bold uppercase px-2 py-0.5 rounded-full ${
                         isSelected
                           ? 'bg-[#062535] text-[#CBE3E6]'
                           : isPacific
@@ -200,7 +200,7 @@ export default function PassagesWorkbenchClient() {
                   >
                     <span>Best: {p.bestDatesLabel}</span>
                     {isSelected && (
-                      <Navigation className="w-3 h-3 text-[#D84F29] shrink-0" />
+                      <Navigation className="w-3 h-3 text-[#C39F58] shrink-0" />
                     )}
                   </div>
                 </button>

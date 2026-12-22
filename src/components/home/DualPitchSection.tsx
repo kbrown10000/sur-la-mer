@@ -43,7 +43,7 @@ export default function DualPitchSection() {
   return (
     <section className="space-y-8">
       <div className="max-w-3xl space-y-2">
-        <h2 className="font-display text-4xl sm:text-5xl tracking-[0.03em] text-[#09384E] leading-none">
+        <h2 className="font-serif font-bold text-3xl sm:text-4xl tracking-tight text-[#09384E] leading-tight">
           STAND WATCH AT SEA OR RENDEZVOUS IN HARBOR
         </h2>
         <p className="text-sm sm:text-base text-[#2D4E5E]">
@@ -64,7 +64,7 @@ export default function DualPitchSection() {
                 style={{ objectPosition: '54% 24%' }}
                 className="h-full w-full object-cover"
               />
-              <div className="pointer-events-none absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-[#09384E] via-[#09384E]/45 to-transparent" />
+              <div className="pointer-events-none absolute inset-x-0 bottom-0 h-[32%] bg-gradient-to-t from-[#09384E]/80 via-[#09384E]/25 to-transparent" />
               <div className="absolute bottom-3 left-6 right-6 flex items-center justify-between gap-2">
                 <span className="font-mono text-[11px] font-bold uppercase tracking-[0.14em] text-[#C39F58]">
                   FOR OFFSHORE SAILORS
@@ -78,7 +78,7 @@ export default function DualPitchSection() {
             <div className="p-6 sm:p-8 space-y-5">
               <div className="flex items-start justify-between gap-4 border-b border-[#1B576E] pb-4">
                 <div>
-                  <h3 className="font-display text-3xl sm:text-4xl tracking-[0.04em] text-[#FAFBF4]">
+                  <h3 className="font-serif font-bold text-2xl sm:text-3xl tracking-tight text-[#FAFBF4]">
                     THE OFFSHORE SALT CREW
                   </h3>
                   <p className="text-sm text-[#CBE3E6] mt-1">
@@ -109,14 +109,23 @@ export default function DualPitchSection() {
             </div>
           </div>
 
-          <div className="px-6 pb-6 sm:px-8 sm:pb-8">
+          <div className="px-6 pb-6 sm:px-8 sm:pb-8 space-y-3">
             <Link
               href="/join?type=sail_leg"
-              className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-[#D84F29] px-5 py-3.5 text-sm font-bold text-[#FAFBF4] hover:bg-[#BD3F1D] transition-colors"
+              className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-[#D84F29] px-6 py-3.5 text-sm font-bold text-[#FAFBF4] hover:bg-[#BD3F1D] shadow-sm transition-colors"
             >
               <span>Apply for an Offshore Passage Berth</span>
               <ArrowRight className="h-4 w-4" />
             </Link>
+            <div className="flex justify-center">
+              <Link
+                href="/passages"
+                className="text-xs font-medium text-[#CBE3E6] hover:text-[#FAFBF4] underline decoration-[#C39F58] underline-offset-4 inline-flex items-center gap-1.5 transition-colors"
+              >
+                <span>Review Passage Routing &amp; Trade Winds</span>
+                <span aria-hidden="true">&rarr;</span>
+              </Link>
+            </div>
           </div>
         </div>
 
@@ -132,7 +141,7 @@ export default function DualPitchSection() {
                 style={{ objectPosition: '50% 38%' }}
                 className="h-full w-full object-cover"
               />
-              <div className="pointer-events-none absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-[#062535]/85 via-[#062535]/25 to-transparent" />
+              <div className="pointer-events-none absolute inset-x-0 bottom-0 h-[32%] bg-gradient-to-t from-[#062535]/80 via-[#062535]/25 to-transparent" />
               <div className="absolute bottom-3 left-6 right-6 flex items-center justify-between gap-2">
                 <span className="font-mono text-[11px] font-bold uppercase tracking-[0.14em] text-[#C39F58]">
                   FOR VISITING FAMILY &amp; FRIENDS
@@ -146,7 +155,7 @@ export default function DualPitchSection() {
             <div className="p-6 sm:p-8 space-y-5">
               <div className="flex items-start justify-between gap-4 border-b border-[#D4D7C5] pb-4">
                 <div>
-                  <h3 className="font-display text-3xl sm:text-4xl tracking-[0.04em] text-[#09384E]">
+                  <h3 className="font-serif font-bold text-2xl sm:text-3xl tracking-tight text-[#09384E]">
                     HARBOR RENDEZVOUS &amp; ISLAND HOPPING
                   </h3>
                   <p className="text-sm text-[#2D4E5E] mt-1">
@@ -177,15 +186,24 @@ export default function DualPitchSection() {
             </div>
           </div>
 
-          <div className="px-6 pb-6 sm:px-8 sm:pb-8">
+          <div className="px-6 pb-6 sm:px-8 sm:pb-8 space-y-3">
             <Link
               href="/join?type=port_visit"
-              className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-[#09384E] px-5 py-3.5 text-sm font-bold text-[#FAFBF4] hover:bg-[#0E465F] transition-colors"
+              className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-[#09384E] px-6 py-3.5 text-sm font-bold text-[#FAFBF4] hover:bg-[#0E465F] shadow-sm transition-colors"
             >
               <Anchor className="h-4 w-4 text-[#C39F58]" />
               <span>RSVP for a Harbor Visit Rendezvous</span>
               <ArrowRight className="h-4 w-4" />
             </Link>
+            <div className="flex justify-center">
+              <Link
+                href="/ports"
+                className="text-xs font-medium text-[#1B576E] hover:text-[#D84F29] underline decoration-[#C39F58] underline-offset-4 inline-flex items-center gap-1.5 transition-colors"
+              >
+                <span>Explore Harbor Guides &amp; Stays</span>
+                <span aria-hidden="true">&rarr;</span>
+              </Link>
+            </div>
           </div>
         </div>
       </div>

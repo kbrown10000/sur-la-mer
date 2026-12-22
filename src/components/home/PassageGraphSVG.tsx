@@ -7,16 +7,31 @@ interface PassageGraphSVGProps {
   onSelectPort: (idx: number) => void;
 }
 
+const MILESTONE_AXIS_LABELS: { line1: string; line2?: string }[] = [
+  { line1: 'Santa', line2: 'Barbara' },
+  { line1: 'Cabo' },
+  { line1: 'Zihuatanejo' },
+  { line1: 'Costa', line2: 'Rica' },
+  { line1: 'Panama &', line2: 'San Blas' },
+  { line1: 'Grand', line2: 'Cayman' },
+  { line1: 'Exuma', line2: 'Cays' },
+  { line1: 'Bermuda' },
+  { line1: 'Azores' },
+  { line1: 'Gibraltar' },
+  { line1: 'Mallorca' },
+  { line1: 'Amalfi' },
+];
+
 export default function PassageGraphSVG({
   activePortIndex,
   onSelectPort,
 }: PassageGraphSVGProps) {
   const W = 920;
-  const H = 228;
+  const H = 240;
   const padL = 48;
   const padR = 48;
   const padT = 28;
-  const padB = 50;
+  const padB = 62;
   const plotW = W - padL - padR;
   const plotH = H - padT - padB;
   const stepX = plotW / (PASSAGE_LEGS.length - 1);
@@ -213,22 +228,33 @@ export default function PassageGraphSVG({
                   {/* Fun Index Brass Dot */}
                   <circle cx={cx} cy={padT - 10} r={funR} fill="#B08B4B" />
 
-                  <text
-                    x={cx}
-                    y={padT + plotH + 18}
-                    textAnchor="middle"
-                    fontSize="11"
-                    fontWeight={isActive ? '700' : '600'}
-                    fill={isActive ? '#D84F29' : '#09384E'}
-                  >
-                    {p.short.split(' ')[0]}
-                  </text>
+                  {/* Distinct, Non-Truncated Milestone X-Axis Labels */}
+                  {(() => {
+                    const labelDef = MILESTONE_AXIS_LABELS[i] || { line1: p.short };
+                    return (
+                      <text
+                        x={cx}
+                        y={padT + plotH + (labelDef.line2 ? 14 : 18)}
+                        textAnchor="middle"
+                        fontSize="10"
+                        fontWeight={isActive ? '700' : '600'}
+                        fill={isActive ? '#D84F29' : '#09384E'}
+                      >
+                        <tspan x={cx}>{labelDef.line1}</tspan>
+                        {labelDef.line2 && (
+                          <tspan x={cx} dy="12">
+                            {labelDef.line2}
+                          </tspan>
+                        )}
+                      </text>
+                    );
+                  })()}
 
                   <text
                     x={cx}
-                    y={padT + plotH + 34}
+                    y={padT + plotH + 44}
                     textAnchor="middle"
-                    fontSize="10"
+                    fontSize="9.5"
                     fontFamily="monospace"
                     fill="#53717F"
                   >

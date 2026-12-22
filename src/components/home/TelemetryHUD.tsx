@@ -69,7 +69,7 @@ export default function TelemetryHUD({
             value={Math.round(progress)}
             onChange={(e) => onProgressChange(Number(e.target.value))}
             aria-label="Voyage passage timeline scrubber"
-            className="w-full h-2 rounded-full bg-[#D4D7C5] accent-[#D84F29] cursor-pointer"
+            className="w-full h-2 rounded-full bg-[#D4D7C5] accent-[#C39F58] cursor-pointer"
           />
           <div className="flex justify-between font-mono text-[10px] text-[#53717F]">
             <span>01 SANTA BARBARA (OCT 2027)</span>
@@ -88,7 +88,7 @@ export default function TelemetryHUD({
                 key={p.id}
                 type="button"
                 onClick={() => onSelectPort(idx)}
-                className={`flex min-h-[42px] shrink-0 sm:shrink snap-start items-center gap-2 rounded-lg border px-3 sm:px-2.5 py-2 text-left transition-all cursor-pointer ${
+                className={`flex min-h-[40px] shrink-0 sm:shrink snap-start items-center gap-2 rounded-full border px-3 sm:px-2.5 py-1.5 text-left transition-all cursor-pointer ${
                   isActive
                     ? 'border-[#09384E] bg-[#09384E] text-[#FAFBF4] shadow-sm'
                     : 'border-[#D4D7C5] bg-[#F2F4E7] text-[#09384E] hover:border-[#987B48] hover:bg-[#FAFBF4]'
@@ -134,9 +134,9 @@ export default function TelemetryHUD({
             <p className="text-sm text-[#2D4E5E] leading-relaxed pt-1">{leg.tagline}</p>
           </div>
 
-          {/* 4-Metric Nautical Instrument Strip */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-            <div className="rounded-xl border border-[#D4D7C5] bg-[#F2F4E7] p-3">
+          {/* 4-Metric Nautical Instrument Strip — Unified Hairline Ledger */}
+          <div className="grid grid-cols-2 sm:grid-cols-4 rounded-xl border border-[#D4D7C5] divide-y sm:divide-y-0 sm:divide-x divide-[#D4D7C5] bg-[#F2F4E7]/60 overflow-hidden">
+            <div className="p-3.5">
               <div className="flex items-center gap-1.5 font-mono text-[10px] uppercase text-[#53717F]">
                 <Wind className="h-3.5 w-3.5 text-[#1B576E]" />
                 <span>Prevailing Wind</span>
@@ -147,7 +147,7 @@ export default function TelemetryHUD({
               <div className="text-[11px] text-[#53717F] truncate">{leg.seaState}</div>
             </div>
 
-            <div className="rounded-xl border border-[#D4D7C5] bg-[#F2F4E7] p-3">
+            <div className="p-3.5">
               <div className="flex items-center gap-1.5 font-mono text-[10px] uppercase text-[#53717F]">
                 <Sailboat className="h-3.5 w-3.5 text-[#1B576E]" />
                 <span>J49 Target</span>
@@ -158,7 +158,7 @@ export default function TelemetryHUD({
               <div className="text-[11px] text-[#53717F] truncate">{leg.pos} ({leg.twa}&deg; TWA)</div>
             </div>
 
-            <div className="rounded-xl border border-[#D4D7C5] bg-[#F2F4E7] p-3">
+            <div className="p-3.5">
               <div className="flex items-center gap-1.5 font-mono text-[10px] uppercase text-[#53717F]">
                 <ShieldCheck className="h-3.5 w-3.5 text-[#1B7A5E]" />
                 <span>Storm Risk</span>
@@ -169,12 +169,12 @@ export default function TelemetryHUD({
               <div className="text-[11px] text-[#53717F] truncate">Peak avoided: {leg.peakDangerHere}%</div>
             </div>
 
-            <div className="rounded-xl border border-[#D4D7C5] bg-[#F2F4E7] p-3">
+            <div className="p-3.5">
               <div className="flex items-center gap-1.5 font-mono text-[10px] uppercase text-[#53717F]">
                 <Compass className="h-3.5 w-3.5 text-[#8C6B2C]" />
                 <span>Fun Index</span>
               </div>
-              <div className="font-display text-2xl text-[#D84F29] mt-1 tabular-nums">
+              <div className="font-display text-2xl text-[#8C6B2C] mt-1 tabular-nums">
                 {leg.funIndex} / 100
               </div>
               <div className="text-[11px] text-[#53717F] truncate">{leg.waterAir}</div>
@@ -236,14 +236,14 @@ export default function TelemetryHUD({
           <div className="flex flex-col sm:flex-row gap-2.5 pt-2">
             <Link
               href={`/ports/${portSlug}`}
-              className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#C39F58] px-4 py-2.5 text-xs font-bold text-[#FAFBF4] hover:bg-[#0E465F] transition-colors"
+              className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-full border border-[#C39F58] px-4 py-2.5 text-xs font-bold text-[#FAFBF4] hover:bg-[#0E465F] transition-colors"
             >
               <span>Full Milestone Dossier</span>
               <ArrowRight className="h-3.5 w-3.5" />
             </Link>
             <Link
               href={`/join?port=${portSlug}`}
-              className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#D84F29] px-4 py-2.5 text-xs font-bold text-[#FAFBF4] hover:bg-[#BD3F1D] transition-colors"
+              className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-full bg-[#D84F29] px-4 py-2.5 text-xs font-bold text-[#FAFBF4] hover:bg-[#BD3F1D] transition-colors shadow-sm"
             >
               <span>Claim {leg.short} Berth</span>
             </Link>

@@ -314,7 +314,7 @@ export default function RsvpForm({
                 role="radio"
                 aria-checked={isSelected}
                 onClick={() => setParticipationType(type)}
-                className={`flex flex-col items-start p-4 rounded-xl border text-left transition-all cursor-pointer ${
+                className={`flex flex-col items-start p-4 rounded-xl border text-left transition-all cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#C39F58] ${
                   isSelected
                     ? 'border-[#09384E] bg-[#09384E] text-[#FAFBF4] shadow-sm'
                     : 'border-[#D4D7C5] bg-[#F2F4E7] text-[#09384E] hover:border-[#987B48]'
@@ -387,7 +387,7 @@ export default function RsvpForm({
                     togglePort(port.slug);
                   }
                 }}
-                className={`cursor-pointer flex flex-col justify-between p-3 rounded-xl border text-left transition select-none focus:outline-none focus:ring-2 focus:ring-[#D84F29] ${
+                className={`cursor-pointer flex flex-col justify-between p-3 rounded-xl border text-left transition select-none focus:outline-none focus:ring-2 focus:ring-[#C39F58] ${
                   isChecked
                     ? 'border-[#09384E] bg-[#09384E] text-[#FAFBF4]'
                     : 'border-[#D4D7C5] bg-[#F2F4E7] text-[#09384E] hover:border-[#987B48]'
@@ -451,10 +451,10 @@ export default function RsvpForm({
                 type="button"
                 onClick={() => setPartySize(num)}
                 aria-pressed={partySize === num}
-                className={`flex-1 py-2.5 rounded-lg border text-sm font-bold font-mono transition cursor-pointer ${
+                className={`flex-1 py-2.5 rounded-full border text-sm font-bold font-mono transition cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#C39F58] ${
                   partySize === num
-                    ? 'border-[#D84F29] bg-[#D84F29] text-[#FAFBF4]'
-                    : 'border-[#D4D7C5] bg-[#F2F4E7] text-[#09384E] hover:border-[#09384E]'
+                    ? 'border-[#D84F29] bg-[#D84F29] text-[#FAFBF4] shadow-sm'
+                    : 'border-[#D4D7C5] bg-[#F2F4E7] text-[#09384E] hover:border-[#987B48]'
                 }`}
               >
                 {num}
@@ -475,7 +475,7 @@ export default function RsvpForm({
             id="rsvp-sailing-experience"
             value={sailingExperience}
             onChange={(e) => setSailingExperience(e.target.value as SailingExperience)}
-            className="w-full rounded-lg border border-[#D4D7C5] bg-[#F2F4E7] px-3.5 py-2.5 text-sm font-semibold text-[#09384E] focus:border-[#09384E] focus:outline-none"
+            className="w-full rounded-lg border border-[#D4D7C5] bg-[#F2F4E7] px-3.5 py-2.5 text-sm font-semibold text-[#09384E] focus:border-[#C39F58] focus:ring-1 focus:ring-[#C39F58] focus:outline-none"
           >
             {(Object.keys(EXPERIENCE_LABELS) as SailingExperience[]).map((exp) => (
               <option key={exp} value={exp}>
@@ -501,7 +501,7 @@ export default function RsvpForm({
             onChange={(e) => setDisplayName(e.target.value)}
             placeholder="e.g. Elena Rostova or The Millers"
             className={`w-full rounded-lg border px-3.5 py-2.5 text-sm text-[#09384E] bg-[#F2F4E7] placeholder:text-[#78929E] focus:outline-none ${
-              formErrors.displayName ? 'border-[#D84F29]' : 'border-[#D4D7C5] focus:border-[#09384E]'
+              formErrors.displayName ? 'border-[#D84F29] focus:ring-1 focus:ring-[#D84F29]' : 'border-[#D4D7C5] focus:border-[#C39F58] focus:ring-1 focus:ring-[#C39F58]'
             }`}
           />
           <span className="mt-1 block text-[11px] text-[#53717F]">Shown on the public manifest below.</span>
@@ -520,7 +520,7 @@ export default function RsvpForm({
             onChange={(e) => setEmail(e.target.value)}
             placeholder="captain@example.com"
             className={`w-full rounded-lg border px-3.5 py-2.5 text-sm text-[#09384E] bg-[#F2F4E7] placeholder:text-[#78929E] focus:outline-none ${
-              formErrors.email ? 'border-[#D84F29]' : 'border-[#D4D7C5] focus:border-[#09384E]'
+              formErrors.email ? 'border-[#D84F29] focus:ring-1 focus:ring-[#D84F29]' : 'border-[#D4D7C5] focus:border-[#C39F58] focus:ring-1 focus:ring-[#C39F58]'
             }`}
           />
           <span className="mt-1 block text-[11px] text-[#1B7A5E] font-semibold">
@@ -539,7 +539,7 @@ export default function RsvpForm({
             value={phone}
             onChange={(e) => setPhone(e.target.value)}
             placeholder="+1 (805) 555-0199"
-            className="w-full rounded-lg border border-[#D4D7C5] bg-[#F2F4E7] px-3.5 py-2.5 text-sm text-[#09384E] placeholder:text-[#78929E] focus:border-[#09384E] focus:outline-none"
+            className="w-full rounded-lg border border-[#D4D7C5] bg-[#F2F4E7] px-3.5 py-2.5 text-sm text-[#09384E] placeholder:text-[#78929E] focus:border-[#C39F58] focus:ring-1 focus:ring-[#C39F58] focus:outline-none"
           />
           <span className="mt-1 block text-[11px] text-[#53717F]">For harbor rendezvous WhatsApp messages.</span>
         </div>
@@ -559,7 +559,7 @@ export default function RsvpForm({
             value={hypeNote}
             onChange={(e) => setHypeNote(e.target.value)}
             placeholder="e.g. Fired up for the Panama Canal locks and San Blas lobster dinners!"
-            className="w-full rounded-lg border border-[#D4D7C5] bg-[#F2F4E7] p-3 text-sm text-[#09384E] placeholder:text-[#78929E] focus:border-[#09384E] focus:outline-none"
+            className="w-full rounded-lg border border-[#D4D7C5] bg-[#F2F4E7] p-3 text-sm text-[#09384E] placeholder:text-[#78929E] focus:border-[#C39F58] focus:ring-1 focus:ring-[#C39F58] focus:outline-none"
           />
         </div>
 
@@ -575,7 +575,7 @@ export default function RsvpForm({
             value={privateNotes}
             onChange={(e) => setPrivateNotes(e.target.value)}
             placeholder="Sailing certifications, dietary notes, exact arrival flight windows."
-            className="w-full rounded-lg border border-[#D4D7C5] bg-[#F2F4E7] p-3 text-sm text-[#09384E] placeholder:text-[#78929E] focus:border-[#09384E] focus:outline-none"
+            className="w-full rounded-lg border border-[#D4D7C5] bg-[#F2F4E7] p-3 text-sm text-[#09384E] placeholder:text-[#78929E] focus:border-[#C39F58] focus:ring-1 focus:ring-[#C39F58] focus:outline-none"
           />
           <span className="text-[11px] text-[#1B7A5E] font-semibold">Strictly Private &bull; Skipper eyes only.</span>
         </div>

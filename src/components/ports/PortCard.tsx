@@ -117,18 +117,18 @@ export default function PortCard({ port }: PortCardProps) {
       </div>
 
       {/* Footer Actions */}
-      <div className="px-5 py-3.5 bg-[#F2F4E7] border-t border-[#D4D7C5] flex items-center justify-between gap-2.5">
+      <div className="px-5 py-3.5 bg-[#F2F4E7] border-t border-[#D4D7C5] flex items-center justify-between gap-3">
         <Link
           href={`/ports/${slug}`}
-          className="flex-1 inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg text-xs font-bold text-[#09384E] bg-[#FAFBF4] hover:bg-[#09384E] hover:text-[#FAFBF4] border border-[#C8CBB8] transition-colors"
+          className="text-xs font-medium text-[#1B576E] hover:text-[#D84F29] underline decoration-[#C39F58] underline-offset-4 inline-flex items-center gap-1.5 transition-colors"
         >
           <span>Milestone Dossier</span>
-          <ArrowRight className="w-3.5 h-3.5" />
+          <span aria-hidden="true">&rarr;</span>
         </Link>
 
         <Link
           href={`/join?port=${slug}`}
-          className="flex-1 inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg text-xs font-bold text-[#FAFBF4] bg-[#D84F29] hover:bg-[#BD3F1D] transition-colors whitespace-nowrap"
+          className="inline-flex items-center justify-center gap-1.5 py-2 px-4 rounded-full text-xs font-bold text-[#FAFBF4] bg-[#D84F29] hover:bg-[#BD3F1D] shadow-sm transition-colors whitespace-nowrap"
           title={`Join S/V Sur La Mer in ${shortName}`}
         >
           <UserPlus className="w-3.5 h-3.5" />

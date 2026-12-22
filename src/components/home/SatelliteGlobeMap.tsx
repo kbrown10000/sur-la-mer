@@ -382,7 +382,7 @@ export default function SatelliteGlobeMap({
         source: SOURCE_IDS.currents,
         layout: { 'line-cap': 'round', 'line-join': 'round' },
         paint: {
-          'line-color': '#5BE8F2',
+          'line-color': '#A5CED4',
           'line-width': 6,
           'line-blur': 4,
           'line-opacity': [
@@ -405,7 +405,7 @@ export default function SatelliteGlobeMap({
         source: SOURCE_IDS.currents,
         layout: { 'line-cap': 'butt', 'line-join': 'round' },
         paint: {
-          'line-color': '#8BF2FA',
+          'line-color': '#CBE3E6',
           'line-width': 2.5,
           'line-dasharray': [2.5, 2.5],
           'line-opacity': [
@@ -451,7 +451,7 @@ export default function SatelliteGlobeMap({
         source: SOURCE_IDS.sailedTrack,
         layout: { 'line-cap': 'round', 'line-join': 'round' },
         paint: {
-          'line-color': '#7DF2FF',
+          'line-color': '#CBE3E6',
           'line-width': 9,
           'line-blur': 6,
           'line-opacity': 0.45,
@@ -464,7 +464,7 @@ export default function SatelliteGlobeMap({
         source: SOURCE_IDS.sailedTrack,
         layout: { 'line-cap': 'round', 'line-join': 'round' },
         paint: {
-          'line-color': '#79F0FA',
+          'line-color': '#A5CED4',
           'line-width': 3.4,
           'line-opacity': 0.98,
         },
@@ -489,7 +489,7 @@ export default function SatelliteGlobeMap({
           'circle-color': [
             'case',
             ['==', ['get', 'source'], 'coastal-leg'],
-            'rgba(121, 240, 250, 0.28)',
+            'rgba(165, 206, 212, 0.28)',
             ['get', 'isActivePort'],
             'rgba(229, 204, 143, 0.36)',
             'rgba(242, 244, 231, 0.22)',
@@ -498,7 +498,7 @@ export default function SatelliteGlobeMap({
           'circle-stroke-color': [
             'case',
             ['==', ['get', 'source'], 'coastal-leg'],
-            '#79F0FA',
+            '#A5CED4',
             '#E5CC8F',
           ],
         },
@@ -522,7 +522,7 @@ export default function SatelliteGlobeMap({
           'circle-color': [
             'case',
             ['==', ['get', 'source'], 'coastal-leg'],
-            '#79F0FA',
+            '#A5CED4',
             ['get', 'isActivePort'],
             '#E5CC8F',
             '#FAFBF4',
@@ -577,7 +577,7 @@ export default function SatelliteGlobeMap({
         btn.style.cursor = 'pointer';
 
         btn.innerHTML = `
-          <span data-ring class="pointer-events-none absolute h-6 w-6 rounded-full border border-[#79F0FA] bg-[#79F0FA]/25 opacity-0 transition-opacity"></span>
+          <span data-ring class="pointer-events-none absolute h-6 w-6 rounded-full border border-[#C39F58] bg-[#C39F58]/25 opacity-0 transition-opacity"></span>
           <span data-dot class="relative block h-3 w-3 rounded-full border-2 border-[#05202E] bg-[#F2F4E7] shadow-[0_1px_5px_rgba(5,32,46,0.7)] transition-transform group-hover:scale-125"></span>
           <span data-lbl class="pointer-events-none absolute whitespace-nowrap rounded px-1.5 py-0.5 font-sans text-[10.5px] font-semibold leading-none text-[#FAFBF4] drop-shadow-[0_1px_3px_rgba(5,32,46,0.95)]" style="top:-20px;left:50%;transform:translateX(-50%);background:rgba(6,37,53,0.68);border:1px solid rgba(195,159,88,0.35);">
             ${leg.short}
@@ -613,8 +613,8 @@ export default function SatelliteGlobeMap({
       boatEl.className = 'pointer-events-none relative h-4 w-4';
       boatEl.setAttribute('aria-hidden', 'true');
       boatEl.innerHTML = `
-        <span class="blue-dot-pulse-ring absolute left-1/2 top-1/2 h-7 w-7 rounded-full border border-[#79F0FA] bg-[#79F0FA]/30"></span>
-        <span class="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 h-3.5 w-3.5 rounded-full border-[2.5px] border-[#79F0FA] bg-[#09384E] shadow-[0_0_12px_#79F0FA]"></span>
+        <span class="blue-dot-pulse-ring absolute left-1/2 top-1/2 h-7 w-7 rounded-full border border-[#A5CED4] bg-[#A5CED4]/30"></span>
+        <span class="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 h-3.5 w-3.5 rounded-full border-[2.5px] border-[#A5CED4] bg-[#09384E] shadow-[0_0_12px_rgba(165,206,212,0.8)]"></span>
       `;
 
       const startBoat = buildBoatFeatureGeoJSON(0);
@@ -852,7 +852,7 @@ export default function SatelliteGlobeMap({
         dot.style.backgroundColor = isActive
           ? '#D84F29'
           : isVisited
-            ? '#79F0FA'
+            ? '#A5CED4'
             : '#F2F4E7';
         dot.style.width = isActive ? '14px' : '10px';
         dot.style.height = isActive ? '14px' : '10px';
@@ -973,7 +973,7 @@ export default function SatelliteGlobeMap({
       {!isMapLoaded && (
         <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center">
           <div className="flex items-center gap-2.5 rounded-full border border-[#B08B4B]/60 bg-[#09384E]/90 px-4 py-2 font-mono text-xs text-[#FAFBF4] shadow-lg backdrop-blur-sm">
-            <Globe className="h-4 w-4 animate-spin text-[#79F0FA]" />
+            <Globe className="h-4 w-4 animate-spin text-[#C39F58]" />
             <span>Loading 3D Satellite Earth&hellip;</span>
           </div>
         </div>
@@ -983,7 +983,7 @@ export default function SatelliteGlobeMap({
       {isHarborView && selectedAnchorage?.source !== 'coastal-leg' && (
         <div className="absolute top-3 left-3 sm:top-4 sm:left-4 z-20 max-w-[calc(100%-220px)] space-y-1.5">
           <div className="inline-flex items-center gap-1.5 rounded-full border border-[#C39F58]/70 bg-[#09384E]/90 px-3 py-1 font-mono text-[10px] font-bold uppercase tracking-wider text-[#E5CC8F] backdrop-blur-sm">
-            <Anchor className="h-3 w-3 text-[#79F0FA]" />
+            <Anchor className="h-3 w-3 text-[#C39F58]" />
             <span className="truncate">
               {activePort.shortName} &bull; {activePort.anchorages.length} Coves
             </span>
@@ -1012,7 +1012,7 @@ export default function SatelliteGlobeMap({
 
       {/* Selected Anchorage Sunlit Chartroom Info Card */}
       {selectedAnchorage && (
-        <div className="absolute bottom-14 left-3 sm:bottom-14 sm:left-4 z-20 w-[285px] sm:w-[310px] rounded-xl border border-[#B08B4B] bg-[#FAFBF4] text-[#09384E] shadow-[0_14px_34px_rgba(9,56,78,0.34)] overflow-hidden">
+        <div className="absolute bottom-14 left-3 sm:bottom-16 sm:left-4 z-30 w-[calc(100%-24px)] max-w-[310px] rounded-xl border border-[#B08B4B] bg-[#FAFBF4] text-[#09384E] shadow-[0_14px_34px_rgba(9,56,78,0.34)] overflow-hidden">
           <div className="flex items-center justify-between gap-2 bg-[#09384E] px-3.5 py-2 text-[#FAFBF4]">
             <div className="flex items-center gap-1.5 min-w-0">
               <Anchor className="h-3.5 w-3.5 text-[#E5CC8F] shrink-0" />
@@ -1096,8 +1096,40 @@ export default function SatelliteGlobeMap({
         </div>
       )}
 
-      {/* Bottom-Right Satellite Globe Controls (Dive Into Harbor / 3D Terrain / Zoom / Orbit) */}
-      <div className="absolute bottom-3 right-3 sm:bottom-4 sm:right-5 z-20 flex flex-wrap items-center justify-end gap-1.5">
+      {/* Floating Vertical Zoom & Orbit Rail along the right margin */}
+      <div className="absolute top-16 sm:top-20 right-3 sm:right-5 z-20 flex flex-col items-center gap-1 rounded-full border border-[#C39F58]/60 bg-[#09384E]/90 p-1 shadow-lg backdrop-blur-sm">
+        <button
+          type="button"
+          onClick={() => handleZoomStep(1.4)}
+          className="flex h-7 w-7 sm:h-8 sm:w-8 items-center justify-center rounded-full text-[#FAFBF4] hover:bg-white/15 transition-colors"
+          title="Zoom in"
+          aria-label="Zoom in satellite globe"
+        >
+          <Plus className="h-3.5 w-3.5" />
+        </button>
+        <button
+          type="button"
+          onClick={() => handleZoomStep(-1.4)}
+          className="flex h-7 w-7 sm:h-8 sm:w-8 items-center justify-center rounded-full text-[#FAFBF4] hover:bg-white/15 transition-colors"
+          title="Zoom out"
+          aria-label="Zoom out satellite globe"
+        >
+          <Minus className="h-3.5 w-3.5" />
+        </button>
+        <div className="h-px w-4 bg-[#C39F58]/40 my-0.5" />
+        <button
+          type="button"
+          onClick={() => flyBackToOrbit()}
+          className="flex h-7 w-7 sm:h-8 sm:w-8 items-center justify-center rounded-full text-[#FAFBF4] hover:bg-white/15 transition-colors"
+          title="Reset orbital Earth view"
+          aria-label="Reset satellite globe view"
+        >
+          <RotateCcw className="h-3.5 w-3.5" />
+        </button>
+      </div>
+
+      {/* Bottom-Right Satellite Globe Controls (Dive Into Harbor / 3D Terrain) */}
+      <div className="absolute bottom-3 right-3 sm:bottom-4 sm:right-5 z-20 flex items-center justify-end gap-1.5">
         {/* Primary Space-to-Harbor Action Button */}
         {!isHarborView ? (
           <button
@@ -1106,7 +1138,7 @@ export default function SatelliteGlobeMap({
             className="inline-flex items-center gap-1.5 rounded-full border border-[#E5CC8F] bg-[#09384E]/90 px-3 py-1.5 font-mono text-[10.5px] font-bold uppercase tracking-wider text-[#FAFBF4] shadow-md backdrop-blur-sm hover:bg-[#D84F29] hover:border-[#D84F29] transition-colors"
             title={`Fly from space directly into ${activeLeg.short}`}
           >
-            <Crosshair className="h-3.5 w-3.5 text-[#79F0FA]" />
+            <Crosshair className="h-3.5 w-3.5 text-[#C39F58]" />
             <span>Dive Into {activeLeg.short}</span>
           </button>
         ) : (
@@ -1116,7 +1148,7 @@ export default function SatelliteGlobeMap({
             className="inline-flex items-center gap-1.5 rounded-full border border-[#E5CC8F] bg-[#09384E]/90 px-3 py-1.5 font-mono text-[10.5px] font-bold uppercase tracking-wider text-[#E5CC8F] shadow-md backdrop-blur-sm hover:bg-[#062535] transition-colors"
             title="Return to full 3D orbital Earth view"
           >
-            <Compass className="h-3.5 w-3.5 text-[#79F0FA]" />
+            <Compass className="h-3.5 w-3.5 text-[#C39F58]" />
             <span>Back to Orbit</span>
           </button>
         )}
@@ -1135,35 +1167,6 @@ export default function SatelliteGlobeMap({
         >
           <Mountain className="h-3 w-3" />
           <span>3D Terrain</span>
-        </button>
-
-        {/* Zoom In / Out / Reset Orbit */}
-        <button
-          type="button"
-          onClick={() => handleZoomStep(1.4)}
-          className="flex h-8 w-8 items-center justify-center rounded-full border border-[#C39F58]/60 bg-[#09384E]/90 text-[#FAFBF4] hover:bg-[#09384E] transition-colors backdrop-blur-sm"
-          title="Zoom in"
-          aria-label="Zoom in satellite globe"
-        >
-          <Plus className="h-3.5 w-3.5" />
-        </button>
-        <button
-          type="button"
-          onClick={() => handleZoomStep(-1.4)}
-          className="flex h-8 w-8 items-center justify-center rounded-full border border-[#C39F58]/60 bg-[#09384E]/90 text-[#FAFBF4] hover:bg-[#09384E] transition-colors backdrop-blur-sm"
-          title="Zoom out"
-          aria-label="Zoom out satellite globe"
-        >
-          <Minus className="h-3.5 w-3.5" />
-        </button>
-        <button
-          type="button"
-          onClick={() => flyBackToOrbit()}
-          className="flex h-8 w-8 items-center justify-center rounded-full border border-[#C39F58]/60 bg-[#09384E]/90 text-[#FAFBF4] hover:bg-[#09384E] transition-colors backdrop-blur-sm"
-          title="Reset orbital Earth view"
-          aria-label="Reset satellite globe view"
-        >
-          <RotateCcw className="h-3.5 w-3.5" />
         </button>
       </div>
     </div>

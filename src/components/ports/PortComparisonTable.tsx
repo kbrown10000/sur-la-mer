@@ -98,7 +98,7 @@ export default function PortComparisonTable({ ports }: PortComparisonTableProps)
               key={tab.id}
               type="button"
               onClick={() => setSelectedRegion(tab.id)}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors ${
+              className={`px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-colors ${
                 selectedRegion === tab.id
                   ? 'bg-[#09384E] text-[#FAFBF4]'
                   : 'bg-[#FAFBF4] text-[#2D4E5E] hover:text-[#09384E] border border-[#D4D7C5]'
@@ -116,7 +116,7 @@ export default function PortComparisonTable({ ports }: PortComparisonTableProps)
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Filter ledger by port, wind, airport..."
-            className="w-full bg-[#FAFBF4] border border-[#D4D7C5] rounded-lg pl-9 pr-3 py-2 text-xs text-[#09384E] placeholder:text-[#53717F] focus:outline-none focus:border-[#09384E]"
+            className="w-full bg-[#FAFBF4] border border-[#D4D7C5] rounded-full pl-9 pr-3 py-2 text-xs text-[#09384E] placeholder:text-[#53717F] focus:outline-none focus:border-[#C39F58]"
           />
         </div>
       </div>
@@ -178,7 +178,7 @@ export default function PortComparisonTable({ ports }: PortComparisonTableProps)
                     {port.region.split('•')[0].trim()}
                   </td>
                   <td className="py-3.5 px-4 whitespace-nowrap">
-                    <span className="inline-flex items-center gap-1 rounded-md bg-[#F2F4E7] border border-[#D4D7C5] px-2 py-0.5 text-[#09384E] font-mono font-medium">
+                    <span className="inline-flex items-center gap-1 rounded-full bg-[#F2F4E7] border border-[#D4D7C5] px-2.5 py-0.5 text-[#09384E] font-mono font-medium">
                       <Calendar className="w-3 h-3 text-[#8C6B2C]" />
                       {port.arrivalWindow}
                     </span>
@@ -195,7 +195,7 @@ export default function PortComparisonTable({ ports }: PortComparisonTableProps)
                       <span className="truncate max-w-[130px]">{port.prevailingWind}</span>
                     </div>
                   </td>
-                  <td className="py-3.5 px-4 whitespace-nowrap font-mono font-bold text-[#D84F29] tabular-nums">
+                  <td className="py-3.5 px-4 whitespace-nowrap font-mono font-bold text-[#8C6B2C] tabular-nums">
                     {port.funIndex}
                   </td>
                   <td className="py-3.5 px-4 whitespace-nowrap font-mono text-[#09384E]">
@@ -208,14 +208,14 @@ export default function PortComparisonTable({ ports }: PortComparisonTableProps)
                     <div className="flex items-center justify-end gap-2">
                       <Link
                         href={`/ports/${port.slug}`}
-                        className="px-2.5 py-1.5 rounded-lg text-xs font-bold text-[#09384E] bg-[#F2F4E7] hover:bg-[#09384E] hover:text-[#FAFBF4] border border-[#C8CBB8] transition-colors inline-flex items-center gap-1"
+                        className="px-3 py-1.5 rounded-full text-xs font-bold text-[#09384E] bg-[#F2F4E7] hover:bg-[#09384E] hover:text-[#FAFBF4] border border-[#C8CBB8] transition-colors inline-flex items-center gap-1"
                       >
                         <span>Dossier</span>
                         <ArrowRight className="w-3 h-3" />
                       </Link>
                       <Link
                         href={`/join?port=${port.slug}`}
-                        className="px-2.5 py-1.5 rounded-lg text-xs font-bold text-[#FAFBF4] bg-[#D84F29] hover:bg-[#BD3F1D] transition-colors inline-flex items-center gap-1"
+                        className="px-3 py-1.5 rounded-full text-xs font-bold text-[#FAFBF4] bg-[#D84F29] hover:bg-[#BD3F1D] transition-colors inline-flex items-center gap-1 shadow-sm"
                       >
                         <UserPlus className="w-3 h-3" />
                         <span>Claim</span>

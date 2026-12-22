@@ -6,15 +6,20 @@
   --background: #F2F4E7;
   --foreground: #09384E;
   --chart-card: #FAFBF4;
+  --chart-sailcloth: #FAFBF4;
+  --chart-vellum: #F2F4E7;
   --chart-seafoam: #E3F0F0;
+  --chart-seafoam-muted: #A5CED4;
   --chart-pelagic: #09384E;
   --chart-pelagic-deep: #05202E;
   --chart-teal: #1B576E;
-  --chart-brass: #B08B4B;
+  --chart-brass: #C39F58;
   --chart-brass-dark: #8C6B2C;
+  --chart-brass-light: #E5C158;
   --chart-coral: #D84F29;
   --chart-coral-hover: #BD3F1D;
   --chart-rule: #D4D7C5;
+  --chart-hairline: rgba(212, 215, 197, 0.7);
   --chart-reef: #1B7A5E;
 }
 
@@ -69,13 +74,34 @@
   background: #1B576E;
 }
 
-/* Subtle nautical chart graticule background */
+/* Subtle nautical chart graticule & sailcloth paper grain background */
 .chart-grid-bg {
   background-color: #F2F4E7;
   background-image:
     linear-gradient(to right, rgba(9, 56, 78, 0.055) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(9, 56, 78, 0.055) 1px, transparent 1px);
-  background-size: 64px 64px;
+    linear-gradient(to bottom, rgba(9, 56, 78, 0.055) 1px, transparent 1px),
+    radial-gradient(rgba(195, 159, 88, 0.035) 1px, transparent 1px);
+  background-size: 64px 64px, 64px 64px, 16px 16px;
+}
+
+/* Authentic hydrographic chartroom sailcloth paper grain */
+.bg-sailcloth {
+  background-color: #FAFBF4;
+  background-image:
+    radial-gradient(rgba(9, 56, 78, 0.03) 1px, transparent 1px),
+    radial-gradient(rgba(195, 159, 88, 0.035) 1px, transparent 1px);
+  background-size: 16px 16px, 24px 24px;
+  background-position: 0 0, 8px 8px;
+}
+
+/* Crisp chartroom hairline dividers */
+.border-hairline,
+.border-chartroom-hairline {
+  border-color: rgba(212, 215, 197, 0.7);
+}
+
+.divide-chartroom-hairline > :not([hidden]) ~ :not([hidden]) {
+  border-color: rgba(212, 215, 197, 0.7);
 }
 
 /* Horizontal brass latitude-degree tick ruler */

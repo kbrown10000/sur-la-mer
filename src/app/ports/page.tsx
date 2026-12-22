@@ -51,7 +51,7 @@ export default function PortsDirectoryPage() {
             <p className="font-mono text-[11px] font-bold uppercase tracking-[0.18em] text-[#8C6B2C]">
               EXPEDITION ATLAS &bull; SANTA BARBARA TO AMALFI COAST
             </p>
-            <h1 className="font-display text-4xl sm:text-6xl lg:text-7xl tracking-[0.02em] text-[#09384E] leading-[0.94]">
+            <h1 className="font-serif font-bold text-4xl sm:text-5xl lg:text-6xl tracking-tight text-[#09384E] leading-[1.05]">
               12 MAJOR MILESTONES. 9,350 NAUTICAL MILES.
             </h1>
             <p className="text-sm sm:text-lg text-[#2D4E5E] leading-relaxed">
@@ -201,7 +201,7 @@ export default function PortsDirectoryPage() {
         {filteredPorts.length === 0 && (
           <div className="text-center py-16 rounded-2xl border border-[#D4D7C5] bg-[#FAFBF4] p-8">
             <Anchor className="w-10 h-10 text-[#8C6B2C] mx-auto mb-3" />
-            <h3 className="font-display text-2xl text-[#09384E]">NO MILESTONES MATCH YOUR FILTER</h3>
+            <h3 className="font-serif font-bold text-2xl text-[#09384E]">NO MILESTONES MATCH YOUR FILTER</h3>
             <p className="text-sm text-[#53717F] mt-1">
               Try clearing your search or choosing another ocean basin.
             </p>
@@ -211,7 +211,7 @@ export default function PortsDirectoryPage() {
         {/* Sunlit Closing CTA Banner */}
         <div className="rounded-2xl border border-[#C8B484] bg-[#FAFBF4] p-7 md:p-9 flex flex-col md:flex-row items-center justify-between gap-6 shadow-sm">
           <div className="space-y-2 text-center md:text-left max-w-2xl">
-            <h2 className="font-display text-3xl sm:text-4xl tracking-[0.04em] text-[#09384E]">
+            <h2 className="font-serif font-bold text-2xl sm:text-3xl lg:text-4xl tracking-tight text-[#09384E]">
               CLAIM YOUR BERTH ON S/V SUR LA MER
             </h2>
             <p className="text-sm sm:text-base text-[#2D4E5E] leading-relaxed">

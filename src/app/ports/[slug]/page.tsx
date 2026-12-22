@@ -141,7 +141,7 @@ export default async function PortDetailPage({ params, searchParams }: PageProps
               </div>
 
               <div>
-                <h1 className="font-display text-4xl sm:text-5xl lg:text-6xl tracking-[0.02em] text-[#09384E] leading-none">
+                <h1 className="font-serif font-bold text-4xl sm:text-5xl lg:text-6xl tracking-tight text-[#09384E] leading-tight">
                   {port.name}
                 </h1>
                 <p className="font-mono text-xs sm:text-sm font-bold text-[#1B576E] mt-1.5">
@@ -188,10 +188,10 @@ export default async function PortDetailPage({ params, searchParams }: PageProps
             {/* Quick Berth Claim Panel */}
             <div className="w-full lg:w-72 rounded-2xl bg-[#09384E] text-[#EDF1ED] p-5 flex flex-col justify-between text-center lg:text-left shrink-0 space-y-4">
               <div className="space-y-2">
-                <div className="font-mono text-[11px] font-bold uppercase tracking-wider text-[#7BE4C4]">
+                <div className="font-mono text-[11px] font-bold uppercase tracking-wider text-[#C39F58]">
                   Berths Open &bull; {port.arrivalWindow}
                 </div>
-                <h3 className="font-display text-2xl tracking-[0.04em] text-[#FAFBF4]">
+                <h3 className="font-serif font-bold text-2xl tracking-tight text-[#FAFBF4]">
                   JOIN US IN {port.shortName.toUpperCase()}
                 </h3>
                 <p className="text-xs text-[#CBE3E6] leading-relaxed">
@@ -273,7 +273,7 @@ export default async function PortDetailPage({ params, searchParams }: PageProps
         {(activeTab === 'all' || activeTab === 'anchorages') && (
           <section id="anchorages" className="space-y-5">
             <div className="flex items-end justify-between">
-              <h2 className="font-display text-3xl sm:text-4xl tracking-[0.03em] text-[#09384E]">
+              <h2 className="font-serif font-bold text-2xl sm:text-3xl lg:text-4xl tracking-tight text-[#09384E]">
                 WHERE S/V SUR LA MER DROPS ANCHOR IN {port.shortName.toUpperCase()}
               </h2>
               <span className="font-mono text-xs text-[#53717F] hidden sm:block">
@@ -341,7 +341,7 @@ export default async function PortDetailPage({ params, searchParams }: PageProps
         {/* Sailor Dossier */}
         {(activeTab === 'all' || activeTab === 'sailor') && (
           <section id="sailor-dossier" className="space-y-5 pt-6 border-t border-[#C9CDBB]">
-            <h2 className="font-display text-3xl sm:text-4xl tracking-[0.03em] text-[#09384E]">
+            <h2 className="font-serif font-bold text-2xl sm:text-3xl lg:text-4xl tracking-tight text-[#09384E]">
               SAILOR TECHNICAL PLAYBOOK FOR {port.shortName.toUpperCase()}
             </h2>
             <SailorDossier port={port} />
@@ -351,7 +351,7 @@ export default async function PortDetailPage({ params, searchParams }: PageProps
         {/* Family, Festivals, Dining & Harborfront Stays */}
         {(activeTab === 'all' || activeTab === 'family') && (
           <section id="family-guide" className="space-y-5 pt-6 border-t border-[#C9CDBB]">
-            <h2 className="font-display text-3xl sm:text-4xl tracking-[0.03em] text-[#09384E]">
+            <h2 className="font-serif font-bold text-2xl sm:text-3xl lg:text-4xl tracking-tight text-[#09384E]">
               DINING, FESTIVALS, INSIDER TIPS &amp; WATERFRONT STAYS IN {port.shortName.toUpperCase()}
             </h2>
             <FamilyVisitorGuide port={port} />

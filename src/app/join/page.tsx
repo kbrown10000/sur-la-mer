@@ -71,7 +71,7 @@ function JoinPortalContent() {
 
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-8 items-end">
             <div className="lg:col-span-8 space-y-2.5">
-              <h1 className="font-display text-4xl sm:text-6xl lg:text-7xl tracking-[0.02em] text-[#09384E] leading-[0.94]">
+              <h1 className="font-serif font-bold text-4xl sm:text-5xl lg:text-6xl tracking-tight text-[#09384E] leading-[1.05]">
                 CLAIM YOUR BERTH ON S/V SUR LA MER
               </h1>
               <p className="text-sm sm:text-base text-[#2D4E5E] max-w-2xl leading-relaxed">
@@ -209,7 +209,7 @@ function JoinPortalContent() {
               <p className="font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-[#8C6B2C]">
                 FIRST TIME AT ANCHOR? KNOW THE COCKPIT VIBE
               </p>
-              <h2 className="text-base sm:text-lg font-bold text-[#09384E] leading-snug">
+              <h2 className="font-serif font-bold text-base sm:text-lg text-[#09384E] leading-snug">
                 Sundowners, Gin Pennants, BYOB Tumblers &amp; Cruiser&apos;s Midnight (21:00)
               </h2>
               <p className="text-xs sm:text-sm text-[#2D4E5E] max-w-2xl leading-relaxed">

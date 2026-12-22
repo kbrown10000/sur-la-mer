@@ -20,7 +20,7 @@ const SatelliteGlobeMap = dynamic(() => import('./SatelliteGlobeMap'), {
   loading: () => (
     <div className="flex h-full w-full items-center justify-center">
       <div className="flex items-center gap-2.5 rounded-full border border-[#B08B4B]/60 bg-[#09384E]/90 px-4 py-2 font-mono text-xs text-[#FAFBF4] shadow-lg">
-        <Globe className="h-4 w-4 animate-spin text-[#79F0FA]" />
+        <Globe className="h-4 w-4 animate-spin text-[#C39F58]" />
         <span>Initializing 3D Satellite Globe&hellip;</span>
       </div>
     </div>
@@ -99,6 +99,16 @@ export default function OceanMapCanvas({
           : 'h-[350px] sm:h-[480px] lg:h-[580px]'
       } ${mapMode === 'flat' ? 'rounded-2xl border border-[#B08B4B] shadow-lg' : ''}`}
     >
+      {/* Subtle Atmospheric Radial Wash Behind 3D Globe */}
+      <div
+        className="pointer-events-none absolute inset-0 z-0"
+        style={{
+          background:
+            'radial-gradient(circle at 50% 50%, rgba(14,70,95,0.45) 0%, rgba(9,56,78,0.1) 60%, transparent 75%)',
+        }}
+        aria-hidden="true"
+      />
+
       {renderSatelliteGlobe ? (
         <SatelliteGlobeMap
           progress={progress}
@@ -124,9 +134,9 @@ export default function OceanMapCanvas({
         />
       )}
 
-      {/* Signature Brushed-Brass 3D GLOBE / FLAT CHART Switcher */}
+      {/* Signature Matte Brushed-Brass 3D GLOBE / FLAT CHART Switcher */}
       <div
-        className="absolute top-3 right-3 sm:top-4 sm:right-5 z-20 inline-flex items-center rounded-full border-2 border-[#C39F58] bg-gradient-to-b from-[#9E7936] to-[#7B5D25] p-1 shadow-lg"
+        className="absolute top-3 right-3 sm:top-4 sm:right-5 z-20 inline-flex items-center rounded-full border border-[#C39F58]/80 bg-[#FAFBF4]/95 p-1 shadow-md backdrop-blur-sm"
         role="group"
         aria-label="Map projection mode"
       >
@@ -135,8 +145,8 @@ export default function OceanMapCanvas({
           onClick={() => setMapMode('globe')}
           className={`inline-flex items-center gap-1.5 rounded-full px-3 sm:px-3.5 py-1.5 font-display text-[13px] sm:text-[15px] tracking-[0.08em] transition-all ${
             mapMode === 'globe'
-              ? 'bg-[#E5CC8F] text-[#09384E] shadow-sm'
-              : 'text-[#FAFBF4]/90 hover:text-[#FAFBF4]'
+              ? 'bg-[#09384E] text-[#FAFBF4] shadow-sm'
+              : 'text-[#09384E]/80 hover:text-[#09384E]'
           }`}
         >
           <Globe className="h-3.5 w-3.5" />
@@ -147,8 +157,8 @@ export default function OceanMapCanvas({
           onClick={() => setMapMode('flat')}
           className={`inline-flex items-center gap-1.5 rounded-full px-3 sm:px-3.5 py-1.5 font-display text-[13px] sm:text-[15px] tracking-[0.08em] transition-all ${
             mapMode === 'flat'
-              ? 'bg-[#E5CC8F] text-[#09384E] shadow-sm'
-              : 'text-[#FAFBF4]/90 hover:text-[#FAFBF4]'
+              ? 'bg-[#09384E] text-[#FAFBF4] shadow-sm'
+              : 'text-[#09384E]/80 hover:text-[#09384E]'
           }`}
         >
           <MapIcon className="h-3.5 w-3.5" />
@@ -158,7 +168,7 @@ export default function OceanMapCanvas({
 
       {/* On-Map Chartroom Layer & Speed HUD Dock */}
       {hasOverlayControls && (
-        <div className="absolute bottom-3 left-3 right-14 sm:right-auto sm:bottom-4 sm:left-4 z-20 flex flex-col items-start gap-2">
+        <div className="absolute bottom-3 left-3 sm:bottom-4 sm:left-4 z-20 flex flex-col items-start gap-1.5 max-w-[calc(100%-150px)] sm:max-w-none">
           {/* Mobile toggle button so map stays uncluttered on phones */}
           <button
             type="button"
@@ -167,13 +177,13 @@ export default function OceanMapCanvas({
             className="sm:hidden inline-flex items-center gap-1.5 rounded-full border border-[#C39F58]/75 bg-[#09384E]/90 px-3 py-1.5 font-mono text-[11px] font-bold text-[#FAFBF4] shadow-md backdrop-blur-sm"
           >
             <SlidersHorizontal className="h-3.5 w-3.5 text-[#C39F58]" />
-            <span>{layersOpen ? 'Hide Chart Layers' : 'Chart Layers'}</span>
+            <span>{layersOpen ? 'Hide Layers' : 'Layers'}</span>
           </button>
 
           <div
             className={`${
               layersOpen ? 'flex' : 'hidden sm:flex'
-            } flex-wrap items-center gap-1.5 rounded-2xl border border-[#1B576E]/80 bg-[#09384E]/88 p-1.5 shadow-lg backdrop-blur-md`}
+            } flex-nowrap items-center gap-1.5 rounded-full border border-[#1B576E]/80 bg-[#09384E]/90 px-2.5 py-1.5 shadow-lg backdrop-blur-md overflow-x-auto no-scrollbar`}
           >
             {onToggleWind && (
               <button
@@ -182,7 +192,7 @@ export default function OceanMapCanvas({
                 aria-pressed={showWind}
                 className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold transition-colors ${
                   showWind
-                    ? 'bg-[#1B576E] text-[#FAFBF4] border border-[#7BE4C4]/40'
+                    ? 'bg-[#1B576E] text-[#FAFBF4] border border-[#C39F58]/50'
                     : 'bg-[#062535]/70 text-[#A5CED4] border border-transparent hover:text-[#FAFBF4]'
                 }`}
               >
@@ -198,7 +208,7 @@ export default function OceanMapCanvas({
                 aria-pressed={showCurrents}
                 className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold transition-colors ${
                   showCurrents
-                    ? 'bg-[#1B576E] text-[#FAFBF4] border border-[#7BE4C4]/40'
+                    ? 'bg-[#1B576E] text-[#FAFBF4] border border-[#C39F58]/50'
                     : 'bg-[#062535]/70 text-[#A5CED4] border border-transparent hover:text-[#FAFBF4]'
                 }`}
               >
@@ -214,7 +224,7 @@ export default function OceanMapCanvas({
                 aria-pressed={showStorms}
                 className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold transition-colors ${
                   showStorms
-                    ? 'bg-[#D84F29] text-[#FAFBF4] border border-[#FAFBF4]/25'
+                    ? 'bg-[#C39F58] text-[#09384E] border border-[#C39F58]'
                     : 'bg-[#062535]/70 text-[#A5CED4] border border-transparent hover:text-[#FAFBF4]'
                 }`}
               >

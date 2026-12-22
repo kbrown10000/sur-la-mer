@@ -186,7 +186,7 @@ export default function ExperienceMatcher() {
         <p className="font-mono text-[11px] font-bold uppercase tracking-[0.16em] text-[#8C6B2C] mb-1.5">
           EXPERIENCE MATCHER &bull; PICK YOUR VIBE
         </p>
-        <h2 className="font-display text-4xl sm:text-5xl tracking-[0.03em] text-[#09384E] leading-none">
+        <h2 className="font-serif font-bold text-3xl sm:text-4xl tracking-tight text-[#09384E] leading-tight">
           WHICH LEG FITS YOUR DREAM ADVENTURE?
         </h2>
         <p className="text-sm sm:text-base text-[#2D4E5E] mt-2 max-w-2xl">
@@ -204,7 +204,7 @@ export default function ExperienceMatcher() {
               type="button"
               onClick={() => setSelectedCatId(cat.id)}
               aria-pressed={isSelected}
-              className={`rounded-xl border p-3 sm:p-4 text-left transition-all cursor-pointer ${
+              className={`rounded-xl border p-3 sm:p-4 text-left transition-all cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#C39F58] focus-visible:ring-offset-2 ${
                 isSelected
                   ? 'border-[#09384E] bg-[#09384E] text-[#FAFBF4] shadow-md'
                   : 'border-[#D4D7C5] bg-[#FAFBF4] text-[#09384E] hover:border-[#987B48]'
@@ -244,7 +244,7 @@ export default function ExperienceMatcher() {
               </div>
 
               <div>
-                <h3 className="font-display text-2xl tracking-[0.03em] text-[#09384E]">
+                <h3 className="font-serif font-bold text-xl sm:text-2xl tracking-tight text-[#09384E]">
                   {port.portName}
                 </h3>
                 <div className="font-mono text-xs text-[#53717F] mt-0.5">{port.timing}</div>
@@ -260,13 +260,14 @@ export default function ExperienceMatcher() {
             <div className="pt-4 border-t border-[#E5E7D8] flex items-center justify-between gap-3">
               <Link
                 href={`/ports/${port.slug}`}
-                className="text-xs font-bold text-[#09384E] hover:text-[#D84F29] underline"
+                className="text-xs font-medium text-[#1B576E] hover:text-[#D84F29] underline decoration-[#C39F58] underline-offset-4 inline-flex items-center gap-1 transition-colors"
               >
-                Open Dossier
+                <span>Open Dossier</span>
+                <span aria-hidden="true">&rarr;</span>
               </Link>
               <Link
                 href={`/join?port=${port.slug}`}
-                className="inline-flex items-center gap-1 rounded-full bg-[#D84F29] px-3.5 py-1.5 text-xs font-bold text-[#FAFBF4] hover:bg-[#BD3F1D] transition-colors"
+                className="inline-flex items-center gap-1.5 rounded-full bg-[#D84F29] px-4 py-1.5 text-xs font-bold text-[#FAFBF4] hover:bg-[#BD3F1D] shadow-sm transition-colors"
               >
                 <span>Reserve Spot</span>
                 <ArrowRight className="h-3 w-3" />

@@ -37,7 +37,7 @@ export default function YachtCommandDeckPage() {
               <p className="font-mono text-[11px] font-bold uppercase tracking-[0.2em] text-[#8C6B2C] mb-2">
                 FLAGSHIP DOSSIER · PHILIPPE BRIAND NAVAL ARCHITECTURE
               </p>
-              <h1 className="font-display text-5xl sm:text-6xl lg:text-7xl tracking-[0.04em] text-[#09384E] leading-[0.95] uppercase">
+              <h1 className="font-serif font-bold text-5xl sm:text-6xl lg:text-7xl tracking-[0.02em] text-[#09384E] leading-[0.95] uppercase">
                 S/V SUR LA MER
               </h1>
               <p className="text-lg sm:text-xl text-[#1B576E] font-semibold mt-2">
@@ -186,7 +186,7 @@ export default function YachtCommandDeckPage() {
             <p className="font-mono text-[11px] font-bold uppercase tracking-[0.2em] text-[#8C6B2C] mb-2">
               CASTING OFF LINES · LATE OCTOBER 2027
             </p>
-            <h2 className="font-display text-4xl sm:text-5xl tracking-[0.04em] text-[#09384E] uppercase leading-none">
+            <h2 className="font-serif font-bold text-4xl sm:text-5xl tracking-[0.02em] text-[#09384E] uppercase leading-none">
               STEP ABOARD S/V SUR LA MER
             </h2>
             <p className="text-[#2D4E5E] text-sm sm:text-base mt-3 leading-relaxed">

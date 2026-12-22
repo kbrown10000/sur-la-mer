@@ -56,6 +56,7 @@ export default function AnchorageCard({
               loading="lazy"
               className="h-full w-full object-cover"
             />
+            <div className="pointer-events-none absolute inset-x-0 bottom-0 h-[32%] bg-gradient-to-t from-[#062535]/85 via-[#062535]/25 to-transparent" />
             {anchorage.imageCredit && (
               <div className="absolute bottom-2 right-2 max-w-[90%] rounded-md bg-[#09384E]/75 backdrop-blur-sm px-2 py-0.5 text-[10px] font-mono text-[#FAFBF4] truncate">
                 {anchorage.imageCredit}

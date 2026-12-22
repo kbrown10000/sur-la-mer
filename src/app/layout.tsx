@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Bebas_Neue, Public_Sans, JetBrains_Mono } from "next/font/google";
+import { Bebas_Neue, Public_Sans, JetBrains_Mono, Newsreader } from "next/font/google";
 import "./globals.css";
 import Navbar from "@/components/navigation/Navbar";
 import Footer from "@/components/navigation/Footer";
@@ -24,6 +24,14 @@ const jetbrainsMono = JetBrains_Mono({
   weight: ["400", "500", "600", "700"],
   subsets: ["latin"],
   variable: "--font-mono",
+  display: "swap",
+});
+
+const newsreader = Newsreader({
+  weight: ["400", "500", "600", "700"],
+  style: ["normal", "italic"],
+  subsets: ["latin"],
+  variable: "--font-editorial",
   display: "swap",
 });
 
@@ -118,7 +126,8 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${bebasNeue.variable} ${publicSans.variable} ${jetbrainsMono.variable}`}
+      className={`${bebasNeue.variable} ${publicSans.variable} ${jetbrainsMono.variable} ${newsreader.variable}`}
+      style={{ ['--font-newsreader' as string]: 'var(--font-editorial)' }}
     >
       <body className="min-h-screen flex flex-col bg-[#F2F4E7] text-[#09384E] font-sans antialiased">
         <a

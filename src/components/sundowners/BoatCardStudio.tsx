@@ -78,22 +78,22 @@ export default function BoatCardStudio() {
               <Compass className="h-9 w-9 text-[#C39F58] shrink-0" />
             </div>
 
-            <div className="mt-4 grid grid-cols-2 gap-3 text-xs">
-              <div className="rounded-lg bg-[#062535] border border-[#1B576E] p-3">
+            <div className="mt-4 grid grid-cols-2 rounded-xl border border-[#1B576E] bg-[#062535]/80 overflow-hidden text-xs">
+              <div className="p-3 border-r border-b border-[#1B576E]">
                 <div className="font-mono text-[10px] uppercase text-[#8FB3BF]">Skippers</div>
                 <div className="font-bold text-[#FAFBF4] mt-0.5">Jeff Burton &amp; Kevin Brown</div>
               </div>
-              <div className="rounded-lg bg-[#062535] border border-[#1B576E] p-3">
+              <div className="p-3 border-b border-[#1B576E]">
                 <div className="font-mono text-[10px] uppercase text-[#8FB3BF]">Passage Track</div>
                 <div className="font-bold text-[#FAFBF4] mt-0.5 tabular-nums">9,350 NM &bull; 2027–28</div>
               </div>
-              <div className="rounded-lg bg-[#062535] border border-[#1B576E] p-3">
+              <div className="p-3 border-r border-[#1B576E]">
                 <div className="font-mono text-[10px] uppercase text-[#8FB3BF]">VHF Watch</div>
                 <div className="font-mono font-bold text-[#C39F58] mt-0.5 tabular-nums">CH 16 / CH 68</div>
               </div>
-              <div className="rounded-lg bg-[#062535] border border-[#1B576E] p-3">
+              <div className="p-3">
                 <div className="font-mono text-[10px] uppercase text-[#8FB3BF]">Motto</div>
-                <div className="font-bold text-[#7BE4C4] mt-0.5">Move the Blue Dot</div>
+                <div className="font-bold text-[#C39F58] mt-0.5">Move the Blue Dot</div>
               </div>
             </div>
 
@@ -106,17 +106,17 @@ export default function BoatCardStudio() {
             </div>
           </div>
 
-          {/* The Three (plus one) Cruiser Questions */}
-          <div className="rounded-2xl border border-[#D4D7C5] bg-[#FAFBF4] p-6 space-y-3.5 flex-1 shadow-sm">
-            <div className="flex items-center gap-2 font-mono text-[11px] font-bold uppercase tracking-[0.16em] text-[#8C6B2C]">
+          {/* The Three (plus one) Cruiser Questions — De-nested Clean Hairline List */}
+          <div className="rounded-2xl border border-[#D4D7C5] bg-[#FAFBF4] p-6 space-y-3 flex-1 shadow-sm">
+            <div className="flex items-center gap-2 font-mono text-[11px] font-bold uppercase tracking-[0.16em] text-[#8C6B2C] pb-2 border-b border-[#D4D7C5]/70">
               <MessageCircle className="h-4 w-4 text-[#1B576E]" />
               <span>ICEBREAKERS YOU WILL HEAR EVERY NIGHT</span>
             </div>
-            <div className="space-y-3">
+            <div className="divide-y divide-[#E5E7D8]">
               {THREE_CRUISER_QUESTIONS.map((item) => (
                 <div
                   key={item.question}
-                  className="rounded-xl border border-[#D4D7C5] bg-[#F2F4E7] p-3.5"
+                  className="py-3 first:pt-1 last:pb-0"
                 >
                   <div className="text-sm font-bold text-[#09384E]">{item.question}</div>
                   <p className="text-xs text-[#2D4E5E] mt-1 leading-relaxed">{item.whyWeAsk}</p>
@@ -238,19 +238,19 @@ export default function BoatCardStudio() {
                 </div>
               </div>
 
-              <div className="mt-4 grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
-                <div className="rounded-xl border border-[#D4D7C5] bg-[#FAFBF4] p-3">
+              <div className="mt-4 grid grid-cols-1 sm:grid-cols-3 rounded-xl border border-[#D4D7C5] divide-y sm:divide-y-0 sm:divide-x divide-[#D4D7C5] bg-[#FAFBF4] overflow-hidden text-xs">
+                <div className="p-3.5">
                   <div className="font-mono text-[10px] uppercase text-[#53717F]">Rendezvous</div>
                   <div className="font-bold text-[#09384E] mt-0.5">{selectedPort.shortName}</div>
                   <div className="font-mono text-[10px] text-[#8C6B2C]">{selectedPort.arrivalWindow}</div>
                 </div>
-                <div className="rounded-xl border border-[#D4D7C5] bg-[#FAFBF4] p-3">
+                <div className="p-3.5">
                   <div className="font-mono text-[10px] uppercase text-[#53717F]">In My Tumbler</div>
                   <div className="font-bold text-[#09384E] mt-0.5">
                     {favoritePour.trim() || selectedPort.signatureDrink}
                   </div>
                 </div>
-                <div className="rounded-xl border border-[#D4D7C5] bg-[#FAFBF4] p-3">
+                <div className="p-3.5">
                   <div className="font-mono text-[10px] uppercase text-[#53717F]">Cockpit Nibble</div>
                   <div className="font-bold text-[#09384E] mt-0.5">
                     {nibble.trim() || 'Galley Surprise'}
@@ -270,7 +270,7 @@ export default function BoatCardStudio() {
               >
                 {copied ? (
                   <>
-                    <Check className="h-3.5 w-3.5 text-[#7BE4C4]" />
+                    <Check className="h-3.5 w-3.5 text-[#1B7A5E]" />
                     <span>Copied Text Card</span>
                   </>
                 ) : (

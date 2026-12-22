@@ -11,8 +11,11 @@ const config: Config = {
     extend: {
       fontFamily: {
         display: ["var(--font-display)", "sans-serif"],
+        bebas: ["var(--font-display)", "sans-serif"],
         sans: ["var(--font-sans)", "system-ui", "sans-serif"],
         mono: ["var(--font-mono)", "ui-monospace", "monospace"],
+        serif: ["var(--font-editorial)", "var(--font-newsreader)", "Georgia", "serif"],
+        editorial: ["var(--font-editorial)", "var(--font-newsreader)", "Georgia", "serif"],
       },
       colors: {
         background: "var(--background)",

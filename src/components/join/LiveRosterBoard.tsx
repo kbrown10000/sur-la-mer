@@ -125,7 +125,7 @@ export default function LiveRosterBoard({
               </span>
             )}
           </div>
-          <h3 className="font-display text-3xl sm:text-4xl tracking-[0.03em] text-[#09384E] mt-1">
+          <h3 className="font-serif font-bold text-2xl sm:text-3xl lg:text-4xl tracking-tight text-[#09384E] mt-1">
             PUBLIC VOYAGE ROSTER
           </h3>
           <p className="text-xs text-[#2D4E5E] mt-0.5">

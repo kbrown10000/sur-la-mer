@@ -154,8 +154,8 @@ export default function HeroSection({
             <p className="font-mono text-[11px] font-bold uppercase tracking-[0.16em] text-[#8C6B2C]">
               OCT 2027 &ndash; AUG 2028 &bull; 12 MILESTONES &bull; 110 ANCHORAGES
             </p>
-            <h1 className="font-display text-[44px] sm:text-[62px] xl:text-[74px] leading-[0.94] tracking-[0.02em] text-[#09384E]">
-              MOVE THE BLUE DOT &mdash;
+            <h1 className="font-serif font-bold text-[38px] sm:text-[54px] xl:text-[66px] leading-[0.96] tracking-[0.01em] text-[#09384E]">
+              MOVE THE BLUE DOT
               <br />
               9,350 NM TO ITALY
             </h1>
@@ -220,7 +220,7 @@ export default function HeroSection({
 
             {/* Concise Harbor Highlight + Dossier Link */}
             <div className="flex items-center justify-between gap-2 text-xs text-[#2D4E5E]">
-              <span className="truncate font-medium">
+              <span className="font-medium line-clamp-2 leading-snug">
                 {topEvent ? `${topEvent.name} (${topEvent.dateRange})` : activeLeg.tagline}
               </span>
               <Link
@@ -236,16 +236,16 @@ export default function HeroSection({
             <div className="flex flex-col sm:flex-row gap-2 pt-0.5">
               <Link
                 href={`/join?port=${activeSlug}`}
-                className="flex flex-1 min-h-[44px] items-center justify-center rounded-full bg-[#D84F29] px-5 py-2.5 text-sm font-bold tracking-tight text-[#FAFBF4] shadow-sm transition-all hover:bg-[#BD3F1D] active:scale-[0.99]"
+                className="flex flex-1 min-h-[44px] items-center justify-center rounded-full bg-[#D84F29] px-5 py-2.5 text-sm font-bold tracking-tight text-[#FAFBF4] shadow-sm transition-all hover:bg-[#BD3F1D] active:scale-[0.99] whitespace-nowrap text-center"
               >
                 Reserve Your Spot
               </Link>
               <button
                 type="button"
                 onClick={onTogglePlay}
-                className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-full border border-[#09384E] bg-[#09384E] px-4 py-2.5 text-xs font-bold text-[#FAFBF4] hover:bg-[#0E465F] transition-colors shrink-0"
+                className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-full border border-[#09384E] bg-[#09384E] px-4 py-2.5 text-xs font-bold text-[#FAFBF4] hover:bg-[#0E465F] transition-colors shrink-0 whitespace-nowrap"
               >
-                {isPlaying ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
+                {isPlaying ? <Pause className="h-3.5 w-3.5 shrink-0" /> : <Play className="h-3.5 w-3.5 shrink-0" />}
                 <span>{isPlaying ? 'Pause' : 'Sail Route'}</span>
               </button>
             </div>
@@ -287,7 +287,7 @@ export default function HeroSection({
             <span className="text-[#C39F58]">&bull;</span>
             <span>{activeLeg.boatSpeed.toFixed(1)} KT AVG</span>
             <span className="text-[#C39F58]">&bull;</span>
-            <span className="text-[#7BE4C4]">{activeLeg.hurricaneRisk}% HURRICANE RISK</span>
+            <span className="text-[#1B7A5E]">{activeLeg.hurricaneRisk}% HURRICANE RISK</span>
           </div>
 
           {/* Clickable Engraved Harbor Postmark Stamps */}

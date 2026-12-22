@@ -54,7 +54,7 @@ export default function VesselPhotoGallery({ variant = 'manifesto' }: VesselPhot
               ? 'REAL PHOTOGRAPHY · ABOARD S/V SUR LA MER'
               : 'REAL LIFE OFF THE SCREEN · JEFF BURTON, KEVIN BROWN & S/V SUR LA MER'}
           </p>
-          <h3 className="font-display text-3xl sm:text-4xl tracking-[0.03em] text-[#09384E] leading-none">
+          <h3 className="font-serif font-bold text-3xl sm:text-4xl tracking-[0.02em] text-[#09384E] leading-tight">
             {variant === 'yacht'
               ? 'THE ACTUAL BOAT, SAILS, HELM & ANCHORAGES'
               : 'THE BOAT & CREW MOVING THE BLUE DOT'}
@@ -75,14 +75,14 @@ export default function VesselPhotoGallery({ variant = 'manifesto' }: VesselPhot
               photo={slipPhoto}
               index={0}
               onOpen={setActiveIndex}
-              className="lg:col-span-4 aspect-[4/5] lg:aspect-auto lg:h-[470px]"
+              className="lg:col-span-4 aspect-[4/5] min-h-[300px] lg:aspect-auto lg:h-[470px]"
               featured
             />
             <PhotoTile
               photo={spinnakerPhoto}
               index={1}
               onOpen={setActiveIndex}
-              className="lg:col-span-4 aspect-[4/5] lg:aspect-auto lg:h-[470px]"
+              className="lg:col-span-4 aspect-[4/5] min-h-[300px] lg:aspect-auto lg:h-[470px]"
               featured
             />
             <div className="lg:col-span-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-4">
@@ -90,13 +90,13 @@ export default function VesselPhotoGallery({ variant = 'manifesto' }: VesselPhot
                 photo={helmChannelPhoto}
                 index={2}
                 onOpen={setActiveIndex}
-                className="aspect-[16/10] lg:aspect-auto lg:h-[227px]"
+                className="aspect-[16/10] min-h-[200px] lg:aspect-auto lg:h-[227px]"
               />
               <PhotoTile
                 photo={davitsPhoto}
                 index={7}
                 onOpen={setActiveIndex}
-                className="aspect-[16/10] lg:aspect-auto lg:h-[227px]"
+                className="aspect-[16/10] min-h-[200px] lg:aspect-auto lg:h-[227px]"
               />
             </div>
           </div>
@@ -107,19 +107,19 @@ export default function VesselPhotoGallery({ variant = 'manifesto' }: VesselPhot
               photo={turquoiseBluffPhoto}
               index={3}
               onOpen={setActiveIndex}
-              className="aspect-[4/3]"
+              className="aspect-[4/3] min-h-[220px]"
             />
             <PhotoTile
               photo={dinghyBeachPhoto}
               index={4}
               onOpen={setActiveIndex}
-              className="aspect-[4/3]"
+              className="aspect-[4/3] min-h-[220px]"
             />
             <PhotoTile
               photo={brunchPhoto}
               index={6}
               onOpen={setActiveIndex}
-              className="aspect-[4/3]"
+              className="aspect-[4/3] min-h-[220px]"
             />
           </div>
         </div>
@@ -295,7 +295,7 @@ function PhotoTile({
     <button
       type="button"
       onClick={() => onOpen(index)}
-      className={`group relative overflow-hidden rounded-2xl border border-[#D4D7C5] bg-[#062535] text-left focus:outline-none focus:ring-2 focus:ring-[#D84F29] focus:ring-offset-2 ${className}`}
+      className={`group relative block w-full overflow-hidden rounded-2xl border border-[#D4D7C5] bg-[#09384E] text-left focus:outline-none focus:ring-2 focus:ring-[#D84F29] focus:ring-offset-2 ${className}`}
     >
       <img
         src={photo.src}
@@ -305,8 +305,8 @@ function PhotoTile({
         className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
       />
 
-      {/* Subtle Bottom Pelagic Scrim for Crisp Caption Legibility */}
-      <div className="pointer-events-none absolute inset-x-0 bottom-0 h-3/5 bg-gradient-to-t from-[#062535]/90 via-[#062535]/35 to-transparent" />
+      {/* Subtle Bottom Pelagic Scrim for Crisp Caption Legibility (~32% height) */}
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 h-[32%] bg-gradient-to-t from-[#062535]/85 to-transparent" />
 
       {/* Top-Right Expand Cue */}
       <span className="pointer-events-none absolute top-3 right-3 inline-flex h-8 w-8 items-center justify-center rounded-full border border-[#FAFBF4]/35 bg-[#09384E]/70 text-[#FAFBF4] opacity-0 backdrop-blur-sm transition-opacity group-hover:opacity-100">

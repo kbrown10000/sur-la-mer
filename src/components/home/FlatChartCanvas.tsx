@@ -345,8 +345,8 @@ export default function FlatChartCanvas({
           cy,
           R * 1.18
         );
-        halo.addColorStop(0, 'rgba(130, 212, 224, 0.26)');
-        halo.addColorStop(0.68, 'rgba(54, 118, 132, 0.12)');
+        halo.addColorStop(0, 'rgba(165, 206, 212, 0.28)');
+        halo.addColorStop(0.68, 'rgba(27, 87, 110, 0.12)');
         halo.addColorStop(1, 'rgba(242, 244, 231, 0)');
         ctx.fillStyle = halo;
         ctx.beginPath();
@@ -386,8 +386,8 @@ export default function FlatChartCanvas({
               sg.addColorStop(0, `rgba(216, 79, 41, ${0.42 * heat})`);
               sg.addColorStop(1, 'rgba(216, 79, 41, 0)');
             } else {
-              sg.addColorStop(0, 'rgba(46, 196, 152, 0.24)');
-              sg.addColorStop(1, 'rgba(46, 196, 152, 0)');
+              sg.addColorStop(0, 'rgba(27, 122, 94, 0.22)');
+              sg.addColorStop(1, 'rgba(27, 122, 94, 0)');
             }
             ctx.fillStyle = sg;
             ctx.beginPath();
@@ -427,7 +427,7 @@ export default function FlatChartCanvas({
         if (curShowCurrents) {
           OCEAN_CURRENTS.forEach((curr) => {
             ctx.save();
-            ctx.strokeStyle = 'rgba(130, 232, 240, 0.48)';
+            ctx.strokeStyle = 'rgba(165, 206, 212, 0.55)';
             ctx.lineWidth = 2.6;
             ctx.setLineDash([8, 8]);
             ctx.lineDashOffset = -(frame * 0.55);
@@ -519,7 +519,7 @@ export default function FlatChartCanvas({
           ctx.fillStyle = '#09384E';
           ctx.fill();
           ctx.lineWidth = 2.5;
-          ctx.strokeStyle = '#79F0FA';
+          ctx.strokeStyle = '#C39F58';
           ctx.stroke();
         }
 

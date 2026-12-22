@@ -24,7 +24,7 @@ export default function BlueDotManifesto({ onSailRoute }: BlueDotManifestoProps)
               </p>
               <h2
                 id="blue-dot-manifesto-heading"
-                className="font-display text-4xl sm:text-5xl xl:text-[56px] leading-[0.96] tracking-[0.03em] text-[#09384E]"
+                className="font-serif font-bold text-4xl sm:text-5xl xl:text-[56px] leading-[1.05] tracking-tight text-[#09384E]"
               >
                 MOVE THE BLUE DOT
                 <br />
@@ -164,7 +164,7 @@ export default function BlueDotManifesto({ onSailRoute }: BlueDotManifestoProps)
                       02 &middot; Planet Earth
                     </span>
                   </div>
-                  <span className="font-mono text-[10px] font-bold uppercase tracking-[0.1em] text-[#7BE4C4] tabular-nums">
+                  <span className="font-mono text-[10px] font-bold uppercase tracking-[0.1em] text-[#C39F58] tabular-nums">
                     9,350 NM &middot; 2 OCEANS
                   </span>
                 </div>
@@ -239,7 +239,7 @@ export default function BlueDotManifesto({ onSailRoute }: BlueDotManifestoProps)
                 </div>
                 <div className="rounded-lg border border-[#1B576E] bg-[#062535] px-3 py-2">
                   <div className="text-[9px] uppercase tracking-[0.12em] text-[#8FB3BF]">Window</div>
-                  <div className="font-display text-lg tracking-[0.04em] text-[#7BE4C4] mt-0.5">
+                  <div className="font-display text-lg tracking-[0.04em] text-[#C39F58] mt-0.5">
                     10 MONTHS
                   </div>
                 </div>

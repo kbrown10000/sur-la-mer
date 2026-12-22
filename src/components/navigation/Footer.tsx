@@ -44,9 +44,10 @@ export default function Footer() {
               </h3>
               <Link
                 href="/ports"
-                className="font-mono text-xs text-[#CBE3E6] hover:text-[#FAFBF4] underline"
+                className="font-mono text-xs text-[#C39F58] hover:text-[#FAFBF4] underline decoration-[#C39F58] underline-offset-4 inline-flex items-center gap-1 transition-colors"
               >
-                Full Atlas
+                <span>Full Atlas</span>
+                <span aria-hidden="true">&rarr;</span>
               </Link>
             </div>
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-x-4 gap-y-1 text-xs">

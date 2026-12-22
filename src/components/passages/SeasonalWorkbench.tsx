@@ -60,9 +60,9 @@ const VERDICT_META: Record<
   caution: {
     label: 'CAUTION · LUMPY OR EARLY STORM RISK',
     barColor: '#C39F58',
-    badgeBg: 'bg-[#D84F29]/10',
+    badgeBg: 'bg-[#C39F58]/12',
     badgeText: 'text-[#8C6B2C]',
-    border: 'border-[#D84F29]/30',
+    border: 'border-[#C39F58]/35',
   },
   avoid: {
     label: 'DO NOT DEPART · PEAK STORM / GALE SEASON',
@@ -117,7 +117,7 @@ export default function SeasonalWorkbench({
           </div>
 
           {/* Interactive Seasonal Slider Control */}
-          <div className="rounded-xl border border-[#CBE3E6] bg-[#E3F0F0]/65 p-4 sm:p-5 space-y-4">
+          <div className="rounded-xl border border-[#D4D7C5]/70 bg-[#F2F4E7]/60 p-4 sm:p-5 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <div className="font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-[#53717F]">
@@ -153,7 +153,7 @@ export default function SeasonalWorkbench({
                 value={monthIndex}
                 onChange={(e) => onMonthChange(Number(e.target.value))}
                 aria-label="Select departure month to inspect seasonal wind and storm climatology"
-                className="w-full h-2.5 rounded-full appearance-none bg-[#CBE3E6] accent-[#D84F29] cursor-pointer"
+                className="w-full h-2.5 rounded-full appearance-none bg-[#CBE3E6] accent-[#C39F58] cursor-pointer"
               />
 
               {/* Clickable 12-Month Climatology Ribbon */}
@@ -229,9 +229,9 @@ export default function SeasonalWorkbench({
             </p>
           </div>
 
-          {/* Key Telemetry Readout Tiles */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-            <div className="rounded-xl border border-[#D4D7C5] bg-[#F2F4E7] p-3">
+          {/* Key Telemetry Readout Tiles — Unified Hairline Ledger Strip */}
+          <div className="grid grid-cols-2 sm:grid-cols-4 rounded-xl border border-[#D4D7C5] divide-y sm:divide-y-0 sm:divide-x divide-[#D4D7C5] bg-[#F2F4E7]/50 overflow-hidden">
+            <div className="p-3.5">
               <div className="flex items-center gap-1 font-mono text-[10px] font-bold uppercase text-[#53717F]">
                 <Wind className="w-3 h-3 text-[#1B576E]" />
                 <span>Prevailing Wind</span>
@@ -244,7 +244,7 @@ export default function SeasonalWorkbench({
               </div>
             </div>
 
-            <div className="rounded-xl border border-[#D4D7C5] bg-[#F2F4E7] p-3">
+            <div className="p-3.5">
               <div className="flex items-center gap-1 font-mono text-[10px] font-bold uppercase text-[#53717F]">
                 <Waves className="w-3 h-3 text-[#1B576E]" />
                 <span>Sea State</span>
@@ -257,7 +257,7 @@ export default function SeasonalWorkbench({
               </div>
             </div>
 
-            <div className="rounded-xl border border-[#D4D7C5] bg-[#F2F4E7] p-3">
+            <div className="p-3.5">
               <div className="flex items-center gap-1 font-mono text-[10px] font-bold uppercase text-[#53717F]">
                 <Gauge className="w-3 h-3 text-[#1B7A5E]" />
                 <span>Est. SOG</span>
@@ -270,7 +270,7 @@ export default function SeasonalWorkbench({
               </div>
             </div>
 
-            <div className="rounded-xl border border-[#D4D7C5] bg-[#F2F4E7] p-3">
+            <div className="p-3.5">
               <div className="flex items-center gap-1 font-mono text-[10px] font-bold uppercase text-[#53717F]">
                 <Calendar className="w-3 h-3 text-[#8C6B2C]" />
                 <span>Sea Time</span>
@@ -287,7 +287,7 @@ export default function SeasonalWorkbench({
           </div>
 
           {/* Interactive "What-If" Wind Shift & Breeze Strength Tinker Bar */}
-          <div className="rounded-xl border border-[#D4D7C5] bg-[#F2F4E7]/85 p-3.5 space-y-2.5">
+          <div className="rounded-xl border border-[#D4D7C5]/70 bg-[#F2F4E7]/40 p-3.5 space-y-2.5">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-1.5 font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-[#09384E]">
                 <SlidersHorizontal className="w-3.5 h-3.5 text-[#8C6B2C]" />
@@ -300,7 +300,7 @@ export default function SeasonalWorkbench({
                     onWindShiftChange(0);
                     onWindSpeedDeltaChange(0);
                   }}
-                  className="inline-flex items-center gap-1 font-mono text-[10px] font-bold text-[#D84F29] hover:underline cursor-pointer"
+                  className="inline-flex items-center gap-1 font-mono text-[10px] font-bold text-[#8C6B2C] hover:text-[#09384E] hover:underline cursor-pointer"
                 >
                   <RotateCcw className="w-3 h-3" />
                   Reset Climatology
@@ -383,14 +383,15 @@ export default function SeasonalWorkbench({
           </span>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3.5">
+        {/* Stretches — De-nested Clean Hairline Ledger */}
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 rounded-xl border border-[#D4D7C5] divide-y md:divide-y-0 md:divide-x divide-[#D4D7C5] bg-[#FAFBF4] overflow-hidden">
           {passage.stretches.map((st, idx) => {
             const isLongStretch =
               st.character === '2–3 Day Stretch' || st.character === 'Offshore Push';
             return (
               <div
                 key={st.label}
-                className="rounded-xl border border-[#D4D7C5] bg-[#F2F4E7] p-4 flex flex-col justify-between gap-3"
+                className="p-4 sm:p-5 flex flex-col justify-between gap-3 bg-[#FAFBF4] hover:bg-[#F2F4E7]/50 transition-colors"
               >
                 <div className="space-y-2">
                   <div className="flex items-center justify-between gap-2">
@@ -398,7 +399,7 @@ export default function SeasonalWorkbench({
                       STAGE 0{idx + 1}
                     </span>
                     <span
-                      className={`font-mono text-[10px] font-bold uppercase px-2 py-0.5 rounded-md border ${
+                      className={`font-mono text-[10px] font-bold uppercase px-2 py-0.5 rounded-full border ${
                         isLongStretch
                           ? 'bg-[#09384E] text-[#C39F58] border-[#09384E]'
                           : 'bg-[#E3F0F0] text-[#1B576E] border-[#CBE3E6]'
@@ -415,7 +416,7 @@ export default function SeasonalWorkbench({
                   </p>
                 </div>
 
-                <div className="flex items-center justify-between pt-2.5 border-t border-[#D4D7C5] font-mono text-xs font-bold tabular-nums">
+                <div className="flex items-center justify-between pt-2.5 border-t border-[#D4D7C5]/70 font-mono text-xs font-bold tabular-nums">
                   <span className="text-[#09384E]">{st.nm} NM</span>
                   <span className="text-[#8C6B2C]">{st.days}</span>
                 </div>
