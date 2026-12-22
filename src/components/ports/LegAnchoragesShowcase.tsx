@@ -48,6 +48,7 @@ export interface CoastalGlobeFocusPayload {
 }
 
 interface LegAnchoragesShowcaseProps {
+  id?: string;
   initialLegId?: CoastalLegGuide['id'];
   initialStopId?: string;
   compactHeader?: boolean;
@@ -55,6 +56,7 @@ interface LegAnchoragesShowcaseProps {
 }
 
 export default function LegAnchoragesShowcase({
+  id,
   initialLegId = 'leg-1',
   initialStopId,
   compactHeader = false,
@@ -139,8 +141,10 @@ export default function LegAnchoragesShowcase({
     });
   };
 
+  const containerId = id || `${activeLeg.id}-anchorages`;
+
   return (
-    <div id="leg-1-anchorages" className="space-y-8 scroll-mt-28">
+    <div id={containerId} className="space-y-8 scroll-mt-28">
       {/* Multi-Leg Coastal Pilot Selector Bar */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-2xl border border-[#C9CDBB] bg-[#FAFBF4] p-2.5 sm:p-3 shadow-sm">
         <div className="flex flex-wrap items-center gap-2">

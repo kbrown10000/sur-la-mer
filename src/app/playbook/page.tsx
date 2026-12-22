@@ -40,6 +40,15 @@ function PlaybooksContent() {
   const activePlaybook =
     BLUEWATER_PLAYBOOKS.find((p) => p.id === activeTab) || BLUEWATER_PLAYBOOKS[0];
 
+  const handleSelectTab = (tabId: string) => {
+    setActiveTab(tabId);
+    if (typeof window !== 'undefined') {
+      const url = new URL(window.location.href);
+      url.searchParams.set('tab', tabId);
+      window.history.replaceState(null, '', url.pathname + url.search);
+    }
+  };
+
   return (
     <div className="min-h-screen bg-[#F2F4E7] text-[#09384E] pb-20">
       {/* Sunlit Hydrographic Pilot-Book Header */}
@@ -85,7 +94,7 @@ function PlaybooksContent() {
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
         {/* Horizontal / Grid Playbook Switcher */}
         <div className="mb-8">
-          <PlaybookNav activeId={activeTab} onSelect={setActiveTab} />
+          <PlaybookNav activeId={activeTab} onSelect={handleSelectTab} />
         </div>
 
         {/* Tab 1: Hurricane Matrix */}

@@ -1,12 +1,14 @@
 'use client';
 
 import React, { useState } from 'react';
+import Link from 'next/link';
 import { BLUEWATER_PLAYBOOKS } from '@/data/playbooks';
 import {
   Clock,
   DollarSign,
   Shield,
   Layers,
+  ArrowRight,
 } from 'lucide-react';
 
 const CANAL_STAGES = [
@@ -369,6 +371,28 @@ export function CanalTimeline() {
             </div>
           </div>
         </div>
+      </div>
+
+      {/* Contextual Link to Milestone Dossier */}
+      <div className="rounded-2xl border border-[#C8B484] bg-[#FAFBF4] p-5 sm:p-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 shadow-sm">
+        <div className="space-y-1">
+          <span className="font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-[#8C6B2C]">
+            CORRESPONDING VOYAGE MILESTONE · LEG 4
+          </span>
+          <h4 className="font-display text-xl text-[#09384E]">
+            EXPLORE MILESTONE 05: PANAMA CANAL &amp; SAN BLAS ISLANDS
+          </h4>
+          <p className="text-xs text-[#2D4E5E] max-w-xl leading-relaxed">
+            Inspect our 3 verified anchorages (Flamenco Marina, Gatun Lake, and Chichime Cays), pilotage clearance rules, and family visitor guide.
+          </p>
+        </div>
+        <Link
+          href="/ports/panama-san-blas"
+          className="inline-flex items-center gap-2 rounded-full bg-[#09384E] hover:bg-[#1B576E] text-[#FAFBF4] px-5 py-2.5 text-xs font-bold whitespace-nowrap transition-colors shadow-sm shrink-0"
+        >
+          <span>Open Panama Milestone Dossier</span>
+          <ArrowRight className="w-3.5 h-3.5" />
+        </Link>
       </div>
     </div>
   );

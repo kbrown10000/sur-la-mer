@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Menu, X } from 'lucide-react';
 
 const NAV_LINKS = [
@@ -46,6 +46,29 @@ function CompassRoseMark() {
 export default function Navbar() {
   const pathname = usePathname();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  useEffect(() => {
+    setMobileMenuOpen(false);
+  }, [pathname]);
+
+  useEffect(() => {
+    if (!mobileMenuOpen) return;
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setMobileMenuOpen(false);
+      }
+    };
+
+    const originalOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    window.addEventListener('keydown', handleKeyDown);
+
+    return () => {
+      document.body.style.overflow = originalOverflow;
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [mobileMenuOpen]);
 
   const isActive = (href: string) => {
     if (href === '/') return pathname === '/';
@@ -114,6 +137,7 @@ export default function Navbar() {
             className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-[#D4D7C5] bg-[#FAFBF4] text-[#09384E] hover:bg-[#E8EBD8] transition-colors"
             aria-label="Toggle navigation menu"
             aria-expanded={mobileMenuOpen}
+            aria-controls="mobile-navigation-menu"
           >
             {mobileMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
           </button>
@@ -125,34 +149,44 @@ export default function Navbar() {
 
       {/* Mobile Dropdown Navigation */}
       {mobileMenuOpen && (
-        <div className="border-b-2 border-[#987B48] bg-[#FAFBF4] px-4 py-4 lg:hidden shadow-xl">
-          <nav className="flex flex-col space-y-1" aria-label="Mobile navigation">
-            {NAV_LINKS.map((link) => {
-              const active = isActive(link.href);
-              return (
-                <Link
-                  key={link.href}
-                  href={link.href}
-                  onClick={() => setMobileMenuOpen(false)}
-                  className={`rounded-lg px-3.5 py-2.5 text-sm font-semibold transition-colors ${
-                    active
-                      ? 'bg-[#09384E] text-[#FAFBF4]'
-                      : 'text-[#09384E] hover:bg-[#E8EBD8]'
-                  }`}
-                >
-                  {link.label}
-                </Link>
-              );
-            })}
-            <Link
-              href="/join"
-              onClick={() => setMobileMenuOpen(false)}
-              className="mt-2 rounded-lg bg-[#D84F29] px-3.5 py-2.5 text-center text-sm font-bold text-[#FAFBF4] hover:bg-[#BD3F1D] transition-colors"
-            >
-              Claim a Berth / RSVP
-            </Link>
-          </nav>
-        </div>
+        <>
+          <div
+            className="fixed inset-0 top-[84px] z-40 bg-black/25 backdrop-blur-[2px] lg:hidden"
+            onClick={() => setMobileMenuOpen(false)}
+            aria-hidden="true"
+          />
+          <div
+            id="mobile-navigation-menu"
+            className="relative z-50 border-b-2 border-[#987B48] bg-[#FAFBF4] px-4 py-4 lg:hidden shadow-xl"
+          >
+            <nav className="flex flex-col space-y-1" aria-label="Mobile navigation">
+              {NAV_LINKS.map((link) => {
+                const active = isActive(link.href);
+                return (
+                  <Link
+                    key={link.href}
+                    href={link.href}
+                    onClick={() => setMobileMenuOpen(false)}
+                    className={`rounded-lg px-3.5 py-2.5 text-sm font-semibold transition-colors ${
+                      active
+                        ? 'bg-[#09384E] text-[#FAFBF4]'
+                        : 'text-[#09384E] hover:bg-[#E8EBD8]'
+                    }`}
+                  >
+                    {link.label}
+                  </Link>
+                );
+              })}
+              <Link
+                href="/join"
+                onClick={() => setMobileMenuOpen(false)}
+                className="mt-2 rounded-lg bg-[#D84F29] px-3.5 py-2.5 text-center text-sm font-bold text-[#FAFBF4] hover:bg-[#BD3F1D] transition-colors"
+              >
+                Claim a Berth / RSVP
+              </Link>
+            </nav>
+          </div>
+        </>
       )}
     </header>
   );

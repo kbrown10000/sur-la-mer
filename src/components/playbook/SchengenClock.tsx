@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
+import Link from 'next/link';
 import { BLUEWATER_PLAYBOOKS } from '@/data/playbooks';
 import {
   AlertTriangle,
@@ -8,6 +9,7 @@ import {
   Info,
   CheckCircle2,
   Anchor,
+  ArrowRight,
 } from 'lucide-react';
 
 export function SchengenClock() {
@@ -263,6 +265,37 @@ export function SchengenClock() {
               </div>
             </div>
           ))}
+        </div>
+      </div>
+
+      {/* Contextual Link to Milestones */}
+      <div className="rounded-2xl border border-[#C8B484] bg-[#FAFBF4] p-5 sm:p-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 shadow-sm">
+        <div className="space-y-1">
+          <span className="font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-[#8C6B2C]">
+            MEDITERRANEAN &amp; NON-SCHENGEN HAVENS
+          </span>
+          <h4 className="font-display text-xl text-[#09384E]">
+            EXPLORE GIBRALTAR &amp; AMALFI COAST MILESTONES
+          </h4>
+          <p className="text-xs text-[#2D4E5E] max-w-xl leading-relaxed">
+            Review entry customs, VAT exemptions, and anchorage berths for Non-Schengen Gibraltar (Milestone 09) and the Amalfi Coast Grand Finale (Milestone 12).
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <Link
+            href="/ports/gibraltar"
+            className="inline-flex items-center gap-1.5 rounded-full border border-[#09384E] bg-[#FAFBF4] hover:bg-[#09384E] hover:text-[#FAFBF4] text-[#09384E] px-4 py-2 text-xs font-bold whitespace-nowrap transition-colors shadow-2xs"
+          >
+            <span>Gibraltar Pilotage</span>
+            <ArrowRight className="w-3.5 h-3.5" />
+          </Link>
+          <Link
+            href="/ports/amalfi-italy"
+            className="inline-flex items-center gap-1.5 rounded-full bg-[#D84F29] hover:bg-[#BD3F1D] text-[#FAFBF4] px-4 py-2 text-xs font-bold whitespace-nowrap transition-colors shadow-2xs"
+          >
+            <span>Amalfi Finale Dossier</span>
+            <ArrowRight className="w-3.5 h-3.5" />
+          </Link>
         </div>
       </div>
     </div>

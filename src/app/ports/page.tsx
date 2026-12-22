@@ -93,61 +93,61 @@ export default function PortsDirectoryPage() {
               <span>Leg 1</span>
             </Link>
             <Link
-              href="/ports/zihuatanejo#leg-1-anchorages"
+              href="/ports/zihuatanejo#leg-2-anchorages"
               className="inline-flex items-center justify-center px-3 py-2 rounded-full bg-[#1B576E] hover:bg-[#09384E] text-[#FAFBF4] text-xs font-bold whitespace-nowrap transition-colors"
             >
               <span>Leg 2</span>
             </Link>
             <Link
-              href="/ports/costa-rica#leg-1-anchorages"
+              href="/ports/costa-rica#leg-3-anchorages"
               className="inline-flex items-center justify-center px-3 py-2 rounded-full bg-[#1B7A5E] hover:bg-[#145E48] text-[#FAFBF4] text-xs font-bold whitespace-nowrap transition-colors"
             >
               <span>Leg 3</span>
             </Link>
             <Link
-              href="/ports/panama-san-blas#leg-1-anchorages"
+              href="/ports/panama-san-blas#leg-4-anchorages"
               className="inline-flex items-center justify-center px-3 py-2 rounded-full bg-[#0E7490] hover:bg-[#09384E] text-[#FAFBF4] text-xs font-bold whitespace-nowrap transition-colors"
             >
               <span>Leg 4</span>
             </Link>
             <Link
-              href="/ports/grand-cayman#leg-1-anchorages"
+              href="/ports/grand-cayman#leg-5-anchorages"
               className="inline-flex items-center justify-center px-3 py-2 rounded-full bg-[#8C6B2C] hover:bg-[#6E5320] text-[#FAFBF4] text-xs font-bold whitespace-nowrap transition-colors"
             >
               <span>Leg 5</span>
             </Link>
             <Link
-              href="/ports/exuma-cays#leg-1-anchorages"
+              href="/ports/exuma-cays#leg-6-anchorages"
               className="inline-flex items-center justify-center px-3 py-2 rounded-full bg-[#0284C7] hover:bg-[#0369A1] text-[#FAFBF4] text-xs font-bold whitespace-nowrap transition-colors"
             >
               <span>Leg 6</span>
             </Link>
             <Link
-              href="/ports/bermuda#leg-1-anchorages"
+              href="/ports/bermuda#leg-7-anchorages"
               className="inline-flex items-center justify-center px-3 py-2 rounded-full bg-[#4F46E5] hover:bg-[#3730A3] text-[#FAFBF4] text-xs font-bold whitespace-nowrap transition-colors"
             >
               <span>Leg 7</span>
             </Link>
             <Link
-              href="/ports/horta-azores#leg-1-anchorages"
+              href="/ports/horta-azores#leg-8-anchorages"
               className="inline-flex items-center justify-center px-3 py-2 rounded-full bg-[#0F766E] hover:bg-[#115E59] text-[#FAFBF4] text-xs font-bold whitespace-nowrap transition-colors"
             >
               <span>Leg 8</span>
             </Link>
             <Link
-              href="/ports/gibraltar#leg-1-anchorages"
+              href="/ports/gibraltar#leg-9-anchorages"
               className="inline-flex items-center justify-center px-3 py-2 rounded-full bg-[#B45309] hover:bg-[#92400E] text-[#FAFBF4] text-xs font-bold whitespace-nowrap transition-colors"
             >
               <span>Leg 9</span>
             </Link>
             <Link
-              href="/ports/mallorca#leg-1-anchorages"
+              href="/ports/mallorca#leg-10-anchorages"
               className="inline-flex items-center justify-center px-3 py-2 rounded-full bg-[#1D4ED8] hover:bg-[#1E40AF] text-[#FAFBF4] text-xs font-bold whitespace-nowrap transition-colors"
             >
               <span>Leg 10</span>
             </Link>
             <Link
-              href="/ports/amalfi-italy#leg-1-anchorages"
+              href="/ports/amalfi-italy#leg-11-anchorages"
               className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-full bg-[#D84F29] hover:bg-[#BD3F1D] text-[#FAFBF4] text-xs font-bold whitespace-nowrap transition-colors"
             >
               <span>Leg 11 Amalfi Finale</span>

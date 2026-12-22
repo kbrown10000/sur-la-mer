@@ -100,6 +100,7 @@ export default function WhaleMapLibreCanvas({
         pitch: 0,
         bearing: 0,
         attributionControl: false,
+        cooperativeGestures: true,
       });
       mapRef.current = map;
     } catch (err) {

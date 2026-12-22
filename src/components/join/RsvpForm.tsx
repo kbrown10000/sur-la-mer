@@ -29,14 +29,21 @@ import {
 
 interface RsvpFormProps {
   initialPortSlug?: CanonicalPortSlug | null;
+  initialParticipationType?: ParticipationType | null;
   onSuccess?: (entry: RosterEntry) => void;
 }
 
-export default function RsvpForm({ initialPortSlug, onSuccess }: RsvpFormProps) {
+export default function RsvpForm({
+  initialPortSlug,
+  initialParticipationType,
+  onSuccess,
+}: RsvpFormProps) {
   const [displayName, setDisplayName] = useState('');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
-  const [participationType, setParticipationType] = useState<ParticipationType>('both');
+  const [participationType, setParticipationType] = useState<ParticipationType>(
+    initialParticipationType || 'both'
+  );
   const [portSlugs, setPortSlugs] = useState<CanonicalPortSlug[]>(() => {
     if (initialPortSlug && CANONICAL_PORTS.some((p) => p.slug === initialPortSlug)) {
       return [initialPortSlug];
@@ -60,6 +67,12 @@ export default function RsvpForm({ initialPortSlug, onSuccess }: RsvpFormProps) 
       setPortSlugs((prev) => (prev.includes(initialPortSlug) ? prev : [...prev, initialPortSlug]));
     }
   }, [initialPortSlug]);
+
+  useEffect(() => {
+    if (initialParticipationType) {
+      setParticipationType(initialParticipationType);
+    }
+  }, [initialParticipationType]);
 
   const togglePort = (slug: CanonicalPortSlug) => {
     setPortSlugs((prev) => {
@@ -155,7 +168,11 @@ export default function RsvpForm({ initialPortSlug, onSuccess }: RsvpFormProps) 
 
   if (submittedEntry) {
     return (
-      <div className="rounded-2xl border-2 border-[#1B7A5E] bg-[#FAFBF4] p-6 sm:p-10 shadow-sm">
+      <div
+        role="status"
+        aria-live="polite"
+        className="rounded-2xl border-2 border-[#1B7A5E] bg-[#FAFBF4] p-6 sm:p-10 shadow-sm"
+      >
         <div className="flex flex-col items-center text-center">
           <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-[#1B7A5E]/15 text-[#1B7A5E] border border-[#1B7A5E]/40">
             <CheckCircle2 className="h-9 w-9" />
@@ -261,7 +278,11 @@ export default function RsvpForm({ initialPortSlug, onSuccess }: RsvpFormProps) 
       </div>
 
       {generalError && (
-        <div className="mb-6 flex items-start gap-3 rounded-xl border border-[#D84F29] bg-[#D84F29]/10 p-4 text-[#8F290E] text-sm">
+        <div
+          role="alert"
+          aria-live="assertive"
+          className="mb-6 flex items-start gap-3 rounded-xl border border-[#D84F29] bg-[#D84F29]/10 p-4 text-[#8F290E] text-sm"
+        >
           <AlertCircle className="h-5 w-5 shrink-0 mt-0.5" />
           <div>
             <div className="font-bold">Unable to submit application</div>
@@ -278,7 +299,11 @@ export default function RsvpForm({ initialPortSlug, onSuccess }: RsvpFormProps) 
         <p className="text-xs text-[#53717F] mb-3">
           Select whether you want to sail offshore legs, meet us in harbor, or both:
         </p>
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+        <div
+          role="radiogroup"
+          aria-label="Expedition Role"
+          className="grid grid-cols-1 md:grid-cols-3 gap-3"
+        >
           {(['sail_leg', 'port_visit', 'both'] as ParticipationType[]).map((type) => {
             const isSelected = participationType === type;
             const meta = PARTICIPATION_LABELS[type];
@@ -286,6 +311,8 @@ export default function RsvpForm({ initialPortSlug, onSuccess }: RsvpFormProps) 
               <button
                 key={type}
                 type="button"
+                role="radio"
+                aria-checked={isSelected}
                 onClick={() => setParticipationType(type)}
                 className={`flex flex-col items-start p-4 rounded-xl border text-left transition-all cursor-pointer ${
                   isSelected
@@ -314,7 +341,7 @@ export default function RsvpForm({ initialPortSlug, onSuccess }: RsvpFormProps) 
           })}
         </div>
         {formErrors.participationType && (
-          <p className="mt-2 text-xs text-[#BD3F1D] flex items-center gap-1">
+          <p role="alert" className="mt-2 text-xs text-[#BD3F1D] flex items-center gap-1">
             <AlertCircle className="h-3.5 w-3.5" />
             {formErrors.participationType}
           </p>
@@ -349,8 +376,18 @@ export default function RsvpForm({ initialPortSlug, onSuccess }: RsvpFormProps) 
             return (
               <div
                 key={port.slug}
+                role="checkbox"
+                aria-checked={isChecked}
+                tabIndex={0}
+                aria-label={`Milestone ${port.orderNumber}: ${port.name}`}
                 onClick={() => togglePort(port.slug)}
-                className={`cursor-pointer flex flex-col justify-between p-3 rounded-xl border text-left transition select-none ${
+                onKeyDown={(e) => {
+                  if (e.key === ' ' || e.key === 'Enter') {
+                    e.preventDefault();
+                    togglePort(port.slug);
+                  }
+                }}
+                className={`cursor-pointer flex flex-col justify-between p-3 rounded-xl border text-left transition select-none focus:outline-none focus:ring-2 focus:ring-[#D84F29] ${
                   isChecked
                     ? 'border-[#09384E] bg-[#09384E] text-[#FAFBF4]'
                     : 'border-[#D4D7C5] bg-[#F2F4E7] text-[#09384E] hover:border-[#987B48]'
@@ -387,7 +424,7 @@ export default function RsvpForm({ initialPortSlug, onSuccess }: RsvpFormProps) 
           })}
         </div>
         {formErrors.portSlugs && (
-          <p className="mt-2 text-xs text-[#BD3F1D] flex items-center gap-1">
+          <p role="alert" className="mt-2 text-xs text-[#BD3F1D] flex items-center gap-1">
             <AlertCircle className="h-3.5 w-3.5" />
             {formErrors.portSlugs}
           </p>
@@ -397,18 +434,23 @@ export default function RsvpForm({ initialPortSlug, onSuccess }: RsvpFormProps) 
       {/* 3 & 4. PARTY SIZE & EXPERIENCE */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
         <div>
-          <label className="block text-sm font-bold text-[#09384E] mb-1">
+          <label id="rsvp-party-size-label" className="block text-sm font-bold text-[#09384E] mb-1">
             3. Party Size (Berths Requested) <span className="text-[#D84F29]">*</span>
           </label>
           <p className="text-xs text-[#53717F] mb-3">
             Total travelers in your group:
           </p>
-          <div className="flex items-center gap-2">
+          <div
+            role="group"
+            aria-labelledby="rsvp-party-size-label"
+            className="flex items-center gap-2"
+          >
             {[1, 2, 3, 4, 5, 6].map((num) => (
               <button
                 key={num}
                 type="button"
                 onClick={() => setPartySize(num)}
+                aria-pressed={partySize === num}
                 className={`flex-1 py-2.5 rounded-lg border text-sm font-bold font-mono transition cursor-pointer ${
                   partySize === num
                     ? 'border-[#D84F29] bg-[#D84F29] text-[#FAFBF4]'
@@ -419,17 +461,18 @@ export default function RsvpForm({ initialPortSlug, onSuccess }: RsvpFormProps) 
               </button>
             ))}
           </div>
-          {formErrors.partySize && <p className="mt-2 text-xs text-[#BD3F1D]">{formErrors.partySize}</p>}
+          {formErrors.partySize && <p role="alert" className="mt-2 text-xs text-[#BD3F1D]">{formErrors.partySize}</p>}
         </div>
 
         <div>
-          <label className="block text-sm font-bold text-[#09384E] mb-1">
+          <label htmlFor="rsvp-sailing-experience" className="block text-sm font-bold text-[#09384E] mb-1">
             4. Sailing Experience Level
           </label>
           <p className="text-xs text-[#53717F] mb-3">
             Zero sailing experience needed for harbor visits:
           </p>
           <select
+            id="rsvp-sailing-experience"
             value={sailingExperience}
             onChange={(e) => setSailingExperience(e.target.value as SailingExperience)}
             className="w-full rounded-lg border border-[#D4D7C5] bg-[#F2F4E7] px-3.5 py-2.5 text-sm font-semibold text-[#09384E] focus:border-[#09384E] focus:outline-none"
@@ -447,10 +490,11 @@ export default function RsvpForm({ initialPortSlug, onSuccess }: RsvpFormProps) 
       {/* CONTACT DETAILS */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8">
         <div>
-          <label className="block text-sm font-bold text-[#09384E] mb-1">
+          <label htmlFor="rsvp-display-name" className="block text-sm font-bold text-[#09384E] mb-1">
             Public Display Name <span className="text-[#D84F29]">*</span>
           </label>
           <input
+            id="rsvp-display-name"
             type="text"
             required
             value={displayName}
@@ -461,14 +505,15 @@ export default function RsvpForm({ initialPortSlug, onSuccess }: RsvpFormProps) 
             }`}
           />
           <span className="mt-1 block text-[11px] text-[#53717F]">Shown on the public manifest below.</span>
-          {formErrors.displayName && <p className="mt-1 text-xs text-[#BD3F1D]">{formErrors.displayName}</p>}
+          {formErrors.displayName && <p role="alert" className="mt-1 text-xs text-[#BD3F1D]">{formErrors.displayName}</p>}
         </div>
 
         <div>
-          <label className="block text-sm font-bold text-[#09384E] mb-1">
+          <label htmlFor="rsvp-email" className="block text-sm font-bold text-[#09384E] mb-1">
             Email Address <span className="text-[#D84F29]">*</span>
           </label>
           <input
+            id="rsvp-email"
             type="email"
             required
             value={email}
@@ -481,14 +526,15 @@ export default function RsvpForm({ initialPortSlug, onSuccess }: RsvpFormProps) 
           <span className="mt-1 block text-[11px] text-[#1B7A5E] font-semibold">
             Strictly Private &bull; Never displayed publicly.
           </span>
-          {formErrors.email && <p className="mt-1 text-xs text-[#BD3F1D]">{formErrors.email}</p>}
+          {formErrors.email && <p role="alert" className="mt-1 text-xs text-[#BD3F1D]">{formErrors.email}</p>}
         </div>
 
         <div>
-          <label className="block text-sm font-bold text-[#09384E] mb-1">
+          <label htmlFor="rsvp-phone" className="block text-sm font-bold text-[#09384E] mb-1">
             Phone / WhatsApp <span className="text-xs font-normal text-[#53717F]">(Optional)</span>
           </label>
           <input
+            id="rsvp-phone"
             type="tel"
             value={phone}
             onChange={(e) => setPhone(e.target.value)}
@@ -503,10 +549,11 @@ export default function RsvpForm({ initialPortSlug, onSuccess }: RsvpFormProps) 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-8">
         <div>
           <div className="flex items-center justify-between mb-1">
-            <label className="block text-sm font-bold text-[#09384E]">Public Hype Note / Shoutout</label>
+            <label htmlFor="rsvp-hype-note" className="block text-sm font-bold text-[#09384E]">Public Hype Note / Shoutout</label>
             <span className="text-[11px] font-mono text-[#53717F] tabular-nums">{hypeNote.length}/280</span>
           </div>
           <textarea
+            id="rsvp-hype-note"
             rows={3}
             maxLength={280}
             value={hypeNote}
@@ -518,10 +565,11 @@ export default function RsvpForm({ initialPortSlug, onSuccess }: RsvpFormProps) 
 
         <div>
           <div className="flex items-center justify-between mb-1">
-            <label className="block text-sm font-bold text-[#09384E]">Private Notes to Skipper</label>
+            <label htmlFor="rsvp-private-notes" className="block text-sm font-bold text-[#09384E]">Private Notes to Skipper</label>
             <span className="text-[11px] font-mono text-[#53717F] tabular-nums">{privateNotes.length}/500</span>
           </div>
           <textarea
+            id="rsvp-private-notes"
             rows={3}
             maxLength={500}
             value={privateNotes}

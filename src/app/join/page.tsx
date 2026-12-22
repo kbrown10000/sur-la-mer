@@ -5,7 +5,7 @@ import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import RsvpForm from '@/components/join/RsvpForm';
 import LiveRosterBoard from '@/components/join/LiveRosterBoard';
-import { RosterEntry } from '@/types/rsvp';
+import { RosterEntry, ParticipationType } from '@/types/rsvp';
 import { CanonicalPortSlug } from '@/types/ports';
 import { CANONICAL_PORTS } from '@/data/ports';
 import {
@@ -24,11 +24,21 @@ import {
 function JoinPortalContent() {
   const searchParams = useSearchParams();
   const portParam = searchParams.get('port');
+  const typeParam = searchParams.get('type');
 
   const initialPortSlug: CanonicalPortSlug | null =
     portParam && CANONICAL_PORTS.some((p) => p.slug === portParam)
       ? (portParam as CanonicalPortSlug)
       : null;
+
+  const initialParticipationType: ParticipationType | null =
+    typeParam === 'crew' || typeParam === 'sail_leg'
+      ? 'sail_leg'
+      : typeParam === 'port_visit'
+        ? 'port_visit'
+        : typeParam === 'both'
+          ? 'both'
+          : null;
 
   const [latestEntry, setLatestEntry] = useState<RosterEntry | null>(null);
 
@@ -151,7 +161,11 @@ function JoinPortalContent() {
         </div>
 
         {/* Boarding Pass Form */}
-        <RsvpForm initialPortSlug={initialPortSlug} onSuccess={handleRsvpSuccess} />
+        <RsvpForm
+          initialPortSlug={initialPortSlug}
+          initialParticipationType={initialParticipationType}
+          onSuccess={handleRsvpSuccess}
+        />
 
         {/* Cruising Culture & Sundowner Expectations Tie-In */}
         <div className="rounded-2xl border border-[#D4D7C5] bg-[#E3F0F0] p-5 sm:p-6 flex flex-col md:flex-row md:items-center justify-between gap-4 shadow-sm">

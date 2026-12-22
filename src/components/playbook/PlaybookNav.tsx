@@ -26,7 +26,11 @@ const PLAYBOOK_ICONS: Record<string, React.ReactNode> = {
 
 export function PlaybookNav({ activeId, onSelect }: PlaybookNavProps) {
   return (
-    <div className="bg-[#FAFBF4] border border-[#D4D7C5] rounded-2xl p-2.5 shadow-sm">
+    <div
+      role="tablist"
+      aria-label="Bluewater Playbooks"
+      className="bg-[#FAFBF4] border border-[#D4D7C5] rounded-2xl p-2.5 shadow-sm"
+    >
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2">
         {BLUEWATER_PLAYBOOKS.map((pb) => {
           const isActive = activeId === pb.id;
@@ -35,6 +39,8 @@ export function PlaybookNav({ activeId, onSelect }: PlaybookNavProps) {
           return (
             <button
               key={pb.id}
+              role="tab"
+              aria-selected={isActive}
               onClick={() => onSelect(pb.id)}
               className={`text-left p-3.5 rounded-xl border transition-colors flex items-center gap-3 ${
                 isActive

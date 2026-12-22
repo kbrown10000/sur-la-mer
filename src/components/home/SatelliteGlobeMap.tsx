@@ -266,7 +266,7 @@ export default function SatelliteGlobeMap({
         attributionControl: false,
         dragRotate: true,
         pitchWithRotate: true,
-        cooperativeGestures: false,
+        cooperativeGestures: true,
       });
     } catch {
       onWebGLErrorRef.current?.();
