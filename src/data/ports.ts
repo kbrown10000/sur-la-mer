@@ -1258,6 +1258,18 @@ export const CANONICAL_PORTS: CanonicalPort[] = [
         shelterQuality: '360-degree sand spit protection inside natural winding river channel',
         cruiserLore: 'Hike Boo Boo Hill to leave a carved wooden drift-board bearing your yacht name for the sea gods.',
         vibeBadge: 'Park Mecca',
+        imageUrl: '/images/leg-6/warderick-wells.jpg',
+        imageAlt: 'Translucent neon-turquoise lagoon and limestone headland inside Exuma Cays Land and Sea Park at Warderick Wells',
+        imageCredit: 'Craig Stanfill (Wikimedia Commons, CC BY-SA 2.0)',
+        experienceSummary:
+          'Moor inside an impossibly glowing emerald river channel winding between blinding white sandbars inside the Bahamas’ 176-square-mile no-take marine sanctuary.',
+        thingsToDo: [
+          'Hike Boo Boo Hill to place a painted S/V Sur La Mer driftwood board on the iconic cruising cairn.',
+          'Walk past the 53-foot sperm whale skeleton at Park Headquarters out to the Atlantic limestone blowholes.',
+          'Drift-snorkel Emerald Rock reef teeming with oversized Nassau grouper, eagle rays, and reef sharks.',
+        ],
+        localFoodDrink: 'Self-sufficient transom-grill dinner aboard and friendly sunset cruiser potlucks on Headquarters Beach.',
+        dinghyTip: 'Easy soft-sand landing right below Park Headquarters; hail BNT Wardens on VHF 09 upon approaching the western sandbar.',
       },
       {
         name: 'Staniel Cay / Thunderball Grotto Roadstead',
@@ -1270,6 +1282,18 @@ export const CANONICAL_PORTS: CanonicalPort[] = [
         shelterQuality: 'Good lee behind Staniel Cay; watch tidal currents through cuts',
         cruiserLore: 'The vibrant heart of the Exumas: James Bond film site, swimming pigs, and legendary cruiser bar.',
         vibeBadge: 'Bond & Pigs',
+        imageUrl: '/images/leg-6/staniel-cay-pig-beach.jpg',
+        imageAlt: 'Two famous Exuma swimming pigs floating in crystal-clear turquoise water off Big Major Cay near Staniel Cay',
+        imageCredit: 'cdorobek (Wikimedia Commons, CC BY 2.0)',
+        experienceSummary:
+          'The electric social hub of the Exumas — anchor off Big Major’s Spot just five minutes by tender from Thunderball Grotto, Pig Beach, and Staniel Cay Yacht Club.',
+        thingsToDo: [
+          'Swim inside Thunderball Grotto at dead low slack tide through the James Bond underwater limestone dome.',
+          'Visit Big Major’s Pig Beach at sunrise before day-boats arrive to watch the pigs paddle into glassy shallows.',
+          'Swap sea stories with bush pilots and cruisers over Goombay Smashes at Staniel Cay Yacht Club.',
+        ],
+        localFoodDrink: 'Signature Goombay Smashes, chilled Kalik Gold, cracked conch, and harborfront lobster dinner at Staniel Cay Yacht Club.',
+        dinghyTip: 'Tie up cleanly at Staniel Cay Yacht Club’s spacious cruiser dinghy dock (fuel, ice, trash, and water); enter Thunderball Grotto ONLY at slack water.',
       },
       {
         name: 'Compass Cay Marina & Anchorage',
@@ -1282,6 +1306,18 @@ export const CANONICAL_PORTS: CanonicalPort[] = [
         shelterQuality: 'Protected inland tidal basin surrounded by mangroves and sandbars',
         cruiserLore: 'Swim alongside docile pet nurse sharks resting on the submerged marina platform.',
         vibeBadge: 'Nurse Sharks',
+        imageUrl: '/images/leg-6/compass-cay-sharks.jpg',
+        imageAlt: 'Docile Caribbean nurse shark gliding calmly over coral reef in sunlit blue Bahamian waters near Compass Cay',
+        imageCredit: 'R Vasconcellos (Wikimedia Commons, CC BY 4.0)',
+        experienceSummary:
+          'Wade into a calm mangrove lagoon where docile six-foot nurse sharks rest along the submerged wooden dock, then hike to Rachel’s Bubble Bath on the Atlantic rim.',
+        thingsToDo: [
+          'Wade down the marina cleaning dock steps to swim alongside Compass Cay’s famous resident nurse sharks.',
+          'Hike ten minutes north to float inside Rachel’s Bubble Bath as Atlantic waves whip the rock pool into natural seafoam.',
+          'Take the tender to nearby Rocky Dundas caves at low slack tide to swim beneath sunlit limestone stalactites.',
+        ],
+        localFoodDrink: 'Cold Kalik beers, fresh conch salad, and grilled burgers at Tucker’s rustic waterfront dock bar.',
+        dinghyTip: 'Anchor on the deeper sandy flats west of the cut for 6.5-ft draft (or enter the marina basin right at high tide after hailing Tucker on VHF 16).',
       },
       {
         name: 'Dry Tortugas / Fort Jefferson (Gulf Staging)',
@@ -1294,6 +1330,18 @@ export const CANONICAL_PORTS: CanonicalPort[] = [
         shelterQuality: 'Protected from northern quadrant by outer barrier reef',
         cruiserLore: 'Massive 19th-century coastal fortress sitting in open ocean 70 NM west of Key West.',
         vibeBadge: 'Ocean Fort',
+        imageUrl: '/images/leg-6/dry-tortugas-fort-jefferson.jpg',
+        imageAlt: 'Aerial view of hexagonal brick Fort Jefferson ringed by electric-turquoise coral flats at Dry Tortugas National Park',
+        imageCredit: 'U.S. National Park Service (Wikimedia Commons, Public Domain)',
+        experienceSummary:
+          'Your jaw-dropping U.S. staging post 70 miles west of Key West — sixteen million bricks rising out of neon-turquoise reef flats where sailboats own the sunset once the afternoon ferry leaves.',
+        thingsToDo: [
+          'Walk the Civil War brick ramparts of Fort Jefferson at golden hour overlooking the turquoise moat.',
+          'Snorkel the South Coaling Dock pilings packed with goliath grouper, tarpon, and schools of blue tangs.',
+          'Stargaze under Bortle-Class-1 dark skies after the afternoon ferry and seaplanes depart.',
+        ],
+        localFoodDrink: 'Completely self-sufficient national park anchorage — fresh Florida Straits mahi-mahi grilled on the transom.',
+        dinghyTip: 'Land cleanly on the designated white sand north of the ferry dock inside the swim markers and check in at the ranger kiosk.',
       },
     ],
     seasonalEvents: [

@@ -223,7 +223,7 @@ export default async function PortDetailPage({ params, searchParams }: PageProps
             { id: 'all', href: `/ports/${port.slug}`, label: 'Full Milestone Dossier', icon: Layers },
             { id: 'anchorages', href: `/ports/${port.slug}?tab=anchorages`, label: `Anchorages (${port.anchorages.length})`, icon: Anchor },
             { id: 'sailor', href: `/ports/${port.slug}?tab=sailor`, label: 'Sailor Technical Dossier', icon: FileText },
-            { id: 'family', href: `/ports/${port.slug}?tab=family`, label: 'Events, Stays & Family Guide', icon: Users },
+            { id: 'family', href: `/ports/${port.slug}?tab=family`, label: 'Dining, Events & Guest Guide', icon: Users },
           ].map((tab) => {
             const Icon = tab.icon;
             const active = activeTab === tab.id;
@@ -263,32 +263,37 @@ export default async function PortDetailPage({ params, searchParams }: PageProps
               port.slug === 'zihuatanejo' ||
               port.slug === 'costa-rica' ||
               port.slug === 'panama-san-blas' ||
-              port.slug === 'grand-cayman') && (
+              port.slug === 'grand-cayman' ||
+              port.slug === 'exuma-cays') && (
               <div className="pt-8 border-t border-[#C9CDBB]">
                 <LegAnchoragesShowcase
                   initialLegId={
-                    port.slug === 'grand-cayman'
-                      ? 'leg-5'
-                      : port.slug === 'panama-san-blas'
-                        ? 'leg-4'
-                        : port.slug === 'costa-rica'
-                          ? 'leg-3'
-                          : port.slug === 'zihuatanejo'
-                            ? 'leg-2'
-                            : 'leg-1'
+                    port.slug === 'exuma-cays'
+                      ? 'leg-6'
+                      : port.slug === 'grand-cayman'
+                        ? 'leg-5'
+                        : port.slug === 'panama-san-blas'
+                          ? 'leg-4'
+                          : port.slug === 'costa-rica'
+                            ? 'leg-3'
+                            : port.slug === 'zihuatanejo'
+                              ? 'leg-2'
+                              : 'leg-1'
                   }
                   initialStopId={
-                    port.slug === 'grand-cayman'
-                      ? 'george-town-seven-mile'
-                      : port.slug === 'panama-san-blas'
-                        ? 'cayos-holandeses'
-                        : port.slug === 'costa-rica'
-                          ? 'bahia-drake-corcovado'
-                          : port.slug === 'zihuatanejo'
-                            ? 'zihuatanejo-bay'
-                            : port.slug === 'cabo-san-lucas'
-                              ? 'medano-bay-cabo'
-                              : 'santa-barbara-harbor'
+                    port.slug === 'exuma-cays'
+                      ? 'warderick-wells-exuma-park'
+                      : port.slug === 'grand-cayman'
+                        ? 'george-town-seven-mile'
+                        : port.slug === 'panama-san-blas'
+                          ? 'cayos-holandeses'
+                          : port.slug === 'costa-rica'
+                            ? 'bahia-drake-corcovado'
+                            : port.slug === 'zihuatanejo'
+                              ? 'zihuatanejo-bay'
+                              : port.slug === 'cabo-san-lucas'
+                                ? 'medano-bay-cabo'
+                                : 'santa-barbara-harbor'
                   }
                   compactHeader
                 />
@@ -307,11 +312,11 @@ export default async function PortDetailPage({ params, searchParams }: PageProps
           </section>
         )}
 
-        {/* Family, Festivals & Harborfront Stays */}
+        {/* Family, Festivals, Dining & Harborfront Stays */}
         {(activeTab === 'all' || activeTab === 'family') && (
           <section id="family-guide" className="space-y-5 pt-6 border-t border-[#C9CDBB]">
             <h2 className="font-display text-3xl sm:text-4xl tracking-[0.03em] text-[#09384E]">
-              VISITOR LOGISTICS, ARRIVAL FESTIVALS &amp; HARBORFRONT SUITES
+              DINING, FESTIVALS, INSIDER TIPS &amp; WATERFRONT STAYS IN {port.shortName.toUpperCase()}
             </h2>
             <FamilyVisitorGuide port={port} />
           </section>

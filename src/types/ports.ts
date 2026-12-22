@@ -71,6 +71,12 @@ export type Leg5Zone =
   | 'sister-islands'
   | 'grand-cayman';
 
+export type Leg6Zone =
+  | 'florida-keys-stream'
+  | 'bimini-nassau'
+  | 'northern-exumas'
+  | 'central-southern-exumas';
+
 export interface LegAnchorageStop {
   id: string;
   order: string;
@@ -102,7 +108,7 @@ export interface LegAnchorageStop {
 }
 
 export interface CoastalLegGuide {
-  id: 'leg-1' | 'leg-2' | 'leg-3' | 'leg-4' | 'leg-5';
+  id: 'leg-1' | 'leg-2' | 'leg-3' | 'leg-4' | 'leg-5' | 'leg-6';
   legNumber: number;
   shortTabLabel: string;
   routeLabel: string;
@@ -133,6 +139,12 @@ export interface SeasonalEvent {
   dateRange: string;
   description: string;
   category: string;
+  url?: string;
+  location?: string;
+  insiderTip?: string;
+  imageUrl?: string;
+  imageAlt?: string;
+  imageCredit?: string;
 }
 
 export interface PortAdventure {
@@ -140,6 +152,103 @@ export interface PortAdventure {
   icon: string;
   title: string;
   desc: string;
+  url?: string;
+  bestTime?: string;
+  proTip?: string;
+  imageUrl?: string;
+  imageAlt?: string;
+  imageCredit?: string;
+}
+
+export interface DestinationPhoto {
+  imageUrl: string;
+  caption: string;
+  locationTag: string;
+  credit?: string;
+}
+
+export type RestaurantCategory =
+  | 'Sunset & Views'
+  | 'Local Gem & Street Food'
+  | 'Fine Dining & Farm-to-Table'
+  | 'Beach Club & Cocktails';
+
+export interface PortRestaurant {
+  name: string;
+  neighborhood: string;
+  cuisine: string;
+  category: RestaurantCategory;
+  priceTier: '$' | '$$' | '$$$' | '$$$$';
+  vibeTag: string;
+  mustOrder: string;
+  description: string;
+  reservationTip: string;
+  url: string;
+  imageUrl: string;
+  imageAlt: string;
+  imageCredit?: string;
+}
+
+export type InsiderTipCategory =
+  | 'Timing'
+  | 'Booking'
+  | 'Local Secret'
+  | 'Getting Around'
+  | 'Nightlife'
+  | 'Boat-to-Shore';
+
+export interface InsiderTip {
+  category: InsiderTipCategory;
+  title: string;
+  tip: string;
+}
+
+export interface IdealDayStep {
+  dayLabel: string;
+  title: string;
+  plan: string;
+}
+
+export interface EventEnrichment {
+  url: string;
+  location: string;
+  insiderTip: string;
+  imageUrl: string;
+  imageAlt: string;
+  imageCredit?: string;
+}
+
+export interface LodgingEnrichment {
+  bookingUrl: string;
+  vibeTag: string;
+  highlight: string;
+  imageUrl: string;
+  imageAlt: string;
+  imageCredit?: string;
+}
+
+export interface AdventureEnrichment {
+  url: string;
+  bestTime: string;
+  proTip: string;
+  imageUrl: string;
+  imageAlt: string;
+  imageCredit?: string;
+}
+
+export interface PortLifestyleGuide {
+  slug: CanonicalPortSlug;
+  heroHeadline: string;
+  vibeTagline: string;
+  eveningEnergy: string;
+  gallery: DestinationPhoto[];
+  restaurants: PortRestaurant[];
+  extraEvents: SeasonalEvent[];
+  eventEnrichments: Record<string, EventEnrichment>;
+  lodgingEnrichments: Record<string, LodgingEnrichment>;
+  adventureEnrichments: Record<string, AdventureEnrichment>;
+  insiderTips: InsiderTip[];
+  idealThreeDayFlow: IdealDayStep[];
 }
 
 export interface SailorDossier {
