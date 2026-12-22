@@ -87,6 +87,11 @@ export default function Footer() {
                 </Link>
               </li>
               <li>
+                <Link href="/whales" className="text-[#CBE3E6] hover:text-[#FAFBF4] hover:underline">
+                  Whales of the Voyage Atlas
+                </Link>
+              </li>
+              <li>
                 <Link href="/logbook" className="text-[#CBE3E6] hover:text-[#FAFBF4] hover:underline">
                   Expedition Calendar &amp; Ship&apos;s Log
                 </Link>

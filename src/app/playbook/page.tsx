@@ -1,7 +1,8 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { Suspense, useEffect, useState } from 'react';
 import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
 import { PlaybookNav } from '@/components/playbook/PlaybookNav';
 import { HurricaneMatrix } from '@/components/playbook/HurricaneMatrix';
 import { CanalTimeline } from '@/components/playbook/CanalTimeline';
@@ -17,8 +18,24 @@ import {
   CheckCircle2,
 } from 'lucide-react';
 
-export default function PlaybooksPage() {
-  const [activeTab, setActiveTab] = useState<string>('hurricane-avoidance');
+function PlaybooksContent() {
+  const searchParams = useSearchParams();
+  const tabParam = searchParams.get('tab');
+
+  const getValidTab = (tab: string | null): string => {
+    if (tab && BLUEWATER_PLAYBOOKS.some((p) => p.id === tab)) {
+      return tab;
+    }
+    return 'hurricane-avoidance';
+  };
+
+  const [activeTab, setActiveTab] = useState<string>(() => getValidTab(tabParam));
+
+  useEffect(() => {
+    if (tabParam && BLUEWATER_PLAYBOOKS.some((p) => p.id === tabParam)) {
+      setActiveTab(tabParam);
+    }
+  }, [tabParam]);
 
   const activePlaybook =
     BLUEWATER_PLAYBOOKS.find((p) => p.id === activeTab) || BLUEWATER_PLAYBOOKS[0];
@@ -350,5 +367,13 @@ export default function PlaybooksPage() {
         </section>
       </main>
     </div>
+  );
+}
+
+export default function PlaybooksPage() {
+  return (
+    <Suspense fallback={<div className="min-h-screen bg-[#F2F4E7]" />}>
+      <PlaybooksContent />
+    </Suspense>
   );
 }

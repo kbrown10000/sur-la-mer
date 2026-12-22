@@ -9,6 +9,7 @@ const NAV_LINKS = [
   { href: '/', label: 'Passage Map' },
   { href: '/passages', label: 'Passages' },
   { href: '/ports', label: '12 Milestones' },
+  { href: '/whales', label: 'Whales' },
   { href: '/logbook', label: 'Logbook' },
   { href: '/yacht', label: 'The Yacht' },
   { href: '/playbook', label: 'Playbooks' },
@@ -71,15 +72,15 @@ export default function Navbar() {
         </Link>
 
         {/* Desktop Nav Links & Signal-Buoy Coral CTA */}
-        <div className="hidden md:flex items-center gap-5 lg:gap-7">
-          <nav className="flex items-center gap-4 lg:gap-6" aria-label="Primary navigation">
+        <div className="hidden lg:flex items-center gap-4 xl:gap-6">
+          <nav className="flex items-center gap-3.5 xl:gap-5" aria-label="Primary navigation">
             {NAV_LINKS.map((link) => {
               const active = isActive(link.href);
               return (
                 <Link
                   key={link.href}
                   href={link.href}
-                  className={`relative py-1 text-[15px] font-semibold tracking-tight transition-colors ${
+                  className={`relative py-1 text-[13px] xl:text-[14px] font-semibold tracking-tight transition-colors whitespace-nowrap ${
                     active
                       ? 'text-[#09384E] after:absolute after:left-0 after:right-0 after:-bottom-1 after:h-[2.5px] after:bg-[#D84F29] after:rounded-full'
                       : 'text-[#2D4E5E] hover:text-[#09384E]'
@@ -93,14 +94,14 @@ export default function Navbar() {
 
           <Link
             href="/join"
-            className="inline-flex items-center justify-center rounded-full bg-[#D84F29] px-6 py-2.5 text-[15px] font-bold tracking-tight text-[#FAFBF4] shadow-sm transition-all hover:bg-[#BD3F1D] hover:-translate-y-0.5 active:translate-y-0"
+            className="inline-flex items-center justify-center rounded-full bg-[#D84F29] px-4 xl:px-6 py-2 xl:py-2.5 text-[13px] xl:text-[15px] font-bold tracking-tight text-[#FAFBF4] shadow-sm transition-all hover:bg-[#BD3F1D] hover:-translate-y-0.5 active:translate-y-0 whitespace-nowrap"
           >
             Claim a Berth
           </Link>
         </div>
 
         {/* Mobile Menu Controls */}
-        <div className="flex items-center gap-2 md:hidden shrink-0">
+        <div className="flex items-center gap-2 lg:hidden shrink-0">
           <Link
             href="/join"
             className="rounded-full bg-[#D84F29] px-3.5 py-2 text-xs font-bold text-[#FAFBF4] hover:bg-[#BD3F1D] transition-colors whitespace-nowrap"
@@ -124,7 +125,7 @@ export default function Navbar() {
 
       {/* Mobile Dropdown Navigation */}
       {mobileMenuOpen && (
-        <div className="border-b-2 border-[#987B48] bg-[#FAFBF4] px-4 py-4 md:hidden shadow-xl">
+        <div className="border-b-2 border-[#987B48] bg-[#FAFBF4] px-4 py-4 lg:hidden shadow-xl">
           <nav className="flex flex-col space-y-1" aria-label="Mobile navigation">
             {NAV_LINKS.map((link) => {
               const active = isActive(link.href);

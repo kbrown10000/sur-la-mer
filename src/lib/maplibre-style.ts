@@ -1,6 +1,20 @@
 import type { StyleSpecification } from 'maplibre-gl';
 
 /**
+ * Zero-API-key Esri World Ocean Base bathymetry raster tiles.
+ */
+export const ESRI_OCEAN_BASE_TILES = [
+  'https://server.arcgisonline.com/ArcGIS/rest/services/Ocean/World_Ocean_Base/MapServer/tile/{z}/{y}/{x}',
+];
+
+/**
+ * Zero-API-key Esri World Ocean Reference overlay raster tiles (bathymetric depths & marine place labels).
+ */
+export const ESRI_OCEAN_REFERENCE_TILES = [
+  'https://server.arcgisonline.com/ArcGIS/rest/services/Ocean/World_Ocean_Reference/MapServer/tile/{z}/{y}/{x}',
+];
+
+/**
  * Zero-API-key Esri World Imagery XYZ raster tiles (z0–z17, CORS-enabled).
  * Provides seamless transition from global orbital ocean bathymetry & continents
  * down to sub-meter harbor breakwaters, coral reefs, and marinas.
@@ -10,8 +24,15 @@ export const ESRI_SATELLITE_TILES = [
 ];
 
 /**
- * Zero-API-key Esri World Reference Overlay (subtle coastal/place labels) — optional,
- * kept lightweight so our custom nautical milestones & anchorages stay the hero.
+ * Zero-API-key OpenSeaMap Seamark overlay raster tiles (minzoom 6, maxzoom 18).
+ * Provides official IALA buoys, lighthouses, TSS lanes, and marine navigational symbols.
+ */
+export const OPENSEAMAP_SEAMARK_TILES = [
+  'https://tiles.openseamap.org/seamark/{z}/{x}/{y}.png',
+];
+
+/**
+ * Zero-API-key Esri World Reference Overlay (subtle coastal/place labels).
  */
 export const ESRI_BOUNDARIES_LABELS_TILES = [
   'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',
@@ -19,17 +40,180 @@ export const ESRI_BOUNDARIES_LABELS_TILES = [
 
 /**
  * Zero-API-key AWS Public Elevation Terrain Tiles in Terrarium PNG encoding (z0–z15).
- * Powers 3D coastal cliffs, Santa Ynez mountains, Gibraltar Rock, Azores Pico volcano,
- * and Amalfi / Capri terrain relief in MapLibre GL JS v5/v6.
  */
 export const AWS_TERRARIUM_TILES = [
   'https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png',
 ];
 
-export const TERRAIN_SOURCE_ID = 'terrain-dem';
+// Basemap and Raster Source IDs
+export const OCEAN_BASE_SOURCE_ID = 'esri-ocean-base';
+export const OCEAN_REF_SOURCE_ID = 'esri-ocean-reference';
 export const SATELLITE_SOURCE_ID = 'esri-satellite';
+export const SEAMARK_SOURCE_ID = 'openseamap-seamarks';
+export const TERRAIN_SOURCE_ID = 'terrain-dem';
 export const LABELS_SOURCE_ID = 'esri-reference-labels';
 export const MAPLIBRE_WORKER_URL = '/maplibre-gl-worker.js';
+
+// Basemap Raster Layer IDs
+export const OCEAN_BASE_LAYER_ID = 'ocean-base-layer';
+export const OCEAN_REF_LAYER_ID = 'ocean-ref-layer';
+export const SATELLITE_LAYER_ID = 'satellite-layer';
+export const SEAMARK_LAYER_ID = 'seamark-layer';
+
+// Vector Overlay Layer IDs (Section 4.3)
+export const APPROACH_TRACK_LAYER_ID = 'approach-track';
+export const WAYPOINT_POINTS_LAYER_ID = 'waypoint-points';
+export const HAZARD_ZONES_LAYER_ID = 'hazard-zones';
+export const HAZARD_POINTS_LAYER_ID = 'hazard-points';
+export const NAVAID_LIGHTS_LAYER_ID = 'navaid-lights';
+export const BAILOUT_COVES_LAYER_ID = 'bailout-coves';
+export const LOCAL_ANCHORAGES_LAYER_ID = 'local-anchorages';
+export const ENROUTE_ANCHORAGES_LAYER_ID = 'enroute-anchorages';
+
+// Vector Overlay Source IDs
+export const APPROACH_TRACK_SOURCE_ID = 'approach-track-source';
+export const WAYPOINT_POINTS_SOURCE_ID = 'waypoint-points-source';
+export const HAZARD_ZONES_SOURCE_ID = 'hazard-zones-source';
+export const HAZARD_POINTS_SOURCE_ID = 'hazard-points-source';
+export const NAVAID_LIGHTS_SOURCE_ID = 'navaid-lights-source';
+export const BAILOUT_COVES_SOURCE_ID = 'bailout-coves-source';
+export const LOCAL_ANCHORAGES_SOURCE_ID = 'local-anchorages-source';
+export const ENROUTE_ANCHORAGES_SOURCE_ID = 'enroute-anchorages-source';
+
+// Design Theme Tokens: Sunlit Hydrographic Chartroom
+export const NAUTICAL_COLORS = {
+  pelagicNavy: '#09384E',
+  coastalTeal: '#1B576E',
+  signalCoral: '#D84F29',
+  burnishedBrass: '#B08B4B',
+  burnishedBrassDark: '#8C6B2C',
+  reefEmerald: '#1B7A5E',
+  sailclothGround: '#F2F4E7',
+  elevatedVellum: '#FAFBF4',
+} as const;
+
+export const HAZARD_SEVERITY_COLORS = {
+  critical: NAUTICAL_COLORS.signalCoral,
+  caution: NAUTICAL_COLORS.burnishedBrass,
+  advisory: NAUTICAL_COLORS.coastalTeal,
+} as const;
+
+export interface NauticalChartStyleOptions {
+  /** Active basemap raster tile layer: ocean bathymetry (default) or satellite */
+  basemap?: 'ocean' | 'satellite';
+  /** Whether OpenSeaMap seamark overlay layer is initially visible (default true) */
+  showSeamarks?: boolean;
+}
+
+/**
+ * Builds a complete MapLibre GL StyleSpecification for nautical harbor chartplotting.
+ * Loads Esri Ocean Base, Esri Ocean Reference, Esri Satellite, and OpenSeaMap seamarks
+ * into a single style with zero external API key requirements.
+ */
+export function createNauticalChartStyle(
+  options: NauticalChartStyleOptions = {}
+): StyleSpecification {
+  const { basemap = 'ocean', showSeamarks = true } = options;
+
+  const sources: StyleSpecification['sources'] = {
+    [OCEAN_BASE_SOURCE_ID]: {
+      type: 'raster',
+      tiles: ESRI_OCEAN_BASE_TILES,
+      tileSize: 256,
+      maxzoom: 16,
+      attribution: 'Bathymetry © Esri, GEBCO, NOAA, National Geographic',
+    },
+    [OCEAN_REF_SOURCE_ID]: {
+      type: 'raster',
+      tiles: ESRI_OCEAN_REFERENCE_TILES,
+      tileSize: 256,
+      maxzoom: 16,
+      attribution: 'Ocean Reference © Esri',
+    },
+    [SATELLITE_SOURCE_ID]: {
+      type: 'raster',
+      tiles: ESRI_SATELLITE_TILES,
+      tileSize: 256,
+      maxzoom: 17,
+      attribution: 'Imagery © Esri, Maxar, Earthstar Geographics',
+    },
+    [SEAMARK_SOURCE_ID]: {
+      type: 'raster',
+      tiles: OPENSEAMAP_SEAMARK_TILES,
+      tileSize: 256,
+      minzoom: 6,
+      maxzoom: 18,
+      attribution: 'Map data © OpenSeaMap contributors',
+    },
+  };
+
+  const isSatellite = basemap === 'satellite';
+
+  const layers: StyleSpecification['layers'] = [
+    {
+      id: OCEAN_BASE_LAYER_ID,
+      type: 'raster',
+      source: OCEAN_BASE_SOURCE_ID,
+      minzoom: 0,
+      maxzoom: 22,
+      layout: {
+        visibility: isSatellite ? 'none' : 'visible',
+      },
+      paint: {
+        'raster-opacity': 1.0,
+      },
+    },
+    {
+      id: OCEAN_REF_LAYER_ID,
+      type: 'raster',
+      source: OCEAN_REF_SOURCE_ID,
+      minzoom: 0,
+      maxzoom: 22,
+      layout: {
+        visibility: isSatellite ? 'none' : 'visible',
+      },
+      paint: {
+        'raster-opacity': 0.85,
+      },
+    },
+    {
+      id: SATELLITE_LAYER_ID,
+      type: 'raster',
+      source: SATELLITE_SOURCE_ID,
+      minzoom: 0,
+      maxzoom: 22,
+      layout: {
+        visibility: isSatellite ? 'visible' : 'none',
+      },
+      paint: {
+        'raster-opacity': 1.0,
+      },
+    },
+    {
+      id: SEAMARK_LAYER_ID,
+      type: 'raster',
+      source: SEAMARK_SOURCE_ID,
+      minzoom: 6,
+      maxzoom: 18,
+      layout: {
+        visibility: showSeamarks ? 'visible' : 'none',
+      },
+      paint: {
+        'raster-opacity': 0.95,
+      },
+    },
+  ];
+
+  return {
+    version: 8,
+    name: 'S/V Sur La Mer — Sunlit Nautical Chart',
+    sources,
+    layers,
+    projection: {
+      type: 'mercator',
+    },
+  };
+}
 
 export interface SatelliteStyleOptions {
   /** Whether to render as a 3D globe (default true) or flat mercator */
