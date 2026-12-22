@@ -47,12 +47,18 @@ export type Leg1Zone =
   | 'mid-baja'
   | 'mag-bay-cabo';
 
+export type Leg2Zone =
+  | 'sea-of-cortez'
+  | 'banderas-bay'
+  | 'costalegre'
+  | 'gold-coast';
+
 export interface LegAnchorageStop {
   id: string;
   order: string;
   milepostNM: number;
   milepostLabel: string;
-  zone: Leg1Zone;
+  zone: string;
   zoneLabel: string;
   country: string;
   name: string;
@@ -75,6 +81,25 @@ export interface LegAnchorageStop {
   skipperTip: string;
   portSlug?: CanonicalPortSlug;
   isBonusSideTrip?: boolean;
+}
+
+export interface CoastalLegGuide {
+  id: 'leg-1' | 'leg-2';
+  legNumber: number;
+  shortTabLabel: string;
+  routeLabel: string;
+  heading: string;
+  totalNM: number;
+  window: string;
+  prevailingWind: string;
+  windBadge: string;
+  windSubtitle: string;
+  currentAssist: string;
+  summary: string;
+  defaultJoinPort: CanonicalPortSlug;
+  ctaLabel: string;
+  zoneFilters: { id: string; label: string }[];
+  stops: LegAnchorageStop[];
 }
 
 export interface LodgingOption {

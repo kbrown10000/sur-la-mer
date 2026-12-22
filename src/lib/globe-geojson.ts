@@ -1,0 +1,513 @@
+import type { Feature, FeatureCollection, LineString, Point, Polygon } from 'geojson';
+import {
+  ROUTE_TRACK,
+  PORT_TRACK_INDICES,
+  OCEAN_CURRENTS,
+  STORM_ZONES,
+} from '@/data/route-track';
+import { CANONICAL_PORTS } from '@/data/ports';
+import { PASSAGE_LEGS, CANONICAL_SLUGS_MAP } from '@/components/home/passage-data';
+import { getBoatPosition } from '@/lib/voyage-math';
+import type { CanonicalPort } from '@/types/ports';
+
+const DEG2RAD = Math.PI / 180;
+const RAD2DEG = 180 / Math.PI;
+
+export interface MilestoneProperties {
+  id: number;
+  slug: string;
+  orderNumber: string;
+  shortName: string;
+  name: string;
+  monthLabel: string;
+  cumNM: number;
+  isActive: boolean;
+  isVisited: boolean;
+  isKeyLabel: boolean;
+}
+
+export interface AnchorageFeatureProperties {
+  id: string;
+  name: string;
+  portSlug: string;
+  portShortName: string;
+  portIndex: number;
+  anchorageIndex: number;
+  depthFt: number;
+  vhfChannel: string;
+  vibeBadge: string;
+  formattedCoords: string;
+  shelterQuality: string;
+  holding: string;
+  cruiserLore: string;
+  isActivePort: boolean;
+  isSelected?: boolean;
+}
+
+export interface CurrentFeatureProperties {
+  name: string;
+  speedKts: number;
+}
+
+export interface StormZoneFeatureProperties {
+  name: string;
+  basin: string;
+  label: string;
+  heat: number;
+  isDangerous: boolean;
+  statusLabel: string;
+}
+
+export interface BoatFeatureProperties {
+  lon: number;
+  lat: number;
+  leg: number;
+  headingDeg: number;
+}
+
+/**
+ * Seasonal tropical cyclone heat index (0..1) for Eastern Pacific and Atlantic basins.
+ * Mirrors the climatological avoidance logic used across the Passage Command Center.
+ */
+export function getStormHeat(monthNum: number, basin: string): number {
+  const m = ((monthNum - 1) % 12) + 1; // 1..12
+  if (basin === 'east_pacific') {
+    // Eastern Pacific season: May 15 – Nov 30, peak Aug–Sep
+    if (m >= 6 && m <= 10.5) {
+      return Math.min(1, Math.sin(((m - 5) / 6) * Math.PI));
+    }
+    return 0.08;
+  }
+  // Atlantic & Caribbean season: Jun 1 – Nov 30, peak Aug–Oct
+  if (m >= 6.5 && m <= 11) {
+    return Math.min(1, Math.sin(((m - 6) / 5.5) * Math.PI));
+  }
+  return 0.06;
+}
+
+/**
+ * Shared ocean wind vector field (degrees/step) covering Pacific, Caribbean,
+ * North Atlantic, and Western Mediterranean basins.
+ */
+export function getWindVectorAt(
+  lon: number,
+  lat: number,
+  monthNum: number
+): { dx: number; dy: number } {
+  let dx = 0;
+  let dy = 0;
+  if (lon < -105 && lat > 16) {
+    dx = 0.24;
+    dy = -0.3;
+  } else if (lon < -80 && lat < 19) {
+    dx = -0.2;
+    dy = -0.15;
+  } else if (lon >= -88 && lon < -62 && lat < 27) {
+    dx = -0.34;
+    dy = -0.07;
+  } else if (lat >= 31 && lon >= -72 && lon < -10) {
+    dx = 0.42;
+    dy = 0.08 + Math.sin(lon * 0.08) * 0.04;
+  } else if (lon >= -10) {
+    dx = 0.25;
+    dy = -0.09;
+  } else {
+    dx = 0.14;
+    dy = 0.05;
+  }
+  const seasonBoost = 1 + 0.14 * Math.sin(monthNum * 0.5);
+  return { dx: dx * seasonBoost, dy: dy * seasonBoost };
+}
+
+/**
+ * Spherical dot-product visibility check so 2D wind streamlines projected onto a
+ * 3D globe only render on the visible front hemisphere.
+ */
+export function isPointOnFrontHemisphere(
+  lon: number,
+  lat: number,
+  centerLon: number,
+  centerLat: number,
+  minDot = 0.08
+): boolean {
+  const phi = lat * DEG2RAD;
+  const phi0 = centerLat * DEG2RAD;
+  const dLam = (lon - centerLon) * DEG2RAD;
+  const dot = Math.sin(phi0) * Math.sin(phi) + Math.cos(phi0) * Math.cos(phi) * Math.cos(dLam);
+  return dot >= minDot;
+}
+
+/**
+ * Interpolates a great-circle arc between two [lon, lat] points using spherical
+ * linear interpolation (slerp) so ocean tracks hug the 3D Earth curvature smoothly.
+ */
+export function interpolateGreatCircleSegment(
+  start: [number, number],
+  end: [number, number],
+  maxSegmentDeg = 2.5
+): [number, number][] {
+  const [lon1, lat1] = start;
+  const [lon2, lat2] = end;
+
+  const phi1 = lat1 * DEG2RAD;
+  const lam1 = lon1 * DEG2RAD;
+  const phi2 = lat2 * DEG2RAD;
+  const lam2 = lon2 * DEG2RAD;
+
+  const x1 = Math.cos(phi1) * Math.cos(lam1);
+  const y1 = Math.cos(phi1) * Math.sin(lam1);
+  const z1 = Math.sin(phi1);
+
+  const x2 = Math.cos(phi2) * Math.cos(lam2);
+  const y2 = Math.cos(phi2) * Math.sin(lam2);
+  const z2 = Math.sin(phi2);
+
+  const dot = Math.max(-1, Math.min(1, x1 * x2 + y1 * y2 + z1 * z2));
+  const omega = Math.acos(dot);
+  const angularDeg = omega * RAD2DEG;
+
+  if (angularDeg <= maxSegmentDeg || omega < 1e-6) {
+    return [start, end];
+  }
+
+  const steps = Math.max(2, Math.ceil(angularDeg / maxSegmentDeg));
+  const sinOmega = Math.sin(omega);
+  const result: [number, number][] = [];
+
+  for (let i = 0; i <= steps; i++) {
+    const f = i / steps;
+    const a = Math.sin((1 - f) * omega) / sinOmega;
+    const b = Math.sin(f * omega) / sinOmega;
+    const x = a * x1 + b * x2;
+    const y = a * y1 + b * y2;
+    const z = a * z1 + b * z2;
+
+    const lat = Math.atan2(z, Math.hypot(x, y)) * RAD2DEG;
+    const lon = Math.atan2(y, x) * RAD2DEG;
+    result.push([Number(lon.toFixed(4)), Number(lat.toFixed(4))]);
+  }
+
+  result[0] = start;
+  result[result.length - 1] = end;
+  return result;
+}
+
+/**
+ * Densifies a polyline of [lon, lat] coordinates along spherical great-circle arcs.
+ */
+export function densifyGreatCircleCoords(
+  coords: [number, number][],
+  maxSegmentDeg = 2.5
+): [number, number][] {
+  if (coords.length <= 1) return coords;
+  const densified: [number, number][] = [coords[0]];
+  for (let i = 0; i < coords.length - 1; i++) {
+    const seg = interpolateGreatCircleSegment(coords[i], coords[i + 1], maxSegmentDeg);
+    for (let j = 1; j < seg.length; j++) {
+      densified.push(seg[j]);
+    }
+  }
+  return densified;
+}
+
+/**
+ * Computes initial forward azimuth bearing (0..360 deg, clockwise from north).
+ */
+export function computeBearingDeg(
+  fromLon: number,
+  fromLat: number,
+  toLon: number,
+  toLat: number
+): number {
+  const phi1 = fromLat * DEG2RAD;
+  const phi2 = toLat * DEG2RAD;
+  const dLam = (toLon - fromLon) * DEG2RAD;
+  const y = Math.sin(dLam) * Math.cos(phi2);
+  const x =
+    Math.cos(phi1) * Math.sin(phi2) -
+    Math.sin(phi1) * Math.cos(phi2) * Math.cos(dLam);
+  return ((Math.atan2(y, x) * RAD2DEG) + 360) % 360;
+}
+
+const DENSIFIED_FULL_ROUTE_COORDS: [number, number][] = densifyGreatCircleCoords(
+  ROUTE_TRACK.map((pt) => [pt.lon, pt.lat]),
+  2.2
+);
+
+/**
+ * Full planned 9,350 NM great-circle route track from Santa Barbara to Amalfi Coast.
+ */
+export function buildPlannedRouteGeoJSON(): Feature<LineString> {
+  return {
+    type: 'Feature',
+    properties: { name: 'S/V Sur La Mer 9,350 NM Planned Route' },
+    geometry: {
+      type: 'LineString',
+      coordinates: DENSIFIED_FULL_ROUTE_COORDS,
+    },
+  };
+}
+
+/**
+ * Active sailed track arc from Santa Barbara up to the exact live vessel position
+ * corresponding to `progress` (0..1100).
+ */
+export function buildSailedTrackGeoJSON(progress: number): Feature<LineString> {
+  const clamped = Math.max(0, Math.min(1100, progress));
+  const boat = getBoatPosition(clamped, ROUTE_TRACK, PORT_TRACK_INDICES);
+
+  const legIdx = Math.min(
+    PORT_TRACK_INDICES.length - 2,
+    Math.floor(clamped / 100)
+  );
+  const legFrac = (clamped - legIdx * 100) / 100;
+  const startTrackIdx = PORT_TRACK_INDICES[legIdx] ?? 0;
+  const endTrackIdx = PORT_TRACK_INDICES[legIdx + 1] ?? startTrackIdx;
+  const trackFloat = startTrackIdx + legFrac * (endTrackIdx - startTrackIdx);
+  const lastFullIdx = Math.max(
+    0,
+    Math.min(ROUTE_TRACK.length - 1, Math.floor(trackFloat))
+  );
+
+  const rawPoints: [number, number][] = [];
+  for (let i = 0; i <= lastFullIdx; i++) {
+    rawPoints.push([ROUTE_TRACK[i].lon, ROUTE_TRACK[i].lat]);
+  }
+  const boatCoord: [number, number] = [
+    Number(boat.lon.toFixed(4)),
+    Number(boat.lat.toFixed(4)),
+  ];
+  const lastRaw = rawPoints[rawPoints.length - 1];
+  if (!lastRaw || lastRaw[0] !== boatCoord[0] || lastRaw[1] !== boatCoord[1]) {
+    rawPoints.push(boatCoord);
+  }
+
+  // LineStrings require at least 2 positions in strict GeoJSON
+  const safePoints: [number, number][] =
+    rawPoints.length >= 2 ? rawPoints : [boatCoord, boatCoord];
+
+  return {
+    type: 'Feature',
+    properties: { progress: clamped },
+    geometry: {
+      type: 'LineString',
+      coordinates: densifyGreatCircleCoords(safePoints, 2.2),
+    },
+  };
+}
+
+/**
+ * Live interpolated position & heading of S/V Sur La Mer ("The Blue Dot").
+ */
+export function buildBoatFeatureGeoJSON(progress: number): Feature<Point, BoatFeatureProperties> {
+  const clamped = Math.max(0, Math.min(1100, progress));
+  const boat = getBoatPosition(clamped, ROUTE_TRACK, PORT_TRACK_INDICES);
+  const ahead = getBoatPosition(Math.min(1100, clamped + 4), ROUTE_TRACK, PORT_TRACK_INDICES);
+  const behind = getBoatPosition(Math.max(0, clamped - 4), ROUTE_TRACK, PORT_TRACK_INDICES);
+
+  const headingDeg =
+    clamped < 1096
+      ? computeBearingDeg(boat.lon, boat.lat, ahead.lon, ahead.lat)
+      : computeBearingDeg(behind.lon, behind.lat, boat.lon, boat.lat);
+
+  return {
+    type: 'Feature',
+    properties: {
+      lon: boat.lon,
+      lat: boat.lat,
+      leg: boat.leg,
+      headingDeg: Math.round(headingDeg),
+    },
+    geometry: {
+      type: 'Point',
+      coordinates: [boat.lon, boat.lat],
+    },
+  };
+}
+
+const KEY_ORBITAL_LABEL_INDICES = new Set([0, 1, 4, 7, 8, 11]);
+
+/**
+ * All 12 Major Voyage Milestones as clickable MapLibre GeoJSON features.
+ */
+export function buildMilestonesGeoJSON(
+  activePortIndex: number,
+  progress: number
+): FeatureCollection<Point, MilestoneProperties> {
+  return {
+    type: 'FeatureCollection',
+    features: PASSAGE_LEGS.map((leg, i) => ({
+      type: 'Feature',
+      id: i,
+      properties: {
+        id: i,
+        slug: CANONICAL_SLUGS_MAP[i] || 'santa-barbara',
+        orderNumber: String(i + 1).padStart(2, '0'),
+        shortName: leg.short,
+        name: leg.name,
+        monthLabel: leg.monthLabel,
+        cumNM: leg.cumNM,
+        isActive: i === activePortIndex,
+        isVisited: i * 100 <= progress,
+        isKeyLabel: i === activePortIndex || KEY_ORBITAL_LABEL_INDICES.has(i),
+      },
+      geometry: {
+        type: 'Point',
+        coordinates: [leg.lon, leg.lat],
+      },
+    })),
+  };
+}
+
+/**
+ * All 36+ verified anchorages across the 12 Canonical Ports, revealed automatically
+ * as visitors zoom into coasts or click "Dive Into Harbor".
+ */
+export function buildAnchoragesGeoJSON(
+  activePortIndex: number
+): FeatureCollection<Point, AnchorageFeatureProperties> {
+  const features: Feature<Point, AnchorageFeatureProperties>[] = [];
+
+  CANONICAL_PORTS.forEach((port, portIndex) => {
+    port.anchorages.forEach((anchorage, anchorageIndex) => {
+      features.push({
+        type: 'Feature',
+        properties: {
+          id: `${port.slug}-${anchorageIndex}`,
+          name: anchorage.name,
+          portSlug: port.slug,
+          portShortName: port.shortName,
+          portIndex,
+          anchorageIndex,
+          depthFt: anchorage.depthFt,
+          vhfChannel: anchorage.vhfChannel,
+          vibeBadge: anchorage.vibeBadge,
+          formattedCoords: anchorage.formattedCoords,
+          shelterQuality: anchorage.shelterQuality,
+          holding: anchorage.holding,
+          cruiserLore: anchorage.cruiserLore,
+          isActivePort: portIndex === activePortIndex,
+        },
+        geometry: {
+          type: 'Point',
+          coordinates: [anchorage.lon, anchorage.lat],
+        },
+      });
+    });
+  });
+
+  return {
+    type: 'FeatureCollection',
+    features,
+  };
+}
+
+/**
+ * Anchorages GeoJSON scoped to a single milestone for the Port Detail 3D Cove Explorer.
+ */
+export function buildPortAnchoragesGeoJSON(
+  port: CanonicalPort,
+  selectedAnchorageIndex: number
+): FeatureCollection<Point, AnchorageFeatureProperties> {
+  return {
+    type: 'FeatureCollection',
+    features: port.anchorages.map((anchorage, idx) => ({
+      type: 'Feature',
+      id: idx,
+      properties: {
+        id: `${port.slug}-${idx}`,
+        name: anchorage.name,
+        portSlug: port.slug,
+        portShortName: port.shortName,
+        portIndex: port.id,
+        anchorageIndex: idx,
+        depthFt: anchorage.depthFt,
+        vhfChannel: anchorage.vhfChannel,
+        vibeBadge: anchorage.vibeBadge,
+        formattedCoords: anchorage.formattedCoords,
+        shelterQuality: anchorage.shelterQuality,
+        holding: anchorage.holding,
+        cruiserLore: anchorage.cruiserLore,
+        isActivePort: true,
+        isSelected: idx === selectedAnchorageIndex,
+      },
+      geometry: {
+        type: 'Point',
+        coordinates: [anchorage.lon, anchorage.lat],
+      },
+    })),
+  };
+}
+
+/**
+ * Major ocean current conveyor ribbons (Gulf Stream, California Current, Gibraltar Inflow, etc.).
+ */
+export function buildCurrentsGeoJSON(): FeatureCollection<LineString, CurrentFeatureProperties> {
+  return {
+    type: 'FeatureCollection',
+    features: OCEAN_CURRENTS.map((curr) => ({
+      type: 'Feature',
+      properties: {
+        name: curr.name,
+        speedKts: curr.speedKts,
+      },
+      geometry: {
+        type: 'LineString',
+        coordinates: densifyGreatCircleCoords(curr.points, 2.0),
+      },
+    })),
+  };
+}
+
+/**
+ * Generates a closed geodesic ellipse/circle polygon ring on the sphere for
+ * hurricane avoidance zones.
+ */
+function createStormZoneRing(
+  centerLon: number,
+  centerLat: number,
+  radiusLonDeg: number,
+  segments = 48
+): [number, number][] {
+  const radiusLatDeg = radiusLonDeg * 0.56;
+  const ring: [number, number][] = [];
+  for (let i = 0; i <= segments; i++) {
+    const theta = (i / segments) * Math.PI * 2;
+    const lon = centerLon + Math.cos(theta) * radiusLonDeg;
+    const lat = Math.max(-80, Math.min(80, centerLat + Math.sin(theta) * radiusLatDeg));
+    ring.push([Number(lon.toFixed(3)), Number(lat.toFixed(3))]);
+  }
+  return ring;
+}
+
+/**
+ * Dynamic seasonal hurricane avoidance zones that transition between Reef Emerald
+ * (off-season safe window) and Signal-Buoy Coral (active storm season) as the
+ * passage timeline scrubs across the calendar.
+ */
+export function buildStormZonesGeoJSON(
+  monthNum: number
+): FeatureCollection<Polygon, StormZoneFeatureProperties> {
+  return {
+    type: 'FeatureCollection',
+    features: STORM_ZONES.map((zone) => {
+      const heat = getStormHeat(monthNum, zone.basin);
+      const isDangerous = heat > 0.35;
+      return {
+        type: 'Feature',
+        properties: {
+          name: zone.name,
+          basin: zone.basin,
+          label: zone.label,
+          heat: Number(heat.toFixed(3)),
+          isDangerous,
+          statusLabel: isDangerous ? 'Active Storm Season' : 'Off-Season Safe Window',
+        },
+        geometry: {
+          type: 'Polygon',
+          coordinates: [createStormZoneRing(zone.lon, zone.lat, zone.radiusLon)],
+        },
+      };
+    }),
+  };
+}

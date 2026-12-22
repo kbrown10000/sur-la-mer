@@ -1,4 +1,4 @@
-import { LegAnchorageStop } from '@/types/ports';
+import { CoastalLegGuide, LegAnchorageStop } from '@/types/ports';
 
 export const LEG_1_METADATA = {
   legNumber: 1,
@@ -351,10 +351,29 @@ export const LEG_1_ANCHORAGES: LegAnchorageStop[] = [
   },
 ];
 
-export const LEG_1_ZONE_FILTERS: { id: 'all' | LegAnchorageStop['zone']; label: string }[] = [
+export const LEG_1_ZONE_FILTERS: { id: string; label: string }[] = [
   { id: 'all', label: 'Full Leg 1 Chain (10)' },
   { id: 'channel-islands', label: 'Channel Islands (3)' },
   { id: 'northern-baja', label: 'Northern Baja (1)' },
   { id: 'mid-baja', label: 'Mid-Baja Oases (3)' },
   { id: 'mag-bay-cabo', label: 'Mag Bay, Cabo & Cortez (3)' },
 ];
+
+export const LEG_1_GUIDE: CoastalLegGuide = {
+  id: 'leg-1',
+  legNumber: 1,
+  shortTabLabel: 'Leg 1 · California → Cabo',
+  routeLabel: 'Leg 1 Coastal Pilot & Anchorage Guide',
+  heading: 'ALONG THE WAY: SANTA BARBARA TO CABO ANCHORAGES',
+  totalNM: LEG_1_METADATA.totalNM,
+  window: LEG_1_METADATA.window,
+  prevailingWind: LEG_1_METADATA.prevailingWind,
+  windBadge: 'NW 18kt',
+  windSubtitle: 'Downwind',
+  currentAssist: LEG_1_METADATA.currentAssist,
+  summary: LEG_1_METADATA.summary,
+  defaultJoinPort: 'cabo-san-lucas',
+  ctaLabel: 'Sail Leg 1 Aboard Sur La Mer',
+  zoneFilters: LEG_1_ZONE_FILTERS,
+  stops: LEG_1_ANCHORAGES,
+};

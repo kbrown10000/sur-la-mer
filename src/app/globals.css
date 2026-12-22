@@ -123,3 +123,74 @@
     scroll-behavior: auto;
   }
 }
+
+/* MapLibre GL JS — Sunlit Hydrographic Chartroom overrides */
+.maplibregl-canvas {
+  outline: none;
+}
+
+.maplibregl-ctrl-attrib.maplibregl-compact {
+  background-color: rgba(9, 56, 78, 0.72) !important;
+  color: #edf1ed !important;
+  border: 1px solid rgba(195, 159, 88, 0.45);
+  border-radius: 9999px !important;
+  font-family: var(--font-mono), monospace;
+  font-size: 9px !important;
+  line-height: 1.25 !important;
+  backdrop-filter: blur(4px);
+}
+
+.maplibregl-ctrl-attrib.maplibregl-compact a {
+  color: #cbe3e6 !important;
+}
+
+.maplibregl-ctrl-attrib-button {
+  filter: invert(1) brightness(1.8);
+}
+
+.chartroom-map-popup .maplibregl-popup-content {
+  background: #fafbf4;
+  color: #09384e;
+  border: 1px solid #b08b4b;
+  border-radius: 12px;
+  padding: 0;
+  box-shadow: 0 14px 32px rgba(9, 56, 78, 0.22);
+  overflow: hidden;
+}
+
+.chartroom-map-popup .maplibregl-popup-tip {
+  border-top-color: #fafbf4;
+  border-bottom-color: #fafbf4;
+}
+
+.chartroom-map-popup .maplibregl-popup-close-button {
+  color: #fafbf4;
+  font-size: 16px;
+  padding: 2px 7px;
+  top: 4px;
+  right: 4px;
+}
+
+.chartroom-map-popup .maplibregl-popup-close-button:hover {
+  background: rgba(255, 255, 255, 0.14);
+  border-radius: 9999px;
+}
+
+@keyframes blueDotPulse {
+  0% {
+    transform: translate(-50%, -50%) scale(0.85);
+    opacity: 0.9;
+  }
+  70% {
+    transform: translate(-50%, -50%) scale(2.15);
+    opacity: 0;
+  }
+  100% {
+    transform: translate(-50%, -50%) scale(2.15);
+    opacity: 0;
+  }
+}
+
+.blue-dot-pulse-ring {
+  animation: blueDotPulse 2.1s cubic-bezier(0.2, 0.65, 0.3, 1) infinite;
+}

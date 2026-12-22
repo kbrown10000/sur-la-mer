@@ -20,47 +20,57 @@ import {
   Wind,
   Calendar,
 } from 'lucide-react';
-import {
-  LEG_1_ANCHORAGES,
-  LEG_1_METADATA,
-  LEG_1_ZONE_FILTERS,
-} from '@/data/leg-1-anchorages';
-import type { Leg1Zone } from '@/types/ports';
+import { COASTAL_LEG_GUIDES, COASTAL_LEG_GUIDE_MAP } from '@/data/coastal-legs';
+import type { CoastalLegGuide } from '@/types/ports';
 
 interface LegAnchoragesShowcaseProps {
+  initialLegId?: CoastalLegGuide['id'];
   initialStopId?: string;
   compactHeader?: boolean;
 }
 
 export default function LegAnchoragesShowcase({
+  initialLegId = 'leg-1',
   initialStopId,
   compactHeader = false,
 }: LegAnchoragesShowcaseProps) {
-  const [selectedZone, setSelectedZone] = useState<'all' | Leg1Zone>('all');
+  const [activeLegId, setActiveLegId] = useState<CoastalLegGuide['id']>(initialLegId);
+  const activeLeg = COASTAL_LEG_GUIDE_MAP[activeLegId] || COASTAL_LEG_GUIDES[0];
+
+  const [selectedZone, setSelectedZone] = useState<string>('all');
   const [activeStopId, setActiveStopId] = useState<string>(
-    initialStopId || LEG_1_ANCHORAGES[0].id
+    initialStopId || activeLeg.stops[0].id
   );
   const [copiedCoords, setCopiedCoords] = useState(false);
   const spotlightRef = useRef<HTMLDivElement | null>(null);
 
   const visibleStops = useMemo(() => {
-    if (selectedZone === 'all') return LEG_1_ANCHORAGES;
-    return LEG_1_ANCHORAGES.filter((s) => s.zone === selectedZone);
-  }, [selectedZone]);
+    if (selectedZone === 'all') return activeLeg.stops;
+    return activeLeg.stops.filter((s) => s.zone === selectedZone);
+  }, [activeLeg, selectedZone]);
 
   const activeIndex = useMemo(() => {
     const idx = visibleStops.findIndex((s) => s.id === activeStopId);
     return idx >= 0 ? idx : 0;
   }, [visibleStops, activeStopId]);
 
-  const activeStop = visibleStops[activeIndex] || LEG_1_ANCHORAGES[0];
+  const activeStop = visibleStops[activeIndex] || activeLeg.stops[0];
 
-  const handleSelectZone = (zone: 'all' | Leg1Zone) => {
+  const handleSwitchLeg = (legId: CoastalLegGuide['id']) => {
+    const nextLeg = COASTAL_LEG_GUIDE_MAP[legId];
+    if (!nextLeg) return;
+    setActiveLegId(legId);
+    setSelectedZone('all');
+    setActiveStopId(nextLeg.stops[0].id);
+    setCopiedCoords(false);
+  };
+
+  const handleSelectZone = (zone: string) => {
     setSelectedZone(zone);
     const nextList =
       zone === 'all'
-        ? LEG_1_ANCHORAGES
-        : LEG_1_ANCHORAGES.filter((s) => s.zone === zone);
+        ? activeLeg.stops
+        : activeLeg.stops.filter((s) => s.zone === zone);
     if (nextList.length > 0 && !nextList.some((s) => s.id === activeStopId)) {
       setActiveStopId(nextList[0].id);
     }
@@ -87,14 +97,50 @@ export default function LegAnchoragesShowcase({
 
   return (
     <div id="leg-1-anchorages" className="space-y-8 scroll-mt-28">
-      {/* Header & Leg 1 Passage Telemetry */}
+      {/* Multi-Leg Coastal Pilot Selector Bar */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-2xl border border-[#C9CDBB] bg-[#FAFBF4] p-2.5 sm:p-3 shadow-sm">
+        <div className="flex flex-wrap items-center gap-2">
+          {COASTAL_LEG_GUIDES.map((leg) => {
+            const isActive = leg.id === activeLeg.id;
+            return (
+              <button
+                key={leg.id}
+                type="button"
+                onClick={() => handleSwitchLeg(leg.id)}
+                className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all ${
+                  isActive
+                    ? 'bg-[#09384E] text-[#FAFBF4] shadow-sm'
+                    : 'bg-[#F2F4E7] text-[#2D4E5E] hover:text-[#09384E] border border-[#D4D7C5]'
+                }`}
+              >
+                <span
+                  className={`font-mono text-[10px] px-1.5 py-0.5 rounded font-bold ${
+                    isActive
+                      ? 'bg-[#D84F29] text-[#FAFBF4]'
+                      : 'bg-[#FAFBF4] text-[#8C6B2C] border border-[#D4D7C5]'
+                  }`}
+                >
+                  {leg.totalNM} NM
+                </span>
+                <span>{leg.shortTabLabel}</span>
+              </button>
+            );
+          })}
+        </div>
+
+        <span className="font-mono text-[11px] text-[#53717F] px-2">
+          20 Photo-Verified Anchorages Live &bull; Legs 3–11 Queued
+        </span>
+      </div>
+
+      {/* Header & Leg Passage Telemetry */}
       <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 border-b border-[#C9CDBB] pb-6">
         <div className="space-y-2.5 max-w-3xl">
           <div className="flex flex-wrap items-center gap-2 font-mono text-xs text-[#8C6B2C] font-bold uppercase tracking-wider">
             <Compass className="w-4 h-4 text-[#D84F29]" />
-            <span>Leg 1 Coastal Pilot &amp; Anchorage Guide</span>
+            <span>{activeLeg.routeLabel}</span>
             <span className="text-[#C8CBB8]">&bull;</span>
-            <span className="text-[#1B576E]">{LEG_1_METADATA.window}</span>
+            <span className="text-[#1B576E]">{activeLeg.window}</span>
           </div>
 
           <h2
@@ -104,26 +150,26 @@ export default function LegAnchoragesShowcase({
                 : 'text-4xl sm:text-5xl lg:text-6xl'
             }`}
           >
-            ALONG THE WAY: SANTA BARBARA TO CABO ANCHORAGES
+            {activeLeg.heading}
           </h2>
 
           <p className="text-sm sm:text-base text-[#2D4E5E] leading-relaxed">
-            {LEG_1_METADATA.summary}
+            {activeLeg.summary}
           </p>
         </div>
 
         <div className="grid grid-cols-3 gap-2.5 shrink-0">
           <div className="rounded-xl border border-[#D4D7C5] bg-[#FAFBF4] px-3.5 py-2.5 text-center">
             <span className="font-display text-2xl sm:text-3xl text-[#09384E] tabular-nums block leading-none">
-              {LEG_1_METADATA.totalNM}
+              {activeLeg.totalNM}
             </span>
             <span className="font-mono text-[10px] uppercase text-[#53717F] mt-1 block">
-              Coastline NM
+              Leg NM
             </span>
           </div>
           <div className="rounded-xl border border-[#D4D7C5] bg-[#FAFBF4] px-3.5 py-2.5 text-center">
             <span className="font-display text-2xl sm:text-3xl text-[#D84F29] tabular-nums block leading-none">
-              {LEG_1_ANCHORAGES.length}
+              {activeLeg.stops.length}
             </span>
             <span className="font-mono text-[10px] uppercase text-[#53717F] mt-1 block">
               Anchorages
@@ -131,10 +177,10 @@ export default function LegAnchoragesShowcase({
           </div>
           <div className="rounded-xl border border-[#D4D7C5] bg-[#FAFBF4] px-3.5 py-2.5 text-center">
             <span className="font-display text-2xl sm:text-3xl text-[#1B7A5E] block leading-none">
-              NW 18kt
+              {activeLeg.windBadge}
             </span>
             <span className="font-mono text-[10px] uppercase text-[#53717F] mt-1 block">
-              Downwind
+              {activeLeg.windSubtitle}
             </span>
           </div>
         </div>
@@ -143,7 +189,7 @@ export default function LegAnchoragesShowcase({
       {/* Zone Filter Bar + Prev/Next Stepper */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div className="flex items-center gap-1.5 overflow-x-auto pb-1 md:pb-0 no-scrollbar">
-          {LEG_1_ZONE_FILTERS.map((filter) => {
+          {activeLeg.zoneFilters.map((filter) => {
             const active = selectedZone === filter.id;
             return (
               <button
@@ -169,7 +215,7 @@ export default function LegAnchoragesShowcase({
           <button
             type="button"
             onClick={() => handleStep(-1)}
-            aria-label="Previous Leg 1 anchorage"
+            aria-label="Previous coastal anchorage"
             className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#FAFBF4] border border-[#D4D7C5] text-xs font-bold text-[#09384E] hover:border-[#09384E] transition-colors"
           >
             <ChevronLeft className="w-4 h-4" />
@@ -178,7 +224,7 @@ export default function LegAnchoragesShowcase({
           <button
             type="button"
             onClick={() => handleStep(1)}
-            aria-label="Next Leg 1 anchorage"
+            aria-label="Next coastal anchorage"
             className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#09384E] text-xs font-bold text-[#FAFBF4] hover:bg-[#1B576E] transition-colors"
           >
             <span>Next Stop</span>
@@ -249,7 +295,7 @@ export default function LegAnchoragesShowcase({
                   alt={activeStop.imageAlt}
                   className="h-full w-full object-cover"
                 />
-                <div className="absolute top-3 left-3 flex items-center gap-2">
+                <div className="absolute top-3 left-3 flex flex-wrap items-center gap-2">
                   <span className="rounded-md bg-[#09384E]/90 px-2.5 py-1 font-mono text-[11px] font-bold text-[#FAFBF4] tabular-nums">
                     STOP {activeStop.order} &bull; {activeStop.milepostLabel}
                   </span>
@@ -428,11 +474,11 @@ export default function LegAnchoragesShowcase({
             <div className="pt-4 border-t border-[#E5E7D8] flex flex-wrap items-center justify-between gap-3">
               <div className="flex flex-wrap items-center gap-2.5">
                 <Link
-                  href={`/join?port=${activeStop.portSlug || 'cabo-san-lucas'}`}
+                  href={`/join?port=${activeStop.portSlug || activeLeg.defaultJoinPort}`}
                   className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#D84F29] hover:bg-[#BD3F1D] text-[#FAFBF4] text-xs font-bold transition-colors"
                 >
                   <UserPlus className="w-3.5 h-3.5" />
-                  <span>Sail Leg 1 Aboard Sur La Mer</span>
+                  <span>{activeLeg.ctaLabel}</span>
                 </Link>
                 {activeStop.portSlug && (
                   <Link
@@ -458,11 +504,11 @@ export default function LegAnchoragesShowcase({
         </div>
       </div>
 
-      {/* All Leg 1 Anchorages Visual Photo Grid */}
+      {/* All Active Leg Anchorages Visual Photo Grid */}
       <div className="space-y-4">
         <div className="flex items-center justify-between">
           <h3 className="font-display text-2xl sm:text-3xl tracking-[0.03em] text-[#09384E]">
-            ALL LEG 1 ANCHORAGES AT A GLANCE
+            ALL LEG {activeLeg.legNumber} ANCHORAGES AT A GLANCE
           </h3>
           <span className="font-mono text-xs text-[#53717F]">
             Click any cove to open full experience &amp; ashore notes

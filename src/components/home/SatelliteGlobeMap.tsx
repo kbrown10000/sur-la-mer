@@ -1,0 +1,1019 @@
+'use client';
+
+import { useEffect, useRef, useState, useCallback, useMemo } from 'react';
+import Link from 'next/link';
+import * as maplibregl from 'maplibre-gl';
+import 'maplibre-gl/dist/maplibre-gl.css';
+import {
+  createSatelliteGlobeStyle,
+  TERRAIN_SOURCE_ID,
+} from '@/lib/maplibre-style';
+import {
+  buildPlannedRouteGeoJSON,
+  buildSailedTrackGeoJSON,
+  buildBoatFeatureGeoJSON,
+  buildMilestonesGeoJSON,
+  buildAnchoragesGeoJSON,
+  buildCurrentsGeoJSON,
+  buildStormZonesGeoJSON,
+  type AnchorageFeatureProperties,
+} from '@/lib/globe-geojson';
+import { PASSAGE_LEGS } from './passage-data';
+import { CANONICAL_PORTS } from '@/data/ports';
+import WindOverlayCanvas from './WindOverlayCanvas';
+import {
+  Plus,
+  Minus,
+  RotateCcw,
+  Mountain,
+  Anchor,
+  Compass,
+  ArrowUpRight,
+  X,
+  Radio,
+  Globe,
+  Crosshair,
+} from 'lucide-react';
+
+export interface SatelliteGlobeMapProps {
+  progress: number;
+  isPlaying: boolean;
+  showWind: boolean;
+  showCurrents: boolean;
+  showStorms: boolean;
+  activePortIndex: number;
+  onSelectPort: (idx: number) => void;
+  flyToCoveNonce?: number;
+  onWebGLError?: () => void;
+}
+
+const SOURCE_IDS = {
+  plannedRoute: 'voyage-planned-route',
+  sailedTrack: 'voyage-sailed-track',
+  currents: 'voyage-currents',
+  storms: 'voyage-storms',
+  milestones: 'voyage-milestones',
+  anchorages: 'voyage-anchorages',
+} as const;
+
+const LAYER_IDS = {
+  stormFill: 'voyage-storm-fill',
+  stormOutline: 'voyage-storm-outline',
+  currentsGlow: 'voyage-currents-glow',
+  currentsDash: 'voyage-currents-dash',
+  plannedRoute: 'voyage-planned-route-line',
+  sailedGlow: 'voyage-sailed-glow',
+  sailedCore: 'voyage-sailed-core',
+  anchorageHalo: 'voyage-anchorage-halo',
+  anchorageDot: 'voyage-anchorage-dot',
+} as const;
+
+function getOrbitalCenterForPort(portIndex: number): [number, number] {
+  const leg = PASSAGE_LEGS[portIndex] || PASSAGE_LEGS[0];
+  if (portIndex === 0) return [-64, 26];
+  const lon = Math.max(-114, Math.min(10, leg.lon * 0.78 - 10));
+  const lat = Math.max(12, Math.min(40, leg.lat * 0.76 + 6));
+  return [lon, lat];
+}
+
+export default function SatelliteGlobeMap({
+  progress,
+  isPlaying,
+  showWind,
+  showCurrents,
+  showStorms,
+  activePortIndex,
+  onSelectPort,
+  flyToCoveNonce = 0,
+  onWebGLError,
+}: SatelliteGlobeMapProps) {
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const mapRef = useRef<maplibregl.Map | null>(null);
+  const [mapInstance, setMapInstance] = useState<maplibregl.Map | null>(null);
+  const [isMapLoaded, setIsMapLoaded] = useState(false);
+
+  const [zoomLevel, setZoomLevel] = useState<number>(1.85);
+  const [isHarborView, setIsHarborView] = useState<boolean>(false);
+  const [terrainEnabled, setTerrainEnabled] = useState<boolean>(true);
+  const [selectedAnchorage, setSelectedAnchorage] =
+    useState<AnchorageFeatureProperties | null>(null);
+  const [activeCoveIdx, setActiveCoveIdx] = useState<number>(0);
+
+  const milestoneMarkersRef = useRef<
+    { idx: number; marker: maplibregl.Marker; el: HTMLButtonElement }[]
+  >([]);
+  const boatMarkerRef = useRef<maplibregl.Marker | null>(null);
+  const terrainEnabledRef = useRef(terrainEnabled);
+  terrainEnabledRef.current = terrainEnabled;
+
+  const isHarborViewRef = useRef(isHarborView);
+  isHarborViewRef.current = isHarborView;
+
+  const onSelectPortRef = useRef(onSelectPort);
+  onSelectPortRef.current = onSelectPort;
+
+  const prevCoveNonceRef = useRef(flyToCoveNonce);
+  const prevPortIdxRef = useRef(activePortIndex);
+  const lastPlaybackCameraTsRef = useRef(0);
+
+  const activePort = CANONICAL_PORTS[activePortIndex] || CANONICAL_PORTS[0];
+  const activeLeg = PASSAGE_LEGS[activePortIndex] || PASSAGE_LEGS[0];
+  const monthNum = useMemo(() => {
+    const idx = Math.min(
+      PASSAGE_LEGS.length - 1,
+      Math.max(0, Math.round(progress / 100))
+    );
+    return (PASSAGE_LEGS[idx] || PASSAGE_LEGS[0]).monthNum;
+  }, [progress]);
+
+  // Synchronize 3D terrain activation based on zoom & user preference
+  const syncTerrain = useCallback((map: maplibregl.Map, wantTerrain: boolean) => {
+    if (!map.isStyleLoaded()) return;
+    const z = map.getZoom();
+    const shouldMount = wantTerrain && z >= 4.2;
+    const currentTerrain = map.getTerrain();
+    if (shouldMount && !currentTerrain) {
+      map.setTerrain({ source: TERRAIN_SOURCE_ID, exaggeration: 1.35 });
+    } else if (!shouldMount && currentTerrain) {
+      map.setTerrain(null);
+    }
+  }, []);
+
+  // Fly smoothly from space right into a milestone's harbor / cove
+  const flyIntoHarbor = useCallback(
+    (portIdx: number, anchorageIdx = 0) => {
+      const map = mapRef.current;
+      if (!map) return;
+      const port = CANONICAL_PORTS[portIdx] || CANONICAL_PORTS[0];
+      const anchorage = port.anchorages[anchorageIdx] || port.anchorages[0];
+      const targetLon = anchorage?.lon ?? port.coordinates.lon;
+      const targetLat = anchorage?.lat ?? port.coordinates.lat;
+
+      setIsHarborView(true);
+      setActiveCoveIdx(anchorageIdx);
+
+      if (terrainEnabledRef.current && map.isStyleLoaded()) {
+        map.setTerrain({ source: TERRAIN_SOURCE_ID, exaggeration: 1.35 });
+      }
+
+      map.flyTo({
+        center: [targetLon, targetLat],
+        zoom: 12.6,
+        pitch: 58,
+        bearing: -18,
+        duration: 2200,
+        essential: true,
+      });
+
+      if (anchorage) {
+        setSelectedAnchorage({
+          id: `${port.slug}-${anchorageIdx}`,
+          name: anchorage.name,
+          portSlug: port.slug,
+          portShortName: port.shortName,
+          portIndex: portIdx,
+          anchorageIndex: anchorageIdx,
+          depthFt: anchorage.depthFt,
+          vhfChannel: anchorage.vhfChannel,
+          vibeBadge: anchorage.vibeBadge,
+          formattedCoords: anchorage.formattedCoords,
+          shelterQuality: anchorage.shelterQuality,
+          holding: anchorage.holding,
+          cruiserLore: anchorage.cruiserLore,
+          isActivePort: true,
+        });
+      }
+    },
+    []
+  );
+
+  // Return smoothly to orbital 3D Earth overview
+  const flyBackToOrbit = useCallback(
+    (portIdx?: number) => {
+      const map = mapRef.current;
+      if (!map) return;
+      setIsHarborView(false);
+      setSelectedAnchorage(null);
+
+      const isCompactViewport =
+        typeof window !== 'undefined' && window.innerWidth < 640;
+      const center: [number, number] =
+        portIdx !== undefined ? getOrbitalCenterForPort(portIdx) : [-64, 26];
+
+      map.flyTo({
+        center,
+        zoom: isCompactViewport ? 1.35 : 1.85,
+        pitch: 0,
+        bearing: 0,
+        duration: 1800,
+        essential: true,
+      });
+    },
+    []
+  );
+
+  // Initialize MapLibre GL JS v6 globe instance once
+  useEffect(() => {
+    const container = containerRef.current;
+    if (!container) return;
+
+    const isCompactViewport =
+      typeof window !== 'undefined' && window.innerWidth < 640;
+
+    let map: maplibregl.Map;
+    try {
+      map = new maplibregl.Map({
+        container,
+        style: createSatelliteGlobeStyle({
+          globe: true,
+          enableInitialTerrain: false,
+          showReferenceLabels: true,
+          transparentSpace: true,
+        }),
+        center: [-64, 26],
+        zoom: isCompactViewport ? 1.35 : 1.85,
+        minZoom: 1.15,
+        maxZoom: 17,
+        pitch: 0,
+        maxPitch: 75,
+        bearing: 0,
+        attributionControl: false,
+        dragRotate: true,
+        pitchWithRotate: true,
+        cooperativeGestures: false,
+      });
+    } catch {
+      onWebGLError?.();
+      return;
+    }
+
+    mapRef.current = map;
+    setMapInstance(map);
+
+    map.addControl(
+      new maplibregl.AttributionControl({ compact: true }),
+      'bottom-left'
+    );
+
+    let dashAnimId = 0;
+
+    map.on('error', (evt: { error?: { message?: string } }) => {
+      const msg = String(evt?.error?.message || '').toLowerCase();
+      if (msg.includes('webgl') || msg.includes('context')) {
+        onWebGLError?.();
+      }
+    });
+
+    map.on('load', () => {
+      // 1. GeoJSON Sources
+      map.addSource(SOURCE_IDS.storms, {
+        type: 'geojson',
+        data: buildStormZonesGeoJSON(PASSAGE_LEGS[0].monthNum),
+      });
+
+      map.addSource(SOURCE_IDS.currents, {
+        type: 'geojson',
+        data: buildCurrentsGeoJSON(),
+      });
+
+      map.addSource(SOURCE_IDS.plannedRoute, {
+        type: 'geojson',
+        data: buildPlannedRouteGeoJSON(),
+      });
+
+      map.addSource(SOURCE_IDS.sailedTrack, {
+        type: 'geojson',
+        data: buildSailedTrackGeoJSON(0),
+      });
+
+      map.addSource(SOURCE_IDS.milestones, {
+        type: 'geojson',
+        data: buildMilestonesGeoJSON(0, 0),
+      });
+
+      map.addSource(SOURCE_IDS.anchorages, {
+        type: 'geojson',
+        data: buildAnchoragesGeoJSON(0),
+      });
+
+      // 2. Hurricane Avoidance Zones (Off-season Reef Emerald vs Peak Coral)
+      map.addLayer({
+        id: LAYER_IDS.stormFill,
+        type: 'fill',
+        source: SOURCE_IDS.storms,
+        paint: {
+          'fill-color': [
+            'case',
+            ['get', 'isDangerous'],
+            '#D84F29',
+            '#2EC498',
+          ],
+          'fill-opacity': [
+            'interpolate',
+            ['linear'],
+            ['zoom'],
+            1,
+            ['case', ['get', 'isDangerous'], 0.24, 0.14],
+            6,
+            0.05,
+            8,
+            0,
+          ],
+        },
+      });
+
+      map.addLayer({
+        id: LAYER_IDS.stormOutline,
+        type: 'line',
+        source: SOURCE_IDS.storms,
+        paint: {
+          'line-color': [
+            'case',
+            ['get', 'isDangerous'],
+            '#F2744E',
+            '#5CE0B8',
+          ],
+          'line-width': 1.4,
+          'line-dasharray': [4, 4],
+          'line-opacity': [
+            'interpolate',
+            ['linear'],
+            ['zoom'],
+            1,
+            0.7,
+            6,
+            0.25,
+            8,
+            0,
+          ],
+        },
+      });
+
+      // 3. Ocean Current Conveyor Ribbons
+      map.addLayer({
+        id: LAYER_IDS.currentsGlow,
+        type: 'line',
+        source: SOURCE_IDS.currents,
+        layout: { 'line-cap': 'round', 'line-join': 'round' },
+        paint: {
+          'line-color': '#5BE8F2',
+          'line-width': 6,
+          'line-blur': 4,
+          'line-opacity': [
+            'interpolate',
+            ['linear'],
+            ['zoom'],
+            1,
+            0.22,
+            7,
+            0.08,
+            9,
+            0,
+          ],
+        },
+      });
+
+      map.addLayer({
+        id: LAYER_IDS.currentsDash,
+        type: 'line',
+        source: SOURCE_IDS.currents,
+        layout: { 'line-cap': 'butt', 'line-join': 'round' },
+        paint: {
+          'line-color': '#8BF2FA',
+          'line-width': 2.5,
+          'line-dasharray': [2.5, 2.5],
+          'line-opacity': [
+            'interpolate',
+            ['linear'],
+            ['zoom'],
+            1,
+            0.72,
+            7,
+            0.3,
+            9,
+            0,
+          ],
+        },
+      });
+
+      // 4. Planned Great-Circle Route Track (Warm Signal-Buoy Coral dashed)
+      map.addLayer({
+        id: LAYER_IDS.plannedRoute,
+        type: 'line',
+        source: SOURCE_IDS.plannedRoute,
+        layout: { 'line-cap': 'round', 'line-join': 'round' },
+        paint: {
+          'line-color': '#F07148',
+          'line-width': [
+            'interpolate',
+            ['linear'],
+            ['zoom'],
+            1.5,
+            2.4,
+            8,
+            3.2,
+          ],
+          'line-dasharray': [2.5, 2.2],
+          'line-opacity': 0.92,
+        },
+      });
+
+      // 5. Luminous Cyan Sailed Track Arc
+      map.addLayer({
+        id: LAYER_IDS.sailedGlow,
+        type: 'line',
+        source: SOURCE_IDS.sailedTrack,
+        layout: { 'line-cap': 'round', 'line-join': 'round' },
+        paint: {
+          'line-color': '#7DF2FF',
+          'line-width': 9,
+          'line-blur': 6,
+          'line-opacity': 0.45,
+        },
+      });
+
+      map.addLayer({
+        id: LAYER_IDS.sailedCore,
+        type: 'line',
+        source: SOURCE_IDS.sailedTrack,
+        layout: { 'line-cap': 'round', 'line-join': 'round' },
+        paint: {
+          'line-color': '#79F0FA',
+          'line-width': 3.4,
+          'line-opacity': 0.98,
+        },
+      });
+
+      // 6. All 36+ Individual Anchorages (revealed progressively as you zoom in)
+      map.addLayer({
+        id: LAYER_IDS.anchorageHalo,
+        type: 'circle',
+        source: SOURCE_IDS.anchorages,
+        minzoom: 5.2,
+        paint: {
+          'circle-radius': [
+            'interpolate',
+            ['linear'],
+            ['zoom'],
+            5.5,
+            5,
+            11,
+            12,
+          ],
+          'circle-color': [
+            'case',
+            ['get', 'isActivePort'],
+            'rgba(229, 204, 143, 0.36)',
+            'rgba(121, 240, 250, 0.22)',
+          ],
+          'circle-stroke-width': 1.2,
+          'circle-stroke-color': '#E5CC8F',
+        },
+      });
+
+      map.addLayer({
+        id: LAYER_IDS.anchorageDot,
+        type: 'circle',
+        source: SOURCE_IDS.anchorages,
+        minzoom: 5.2,
+        paint: {
+          'circle-radius': [
+            'interpolate',
+            ['linear'],
+            ['zoom'],
+            5.5,
+            3.5,
+            11,
+            6.8,
+          ],
+          'circle-color': [
+            'case',
+            ['get', 'isActivePort'],
+            '#E5CC8F',
+            '#FAFBF4',
+          ],
+          'circle-stroke-width': 2,
+          'circle-stroke-color': '#09384E',
+        },
+      });
+
+      // Anchorage pin click & hover interactivity
+      map.on('mouseenter', LAYER_IDS.anchorageDot, () => {
+        map.getCanvas().style.cursor = 'pointer';
+      });
+      map.on('mouseleave', LAYER_IDS.anchorageDot, () => {
+        map.getCanvas().style.cursor = '';
+      });
+      map.on('click', LAYER_IDS.anchorageDot, (e: maplibregl.MapLayerMouseEvent) => {
+        const feat = e.features?.[0];
+        if (!feat || !feat.properties) return;
+        const props = feat.properties as unknown as AnchorageFeatureProperties;
+        setSelectedAnchorage({
+          ...props,
+          portIndex: Number(props.portIndex),
+          anchorageIndex: Number(props.anchorageIndex),
+          depthFt: Number(props.depthFt),
+          isActivePort: Boolean(props.isActivePort),
+        });
+        setActiveCoveIdx(Number(props.anchorageIndex));
+        if (feat.geometry.type === 'Point') {
+          const [lng, lat] = feat.geometry.coordinates;
+          map.flyTo({
+            center: [lng, lat],
+            zoom: Math.max(map.getZoom(), 12.8),
+            pitch: Math.max(map.getPitch(), 54),
+            duration: 1300,
+          });
+        }
+      });
+
+      // 7. 12 Major Voyage Milestone Beacons (HTML Markers with native globe occlusion)
+      const createdMarkers: {
+        idx: number;
+        marker: maplibregl.Marker;
+        el: HTMLButtonElement;
+      }[] = [];
+
+      PASSAGE_LEGS.forEach((leg, idx) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'group relative flex items-center justify-center focus:outline-none';
+        btn.setAttribute('aria-label', `Select milestone ${idx + 1}: ${leg.short}`);
+        btn.style.cursor = 'pointer';
+
+        btn.innerHTML = `
+          <span data-ring class="pointer-events-none absolute h-6 w-6 rounded-full border border-[#79F0FA] bg-[#79F0FA]/25 opacity-0 transition-opacity"></span>
+          <span data-dot class="relative block h-3 w-3 rounded-full border-2 border-[#05202E] bg-[#F2F4E7] shadow-[0_1px_5px_rgba(5,32,46,0.7)] transition-transform group-hover:scale-125"></span>
+          <span data-lbl class="pointer-events-none absolute whitespace-nowrap rounded px-1.5 py-0.5 font-sans text-[10.5px] font-semibold leading-none text-[#FAFBF4] drop-shadow-[0_1px_3px_rgba(5,32,46,0.95)]" style="top:-20px;left:50%;transform:translateX(-50%);background:rgba(6,37,53,0.68);border:1px solid rgba(195,159,88,0.35);">
+            ${leg.short}
+          </span>
+        `;
+
+        btn.addEventListener('click', (evt) => {
+          evt.stopPropagation();
+          onSelectPortRef.current(idx);
+        });
+
+        btn.addEventListener('dblclick', (evt) => {
+          evt.stopPropagation();
+          onSelectPortRef.current(idx);
+          flyIntoHarbor(idx, 0);
+        });
+
+        const marker = new maplibregl.Marker({
+          element: btn,
+          anchor: 'center',
+          opacityWhenCovered: '0',
+        })
+          .setLngLat([leg.lon, leg.lat])
+          .addTo(map);
+
+        createdMarkers.push({ idx, marker, el: btn });
+      });
+
+      milestoneMarkersRef.current = createdMarkers;
+
+      // 8. Live "Blue Dot" Vessel Marker (S/V Sur La Mer)
+      const boatEl = document.createElement('div');
+      boatEl.className = 'pointer-events-none relative h-4 w-4';
+      boatEl.setAttribute('aria-hidden', 'true');
+      boatEl.innerHTML = `
+        <span class="blue-dot-pulse-ring absolute left-1/2 top-1/2 h-7 w-7 rounded-full border border-[#79F0FA] bg-[#79F0FA]/30"></span>
+        <span class="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 h-3.5 w-3.5 rounded-full border-[2.5px] border-[#79F0FA] bg-[#09384E] shadow-[0_0_12px_#79F0FA]"></span>
+      `;
+
+      const startBoat = buildBoatFeatureGeoJSON(0);
+      const boatMarker = new maplibregl.Marker({
+        element: boatEl,
+        anchor: 'center',
+        subpixelPositioning: true,
+        opacityWhenCovered: '0',
+      })
+        .setLngLat(startBoat.geometry.coordinates as [number, number])
+        .addTo(map);
+      boatMarkerRef.current = boatMarker;
+
+      // 9. Animated ocean current dash flow
+      const dashSeq: number[][] = [
+        [0, 3, 3],
+        [0.6, 3, 2.4],
+        [1.2, 3, 1.8],
+        [1.8, 3, 1.2],
+        [2.4, 3, 0.6],
+        [3, 3, 0],
+        [0, 0.6, 3, 2.4],
+        [0, 1.2, 3, 1.8],
+        [0, 1.8, 3, 1.2],
+        [0, 2.4, 3, 0.6],
+      ];
+      let step = 0;
+      let lastTick = 0;
+      const prefersReducedMotion =
+        typeof window !== 'undefined' &&
+        window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+
+      const animateCurrents = (ts: number) => {
+        if (!prefersReducedMotion && ts - lastTick > 110) {
+          lastTick = ts;
+          step = (step + 1) % dashSeq.length;
+          if (map.getLayer(LAYER_IDS.currentsDash)) {
+            map.setPaintProperty(
+              LAYER_IDS.currentsDash,
+              'line-dasharray',
+              dashSeq[step]
+            );
+          }
+        }
+        dashAnimId = requestAnimationFrame(animateCurrents);
+      };
+      dashAnimId = requestAnimationFrame(animateCurrents);
+
+      setIsMapLoaded(true);
+    });
+
+    map.on('zoomend', () => {
+      const z = map.getZoom();
+      setZoomLevel(z);
+      setIsHarborView(z >= 7.5);
+      syncTerrain(map, terrainEnabledRef.current);
+    });
+
+    map.on('moveend', () => {
+      const z = map.getZoom();
+      setZoomLevel(z);
+    });
+
+    return () => {
+      cancelAnimationFrame(dashAnimId);
+      milestoneMarkersRef.current.forEach(({ marker }) => marker.remove());
+      milestoneMarkersRef.current = [];
+      boatMarkerRef.current?.remove();
+      boatMarkerRef.current = null;
+      map.remove();
+      mapRef.current = null;
+      setMapInstance(null);
+      setIsMapLoaded(false);
+    };
+  }, [flyIntoHarbor, onWebGLError, syncTerrain]);
+
+  // Update live sailed track + moving Blue Dot vessel marker on progress change
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !isMapLoaded) return;
+
+    const sailedSrc = map.getSource(SOURCE_IDS.sailedTrack) as
+      | maplibregl.GeoJSONSource
+      | undefined;
+    sailedSrc?.setData(buildSailedTrackGeoJSON(progress));
+
+    const boatFeat = buildBoatFeatureGeoJSON(progress);
+    boatMarkerRef.current?.setLngLat(
+      boatFeat.geometry.coordinates as [number, number]
+    );
+
+    // During playback, gently keep the Blue Dot framed on the globe
+    if (isPlaying && !isHarborViewRef.current) {
+      const now = performance.now();
+      if (now - lastPlaybackCameraTsRef.current > 180) {
+        lastPlaybackCameraTsRef.current = now;
+        const [lon, lat] = boatFeat.geometry.coordinates;
+        map.easeTo({
+          center: [
+            Math.max(-116, Math.min(12, lon * 0.85 - 6)),
+            Math.max(12, Math.min(39, lat * 0.8 + 4)),
+          ],
+          duration: 380,
+          easing: (t: number) => t,
+        });
+      }
+    }
+  }, [progress, isPlaying, isMapLoaded]);
+
+  // Update storm zones seasonally & toggle layer visibility
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !isMapLoaded) return;
+
+    const stormSrc = map.getSource(SOURCE_IDS.storms) as
+      | maplibregl.GeoJSONSource
+      | undefined;
+    stormSrc?.setData(buildStormZonesGeoJSON(monthNum));
+
+    const stormVis = showStorms ? 'visible' : 'none';
+    if (map.getLayer(LAYER_IDS.stormFill)) {
+      map.setLayoutProperty(LAYER_IDS.stormFill, 'visibility', stormVis);
+      map.setLayoutProperty(LAYER_IDS.stormOutline, 'visibility', stormVis);
+    }
+
+    const currVis = showCurrents ? 'visible' : 'none';
+    if (map.getLayer(LAYER_IDS.currentsGlow)) {
+      map.setLayoutProperty(LAYER_IDS.currentsGlow, 'visibility', currVis);
+      map.setLayoutProperty(LAYER_IDS.currentsDash, 'visibility', currVis);
+    }
+  }, [monthNum, showStorms, showCurrents, isMapLoaded]);
+
+  // Update 12 milestone marker states & active port anchorages highlight
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !isMapLoaded) return;
+
+    const anchSrc = map.getSource(SOURCE_IDS.anchorages) as
+      | maplibregl.GeoJSONSource
+      | undefined;
+    anchSrc?.setData(buildAnchoragesGeoJSON(activePortIndex));
+
+    const keyIndices = new Set([0, 1, 4, 7, 8, 11]);
+    milestoneMarkersRef.current.forEach(({ idx, el }) => {
+      const isActive = idx === activePortIndex;
+      const isVisited = idx * 100 <= progress;
+      const showLbl = isActive || keyIndices.has(idx) || zoomLevel >= 4.2;
+
+      const ring = el.querySelector<HTMLElement>('[data-ring]');
+      const dot = el.querySelector<HTMLElement>('[data-dot]');
+      const lbl = el.querySelector<HTMLElement>('[data-lbl]');
+
+      if (ring) {
+        ring.style.opacity = isActive ? '1' : '0';
+      }
+      if (dot) {
+        dot.style.backgroundColor = isActive
+          ? '#D84F29'
+          : isVisited
+            ? '#79F0FA'
+            : '#F2F4E7';
+        dot.style.width = isActive ? '14px' : '10px';
+        dot.style.height = isActive ? '14px' : '10px';
+        dot.style.borderColor = isActive ? '#FAFBF4' : '#05202E';
+      }
+      if (lbl) {
+        lbl.style.display = showLbl ? 'block' : 'none';
+        lbl.style.fontWeight = isActive ? '700' : '600';
+        lbl.style.color = isActive ? '#FAFBF4' : '#E3F0F0';
+        lbl.style.borderColor = isActive
+          ? '#D84F29'
+          : 'rgba(195, 159, 88, 0.35)';
+        lbl.style.background = isActive
+          ? 'rgba(216, 79, 41, 0.92)'
+          : 'rgba(6, 37, 53, 0.72)';
+      }
+    });
+  }, [activePortIndex, progress, zoomLevel, isMapLoaded]);
+
+  // Smoothly fly camera when activePortIndex changes
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !isMapLoaded) return;
+    if (prevPortIdxRef.current === activePortIndex) return;
+    prevPortIdxRef.current = activePortIndex;
+    setActiveCoveIdx(0);
+
+    if (isPlaying) return;
+
+    if (isHarborViewRef.current) {
+      flyIntoHarbor(activePortIndex, 0);
+    } else {
+      setSelectedAnchorage(null);
+      const targetCenter = getOrbitalCenterForPort(activePortIndex);
+      map.flyTo({
+        center: targetCenter,
+        zoom: Math.max(map.getZoom(), 2.05),
+        pitch: 0,
+        duration: 1400,
+        essential: true,
+      });
+    }
+  }, [activePortIndex, isPlaying, isMapLoaded, flyIntoHarbor]);
+
+  // Trigger Space-to-Harbor dive whenever HeroSection increments flyToCoveNonce
+  useEffect(() => {
+    if (flyToCoveNonce === prevCoveNonceRef.current) return;
+    prevCoveNonceRef.current = flyToCoveNonce;
+    if (isMapLoaded) {
+      flyIntoHarbor(activePortIndex, 0);
+    }
+  }, [flyToCoveNonce, activePortIndex, isMapLoaded, flyIntoHarbor]);
+
+  // Sync terrain toggle
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !isMapLoaded) return;
+    syncTerrain(map, terrainEnabled);
+  }, [terrainEnabled, isMapLoaded, syncTerrain]);
+
+  const handleZoomStep = (delta: number) => {
+    const map = mapRef.current;
+    if (!map) return;
+    const nextZoom = Math.max(1.2, Math.min(16.5, map.getZoom() + delta));
+    map.easeTo({ zoom: nextZoom, duration: 450 });
+  };
+
+  const isFramed = zoomLevel >= 4.2;
+
+  return (
+    <div
+      className={`relative h-full w-full overflow-hidden transition-all duration-500 ${
+        isFramed
+          ? 'rounded-2xl border border-[#B08B4B] shadow-[0_14px_34px_rgba(9,56,78,0.2)]'
+          : ''
+      }`}
+    >
+      {/* MapLibre GL JS WebGL2 Container (transparent canvas floats over sailcloth grid) */}
+      <div
+        ref={containerRef}
+        className="h-full w-full"
+        aria-label="Interactive 3D Satellite Earth Globe showing S/V Sur La Mer's 9,350 NM voyage across 12 major milestones and 36+ anchorages"
+      />
+
+      {/* Synced 60fps Wind Streamlines Overlay */}
+      <WindOverlayCanvas
+        map={mapInstance}
+        visible={showWind && isMapLoaded}
+        monthNum={monthNum}
+      />
+
+      {/* Subtle Loading State While First Satellite Tiles Mount */}
+      {!isMapLoaded && (
+        <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center">
+          <div className="flex items-center gap-2.5 rounded-full border border-[#B08B4B]/60 bg-[#09384E]/90 px-4 py-2 font-mono text-xs text-[#FAFBF4] shadow-lg backdrop-blur-sm">
+            <Globe className="h-4 w-4 animate-spin text-[#79F0FA]" />
+            <span>Loading 3D Satellite Earth&hellip;</span>
+          </div>
+        </div>
+      )}
+
+      {/* Harbor Cove Quick-Hop Pill Rail (visible when zoomed into a milestone harbor) */}
+      {isHarborView && (
+        <div className="absolute top-3 left-3 sm:top-4 sm:left-4 z-20 max-w-[calc(100%-220px)] space-y-1.5">
+          <div className="inline-flex items-center gap-1.5 rounded-full border border-[#C39F58]/70 bg-[#09384E]/90 px-3 py-1 font-mono text-[10px] font-bold uppercase tracking-wider text-[#E5CC8F] backdrop-blur-sm">
+            <Anchor className="h-3 w-3 text-[#79F0FA]" />
+            <span className="truncate">
+              {activePort.shortName} &bull; {activePort.anchorages.length} Coves
+            </span>
+          </div>
+          <div className="flex flex-wrap items-center gap-1.5">
+            {activePort.anchorages.map((anch, idx) => {
+              const selected = activeCoveIdx === idx;
+              return (
+                <button
+                  key={anch.name}
+                  type="button"
+                  onClick={() => flyIntoHarbor(activePortIndex, idx)}
+                  className={`rounded-full border px-2.5 py-1 text-[11px] font-semibold backdrop-blur-sm transition-colors ${
+                    selected
+                      ? 'border-[#D84F29] bg-[#D84F29] text-[#FAFBF4] shadow-sm'
+                      : 'border-[#C39F58]/60 bg-[#09384E]/82 text-[#EDF1ED] hover:border-[#E5CC8F] hover:bg-[#09384E]'
+                  }`}
+                >
+                  0{idx + 1}. {anch.name.split('—')[0].trim()}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* Selected Anchorage Sunlit Chartroom Info Card */}
+      {selectedAnchorage && (
+        <div className="absolute bottom-14 left-3 sm:bottom-14 sm:left-4 z-20 w-[285px] sm:w-[310px] rounded-xl border border-[#B08B4B] bg-[#FAFBF4]/96 text-[#09384E] shadow-[0_14px_34px_rgba(9,56,78,0.28)] backdrop-blur-md overflow-hidden">
+          <div className="flex items-center justify-between gap-2 bg-[#09384E] px-3.5 py-2 text-[#FAFBF4]">
+            <div className="flex items-center gap-1.5 min-w-0">
+              <Anchor className="h-3.5 w-3.5 text-[#E5CC8F] shrink-0" />
+              <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-[#E5CC8F] truncate">
+                {selectedAnchorage.portShortName} &bull; {selectedAnchorage.vibeBadge}
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setSelectedAnchorage(null)}
+              aria-label="Close anchorage preview"
+              className="rounded-full p-0.5 text-[#CBE3E6] hover:bg-white/15 hover:text-white transition-colors"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
+          <div className="p-3.5 space-y-2.5">
+            <div>
+              <h4 className="font-display text-xl leading-tight tracking-[0.02em] text-[#09384E]">
+                {selectedAnchorage.name}
+              </h4>
+              <p className="font-mono text-[10px] text-[#53717F] mt-0.5">
+                {selectedAnchorage.formattedCoords}
+              </p>
+            </div>
+
+            <div className="grid grid-cols-2 gap-1.5 text-[11px]">
+              <div className="rounded-lg border border-[#D4D7C5] bg-[#F2F4E7] px-2.5 py-1.5">
+                <span className="block font-mono text-[9px] uppercase text-[#53717F]">
+                  Depth
+                </span>
+                <span className="font-mono font-bold text-[#09384E] tabular-nums">
+                  {selectedAnchorage.depthFt} ft
+                </span>
+              </div>
+              <div className="rounded-lg border border-[#D4D7C5] bg-[#F2F4E7] px-2.5 py-1.5">
+                <span className="flex items-center gap-1 font-mono text-[9px] uppercase text-[#53717F]">
+                  <Radio className="h-2.5 w-2.5 text-[#1B576E]" />
+                  VHF
+                </span>
+                <span className="font-mono font-bold text-[#09384E] truncate block">
+                  {selectedAnchorage.vhfChannel}
+                </span>
+              </div>
+            </div>
+
+            <p className="text-[11px] text-[#2D4E5E] leading-snug line-clamp-2">
+              {selectedAnchorage.shelterQuality}
+            </p>
+
+            <div className="flex items-center justify-between gap-2 pt-1 border-t border-[#E5E7D8]">
+              <Link
+                href={`/ports/${selectedAnchorage.portSlug}#anchorages`}
+                className="inline-flex items-center gap-1 font-mono text-[11px] font-bold text-[#1B576E] hover:text-[#D84F29]"
+              >
+                <span>Full Dossier</span>
+                <ArrowUpRight className="h-3.5 w-3.5" />
+              </Link>
+              <Link
+                href={`/join?port=${selectedAnchorage.portSlug}`}
+                className="rounded-full bg-[#D84F29] hover:bg-[#BD3F1D] px-3 py-1 text-[11px] font-bold text-[#FAFBF4] transition-colors"
+              >
+                Join Leg
+              </Link>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Bottom-Right Satellite Globe Controls (Dive Into Harbor / 3D Terrain / Zoom / Orbit) */}
+      <div className="absolute bottom-3 right-3 sm:bottom-4 sm:right-5 z-20 flex flex-wrap items-center justify-end gap-1.5">
+        {/* Primary Space-to-Harbor Action Button */}
+        {!isHarborView ? (
+          <button
+            type="button"
+            onClick={() => flyIntoHarbor(activePortIndex, 0)}
+            className="inline-flex items-center gap-1.5 rounded-full border border-[#E5CC8F] bg-[#09384E]/92 px-3 py-1.5 font-mono text-[10.5px] font-bold uppercase tracking-wider text-[#FAFBF4] shadow-md backdrop-blur-sm hover:bg-[#D84F29] hover:border-[#D84F29] transition-colors"
+            title={`Fly from space directly into ${activeLeg.short}`}
+          >
+            <Crosshair className="h-3.5 w-3.5 text-[#79F0FA]" />
+            <span>Dive Into {activeLeg.short}</span>
+          </button>
+        ) : (
+          <button
+            type="button"
+            onClick={() => flyBackToOrbit(activePortIndex)}
+            className="inline-flex items-center gap-1.5 rounded-full border border-[#E5CC8F] bg-[#09384E]/92 px-3 py-1.5 font-mono text-[10.5px] font-bold uppercase tracking-wider text-[#E5CC8F] shadow-md backdrop-blur-sm hover:bg-[#062535] transition-colors"
+            title="Return to full 3D orbital Earth view"
+          >
+            <Compass className="h-3.5 w-3.5 text-[#79F0FA]" />
+            <span>Back to Orbit</span>
+          </button>
+        )}
+
+        {/* 3D Terrain Elevation Toggle */}
+        <button
+          type="button"
+          onClick={() => setTerrainEnabled((v) => !v)}
+          className={`hidden sm:inline-flex items-center gap-1 rounded-full border px-2.5 py-1.5 font-mono text-[10px] font-bold uppercase tracking-wider backdrop-blur-sm transition-colors ${
+            terrainEnabled
+              ? 'border-[#C39F58]/80 bg-[#09384E]/88 text-[#E5CC8F]'
+              : 'border-[#C39F58]/40 bg-[#09384E]/60 text-[#CBE3E6]/80'
+          }`}
+          title="Toggle 3D coastal mountain & cliff terrain when zoomed into harbors"
+          aria-pressed={terrainEnabled}
+        >
+          <Mountain className="h-3 w-3" />
+          <span>3D Terrain</span>
+        </button>
+
+        {/* Zoom In / Out / Reset Orbit */}
+        <button
+          type="button"
+          onClick={() => handleZoomStep(1.4)}
+          className="flex h-8 w-8 items-center justify-center rounded-full border border-[#C39F58]/60 bg-[#09384E]/88 text-[#FAFBF4] hover:bg-[#09384E] transition-colors backdrop-blur-sm"
+          title="Zoom in"
+          aria-label="Zoom in satellite globe"
+        >
+          <Plus className="h-3.5 w-3.5" />
+        </button>
+        <button
+          type="button"
+          onClick={() => handleZoomStep(-1.4)}
+          className="flex h-8 w-8 items-center justify-center rounded-full border border-[#C39F58]/60 bg-[#09384E]/88 text-[#FAFBF4] hover:bg-[#09384E] transition-colors backdrop-blur-sm"
+          title="Zoom out"
+          aria-label="Zoom out satellite globe"
+        >
+          <Minus className="h-3.5 w-3.5" />
+        </button>
+        <button
+          type="button"
+          onClick={() => flyBackToOrbit()}
+          className="flex h-8 w-8 items-center justify-center rounded-full border border-[#C39F58]/60 bg-[#09384E]/88 text-[#FAFBF4] hover:bg-[#09384E] transition-colors backdrop-blur-sm"
+          title="Reset orbital Earth view"
+          aria-label="Reset satellite globe view"
+        >
+          <RotateCcw className="h-3.5 w-3.5" />
+        </button>
+      </div>
+    </div>
+  );
+}

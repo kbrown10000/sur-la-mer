@@ -1,5 +1,6 @@
 'use client';
 
+import { useState } from 'react';
 import Link from 'next/link';
 import OceanMapCanvas from './OceanMapCanvas';
 import { PASSAGE_LEGS, CANONICAL_SLUGS_MAP } from './passage-data';
@@ -13,6 +14,7 @@ import {
   Waves,
   ShieldAlert,
   ArrowUpRight,
+  Crosshair,
 } from 'lucide-react';
 
 interface HeroSectionProps {
@@ -113,11 +115,19 @@ export default function HeroSection({
   onToggleCurrents,
   onToggleStorms,
 }: HeroSectionProps) {
+  const [flyToCoveNonce, setFlyToCoveNonce] = useState(0);
   const activeLeg = PASSAGE_LEGS[activePortIndex] || PASSAGE_LEGS[0];
   const activeSlug = CANONICAL_SLUGS_MAP[activePortIndex] || 'santa-barbara';
   const canonicalPort = CANONICAL_PORTS[activePortIndex] || CANONICAL_PORTS[0];
   const coords = formatCoord(activeLeg.lat, activeLeg.lon);
   const topEvent = canonicalPort.seasonalEvents[0];
+
+  const handleInspectCove = () => {
+    if (mapMode !== 'globe') {
+      onMapModeChange('globe');
+    }
+    setFlyToCoveNonce((n) => n + 1);
+  };
 
   return (
     <section className="relative overflow-hidden chart-grid-bg border-b border-[#09384E]">
@@ -213,13 +223,24 @@ export default function HeroSection({
               <span className="truncate font-medium">
                 {topEvent ? `${topEvent.name} (${topEvent.dateRange})` : activeLeg.tagline}
               </span>
-              <Link
-                href={`/ports/${activeSlug}`}
-                className="inline-flex items-center gap-0.5 font-mono text-[11px] font-bold text-[#1B576E] hover:text-[#D84F29] shrink-0"
-              >
-                <span>Dossier</span>
-                <ArrowUpRight className="h-3.5 w-3.5" />
-              </Link>
+              <div className="flex items-center gap-2.5 shrink-0">
+                <button
+                  type="button"
+                  onClick={handleInspectCove}
+                  className="inline-flex items-center gap-1 font-mono text-[11px] font-bold text-[#8C6B2C] hover:text-[#D84F29] transition-colors"
+                  title={`Fly 3D satellite camera straight into ${activeLeg.short}`}
+                >
+                  <Crosshair className="h-3 w-3" />
+                  <span>3D Cove</span>
+                </button>
+                <Link
+                  href={`/ports/${activeSlug}`}
+                  className="inline-flex items-center gap-0.5 font-mono text-[11px] font-bold text-[#1B576E] hover:text-[#D84F29]"
+                >
+                  <span>Dossier</span>
+                  <ArrowUpRight className="h-3.5 w-3.5" />
+                </Link>
+              </div>
             </div>
 
             {/* Signal-Buoy Coral Primary CTA */}
@@ -300,6 +321,7 @@ export default function HeroSection({
             onSelectPort={onSelectPort}
             mapMode={mapMode}
             onMapModeChange={onMapModeChange}
+            flyToCoveNonce={flyToCoveNonce}
           />
         </div>
       </div>

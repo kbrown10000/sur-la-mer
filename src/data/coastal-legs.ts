@@ -1,0 +1,10 @@
+import { CoastalLegGuide } from '@/types/ports';
+import { LEG_1_GUIDE } from './leg-1-anchorages';
+import { LEG_2_GUIDE } from './leg-2-anchorages';
+
+export const COASTAL_LEG_GUIDES: CoastalLegGuide[] = [LEG_1_GUIDE, LEG_2_GUIDE];
+
+export const COASTAL_LEG_GUIDE_MAP: Record<CoastalLegGuide['id'], CoastalLegGuide> = {
+  'leg-1': LEG_1_GUIDE,
+  'leg-2': LEG_2_GUIDE,
+};
