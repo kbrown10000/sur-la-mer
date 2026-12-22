@@ -96,7 +96,7 @@ function JoinPortalContent() {
       {/* Main Content */}
       <div className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-10 pt-10 space-y-12">
         {/* Authentic Vessel & Crew Snapshot Strip */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           {[
             {
               src: '/images/vessel/sur-la-mer-slip.jpg',
@@ -106,18 +106,25 @@ function JoinPortalContent() {
               pos: '50% 52%',
             },
             {
-              src: '/images/vessel/helm-joy-underway.jpg',
-              alt: 'Smiling crew member in offshore foul-weather gear underway at the helm',
-              label: 'UNDERWAY · OFFSHORE WATCH',
-              sub: 'Open Pacific Water',
-              pos: '50% 22%',
+              src: '/images/vessel/spinnaker-sleigh-ride.jpg',
+              alt: 'S/V Sur La Mer sailing downwind under blue-and-white cruising spinnaker',
+              label: 'UNDER SAIL · SPINNAKER',
+              sub: 'Downwind Ocean Sleigh Ride',
+              pos: '50% 42%',
             },
             {
-              src: '/images/vessel/cockpit-brunch-channel-islands.jpg',
-              alt: 'Cockpit brunch aboard S/V Sur La Mer anchored off the Channel Islands',
-              label: 'AT ANCHOR · HARBOR RENDEZVOUS',
-              sub: 'Channel Islands Cockpit Table',
-              pos: '50% 38%',
+              src: '/images/vessel/turquoise-cove-bluff.jpg',
+              alt: 'S/V Sur La Mer anchored in crystal-clear turquoise island cove viewed from bluff',
+              label: 'ANCHORAGES · CRYSTAL WATER',
+              sub: 'Turquoise Island Coves',
+              pos: '50% 44%',
+            },
+            {
+              src: '/images/vessel/dinghy-beach-cove.jpg',
+              alt: 'Inflatable dinghy landed on an empty sandy cove with S/V Sur La Mer anchored in the bay',
+              label: 'ASHORE · EMPTY BEACHES',
+              sub: 'Dinghy Landings & Island Trails',
+              pos: '50% 56%',
             },
           ].map((shot) => (
             <div

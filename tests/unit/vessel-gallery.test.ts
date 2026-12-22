@@ -6,8 +6,8 @@ import { VESSEL_GALLERY_PHOTOS } from '@/data/vessel-gallery';
 const PUBLIC_DIR = path.resolve(process.cwd(), 'public');
 
 describe('S/V Sur La Mer Vessel & Crew Photo Gallery Integrity', () => {
-  it('catalogs all 6 authentic vessel and crew photographs on disk', () => {
-    expect(VESSEL_GALLERY_PHOTOS).toHaveLength(6);
+  it('catalogs all 9 authentic vessel and crew photographs on disk', () => {
+    expect(VESSEL_GALLERY_PHOTOS).toHaveLength(9);
 
     const seenIds = new Set<string>();
     const seenPaths = new Set<string>();

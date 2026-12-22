@@ -47,7 +47,7 @@ web
 
 - Complete structured datasets in `src/data/ports.ts`, `src/data/route-track.ts`, `src/data/yacht-specs.ts`, `src/data/playbooks.ts`, `src/data/roster-seed.ts`, and `src/data/vessel-gallery.ts`.
 - Full technical spec at `docs/superpowers/specs/2026-12-20-sur-la-mer-voyage-site-design.md`.
-- Real vessel & crew photography live in `public/images/vessel/` (6 authentic photographs of *S/V Sur La Mer* in Santa Barbara Harbor, underway in the Santa Barbara Channel, anchored off the Channel Islands, stern davits/tender, and cockpit brunch).
+- Real vessel & crew photography live in `public/images/vessel/` (9 authentic photographs of *S/V Sur La Mer* in Santa Barbara Harbor, flying her asymmetrical spinnaker underway, helm watch in the Santa Barbara Channel, anchored in turquoise Channel Islands coves, dinghy beach landings, stern davits/tender, and cockpit brunch).
 
 ## Product Principles
 

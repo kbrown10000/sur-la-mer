@@ -259,36 +259,92 @@ export default function PlaybooksPage() {
         {activeTab === 'customs-schengen' && <SchengenClock />}
 
         {/* Tab 5: Family & Guest Packing Guide */}
-        {activeTab === 'family-guest-guide' && <PackingChecklist />}
+        {activeTab === 'family-guest-guide' && (
+          <div className="space-y-8">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="relative aspect-[16/10] overflow-hidden rounded-2xl border border-[#D4D7C5] bg-[#062535] shadow-sm">
+                <img
+                  src="/images/vessel/dinghy-beach-cove.jpg"
+                  alt="Inflatable dinghy on an empty sandy cove with S/V Sur La Mer anchored in the bay"
+                  style={{ objectPosition: '50% 56%' }}
+                  className="h-full w-full object-cover"
+                />
+                <div className="pointer-events-none absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-[#062535]/90 via-[#062535]/35 to-transparent" />
+                <div className="absolute inset-x-0 bottom-0 p-4">
+                  <div className="font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-[#C39F58]">
+                    DINGHY ASHORE · ZERO CROWDS
+                  </div>
+                  <div className="font-display text-2xl tracking-[0.04em] text-[#FAFBF4] leading-tight">
+                    PRIVATE COVE BEACH LANDINGS
+                  </div>
+                </div>
+              </div>
+              <div className="relative aspect-[16/10] overflow-hidden rounded-2xl border border-[#D4D7C5] bg-[#062535] shadow-sm">
+                <img
+                  src="/images/vessel/turquoise-cove-bluff.jpg"
+                  alt="S/V Sur La Mer anchored in turquoise water over emerald kelp viewed from an island bluff"
+                  style={{ objectPosition: '50% 42%' }}
+                  className="h-full w-full object-cover"
+                />
+                <div className="pointer-events-none absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-[#062535]/90 via-[#062535]/35 to-transparent" />
+                <div className="absolute inset-x-0 bottom-0 p-4">
+                  <div className="font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-[#C39F58]">
+                    WHAT YOU&apos;RE PACKING FOR
+                  </div>
+                  <div className="font-display text-2xl tracking-[0.04em] text-[#FAFBF4] leading-tight">
+                    TURQUOISE COVES &amp; ISLAND TRAILS
+                  </div>
+                </div>
+              </div>
+            </div>
+            <PackingChecklist />
+          </div>
+        )}
 
         {/* Bottom Pelagic Navy CTA */}
-        <section className="mt-14 bg-[#09384E] text-[#F2F4E7] border border-[#1B576E] rounded-2xl p-8 lg:p-12 shadow-lg">
-          <div className="max-w-3xl">
-            <p className="font-mono text-[11px] font-bold uppercase tracking-[0.2em] text-[#C39F58] mb-2">
-              CREW &amp; GUEST SIGN-UPS OPEN
-            </p>
-            <h2 className="font-display text-4xl sm:text-5xl tracking-[0.04em] text-white uppercase leading-none">
-              READY TO MOVE THE BLUE DOT?
-            </h2>
-            <p className="text-[#CBE3E6] text-sm sm:text-base mt-3 leading-relaxed">
-              RSVP for an offshore passage watch, line-handle through the Panama Canal, or fly in for harborfront evenings across 12 iconic milestones.
-            </p>
+        <section className="mt-14 bg-[#09384E] text-[#F2F4E7] border border-[#1B576E] rounded-2xl overflow-hidden shadow-lg">
+          <div className="grid grid-cols-1 lg:grid-cols-12 items-stretch">
+            <div className="lg:col-span-7 p-8 lg:p-12 flex flex-col justify-center">
+              <p className="font-mono text-[11px] font-bold uppercase tracking-[0.2em] text-[#C39F58] mb-2">
+                CREW &amp; GUEST SIGN-UPS OPEN
+              </p>
+              <h2 className="font-display text-4xl sm:text-5xl tracking-[0.04em] text-white uppercase leading-none">
+                READY TO MOVE THE BLUE DOT?
+              </h2>
+              <p className="text-[#CBE3E6] text-sm sm:text-base mt-3 leading-relaxed max-w-2xl">
+                RSVP for an offshore passage watch under spinnaker, line-handle through the Panama Canal, or fly in for harborfront evenings across 12 iconic milestones with Jeff Burton &amp; Kevin Brown.
+              </p>
 
-            <div className="flex flex-wrap items-center gap-3 mt-7">
-              <Link
-                href="/join"
-                className="px-6 py-3.5 rounded-full bg-[#D84F29] hover:bg-[#BD3F1D] text-white font-bold text-xs uppercase tracking-[0.14em] transition-colors shadow-md flex items-center gap-2"
-              >
-                <span>Reserve Your Berth Now</span>
-                <ArrowRight className="w-4 h-4" />
-              </Link>
-              <Link
-                href="/yacht"
-                className="px-6 py-3.5 rounded-full bg-[#062535] hover:bg-[#1B576E] border border-[#367684] text-[#F2F4E7] font-bold text-xs uppercase tracking-[0.12em] transition-colors flex items-center gap-2"
-              >
-                <span>Tour the Jeanneau 49 Deck</span>
-                <ChevronRight className="w-4 h-4 text-[#C39F58]" />
-              </Link>
+              <div className="flex flex-wrap items-center gap-3 mt-7">
+                <Link
+                  href="/join"
+                  className="px-6 py-3.5 rounded-full bg-[#D84F29] hover:bg-[#BD3F1D] text-white font-bold text-xs uppercase tracking-[0.14em] transition-colors shadow-md flex items-center gap-2"
+                >
+                  <span>Reserve Your Berth Now</span>
+                  <ArrowRight className="w-4 h-4" />
+                </Link>
+                <Link
+                  href="/yacht"
+                  className="px-6 py-3.5 rounded-full bg-[#062535] hover:bg-[#1B576E] border border-[#367684] text-[#F2F4E7] font-bold text-xs uppercase tracking-[0.12em] transition-colors flex items-center gap-2"
+                >
+                  <span>Tour the Jeanneau 49 Deck</span>
+                  <ChevronRight className="w-4 h-4 text-[#C39F58]" />
+                </Link>
+              </div>
+            </div>
+
+            <div className="relative lg:col-span-5 min-h-[260px] lg:min-h-full bg-[#062535] border-t lg:border-t-0 lg:border-l border-[#1B576E]">
+              <img
+                src="/images/vessel/spinnaker-sleigh-ride.jpg"
+                alt="S/V Sur La Mer flying her blue-and-white asymmetrical cruising spinnaker underway"
+                loading="lazy"
+                style={{ objectPosition: '50% 42%' }}
+                className="h-full w-full object-cover"
+              />
+              <div className="pointer-events-none absolute inset-x-0 bottom-0 h-1/3 bg-gradient-to-t from-[#062535]/85 to-transparent" />
+              <div className="absolute bottom-3 left-4 right-4 font-mono text-[10px] uppercase tracking-[0.14em] text-[#C39F58]">
+                S/V SUR LA MER &middot; FULL PRESS UNDER SPINNAKER
+              </div>
             </div>
           </div>
         </section>

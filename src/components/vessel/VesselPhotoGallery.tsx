@@ -35,11 +35,14 @@ export default function VesselPhotoGallery({ variant = 'manifesto' }: VesselPhot
     activeIndex !== null ? VESSEL_GALLERY_PHOTOS[activeIndex] : null;
 
   const slipPhoto = VESSEL_GALLERY_PHOTOS[0];
-  const helmChannelPhoto = VESSEL_GALLERY_PHOTOS[1];
-  const brunchPhoto = VESSEL_GALLERY_PHOTOS[2];
-  const helmJoyPhoto = VESSEL_GALLERY_PHOTOS[3];
-  const davitsPhoto = VESSEL_GALLERY_PHOTOS[4];
-  const anchoredPhoto = VESSEL_GALLERY_PHOTOS[5];
+  const spinnakerPhoto = VESSEL_GALLERY_PHOTOS[1];
+  const helmChannelPhoto = VESSEL_GALLERY_PHOTOS[2];
+  const turquoiseBluffPhoto = VESSEL_GALLERY_PHOTOS[3];
+  const dinghyBeachPhoto = VESSEL_GALLERY_PHOTOS[4];
+  const helmJoyPhoto = VESSEL_GALLERY_PHOTOS[5];
+  const brunchPhoto = VESSEL_GALLERY_PHOTOS[6];
+  const davitsPhoto = VESSEL_GALLERY_PHOTOS[7];
+  const anchoredPhoto = VESSEL_GALLERY_PHOTOS[8];
 
   return (
     <div className="space-y-6">
@@ -53,7 +56,7 @@ export default function VesselPhotoGallery({ variant = 'manifesto' }: VesselPhot
           </p>
           <h3 className="font-display text-3xl sm:text-4xl tracking-[0.03em] text-[#09384E] leading-none">
             {variant === 'yacht'
-              ? 'THE ACTUAL BOAT, HELM & ANCHORAGES'
+              ? 'THE ACTUAL BOAT, SAILS, HELM & ANCHORAGES'
               : 'THE BOAT & CREW MOVING THE BLUE DOT'}
           </h3>
         </div>
@@ -65,85 +68,123 @@ export default function VesselPhotoGallery({ variant = 'manifesto' }: VesselPhot
 
       {/* Editorial Bento Photo Grid */}
       {variant === 'yacht' ? (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-          {/* Left Featured Vertical Flagship Portrait */}
-          <PhotoTile
-            photo={slipPhoto}
-            index={0}
-            onOpen={setActiveIndex}
-            className="lg:col-span-5 aspect-[4/5] lg:aspect-auto lg:min-h-[470px]"
-            featured
-          />
-
-          {/* Right 2x2 Grid + Wide Anchor Banner */}
-          <div className="lg:col-span-7 grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div className="space-y-4">
+          {/* Top Flagship Row: Hull Portrait (4) + Spinnaker & Helm Cockpit (4) + Right 2-Stack (4) */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
             <PhotoTile
-              photo={helmChannelPhoto}
+              photo={slipPhoto}
+              index={0}
+              onOpen={setActiveIndex}
+              className="lg:col-span-4 aspect-[4/5] lg:aspect-auto lg:h-[470px]"
+              featured
+            />
+            <PhotoTile
+              photo={spinnakerPhoto}
               index={1}
               onOpen={setActiveIndex}
-              className="aspect-[16/10]"
+              className="lg:col-span-4 aspect-[4/5] lg:aspect-auto lg:h-[470px]"
+              featured
+            />
+            <div className="lg:col-span-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-4">
+              <PhotoTile
+                photo={helmChannelPhoto}
+                index={2}
+                onOpen={setActiveIndex}
+                className="aspect-[16/10] lg:aspect-auto lg:h-[227px]"
+              />
+              <PhotoTile
+                photo={davitsPhoto}
+                index={7}
+                onOpen={setActiveIndex}
+                className="aspect-[16/10] lg:aspect-auto lg:h-[227px]"
+              />
+            </div>
+          </div>
+
+          {/* Bottom Anchorage & Lifestyle Strip */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <PhotoTile
+              photo={turquoiseBluffPhoto}
+              index={3}
+              onOpen={setActiveIndex}
+              className="aspect-[4/3]"
+            />
+            <PhotoTile
+              photo={dinghyBeachPhoto}
+              index={4}
+              onOpen={setActiveIndex}
+              className="aspect-[4/3]"
             />
             <PhotoTile
               photo={brunchPhoto}
-              index={2}
+              index={6}
               onOpen={setActiveIndex}
-              className="aspect-[16/10]"
-            />
-            <PhotoTile
-              photo={davitsPhoto}
-              index={4}
-              onOpen={setActiveIndex}
-              className="aspect-[16/10]"
-            />
-            <PhotoTile
-              photo={anchoredPhoto}
-              index={5}
-              onOpen={setActiveIndex}
-              className="aspect-[16/10]"
+              className="aspect-[4/3]"
             />
           </div>
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-12 gap-4">
-          {/* Row 1: Slip Portrait (4) + Helm Channel (5) + Helm Joy Portrait (3) */}
+          {/* Row 1 (Hero Trio · 360px): Hull Portrait (4) + Helm Channel (5) + Spinnaker Sleigh Ride (3) */}
           <PhotoTile
             photo={slipPhoto}
             index={0}
             onOpen={setActiveIndex}
-            className="md:col-span-4 aspect-[4/4] md:aspect-auto md:h-[340px]"
+            className="md:col-span-4 aspect-[4/4] md:aspect-auto md:h-[360px]"
             featured
           />
           <PhotoTile
             photo={helmChannelPhoto}
+            index={2}
+            onOpen={setActiveIndex}
+            className="md:col-span-5 aspect-[16/10] md:aspect-auto md:h-[360px]"
+          />
+          <PhotoTile
+            photo={spinnakerPhoto}
             index={1}
             onOpen={setActiveIndex}
-            className="md:col-span-5 aspect-[16/10] md:aspect-auto md:h-[340px]"
+            className="md:col-span-3 aspect-[4/5] md:aspect-auto md:h-[360px]"
+          />
+
+          {/* Row 2 (Island Magic · 320px): Turquoise Cove Bluff (4) + Dinghy Beach Landing (5) + Helm Joy (3) */}
+          <PhotoTile
+            photo={turquoiseBluffPhoto}
+            index={3}
+            onOpen={setActiveIndex}
+            className="md:col-span-4 aspect-[4/4] md:aspect-auto md:h-[320px]"
+            featured
+          />
+          <PhotoTile
+            photo={dinghyBeachPhoto}
+            index={4}
+            onOpen={setActiveIndex}
+            className="md:col-span-5 aspect-[16/10] md:aspect-auto md:h-[320px]"
           />
           <PhotoTile
             photo={helmJoyPhoto}
-            index={3}
+            index={5}
             onOpen={setActiveIndex}
-            className="md:col-span-3 aspect-[4/5] md:aspect-auto md:h-[340px]"
+            className="md:col-span-3 aspect-[4/5] md:aspect-auto md:h-[320px]"
           />
 
-          {/* Row 2: Cockpit Brunch (5) + Aft Deck Davits (4) + Anchored Cove (3) */}
+          {/* Row 3 (Life Aboard · 260px): Cockpit Brunch (5) + Aft Deck Davits (4) + Anchored Cove (3) */}
           <PhotoTile
             photo={brunchPhoto}
-            index={2}
+            index={6}
             onOpen={setActiveIndex}
-            className="md:col-span-5 aspect-[16/10] md:aspect-auto md:h-[270px]"
+            className="md:col-span-5 aspect-[16/10] md:aspect-auto md:h-[260px]"
           />
           <PhotoTile
             photo={davitsPhoto}
-            index={4}
+            index={7}
             onOpen={setActiveIndex}
-            className="md:col-span-4 aspect-[16/10] md:aspect-auto md:h-[270px]"
+            className="md:col-span-4 aspect-[16/10] md:aspect-auto md:h-[260px]"
           />
           <PhotoTile
             photo={anchoredPhoto}
-            index={5}
+            index={8}
             onOpen={setActiveIndex}
-            className="md:col-span-3 aspect-[16/10] md:aspect-auto md:h-[270px]"
+            className="md:col-span-3 aspect-[16/10] md:aspect-auto md:h-[260px]"
           />
         </div>
       )}
