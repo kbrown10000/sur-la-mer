@@ -10,6 +10,7 @@ const NAV_LINKS = [
   { href: '/ports', label: '12 Milestones' },
   { href: '/yacht', label: 'The Yacht' },
   { href: '/playbook', label: 'Playbooks' },
+  { href: '/sundowners', label: 'Sundowners' },
 ];
 
 function CompassRoseMark() {

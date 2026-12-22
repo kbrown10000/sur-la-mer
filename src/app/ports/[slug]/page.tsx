@@ -206,13 +206,20 @@ export default async function PortDetailPage({ params, searchParams }: PageProps
             </div>
           </div>
 
-          <div className="rounded-2xl border border-[#D4D7C5] bg-[#FAFBF4] p-6 flex items-center gap-4 shadow-sm">
-            <GlassWater className="w-7 h-7 text-[#1B576E] shrink-0" />
-            <div>
-              <span className="text-xs font-mono uppercase text-[#1B576E] tracking-wider font-bold block mb-1">
+          <div className="rounded-2xl border border-[#D4D7C5] bg-[#FAFBF4] p-6 flex items-start gap-4 shadow-sm">
+            <GlassWater className="w-7 h-7 text-[#1B576E] shrink-0 mt-0.5" />
+            <div className="space-y-2">
+              <span className="text-xs font-mono uppercase text-[#1B576E] tracking-wider font-bold block">
                 Harbor Signature Libation
               </span>
               <p className="text-sm font-bold text-[#09384E]">{port.signatureDrink}</p>
+              <Link
+                href={`/sundowners?port=${port.slug}#drink-locker`}
+                className="inline-flex items-center gap-1 font-mono text-[11px] font-bold uppercase tracking-wider text-[#8C6B2C] hover:text-[#D84F29] transition-colors"
+              >
+                <span>Cockpit Sundowner Etiquette &amp; Locker</span>
+                <ArrowRight className="w-3 h-3" />
+              </Link>
             </div>
           </div>
         </div>

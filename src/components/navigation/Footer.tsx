@@ -97,6 +97,11 @@ export default function Footer() {
                 </Link>
               </li>
               <li>
+                <Link href="/sundowners" className="text-[#CBE3E6] hover:text-[#FAFBF4] hover:underline">
+                  Sundowners &amp; Cruising Culture
+                </Link>
+              </li>
+              <li>
                 <Link href="/join" className="text-[#D84F29] font-semibold hover:text-[#E56540] hover:underline">
                   Crew &amp; Family Berth Sign-Up
                 </Link>
