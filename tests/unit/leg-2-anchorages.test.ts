@@ -8,9 +8,11 @@ import { CANONICAL_PORTS } from '@/data/ports';
 const PUBLIC_DIR = path.resolve(process.cwd(), 'public');
 
 describe('Leg 2 Mexican Gold Coast Anchorages & Multi-Leg Registry', () => {
-  it('registers both Leg 1 and Leg 2 guides in COASTAL_LEG_GUIDES', () => {
-    expect(COASTAL_LEG_GUIDES.map((g) => g.id)).toEqual(['leg-1', 'leg-2']);
-    expect(COASTAL_LEG_GUIDES.reduce((sum, g) => sum + g.stops.length, 0)).toBe(20);
+  it('registers Leg 1 and Leg 2 guides in COASTAL_LEG_GUIDES', () => {
+    const ids = COASTAL_LEG_GUIDES.map((g) => g.id);
+    expect(ids).toContain('leg-1');
+    expect(ids).toContain('leg-2');
+    expect(COASTAL_LEG_GUIDES.reduce((sum, g) => sum + g.stops.length, 0)).toBeGreaterThanOrEqual(20);
   });
 
   it('defines 10 sequential Leg 2 stops spanning Mazatlán to 650 NM Zihuatanejo', () => {

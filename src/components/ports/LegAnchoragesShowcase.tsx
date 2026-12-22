@@ -44,6 +44,11 @@ export default function LegAnchoragesShowcase({
   const [copiedCoords, setCopiedCoords] = useState(false);
   const spotlightRef = useRef<HTMLDivElement | null>(null);
 
+  const totalLiveStops = useMemo(
+    () => COASTAL_LEG_GUIDES.reduce((sum, leg) => sum + leg.stops.length, 0),
+    []
+  );
+
   const visibleStops = useMemo(() => {
     if (selectedZone === 'all') return activeLeg.stops;
     return activeLeg.stops.filter((s) => s.zone === selectedZone);
@@ -129,7 +134,7 @@ export default function LegAnchoragesShowcase({
         </div>
 
         <span className="font-mono text-[11px] text-[#53717F] px-2">
-          20 Photo-Verified Anchorages Live &bull; Legs 3–11 Queued
+          {totalLiveStops} Photo-Verified Anchorages Live &bull; Legs {COASTAL_LEG_GUIDES.length + 1}–11 Queued
         </span>
       </div>
 

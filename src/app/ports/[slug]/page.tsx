@@ -260,16 +260,25 @@ export default async function PortDetailPage({ params, searchParams }: PageProps
 
             {(port.slug === 'santa-barbara' ||
               port.slug === 'cabo-san-lucas' ||
-              port.slug === 'zihuatanejo') && (
+              port.slug === 'zihuatanejo' ||
+              port.slug === 'costa-rica') && (
               <div className="pt-8 border-t border-[#C9CDBB]">
                 <LegAnchoragesShowcase
-                  initialLegId={port.slug === 'zihuatanejo' ? 'leg-2' : 'leg-1'}
+                  initialLegId={
+                    port.slug === 'costa-rica'
+                      ? 'leg-3'
+                      : port.slug === 'zihuatanejo'
+                        ? 'leg-2'
+                        : 'leg-1'
+                  }
                   initialStopId={
-                    port.slug === 'zihuatanejo'
-                      ? 'zihuatanejo-bay'
-                      : port.slug === 'cabo-san-lucas'
-                        ? 'medano-bay-cabo'
-                        : 'santa-barbara-harbor'
+                    port.slug === 'costa-rica'
+                      ? 'bahia-drake-corcovado'
+                      : port.slug === 'zihuatanejo'
+                        ? 'zihuatanejo-bay'
+                        : port.slug === 'cabo-san-lucas'
+                          ? 'medano-bay-cabo'
+                          : 'santa-barbara-harbor'
                   }
                   compactHeader
                 />

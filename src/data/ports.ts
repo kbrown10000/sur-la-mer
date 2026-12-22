@@ -641,6 +641,19 @@ export const CANONICAL_PORTS: CanonicalPort[] = [
         shelterQuality: 'Protected from prevailing NE winds; surf landing on beach',
         cruiserLore: 'Where Sir Francis Drake anchored the Golden Hind in 1579; gateway to the Osa jungle.',
         vibeBadge: 'Jungle Gateway',
+        imageUrl: '/images/leg-3/bahia-drake-corcovado.jpg',
+        imageAlt:
+          'Lush emerald Osa Peninsula rainforest meeting calm coastal waters at Bahía Drake and Corcovado National Park',
+        imageCredit: 'Rob Stoeltje (Wikimedia Commons, CC BY 2.0)',
+        experienceSummary:
+          'Primary rainforest plunges straight onto volcanic beaches while howler monkeys roar from the canopy at dawn and crimson scarlet macaws wheel past your masthead.',
+        thingsToDo: [
+          'Guided naturalist wildlife trek into Corcovado National Park (Sirena Station) for tapirs, sloths, and four monkey species',
+          'Scuba dive or snorkel Isla del Caño Biological Reserve with sea turtles and reef sharks',
+          'Hike the coastal suspension-bridge rainforest trail to secluded Playa San Josecito',
+        ],
+        localFoodDrink: 'Fresh guanábana rum punch with Ron Centenario 12-Year & grilled mahi-mahi with mango salsa',
+        dinghyTip: 'Land inside the calmer eastern mouth of Río Agujitas behind the rocky point; time the light shorebreak.',
       },
       {
         name: 'Bahías de Huatulco (Staging Anchorages)',
@@ -653,6 +666,19 @@ export const CANONICAL_PORTS: CanonicalPort[] = [
         shelterQuality: 'Complete shelter from Tehuantepec gale blows',
         cruiserLore: 'The critical waiting station for weather routing across the Gulf of Tehuantepec.',
         vibeBadge: 'Gap Staging',
+        imageUrl: '/images/leg-3/huatulco-bays.jpg',
+        imageAlt:
+          'Sunlit turquoise waters and palm-lined cove of Bahías de Huatulco framed by rocky Oaxacan headlands',
+        imageCredit: 'Kognos (Wikimedia Commons, CC BY-SA 4.0)',
+        experienceSummary:
+          'Nine granite-rimmed Oaxacan bays make waiting for a clean Gulf of Tehuantepec weather window effortless — coral snorkeling by morning and smoky mezcal in La Crucecita by dusk.',
+        thingsToDo: [
+          'Snorkel vibrant coral shelves right off the stern in Bahía Maguey, La Entrega, or roadless Cacaluta',
+          'Sample artisanal Oaxacan chocolate, mole negro, and espadín mezcal around La Crucecita’s shaded zócalo',
+          'Clear international exit Zarpe in Santa Cruz and bunker diesel at Marina Chahué before the Tehuantepec run',
+        ],
+        localFoodDrink: 'Charcoal-toasted Oaxacan tlayudas with quesillo, rich mole negro & smoky mezcal',
+        dinghyTip: 'Tie up inside protected Marina Chahué or Santa Cruz’s calm eastern pier for effortless town provisioning.',
       },
       {
         name: 'Golfo Dulce / Golfito Fjord',
@@ -665,6 +691,19 @@ export const CANONICAL_PORTS: CanonicalPort[] = [
         shelterQuality: '100% hurricane-grade shelter enclosed by tropical mountains',
         cruiserLore: 'Calm deep water where spinner dolphins leap and bioluminescent plankton glows every night.',
         vibeBadge: 'Fjord Sanctuary',
+        imageUrl: '/images/leg-3/golfo-dulce-golfito.jpg',
+        imageAlt:
+          'Golden dusk shimmering over the glass-calm mountain-ringed fjord entrance of Golfito and Golfo Dulce',
+        imageCredit: 'David Broad (Wikimedia Commons, CC BY 3.0)',
+        experienceSummary:
+          'One of only four tropical fjords on Earth: 100% calm emerald shelter where super-pods of spinner dolphins bow-ride at sunrise and midnight swims light up with electric-blue bioluminescence.',
+        thingsToDo: [
+          'Swim off the transom on a moonless night surrounded by glowing electric-blue bioluminescence',
+          'Watch acrobatic spinner dolphins and visiting humpback whales across Golfo Dulce’s glassy morning waters',
+          'Hike Piedras Blancas rainforest ridges, clear Costa Rica exit Zarpe, and provision for Panama at Marina Bahía Golfito',
+        ],
+        localFoodDrink: 'Caribbean-spiced whole snapper in coconut-ginger sauce & chilled pipa fría overlooking the fjord',
+        dinghyTip: 'Use Marina Bahía Golfito’s modern slips or Banana Bay Marina’s dinghy dock; allow extra scope for 10 ft tides.',
       },
       {
         name: 'Playas del Coco / Papagayo Refuge',
@@ -677,6 +716,19 @@ export const CANONICAL_PORTS: CanonicalPort[] = [
         shelterQuality: 'Sheltered bay staging area after Papagayo gap wind crossing',
         cruiserLore: 'Cruisers gather here to toast surviving the 35-kt Papagayo jet winds with cold Imperial beers.',
         vibeBadge: 'Northern Staging',
+        imageUrl: '/images/leg-3/playas-del-coco.jpg',
+        imageAlt:
+          'Sunlit blue bay of Playas del Coco in Guanacaste, Costa Rica with sailboats anchored between twin headlands',
+        imageCredit: 'Lizahuana (Wikimedia Commons, CC BY-SA 3.0)',
+        experienceSummary:
+          'Warm Guanacaste sunshine and official Pura Vida passport stamps greet your crew after riding the roaring 30-knot Papagayo gap winds south from Nicaragua.',
+        thingsToDo: [
+          'Check into Costa Rica with local Immigration & Port Captain, then restock the galley at Auto Mercado',
+          'Dive or snorkel Islas Catalinas volcanic pinnacles to swim alongside giant Pacific manta rays',
+          'Catch mid-January Fiesta de Santa Cruz marimba bands, horse parades, and Guanacaste folklore',
+        ],
+        localFoodDrink: 'Traditional sea-bass casado platter with sweet plantains & celebratory ice-cold Imperial beers',
+        dinghyTip: 'Land on the calm southern beach or call the local panga water-taxi to keep crew and groceries dry.',
       },
     ],
     seasonalEvents: [

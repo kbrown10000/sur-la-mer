@@ -53,6 +53,12 @@ export type Leg2Zone =
   | 'costalegre'
   | 'gold-coast';
 
+export type Leg3Zone =
+  | 'oaxaca-mexico'
+  | 'guatemala-salvador'
+  | 'nicaragua'
+  | 'costa-rica';
+
 export interface LegAnchorageStop {
   id: string;
   order: string;
@@ -84,7 +90,7 @@ export interface LegAnchorageStop {
 }
 
 export interface CoastalLegGuide {
-  id: 'leg-1' | 'leg-2';
+  id: 'leg-1' | 'leg-2' | 'leg-3';
   legNumber: number;
   shortTabLabel: string;
   routeLabel: string;
