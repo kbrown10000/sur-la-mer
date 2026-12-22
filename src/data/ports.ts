@@ -1654,6 +1654,18 @@ export const CANONICAL_PORTS: CanonicalPort[] = [
         shelterQuality: 'Fully protected by massive stone breakwater adorned with thousands of paintings',
         cruiserLore: 'The most legendary yacht harbor on Earth: every ocean crossing leaves its painted mural on the seawall.',
         vibeBadge: 'Seawall Mecca',
+        imageUrl: '/images/leg-8/horta-marina-faial.jpg',
+        imageAlt: 'Sunlit waterfront panorama of Horta on Faial Island seen from Baía da Horta with whitewashed churches and emerald hills',
+        imageCredit: 'José Luís Ávila Silveira & Pedro Noronha e Costa (Wikimedia Commons, Public Domain)',
+        experienceSummary:
+          'The living cathedral of ocean sailing — paint S/V Sur La Mer’s mural onto the colorful stone breakwater and raise a Gin do Mar across the street at Peter Café Sport.',
+        thingsToDo: [
+          'Paint S/V Sur La Mer’s permanent voyage emblem onto Horta’s legendary stone seawall for safe passage to Europe.',
+          'Celebrate Atlantic landfall inside iconic Peter Café Sport (est. 1918) and tour its upstairs Scrimshaw Museum.',
+          'Take a marine-biologist whale-watching trip into the Faial–Pico Channel to spot resident sperm whales and dolphins.',
+        ],
+        localFoodDrink: 'Peter Café Sport’s legendary Gin do Mar & Tonic and seared Azorean tuna steak with molho de vilão.',
+        dinghyTip: 'Hail Horta Marina on VHF 11 upon rounding the breakwater lighthouse for reception berth assignment and swift Customs clearance.',
       },
       {
         name: 'Baía de Porto Pim',
@@ -1666,6 +1678,18 @@ export const CANONICAL_PORTS: CanonicalPort[] = [
         shelterQuality: 'Sheltered from north and east by Monte da Guia volcanic cone',
         cruiserLore: 'Historic whaling bay with calm black sand beach steps from old stone taverns.',
         vibeBadge: 'Black Sand',
+        imageUrl: '/images/leg-8/porto-pim-capelinhos.jpg',
+        imageAlt: 'Dramatic black volcanic ash cliffs and surging Atlantic surf at Capelinhos on Faial Island, Azores',
+        imageCredit: 'The Cosmonaut (Wikimedia Commons, CC BY-SA 4.0)',
+        experienceSummary:
+          'A calm black-sand historic whaling bay tucked behind twin volcanic Monte da Guia cones — minutes from Capelinhos’s 1957 eruption moonscape and a short stroll into Horta.',
+        thingsToDo: [
+          'Hike Monte da Guia straight from the black-sand crescent for aerial views over Horta Marina and Caldeira do Inferno.',
+          'Tour the restored 1940s Fábrica da Baleia (Whaling Factory Museum) right along the historic stone quay.',
+          'Drive west to walk the surreal volcanic ash field and subterranean museum at Capelinhos Lighthouse.',
+        ],
+        localFoodDrink: 'Fresh grilled triggerfish (peixe-porco) and octopus salad at circumnavigator Genuíno’s waterfront restaurant.',
+        dinghyTip: 'Easy calm-water landing on Porto Pim’s northern stone slipway — ten-minute walk over the isthmus to Horta Marina.',
       },
       {
         name: 'Flores Island / Lajes das Flores Roadstead',
@@ -1678,6 +1702,18 @@ export const CANONICAL_PORTS: CanonicalPort[] = [
         shelterQuality: 'Exposed to swell; summer landing stop only',
         cruiserLore: 'The westernmost landfall of Europe: dramatic 1,000-ft cliffs with waterfalls plunging directly into the ocean.',
         vibeBadge: 'Waterfall Landfall',
+        imageUrl: '/images/leg-8/flores-azores.jpg',
+        imageAlt: 'Towering waterfalls plunging down sheer emerald volcanic cliffs framed by blooming blue hydrangeas on Flores Island, Azores',
+        imageCredit: 'Björn Ehrlich (Wikimedia Commons, CC BY-SA 3.0)',
+        experienceSummary:
+          'Europe’s westernmost landfall after eleven days at sea — sheer emerald basalt canyons draped in wild hydrangeas and dozens of plunging silver waterfalls.',
+        thingsToDo: [
+          'Hike to Poço da Ribeira do Ferreiro where twenty waterfalls cascade into a mirror-like emerald mountain pool.',
+          'Admire the 300-foot volcanic basalt organ pipes of Rocha dos Bordões and the Seven Crater Lakes plateau.',
+          'Swim in natural ocean-fed lava-rock tide pools along Fajã Grande and Santa Cruz das Flores.',
+        ],
+        localFoodDrink: 'Sizzling garlic-butter limpets (lapas), tender Azorean pasture beef steak, and warm bolo lêvedo sweet bread.',
+        dinghyTip: 'Call Lajes das Flores Marina on VHF 16 before entering; double up snubbed lines if southeasterly Atlantic surge ticks up.',
       },
       {
         name: 'Terceira / Angra do Heroísmo Marina',
@@ -1690,6 +1726,18 @@ export const CANONICAL_PORTS: CanonicalPort[] = [
         shelterQuality: 'Enclosed marina basin beneath Monte Brasil volcano',
         cruiserLore: 'UNESCO World Heritage city with 16th-century Spanish stone fortresses and cobblestone avenues.',
         vibeBadge: 'UNESCO Fortress',
+        imageUrl: '/images/leg-8/terceira-angra.jpg',
+        imageAlt: 'Golden twilight panorama over UNESCO Angra do Heroísmo rooftops, harbor bay, and volcanic Monte Brasil on Terceira',
+        imageCredit: 'Jules Verne Times Two (Wikimedia Commons, CC BY-SA 4.0)',
+        experienceSummary:
+          'Anchor where 16th-century Indiamen and silver galleons sheltered beneath Monte Brasil’s fortress, surrounded by UNESCO Renaissance facades and walk-in volcanic caverns.',
+        thingsToDo: [
+          'Hike up Monte Brasil through 16th-century Fortaleza de São João Baptista directly overlooking S/V Sur La Mer’s mast.',
+          'Walk straight inside the hollow subterranean volcanic magma chimney of Algar do Carvão.',
+          'Explore pastel UNESCO cobbled avenues, jewel-box painted Império street chapels, and Biscoitos lava-rock pools.',
+        ],
+        localFoodDrink: 'Traditional slow-braised Terceira clay-pot Alcatra beef stew and spiced Dona Amélia pastries.',
+        dinghyTip: 'Marina de Angra do Heroísmo sits right below the historic center — hail harbor staff on VHF 09 for smooth berthing.',
       },
     ],
     seasonalEvents: [

@@ -81,8 +81,8 @@ export default function PortsDirectoryPage() {
           <div className="flex items-start gap-3">
             <Route className="h-5 w-5 text-[#8C6B2C] shrink-0 mt-0.5" />
             <div>
-              <strong className="text-[#09384E]">Legs 1–7 Coastal Anchorages Now Live (70 Photo-Documented Stops &bull; California → Bermuda): </strong>
-              Explore every cove from Santa Barbara down Baja (Leg 1), Mexican Gold Coast (Leg 2), Central America to Costa Rica (Leg 3), Panama Canal &amp; San Blas (Leg 4), Providencia &amp; Cayman Islands (Leg 5), Dry Tortugas &amp; Exumas (Leg 6), and Eleuthera, Abacos &amp; Bermuda (Leg 7). Legs 8–11 are queued next.
+              <strong className="text-[#09384E]">Legs 1–8 Coastal Anchorages Now Live (80 Photo-Documented Stops &bull; California → Azores): </strong>
+              Explore every cove from Santa Barbara down Baja (Leg 1), Mexican Gold Coast (Leg 2), Central America (Leg 3), Panama &amp; San Blas (Leg 4), Providencia &amp; Cayman Islands (Leg 5), Dry Tortugas &amp; Exumas (Leg 6), Eleuthera &amp; Bermuda (Leg 7), and all nine volcanic islands of the Azores (Leg 8). Legs 9–11 (Gibraltar, Mallorca &amp; Amalfi) are queued next.
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-1.5 shrink-0">
@@ -124,9 +124,15 @@ export default function PortsDirectoryPage() {
             </Link>
             <Link
               href="/ports/bermuda#leg-1-anchorages"
+              className="inline-flex items-center justify-center px-3 py-2 rounded-full bg-[#4F46E5] hover:bg-[#3730A3] text-[#FAFBF4] text-xs font-bold whitespace-nowrap transition-colors"
+            >
+              <span>Leg 7</span>
+            </Link>
+            <Link
+              href="/ports/horta-azores#leg-1-anchorages"
               className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-full bg-[#D84F29] hover:bg-[#BD3F1D] text-[#FAFBF4] text-xs font-bold whitespace-nowrap transition-colors"
             >
-              <span>Leg 7 Guide</span>
+              <span>Leg 8 Azores</span>
               <ArrowRight className="w-3.5 h-3.5" />
             </Link>
           </div>
