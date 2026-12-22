@@ -18,6 +18,7 @@ import {
   MAPLIBRE_WORKER_URL,
   OCEAN_BASE_LAYER_ID,
   OCEAN_REF_LAYER_ID,
+  COASTAL_TOPO_LAYER_ID,
   SATELLITE_LAYER_ID,
   SEAMARK_LAYER_ID,
   APPROACH_TRACK_LAYER_ID,
@@ -640,6 +641,9 @@ export default function PortNauticalChart({
     }
     if (map.getLayer(OCEAN_REF_LAYER_ID)) {
       map.setLayoutProperty(OCEAN_REF_LAYER_ID, 'visibility', isSatellite ? 'none' : 'visible');
+    }
+    if (map.getLayer(COASTAL_TOPO_LAYER_ID)) {
+      map.setLayoutProperty(COASTAL_TOPO_LAYER_ID, 'visibility', isSatellite ? 'none' : 'visible');
     }
     if (map.getLayer(SATELLITE_LAYER_ID)) {
       map.setLayoutProperty(SATELLITE_LAYER_ID, 'visibility', isSatellite ? 'visible' : 'none');

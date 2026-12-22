@@ -14,9 +14,11 @@ import {
   hasWebGL2Support,
   OCEAN_BASE_SOURCE_ID,
   OCEAN_REF_SOURCE_ID,
+  COASTAL_TOPO_SOURCE_ID,
   SATELLITE_SOURCE_ID,
   SEAMARK_SOURCE_ID,
   OCEAN_BASE_LAYER_ID,
+  COASTAL_TOPO_LAYER_ID,
   SATELLITE_LAYER_ID,
   SEAMARK_LAYER_ID,
   NAUTICAL_COLORS,
@@ -431,6 +433,32 @@ describe('createNauticalChartStyle & MapLibre Nautical Overlays', () => {
 
     expect(oceanBaseLayerInSat?.layout?.visibility).toBe('none');
     expect(satLayerInSat?.layout?.visibility).toBe('visible');
+  });
+
+  it('caps Esri Ocean bathymetry sources at maxzoom 10 and provides high-zoom coastal topo fallback', () => {
+    const oceanStyle = createNauticalChartStyle({ basemap: 'ocean' });
+    const oceanBase = oceanStyle.sources[OCEAN_BASE_SOURCE_ID] as { maxzoom?: number };
+    const oceanRef = oceanStyle.sources[OCEAN_REF_SOURCE_ID] as { maxzoom?: number };
+    const coastalTopo = oceanStyle.sources[COASTAL_TOPO_SOURCE_ID] as {
+      tiles?: string[];
+      maxzoom?: number;
+    };
+
+    // Esri World_Ocean_Base returns "Map data not yet available" tiles at z11+ outside US waters
+    expect(oceanBase.maxzoom).toBeLessThanOrEqual(10);
+    expect(oceanRef.maxzoom).toBeLessThanOrEqual(10);
+
+    // High-zoom harbor detail source must exist, support harbor zoom, and require zero API keys
+    expect(coastalTopo).toBeDefined();
+    expect(coastalTopo.maxzoom).toBeGreaterThanOrEqual(16);
+    expect(coastalTopo.tiles?.[0]).not.toMatch(/key=|token=|apikey=/i);
+
+    const coastalLayerInOcean = oceanStyle.layers.find((l) => l.id === COASTAL_TOPO_LAYER_ID);
+    expect(coastalLayerInOcean?.layout?.visibility).toBe('visible');
+
+    const satStyle = createNauticalChartStyle({ basemap: 'satellite' });
+    const coastalLayerInSat = satStyle.layers.find((l) => l.id === COASTAL_TOPO_LAYER_ID);
+    expect(coastalLayerInSat?.layout?.visibility).toBe('none');
   });
 
   it('controls seamarks layer visibility via options', () => {

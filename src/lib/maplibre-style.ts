@@ -15,6 +15,15 @@ export const ESRI_OCEAN_REFERENCE_TILES = [
 ];
 
 /**
+ * Zero-API-key Esri World Topographic Map XYZ raster tiles (z0–z17, globally populated).
+ * Seamlessly blends in above z10.5 where Esri World_Ocean_Base stops outside US waters,
+ * keeping breakwaters, marinas, and coastlines razor-sharp under OpenSeaMap seamarks.
+ */
+export const ESRI_COASTAL_TOPO_TILES = [
+  'https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}',
+];
+
+/**
  * Zero-API-key Esri World Imagery XYZ raster tiles (z0–z17, CORS-enabled).
  * Provides seamless transition from global orbital ocean bathymetry & continents
  * down to sub-meter harbor breakwaters, coral reefs, and marinas.
@@ -48,6 +57,7 @@ export const AWS_TERRARIUM_TILES = [
 // Basemap and Raster Source IDs
 export const OCEAN_BASE_SOURCE_ID = 'esri-ocean-base';
 export const OCEAN_REF_SOURCE_ID = 'esri-ocean-reference';
+export const COASTAL_TOPO_SOURCE_ID = 'esri-coastal-topo';
 export const SATELLITE_SOURCE_ID = 'esri-satellite';
 export const SEAMARK_SOURCE_ID = 'openseamap-seamarks';
 export const TERRAIN_SOURCE_ID = 'terrain-dem';
@@ -57,6 +67,7 @@ export const MAPLIBRE_WORKER_URL = '/maplibre-gl-worker.js';
 // Basemap Raster Layer IDs
 export const OCEAN_BASE_LAYER_ID = 'ocean-base-layer';
 export const OCEAN_REF_LAYER_ID = 'ocean-ref-layer';
+export const COASTAL_TOPO_LAYER_ID = 'coastal-topo-layer';
 export const SATELLITE_LAYER_ID = 'satellite-layer';
 export const SEAMARK_LAYER_ID = 'seamark-layer';
 
@@ -120,15 +131,23 @@ export function createNauticalChartStyle(
       type: 'raster',
       tiles: ESRI_OCEAN_BASE_TILES,
       tileSize: 256,
-      maxzoom: 16,
+      // Globally populated through z10; requesting z11+ outside US waters returns Esri "Map data not yet available" tiles
+      maxzoom: 10,
       attribution: 'Bathymetry © Esri, GEBCO, NOAA, National Geographic',
     },
     [OCEAN_REF_SOURCE_ID]: {
       type: 'raster',
       tiles: ESRI_OCEAN_REFERENCE_TILES,
       tileSize: 256,
-      maxzoom: 16,
+      maxzoom: 10,
       attribution: 'Ocean Reference © Esri',
+    },
+    [COASTAL_TOPO_SOURCE_ID]: {
+      type: 'raster',
+      tiles: ESRI_COASTAL_TOPO_TILES,
+      tileSize: 256,
+      maxzoom: 17,
+      attribution: 'Coastal Chart © Esri, HERE, Garmin, OpenStreetMap',
     },
     [SATELLITE_SOURCE_ID]: {
       type: 'raster',
@@ -173,7 +192,36 @@ export function createNauticalChartStyle(
         visibility: isSatellite ? 'none' : 'visible',
       },
       paint: {
-        'raster-opacity': 0.85,
+        'raster-opacity': [
+          'interpolate',
+          ['linear'],
+          ['zoom'],
+          10,
+          0.85,
+          11.4,
+          0,
+        ],
+      },
+    },
+    {
+      id: COASTAL_TOPO_LAYER_ID,
+      type: 'raster',
+      source: COASTAL_TOPO_SOURCE_ID,
+      minzoom: 10,
+      maxzoom: 22,
+      layout: {
+        visibility: isSatellite ? 'none' : 'visible',
+      },
+      paint: {
+        'raster-opacity': [
+          'interpolate',
+          ['linear'],
+          ['zoom'],
+          10.2,
+          0,
+          11.8,
+          0.92,
+        ],
       },
     },
     {
