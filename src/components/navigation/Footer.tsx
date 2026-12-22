@@ -82,6 +82,11 @@ export default function Footer() {
                 </Link>
               </li>
               <li>
+                <Link href="/passages" className="text-[#CBE3E6] hover:text-[#FAFBF4] hover:underline">
+                  Sailor&apos;s Passage Workbench
+                </Link>
+              </li>
+              <li>
                 <Link href="/ports" className="text-[#CBE3E6] hover:text-[#FAFBF4] hover:underline">
                   12 Milestone Dossiers &amp; Stays
                 </Link>

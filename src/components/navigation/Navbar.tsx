@@ -7,6 +7,7 @@ import { Menu, X } from 'lucide-react';
 
 const NAV_LINKS = [
   { href: '/', label: 'Passage Map' },
+  { href: '/passages', label: 'Passages' },
   { href: '/ports', label: '12 Milestones' },
   { href: '/yacht', label: 'The Yacht' },
   { href: '/playbook', label: 'Playbooks' },
