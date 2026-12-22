@@ -65,6 +65,12 @@ export type Leg4Zone =
   | 'caribbean-panama'
   | 'san-blas';
 
+export type Leg5Zone =
+  | 'san-blas-seaflower'
+  | 'western-caribbean'
+  | 'sister-islands'
+  | 'grand-cayman';
+
 export interface LegAnchorageStop {
   id: string;
   order: string;
@@ -96,7 +102,7 @@ export interface LegAnchorageStop {
 }
 
 export interface CoastalLegGuide {
-  id: 'leg-1' | 'leg-2' | 'leg-3' | 'leg-4';
+  id: 'leg-1' | 'leg-2' | 'leg-3' | 'leg-4' | 'leg-5';
   legNumber: number;
   shortTabLabel: string;
   routeLabel: string;

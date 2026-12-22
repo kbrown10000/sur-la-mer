@@ -8,9 +8,13 @@ import { CANONICAL_PORTS } from '@/data/ports';
 const PUBLIC_DIR = path.resolve(process.cwd(), 'public');
 
 describe('Leg 4 Panama Canal & San Blas Anchorages Registry', () => {
-  it('registers Legs 1–4 in COASTAL_LEG_GUIDES (40 total stops)', () => {
-    expect(COASTAL_LEG_GUIDES.map((g) => g.id)).toEqual(['leg-1', 'leg-2', 'leg-3', 'leg-4']);
-    expect(COASTAL_LEG_GUIDES.reduce((sum, g) => sum + g.stops.length, 0)).toBe(40);
+  it('registers Leg 4 in COASTAL_LEG_GUIDES', () => {
+    const ids = COASTAL_LEG_GUIDES.map((g) => g.id);
+    expect(ids).toContain('leg-1');
+    expect(ids).toContain('leg-2');
+    expect(ids).toContain('leg-3');
+    expect(ids).toContain('leg-4');
+    expect(COASTAL_LEG_GUIDES.reduce((sum, g) => sum + g.stops.length, 0)).toBeGreaterThanOrEqual(40);
   });
 
   it('defines 10 sequential Leg 4 stops spanning Gulf of Chiriquí to 510 NM Cayos Holandeses', () => {

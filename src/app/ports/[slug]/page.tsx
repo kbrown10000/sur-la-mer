@@ -262,28 +262,33 @@ export default async function PortDetailPage({ params, searchParams }: PageProps
               port.slug === 'cabo-san-lucas' ||
               port.slug === 'zihuatanejo' ||
               port.slug === 'costa-rica' ||
-              port.slug === 'panama-san-blas') && (
+              port.slug === 'panama-san-blas' ||
+              port.slug === 'grand-cayman') && (
               <div className="pt-8 border-t border-[#C9CDBB]">
                 <LegAnchoragesShowcase
                   initialLegId={
-                    port.slug === 'panama-san-blas'
-                      ? 'leg-4'
-                      : port.slug === 'costa-rica'
-                        ? 'leg-3'
-                        : port.slug === 'zihuatanejo'
-                          ? 'leg-2'
-                          : 'leg-1'
+                    port.slug === 'grand-cayman'
+                      ? 'leg-5'
+                      : port.slug === 'panama-san-blas'
+                        ? 'leg-4'
+                        : port.slug === 'costa-rica'
+                          ? 'leg-3'
+                          : port.slug === 'zihuatanejo'
+                            ? 'leg-2'
+                            : 'leg-1'
                   }
                   initialStopId={
-                    port.slug === 'panama-san-blas'
-                      ? 'cayos-holandeses'
-                      : port.slug === 'costa-rica'
-                        ? 'bahia-drake-corcovado'
-                        : port.slug === 'zihuatanejo'
-                          ? 'zihuatanejo-bay'
-                          : port.slug === 'cabo-san-lucas'
-                            ? 'medano-bay-cabo'
-                            : 'santa-barbara-harbor'
+                    port.slug === 'grand-cayman'
+                      ? 'george-town-seven-mile'
+                      : port.slug === 'panama-san-blas'
+                        ? 'cayos-holandeses'
+                        : port.slug === 'costa-rica'
+                          ? 'bahia-drake-corcovado'
+                          : port.slug === 'zihuatanejo'
+                            ? 'zihuatanejo-bay'
+                            : port.slug === 'cabo-san-lucas'
+                              ? 'medano-bay-cabo'
+                              : 'santa-barbara-harbor'
                   }
                   compactHeader
                 />

@@ -3,12 +3,14 @@ import { LEG_1_GUIDE } from './leg-1-anchorages';
 import { LEG_2_GUIDE } from './leg-2-anchorages';
 import { LEG_3_GUIDE } from './leg-3-anchorages';
 import { LEG_4_GUIDE } from './leg-4-anchorages';
+import { LEG_5_GUIDE } from './leg-5-anchorages';
 
 export const COASTAL_LEG_GUIDES: CoastalLegGuide[] = [
   LEG_1_GUIDE,
   LEG_2_GUIDE,
   LEG_3_GUIDE,
   LEG_4_GUIDE,
+  LEG_5_GUIDE,
 ];
 
 export const COASTAL_LEG_GUIDE_MAP: Record<CoastalLegGuide['id'], CoastalLegGuide> = {
@@ -16,4 +18,5 @@ export const COASTAL_LEG_GUIDE_MAP: Record<CoastalLegGuide['id'], CoastalLegGuid
   'leg-2': LEG_2_GUIDE,
   'leg-3': LEG_3_GUIDE,
   'leg-4': LEG_4_GUIDE,
+  'leg-5': LEG_5_GUIDE,
 };

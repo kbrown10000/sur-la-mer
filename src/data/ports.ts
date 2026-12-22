@@ -1069,6 +1069,19 @@ export const CANONICAL_PORTS: CanonicalPort[] = [
         shelterQuality: 'Calm in prevailing easterlies; must vacate during rare "Northwester" blows',
         cruiserLore: 'Tie up directly over the deep Cayman wall with 120-ft clarity straight to the seabed.',
         vibeBadge: 'Deep Wall',
+        imageUrl: '/images/leg-5/george-town-seven-mile.jpg',
+        imageAlt:
+          'Powdery white coral sand of Seven Mile Beach curving beside brilliant turquoise water off George Town, Grand Cayman',
+        imageCredit: 'Coolcaesar (Wikimedia Commons, CC BY 4.0)',
+        experienceSummary:
+          'Tie to a free public yacht mooring over 30-foot gin-clear sand with the deep Cayman Trench dropping right behind your stern — minutes from Seven Mile Beach and the USS Kittiwake wreck.',
+        thingsToDo: [
+          'Dive or snorkel the 251-foot sunken USS Kittiwake naval wreck in 60 ft of crystalline blue water',
+          'Walk the powdery crescent of Seven Mile Beach at sunset and enjoy early-March Cayman Mardi Gras parades',
+          'Welcome flying-in crew and family easily via GCM airport just 10 minutes from the George Town dinghy landing',
+        ],
+        localFoodDrink: 'Grilled Cayman lobster tail, spiced conch fritters & sunset Mudslides along Seven Mile Beach',
+        dinghyTip: 'Tie at the Port Authority cruiser dinghy dock in George Town; shift to North Sound early if a Northwester front builds.',
       },
       {
         name: 'Providencia Island (Old Providence, Colombia)',
@@ -1081,6 +1094,19 @@ export const CANONICAL_PORTS: CanonicalPort[] = [
         shelterQuality: 'Protected by third-largest barrier reef on Earth',
         cruiserLore: 'Henry Morgan’s pirate lair halfway up the Caribbean; English Creole culture and reggae bars.',
         vibeBadge: 'Pirate Outpost',
+        imageUrl: '/images/leg-5/providencia-island.jpg',
+        imageAlt:
+          'View through lush coastal trees over electric-turquoise waters of Old Providence McBean Lagoon toward Providencia’s volcanic hills',
+        imageCredit: 'Felviper (Wikimedia Commons, CC BY-SA 4.0)',
+        experienceSummary:
+          'Every veteran Caribbean cruiser’s secret favorite island: zero high-rise hotels, Henry Morgan’s pirate forts, a 20-mile barrier reef, and the surreal electric-aqua waters of Cayo Cangrejo.',
+        thingsToDo: [
+          'Kayak to emerald Cayo Cangrejo inside McBean Lagoon National Park for the Caribbean’s most vibrant turquoise panorama',
+          'Cross Lover’s Bridge to Santa Catalina Island to hike past Fort Warwick’s rusted cannons and Morgan’s Head',
+          'Catch live barefoot reggae and beach barbecue at Roland’s Roots Bar on Manzanillo Beach',
+        ],
+        localFoodDrink: 'Spicy black-crab empanadas, crispy breadfruit chips & grilled lobster at Roland’s Roots Bar',
+        dinghyTip: 'Use Santa Isabel’s town dinghy dock inside Catalina Harbor; enter outer reef buoys strictly in high midday sunlight.',
       },
       {
         name: 'North Sound / Stingray City Roadstead',
@@ -1093,6 +1119,19 @@ export const CANONICAL_PORTS: CanonicalPort[] = [
         shelterQuality: 'Completely enclosed by barrier reef; zero swell',
         cruiserLore: 'Anchor inside the reef and swim with dozens of wild southern stingrays.',
         vibeBadge: 'Stingray Sandbar',
+        imageUrl: '/images/leg-5/stingray-city.jpg',
+        imageAlt:
+          'Wild Southern Stingrays gliding gracefully over bright white coral sand in the crystalline shallows of Stingray City, Grand Cayman',
+        imageCredit: 'Lhb1239 (Wikimedia Commons, CC BY-SA 3.0)',
+        experienceSummary:
+          'Slip inside the 35-square-mile barrier-reef lagoon of North Sound to wade waist-deep with gentle wild stingrays at dawn, sip original Mudslides at Rum Point, and kayak glowing Bio Bay at night.',
+        thingsToDo: [
+          'Arrive at Stingray City Sandbar by 0730 before tour boats to wade waist-deep with velvety 4-ft Southern Stingrays',
+          'Sip an original frozen Cayman Mudslide under shaded pines at Rum Point or berth at Camana Bay Harbour',
+          'Take a clear-bottom night kayak tour into Cayman Kai’s glowing Bioluminescent Bay',
+        ],
+        localFoodDrink: 'Original Rum Point frozen Mudslide with Tortuga 151 floater & wood-fired conch pizza at Kaibo',
+        dinghyTip: 'Enter the North Sound Main Channel on a rising tide with overhead sun and anchor in 9–10 ft sand outside the 3-ft bar.',
       },
     ],
     seasonalEvents: [
