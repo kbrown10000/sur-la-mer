@@ -145,9 +145,17 @@ export default function LegAnchoragesShowcase({
 
   return (
     <div id={containerId} className="space-y-8 scroll-mt-28">
-      {/* Multi-Leg Coastal Pilot Selector Bar */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-2xl border border-[#C9CDBB] bg-[#FAFBF4] p-2.5 sm:p-3 shadow-sm">
-        <div className="flex flex-wrap items-center gap-2">
+      {/* Multi-Leg Coastal Pilot Selector Bar — Single-Row Scrollable Rail */}
+      <div className="space-y-2 rounded-2xl border border-[#C9CDBB] bg-[#FAFBF4] p-2.5 sm:p-3 shadow-sm">
+        <div className="flex items-center justify-between gap-2 px-1">
+          <span className="font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-[#8C6B2C]">
+            Select Coastal Leg ({COASTAL_LEG_GUIDES.length} Legs)
+          </span>
+          <span className="font-mono text-[10px] text-[#53717F]">
+            {totalLiveStops} Photo-Verified Anchorages Live
+          </span>
+        </div>
+        <div className="flex items-center gap-2 overflow-x-auto no-scrollbar snap-x pb-0.5">
           {COASTAL_LEG_GUIDES.map((leg) => {
             const isActive = leg.id === activeLeg.id;
             return (
@@ -155,14 +163,14 @@ export default function LegAnchoragesShowcase({
                 key={leg.id}
                 type="button"
                 onClick={() => handleSwitchLeg(leg.id)}
-                className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all ${
+                className={`inline-flex min-h-[40px] shrink-0 snap-start items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-all ${
                   isActive
                     ? 'bg-[#09384E] text-[#FAFBF4] shadow-sm'
                     : 'bg-[#F2F4E7] text-[#2D4E5E] hover:text-[#09384E] border border-[#D4D7C5]'
                 }`}
               >
                 <span
-                  className={`font-mono text-[10px] px-1.5 py-0.5 rounded font-bold ${
+                  className={`font-mono text-[10px] px-1.5 py-0.5 rounded font-bold tabular-nums ${
                     isActive
                       ? 'bg-[#D84F29] text-[#FAFBF4]'
                       : 'bg-[#FAFBF4] text-[#8C6B2C] border border-[#D4D7C5]'
@@ -175,15 +183,6 @@ export default function LegAnchoragesShowcase({
             );
           })}
         </div>
-
-        <span className="font-mono text-[11px] text-[#53717F] px-2">
-          {totalLiveStops} Photo-Verified Anchorages Live &bull;{' '}
-          {COASTAL_LEG_GUIDES.length >= 11
-            ? 'All 11 Legs Complete (9,350 NM)'
-            : COASTAL_LEG_GUIDES.length === 10
-              ? 'Leg 11 Finale Queued'
-              : `Legs ${COASTAL_LEG_GUIDES.length + 1}–11 Queued`}
-        </span>
       </div>
 
       {/* Header & Leg Passage Telemetry */}

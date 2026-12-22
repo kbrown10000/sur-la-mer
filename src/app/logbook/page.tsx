@@ -19,10 +19,10 @@ export const metadata: Metadata = buildSocialMetadata({
 
 export default function LogbookPage() {
   return (
-    <main className="min-h-screen bg-[#F2F4E7]">
+    <div className="min-h-screen bg-[#F2F4E7]">
       <DepartureCountdownBanner />
       <ExpeditionCalendarMatrix />
       <CaptainsLogbookFeed initialDispatches={SEEDED_LOGBOOK_DISPATCHES} />
-    </main>
+    </div>
   );
 }

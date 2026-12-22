@@ -43,16 +43,19 @@ export default function PortsDirectoryPage() {
   }, [selectedRegion, searchQuery]);
 
   return (
-    <div className="min-h-screen chart-grid-bg text-[#09384E] py-12 px-4 sm:px-6 lg:px-10">
-      <div className="max-w-[1440px] mx-auto space-y-10">
+    <div className="min-h-screen chart-grid-bg text-[#09384E] py-10 sm:py-12 px-4 sm:px-6 lg:px-8">
+      <div className="max-w-7xl mx-auto space-y-8 sm:space-y-10">
         {/* Header */}
         <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 border-b border-[#C9CDBB] pb-8">
           <div className="space-y-3 max-w-3xl">
-            <h1 className="font-display text-5xl sm:text-6xl lg:text-7xl tracking-[0.02em] text-[#09384E] leading-[0.94]">
+            <p className="font-mono text-[11px] font-bold uppercase tracking-[0.18em] text-[#8C6B2C]">
+              EXPEDITION ATLAS &bull; SANTA BARBARA TO AMALFI COAST
+            </p>
+            <h1 className="font-display text-4xl sm:text-6xl lg:text-7xl tracking-[0.02em] text-[#09384E] leading-[0.94]">
               12 MAJOR MILESTONES. 9,350 NAUTICAL MILES.
             </h1>
-            <p className="text-base sm:text-lg text-[#2D4E5E] leading-relaxed">
-              From Santa Barbara through the Panama Canal, across the Azores High, to the sunlit cliffs of Capri and Amalfi. Inspect every milestone&apos;s custom passport stamp, 3+ anchorages, arrival festivals, and harborfront stays.
+            <p className="text-sm sm:text-lg text-[#2D4E5E] leading-relaxed">
+              From Santa Barbara through the Panama Canal, across the Azores High, to the sunlit cliffs of Capri and Amalfi. Inspect every milestone&apos;s custom passport stamp, verified anchorages, arrival festivals, and harborfront stays.
             </p>
           </div>
 
@@ -62,7 +65,7 @@ export default function PortsDirectoryPage() {
               <span className="font-mono text-[10px] uppercase text-[#53717F]">Milestones</span>
             </div>
             <div className="rounded-xl border border-[#D4D7C5] bg-[#FAFBF4] px-4 py-3 text-center">
-              <span className="font-display text-3xl text-[#1B7A5E] tabular-nums block">36+</span>
+              <span className="font-display text-3xl text-[#1B7A5E] tabular-nums block">110</span>
               <span className="font-mono text-[10px] uppercase text-[#53717F]">Anchorages</span>
             </div>
             <div className="rounded-xl border border-[#D4D7C5] bg-[#FAFBF4] px-4 py-3 text-center">
@@ -76,81 +79,41 @@ export default function PortsDirectoryPage() {
           </div>
         </div>
 
-        {/* Phase 2 Intermediate Stops Live Banner */}
-        <div className="rounded-xl border border-[#C8B484] bg-[#FAFBF4] px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 text-xs sm:text-sm text-[#2D4E5E]">
+        {/* All 11 Coastal Legs Live — Hydrographic Palette & Mobile Snap Rail */}
+        <div className="rounded-2xl border border-[#C8B484] bg-[#FAFBF4] px-5 py-4 space-y-3.5 text-xs sm:text-sm text-[#2D4E5E] shadow-sm">
           <div className="flex items-start gap-3">
             <Route className="h-5 w-5 text-[#8C6B2C] shrink-0 mt-0.5" />
             <div>
-              <strong className="text-[#09384E]">ALL 11 LEGS LIVE &bull; 110 Photo-Verified Coastal Anchorages (Santa Barbara, CA → Amalfi Coast, Italy &bull; 9,350 NM): </strong>
-              Every single bay, atoll, fjord, and cliff cove across the full expedition is now live — from California &amp; Baja (Leg 1), Mexican Gold Coast (Leg 2), Central America (Leg 3), Panama &amp; San Blas (Leg 4), Cayman Islands (Leg 5), Exuma Cays (Leg 6), Bermuda (Leg 7), all nine Azores islands (Leg 8), Madeira, Algarve &amp; Gibraltar (Leg 9), Balearics (Leg 10), to Sardinia, Ponza, Capri &amp; Amalfi (Leg 11 Grand Finale)!
+              <strong className="text-[#09384E]">ALL 11 LEGS LIVE &bull; 110 Photo-Verified Coastal Anchorages: </strong>
+              Jump directly to any leg&apos;s coastal cove pilotage from California &amp; Baja through Panama, the Caribbean, the Azores, and the Mediterranean to Amalfi.
             </div>
           </div>
-          <div className="flex flex-wrap items-center gap-1.5 shrink-0">
-            <Link
-              href="/ports/santa-barbara#leg-1-anchorages"
-              className="inline-flex items-center justify-center px-3 py-2 rounded-full bg-[#09384E] hover:bg-[#1B576E] text-[#FAFBF4] text-xs font-bold whitespace-nowrap transition-colors"
-            >
-              <span>Leg 1</span>
-            </Link>
-            <Link
-              href="/ports/zihuatanejo#leg-2-anchorages"
-              className="inline-flex items-center justify-center px-3 py-2 rounded-full bg-[#1B576E] hover:bg-[#09384E] text-[#FAFBF4] text-xs font-bold whitespace-nowrap transition-colors"
-            >
-              <span>Leg 2</span>
-            </Link>
-            <Link
-              href="/ports/costa-rica#leg-3-anchorages"
-              className="inline-flex items-center justify-center px-3 py-2 rounded-full bg-[#1B7A5E] hover:bg-[#145E48] text-[#FAFBF4] text-xs font-bold whitespace-nowrap transition-colors"
-            >
-              <span>Leg 3</span>
-            </Link>
-            <Link
-              href="/ports/panama-san-blas#leg-4-anchorages"
-              className="inline-flex items-center justify-center px-3 py-2 rounded-full bg-[#0E7490] hover:bg-[#09384E] text-[#FAFBF4] text-xs font-bold whitespace-nowrap transition-colors"
-            >
-              <span>Leg 4</span>
-            </Link>
-            <Link
-              href="/ports/grand-cayman#leg-5-anchorages"
-              className="inline-flex items-center justify-center px-3 py-2 rounded-full bg-[#8C6B2C] hover:bg-[#6E5320] text-[#FAFBF4] text-xs font-bold whitespace-nowrap transition-colors"
-            >
-              <span>Leg 5</span>
-            </Link>
-            <Link
-              href="/ports/exuma-cays#leg-6-anchorages"
-              className="inline-flex items-center justify-center px-3 py-2 rounded-full bg-[#0284C7] hover:bg-[#0369A1] text-[#FAFBF4] text-xs font-bold whitespace-nowrap transition-colors"
-            >
-              <span>Leg 6</span>
-            </Link>
-            <Link
-              href="/ports/bermuda#leg-7-anchorages"
-              className="inline-flex items-center justify-center px-3 py-2 rounded-full bg-[#4F46E5] hover:bg-[#3730A3] text-[#FAFBF4] text-xs font-bold whitespace-nowrap transition-colors"
-            >
-              <span>Leg 7</span>
-            </Link>
-            <Link
-              href="/ports/horta-azores#leg-8-anchorages"
-              className="inline-flex items-center justify-center px-3 py-2 rounded-full bg-[#0F766E] hover:bg-[#115E59] text-[#FAFBF4] text-xs font-bold whitespace-nowrap transition-colors"
-            >
-              <span>Leg 8</span>
-            </Link>
-            <Link
-              href="/ports/gibraltar#leg-9-anchorages"
-              className="inline-flex items-center justify-center px-3 py-2 rounded-full bg-[#B45309] hover:bg-[#92400E] text-[#FAFBF4] text-xs font-bold whitespace-nowrap transition-colors"
-            >
-              <span>Leg 9</span>
-            </Link>
-            <Link
-              href="/ports/mallorca#leg-10-anchorages"
-              className="inline-flex items-center justify-center px-3 py-2 rounded-full bg-[#1D4ED8] hover:bg-[#1E40AF] text-[#FAFBF4] text-xs font-bold whitespace-nowrap transition-colors"
-            >
-              <span>Leg 10</span>
-            </Link>
+          <div className="flex items-center gap-2 overflow-x-auto no-scrollbar snap-x pb-1 sm:flex-wrap sm:overflow-visible sm:pb-0">
+            {[
+              { href: '/ports/santa-barbara#leg-1-anchorages', label: 'Leg 1 · Baja' },
+              { href: '/ports/zihuatanejo#leg-2-anchorages', label: 'Leg 2 · Gold Coast' },
+              { href: '/ports/costa-rica#leg-3-anchorages', label: 'Leg 3 · Central Am.' },
+              { href: '/ports/panama-san-blas#leg-4-anchorages', label: 'Leg 4 · San Blas' },
+              { href: '/ports/grand-cayman#leg-5-anchorages', label: 'Leg 5 · Caymans' },
+              { href: '/ports/exuma-cays#leg-6-anchorages', label: 'Leg 6 · Exumas' },
+              { href: '/ports/bermuda#leg-7-anchorages', label: 'Leg 7 · Bermuda' },
+              { href: '/ports/horta-azores#leg-8-anchorages', label: 'Leg 8 · Azores' },
+              { href: '/ports/gibraltar#leg-9-anchorages', label: 'Leg 9 · Gibraltar' },
+              { href: '/ports/mallorca#leg-10-anchorages', label: 'Leg 10 · Balearics' },
+            ].map((leg) => (
+              <Link
+                key={leg.href}
+                href={leg.href}
+                className="inline-flex min-h-[38px] shrink-0 snap-start items-center justify-center rounded-full border border-[#D4D7C5] bg-[#F2F4E7] px-3.5 py-1.5 text-xs font-bold text-[#09384E] hover:border-[#09384E] hover:bg-[#09384E] hover:text-[#FAFBF4] whitespace-nowrap transition-colors"
+              >
+                {leg.label}
+              </Link>
+            ))}
             <Link
               href="/ports/amalfi-italy#leg-11-anchorages"
-              className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-full bg-[#D84F29] hover:bg-[#BD3F1D] text-[#FAFBF4] text-xs font-bold whitespace-nowrap transition-colors"
+              className="inline-flex min-h-[38px] shrink-0 snap-start items-center justify-center gap-1.5 rounded-full bg-[#D84F29] hover:bg-[#BD3F1D] px-4 py-1.5 text-xs font-bold text-[#FAFBF4] whitespace-nowrap transition-colors"
             >
-              <span>Leg 11 Amalfi Finale</span>
+              <span>Leg 11 · Amalfi Finale</span>
               <ArrowRight className="w-3.5 h-3.5" />
             </Link>
           </div>
@@ -245,20 +208,20 @@ export default function PortsDirectoryPage() {
           </div>
         )}
 
-        {/* Bottom CTA Banner */}
-        <div className="rounded-2xl bg-[#09384E] text-[#EDF1ED] p-8 md:p-10 flex flex-col md:flex-row items-center justify-between gap-6">
+        {/* Sunlit Closing CTA Banner */}
+        <div className="rounded-2xl border border-[#C8B484] bg-[#FAFBF4] p-7 md:p-9 flex flex-col md:flex-row items-center justify-between gap-6 shadow-sm">
           <div className="space-y-2 text-center md:text-left max-w-2xl">
-            <h2 className="font-display text-3xl sm:text-4xl tracking-[0.04em] text-[#FAFBF4]">
+            <h2 className="font-display text-3xl sm:text-4xl tracking-[0.04em] text-[#09384E]">
               CLAIM YOUR BERTH ON S/V SUR LA MER
             </h2>
-            <p className="text-sm sm:text-base text-[#CBE3E6] leading-relaxed">
+            <p className="text-sm sm:text-base text-[#2D4E5E] leading-relaxed">
               Stand offshore night watches or meet the yacht for sunset cocktails in Capri. Reserve your berth or harbor visit on the live ship&apos;s manifest.
             </p>
           </div>
 
           <Link
             href="/join"
-            className="inline-flex items-center justify-center gap-2 px-7 py-3.5 rounded-full font-bold text-[#FAFBF4] bg-[#D84F29] hover:bg-[#BD3F1D] transition-colors text-sm whitespace-nowrap shrink-0"
+            className="inline-flex min-h-[46px] items-center justify-center gap-2 px-7 py-3 rounded-full font-bold text-[#FAFBF4] bg-[#D84F29] hover:bg-[#BD3F1D] transition-colors text-sm whitespace-nowrap shrink-0 shadow-sm"
           >
             <UserPlus className="w-4 h-4" />
             <span>Join the Expedition Roster</span>

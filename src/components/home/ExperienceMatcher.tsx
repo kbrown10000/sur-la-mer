@@ -182,27 +182,20 @@ export default function ExperienceMatcher() {
 
   return (
     <section className="space-y-6">
-      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-[#C9CDBB] pb-5">
-        <div>
-          <h2 className="font-display text-4xl sm:text-5xl tracking-[0.03em] text-[#09384E] leading-none">
-            WHICH LEG FITS YOUR DREAM ADVENTURE?
-          </h2>
-          <p className="text-sm sm:text-base text-[#2D4E5E] mt-2 max-w-2xl">
-            Pick your vibe — from 1,850-mile transatlantic night watches to boutique harbor rendezvous with waterfront hotels and local festivals.
-          </p>
-        </div>
-
-        <Link
-          href="/join"
-          className="inline-flex items-center gap-2 rounded-full bg-[#D84F29] px-5 py-2.5 text-sm font-bold text-[#FAFBF4] hover:bg-[#BD3F1D] transition-colors shrink-0 self-start md:self-auto"
-        >
-          <span>Claim a Berth</span>
-          <ArrowRight className="h-4 w-4" />
-        </Link>
+      <div className="border-b border-[#C9CDBB] pb-5">
+        <p className="font-mono text-[11px] font-bold uppercase tracking-[0.16em] text-[#8C6B2C] mb-1.5">
+          EXPERIENCE MATCHER &bull; PICK YOUR VIBE
+        </p>
+        <h2 className="font-display text-4xl sm:text-5xl tracking-[0.03em] text-[#09384E] leading-none">
+          WHICH LEG FITS YOUR DREAM ADVENTURE?
+        </h2>
+        <p className="text-sm sm:text-base text-[#2D4E5E] mt-2 max-w-2xl">
+          Tap a travel style below to surface your top 3 milestones&mdash;from 1,850-mile transatlantic night watches to boutique harbor rendezvous with waterfront hotels and local festivals.
+        </p>
       </div>
 
-      {/* Category Selector Strip */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+      {/* Category Selector Strip — compact 2x2 touch grid on mobile, 4-col on desktop */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3">
         {CATEGORIES.map((cat) => {
           const isSelected = cat.id === selectedCatId;
           return (
@@ -210,7 +203,8 @@ export default function ExperienceMatcher() {
               key={cat.id}
               type="button"
               onClick={() => setSelectedCatId(cat.id)}
-              className={`rounded-xl border p-4 text-left transition-all cursor-pointer ${
+              aria-pressed={isSelected}
+              className={`rounded-xl border p-3 sm:p-4 text-left transition-all cursor-pointer ${
                 isSelected
                   ? 'border-[#09384E] bg-[#09384E] text-[#FAFBF4] shadow-md'
                   : 'border-[#D4D7C5] bg-[#FAFBF4] text-[#09384E] hover:border-[#987B48]'
@@ -219,14 +213,14 @@ export default function ExperienceMatcher() {
               <div className="flex items-center justify-between gap-2">
                 <CategoryIcon iconKey={cat.iconKey} active={isSelected} />
                 <span
-                  className={`font-mono text-[10px] font-bold uppercase tracking-wider ${
+                  className={`hidden sm:inline font-mono text-[10px] font-bold uppercase tracking-wider ${
                     isSelected ? 'text-[#C39F58]' : 'text-[#53717F]'
                   }`}
                 >
                   {cat.badge}
                 </span>
               </div>
-              <div className="mt-3 text-base font-bold leading-snug">{cat.title}</div>
+              <div className="mt-2 sm:mt-3 text-xs sm:text-base font-bold leading-snug">{cat.title}</div>
             </button>
           );
         })}

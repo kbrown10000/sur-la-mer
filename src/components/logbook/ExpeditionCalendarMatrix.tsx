@@ -80,7 +80,7 @@ export default function ExpeditionCalendarMatrix() {
       id="calendar"
       className="border-b-2 border-[#D4D7C5] bg-[#F2F4E7] py-12 sm:py-16"
     >
-      <div className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-10">
+      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         {/* Section Heading + View Switcher */}
         <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
           <div className="space-y-2 max-w-3xl">

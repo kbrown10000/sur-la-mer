@@ -76,32 +76,39 @@ export default async function PortDetailPage({ params, searchParams }: PageProps
     <div className="min-h-screen chart-grid-bg text-[#09384E] pb-24">
       {/* Sub-navigation breadcrumb strip */}
       <div className="bg-[#FAFBF4]/95 border-b border-[#D4D7C5] backdrop-blur sticky top-[84px] z-30">
-        <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-10 py-3 flex items-center justify-between text-xs">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2.5 flex items-center justify-between gap-2 text-xs">
           <Link
             href="/ports"
-            className="inline-flex items-center gap-1.5 font-semibold text-[#1B576E] hover:text-[#D84F29] transition-colors"
+            className="inline-flex min-h-[36px] items-center gap-1.5 font-semibold text-[#1B576E] hover:text-[#D84F29] transition-colors shrink-0"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
-            <span>All 12 Milestones</span>
+            <span className="hidden sm:inline">All 12 Milestones</span>
+            <span className="sm:hidden">All 12</span>
           </Link>
 
-          <div className="flex items-center gap-2 font-mono">
-            <span className="text-[#8C6B2C] font-bold">MILESTONE {port.orderNumber} OF 12</span>
+          <div className="flex items-center gap-1.5 sm:gap-2 font-mono text-[11px] sm:text-xs truncate">
+            <span className="text-[#8C6B2C] font-bold">
+              <span className="hidden sm:inline">MILESTONE </span>
+              {port.orderNumber}/12
+            </span>
             <span className="text-[#C8CBB8]">&bull;</span>
-            <span className="text-[#09384E] font-semibold tabular-nums">{port.cumNM} NM Logged</span>
+            <span className="text-[#09384E] font-semibold tabular-nums truncate">
+              {port.cumNM} NM
+            </span>
           </div>
 
           <Link
             href={`/join?port=${port.slug}`}
-            className="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold text-[#FAFBF4] bg-[#D84F29] hover:bg-[#BD3F1D] transition-colors"
+            className="inline-flex min-h-[34px] items-center gap-1.5 px-3 sm:px-3.5 py-1.5 rounded-full text-[11px] sm:text-xs font-bold text-[#FAFBF4] bg-[#D84F29] hover:bg-[#BD3F1D] transition-colors shrink-0"
           >
             <UserPlus className="w-3.5 h-3.5" />
-            <span>Claim Berth</span>
+            <span className="hidden sm:inline">Claim Berth</span>
+            <span className="sm:hidden">Join</span>
           </Link>
         </div>
       </div>
 
-      <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-10 pt-8 space-y-10">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-8 space-y-10">
         {/* Bespoke Milestone Header Card */}
         <div className="rounded-2xl border border-[#D4D7C5] bg-[#FAFBF4] overflow-hidden shadow-sm">
           <div
@@ -249,7 +256,7 @@ export default async function PortDetailPage({ params, searchParams }: PageProps
                 key={tab.id}
                 href={tab.href}
                 scroll={false}
-                className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-lg text-xs font-bold whitespace-nowrap transition-colors ${
+                className={`inline-flex min-h-[42px] items-center gap-2 px-4 py-2.5 rounded-lg text-xs font-bold whitespace-nowrap transition-colors ${
                   active
                     ? 'bg-[#09384E] text-[#FAFBF4]'
                     : 'bg-[#FAFBF4] text-[#2D4E5E] hover:text-[#09384E] border border-[#D4D7C5]'

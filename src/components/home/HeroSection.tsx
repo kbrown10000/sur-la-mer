@@ -11,11 +11,7 @@ import {
   ChevronRight,
   Play,
   Pause,
-  Wind,
-  Waves,
-  ShieldAlert,
   ArrowUpRight,
-  Crosshair,
 } from 'lucide-react';
 
 interface HeroSectionProps {
@@ -76,7 +72,7 @@ function HarborPostmarkStamp({
     <button
       type="button"
       onClick={onClick}
-      className={`group relative flex h-[78px] w-[78px] sm:h-[86px] sm:w-[86px] shrink-0 flex-col items-center justify-center rounded-full border-2 text-center transition-all hover:scale-105 ${
+      className={`group relative flex h-[74px] w-[74px] sm:h-[84px] sm:w-[84px] shrink-0 snap-center flex-col items-center justify-center rounded-full border-2 text-center transition-all hover:scale-105 ${
         active
           ? 'border-[#E56540] bg-[#062535] shadow-lg ring-2 ring-[#E56540]/40'
           : 'border-[#A5CED4]/75 bg-[#09384E]/80 hover:border-[#C39F58]'
@@ -88,7 +84,7 @@ function HarborPostmarkStamp({
         style={{ borderColor: active ? '#E56540' : 'rgba(203, 227, 230, 0.5)' }}
       />
       <span
-        className="font-display text-[13px] sm:text-[14px] leading-tight tracking-[0.06em] px-2"
+        className="font-display text-[12px] sm:text-[14px] leading-tight tracking-[0.06em] px-2"
         style={{ color: active ? '#E56540' : accent }}
       >
         {title}
@@ -138,7 +134,7 @@ export default function HeroSection({
       <svg
         aria-hidden="true"
         viewBox="0 0 260 260"
-        className="pointer-events-none absolute -bottom-12 -left-12 h-[260px] w-[260px] text-[#09384E]/[0.07]"
+        className="pointer-events-none absolute -bottom-12 -left-12 h-[260px] w-[260px] text-[#09384E]/[0.06]"
         fill="none"
       >
         <circle cx="130" cy="130" r="118" stroke="currentColor" strokeWidth="1.2" />
@@ -150,42 +146,40 @@ export default function HeroSection({
         <line x1="218" y1="42" x2="42" y2="218" stroke="currentColor" strokeWidth="0.8" />
       </svg>
 
-      {/* Main Split Viewport: Left Sailcloth Chartroom + Right Monumental 3D Globe */}
-      <div className="mx-auto grid max-w-[1440px] grid-cols-1 lg:grid-cols-12 items-center gap-4 lg:gap-0 px-4 sm:px-6 lg:pl-10 lg:pr-0 pt-6 pb-4 lg:py-0">
-        {/* LEFT MARGIN: Headline + Metadata + Interactive Milestone Coordinate Selector Card */}
-        <div className="relative z-10 lg:col-span-5 space-y-5 lg:py-8">
-          <div className="space-y-2">
-            <h1 className="font-display text-[56px] sm:text-[72px] xl:text-[84px] leading-[0.94] tracking-[0.02em] text-[#09384E]">
+      {/* Main Split Viewport: Left Calm Editorial + Right Monumental 3D Globe */}
+      <div className="mx-auto grid max-w-7xl grid-cols-1 lg:grid-cols-12 items-center gap-5 lg:gap-4 px-4 sm:px-6 lg:px-8 pt-6 pb-5 lg:py-4">
+        {/* LEFT COLUMN: Human Hook + Focused Milestone Selector Card */}
+        <div className="relative z-10 lg:col-span-5 space-y-5 lg:py-6">
+          <div className="space-y-2.5">
+            <p className="font-mono text-[11px] font-bold uppercase tracking-[0.16em] text-[#8C6B2C]">
+              OCT 2027 &ndash; AUG 2028 &bull; 12 MILESTONES &bull; 110 ANCHORAGES
+            </p>
+            <h1 className="font-display text-[44px] sm:text-[62px] xl:text-[74px] leading-[0.94] tracking-[0.02em] text-[#09384E]">
               MOVE THE BLUE DOT &mdash;
               <br />
               9,350 NM TO ITALY
             </h1>
-            <p className="text-[15px] sm:text-[17px] font-medium text-[#1B4254] tracking-tight">
-              Oct 2027 &ndash; Aug 2028 &bull; Jeanneau Sun Odyssey 49 &bull; 12 Major Milestones
-            </p>
-            <p className="text-[13px] sm:text-[14px] leading-relaxed text-[#2D4E5E] max-w-[46ch]">
-              Jeff Burton &amp; Kevin Brown chose to trade a stationary Google Maps dot stuck at home coding with agents for 9,350 miles across Planet Earth.
+            <p className="text-[14px] sm:text-[15px] leading-relaxed text-[#2D4E5E] max-w-[44ch]">
+              Jeff Burton &amp; Kevin Brown are trading a stationary Google Maps dot pinned to home for 10 months across two oceans aboard <em>S/V Sur La Mer</em>. Sail a watch or fly in for harbor weeks.
             </p>
           </div>
 
-          {/* Interactive Milestone Port-Selector Card (Comp Anchor) */}
-          <div className="max-w-[390px] rounded-xl border border-[#D4D7C5] bg-[#FAFBF4] p-4 sm:p-5 shadow-[0_14px_34px_rgba(9,56,78,0.12)] space-y-3.5">
-            <div className="flex items-center justify-between gap-2 border-b border-[#E5E7D8] pb-2.5">
-              <span className="font-mono text-[11px] font-bold uppercase tracking-[0.1em] text-[#2D4E5E]">
-                Interactive Milestone Selector
+          {/* Focused Milestone Selector Card */}
+          <div className="max-w-[400px] rounded-2xl border border-[#D4D7C5] bg-[#FAFBF4] p-4 sm:p-5 shadow-[0_14px_34px_rgba(9,56,78,0.1)] space-y-3.5">
+            <div className="flex items-center justify-between gap-2 border-b border-[#E5E7D8] pb-2">
+              <span className="font-mono text-[10px] sm:text-[11px] font-bold uppercase tracking-[0.1em] text-[#53717F]">
+                Active Milestone
               </span>
-              <span className="font-mono text-[11px] font-bold text-[#B08B4B] tabular-nums">
-                {String(activePortIndex + 1).padStart(2, '0')} / 12
+              <span className="font-mono text-[11px] font-bold text-[#8C6B2C] tabular-nums">
+                {String(activePortIndex + 1).padStart(2, '0')} / 12 &bull; {activeLeg.monthLabel}
               </span>
             </div>
 
             {/* Live Tabular Coordinates Readout */}
-            <div className="flex items-baseline justify-between gap-3">
-              <div className="font-display text-[36px] sm:text-[42px] leading-none tracking-[0.04em] text-[#09384E] tabular-nums">
-                {coords.latStr}
-                <span className="mx-2 text-[#B08B4B]">&middot;</span>
-                {coords.lonStr}
-              </div>
+            <div className="font-display text-[28px] sm:text-[36px] leading-none tracking-[0.04em] text-[#09384E] tabular-nums">
+              {coords.latStr}
+              <span className="mx-1.5 sm:mx-2 text-[#B08B4B]">&middot;</span>
+              {coords.lonStr}
             </div>
 
             {/* Milestone Stepper + Dropdown */}
@@ -194,7 +188,7 @@ export default function HeroSection({
                 type="button"
                 onClick={() => onSelectPort(Math.max(0, activePortIndex - 1))}
                 disabled={activePortIndex === 0}
-                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[#D4D7C5] bg-[#F2F4E7] text-[#09384E] hover:bg-[#E8EBD8] disabled:opacity-40 transition-colors"
+                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-[#D4D7C5] bg-[#F2F4E7] text-[#09384E] hover:bg-[#E8EBD8] disabled:opacity-40 transition-colors"
                 aria-label="Previous milestone"
               >
                 <ChevronLeft className="h-4 w-4" />
@@ -204,7 +198,7 @@ export default function HeroSection({
                 aria-label="Select voyage milestone"
                 value={activePortIndex}
                 onChange={(e) => onSelectPort(Number(e.target.value))}
-                className="h-9 flex-1 min-w-0 rounded-lg border border-[#D4D7C5] bg-[#F2F4E7] px-2.5 text-xs font-semibold text-[#09384E] focus:border-[#09384E] focus:outline-none"
+                className="h-10 flex-1 min-w-0 rounded-lg border border-[#D4D7C5] bg-[#F2F4E7] px-2.5 text-xs font-semibold text-[#09384E] focus:border-[#09384E] focus:outline-none"
               >
                 {PASSAGE_LEGS.map((leg, idx) => (
                   <option key={leg.id} value={idx}>
@@ -217,109 +211,53 @@ export default function HeroSection({
                 type="button"
                 onClick={() => onSelectPort(Math.min(PASSAGE_LEGS.length - 1, activePortIndex + 1))}
                 disabled={activePortIndex === PASSAGE_LEGS.length - 1}
-                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[#D4D7C5] bg-[#F2F4E7] text-[#09384E] hover:bg-[#E8EBD8] disabled:opacity-40 transition-colors"
+                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-[#D4D7C5] bg-[#F2F4E7] text-[#09384E] hover:bg-[#E8EBD8] disabled:opacity-40 transition-colors"
                 aria-label="Next milestone"
               >
                 <ChevronRight className="h-4 w-4" />
               </button>
             </div>
 
-            {/* Live Event & Harbor Highlight for Selected Milestone */}
+            {/* Concise Harbor Highlight + Dossier Link */}
             <div className="flex items-center justify-between gap-2 text-xs text-[#2D4E5E]">
               <span className="truncate font-medium">
                 {topEvent ? `${topEvent.name} (${topEvent.dateRange})` : activeLeg.tagline}
               </span>
-              <div className="flex items-center gap-2.5 shrink-0">
-                <button
-                  type="button"
-                  onClick={handleInspectCove}
-                  className="inline-flex items-center gap-1 font-mono text-[11px] font-bold text-[#8C6B2C] hover:text-[#D84F29] transition-colors"
-                  title={`Fly 3D satellite camera straight into ${activeLeg.short}`}
-                >
-                  <Crosshair className="h-3 w-3" />
-                  <span>3D Cove</span>
-                </button>
-                <Link
-                  href={`/ports/${activeSlug}`}
-                  className="inline-flex items-center gap-0.5 font-mono text-[11px] font-bold text-[#1B576E] hover:text-[#D84F29]"
-                >
-                  <span>Dossier</span>
-                  <ArrowUpRight className="h-3.5 w-3.5" />
-                </Link>
-              </div>
+              <Link
+                href={`/ports/${activeSlug}`}
+                className="inline-flex items-center gap-0.5 font-mono text-[11px] font-bold text-[#1B576E] hover:text-[#D84F29] shrink-0"
+              >
+                <span>Dossier</span>
+                <ArrowUpRight className="h-3.5 w-3.5" />
+              </Link>
             </div>
 
-            {/* Signal-Buoy Coral Primary CTA */}
-            <Link
-              href={`/join?port=${activeSlug}`}
-              className="flex w-full items-center justify-center rounded-lg bg-[#D84F29] px-5 py-3 text-[15px] font-bold tracking-tight text-[#FAFBF4] shadow-sm transition-all hover:bg-[#BD3F1D] active:scale-[0.99]"
-            >
-              Reserve Your Spot
-            </Link>
-          </div>
-
-          {/* Compact Map Playback & Layer Toggles */}
-          <div className="flex flex-wrap items-center gap-2 pt-1">
-            <button
-              type="button"
-              onClick={onTogglePlay}
-              className="inline-flex items-center gap-1.5 rounded-full border border-[#09384E] bg-[#09384E] px-3.5 py-1.5 text-xs font-bold text-[#FAFBF4] hover:bg-[#0E465F] transition-colors"
-            >
-              {isPlaying ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
-              <span>{isPlaying ? 'Pause Voyage' : 'Sail the Route'}</span>
-            </button>
-            <button
-              type="button"
-              onClick={onCycleSpeed}
-              className="rounded-full border border-[#C8CBB8] bg-[#FAFBF4] px-2.5 py-1.5 font-mono text-[11px] font-bold text-[#09384E] hover:bg-[#E8EBD8] transition-colors tabular-nums"
-              title="Playback speed"
-            >
-              {speedMultiplier}&times;
-            </button>
-            <button
-              type="button"
-              onClick={onToggleWind}
-              className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1.5 text-[11px] font-semibold transition-colors ${
-                showWind
-                  ? 'border-[#1B576E] bg-[#1B576E] text-[#FAFBF4]'
-                  : 'border-[#C8CBB8] bg-[#FAFBF4] text-[#53717F]'
-              }`}
-            >
-              <Wind className="h-3 w-3" />
-              <span>Wind</span>
-            </button>
-            <button
-              type="button"
-              onClick={onToggleCurrents}
-              className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1.5 text-[11px] font-semibold transition-colors ${
-                showCurrents
-                  ? 'border-[#1B576E] bg-[#1B576E] text-[#FAFBF4]'
-                  : 'border-[#C8CBB8] bg-[#FAFBF4] text-[#53717F]'
-              }`}
-            >
-              <Waves className="h-3 w-3" />
-              <span>Currents</span>
-            </button>
-            <button
-              type="button"
-              onClick={onToggleStorms}
-              className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1.5 text-[11px] font-semibold transition-colors ${
-                showStorms
-                  ? 'border-[#D84F29] bg-[#D84F29] text-[#FAFBF4]'
-                  : 'border-[#C8CBB8] bg-[#FAFBF4] text-[#53717F]'
-              }`}
-            >
-              <ShieldAlert className="h-3 w-3" />
-              <span>Storms</span>
-            </button>
+            {/* Clean Dual Actions: Primary Coral Join + Secondary Sail Playback */}
+            <div className="flex flex-col sm:flex-row gap-2 pt-0.5">
+              <Link
+                href={`/join?port=${activeSlug}`}
+                className="flex flex-1 min-h-[44px] items-center justify-center rounded-full bg-[#D84F29] px-5 py-2.5 text-sm font-bold tracking-tight text-[#FAFBF4] shadow-sm transition-all hover:bg-[#BD3F1D] active:scale-[0.99]"
+              >
+                Reserve Your Spot
+              </Link>
+              <button
+                type="button"
+                onClick={onTogglePlay}
+                className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-full border border-[#09384E] bg-[#09384E] px-4 py-2.5 text-xs font-bold text-[#FAFBF4] hover:bg-[#0E465F] transition-colors shrink-0"
+              >
+                {isPlaying ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
+                <span>{isPlaying ? 'Pause' : 'Sail Route'}</span>
+              </button>
+            </div>
           </div>
         </div>
 
-        {/* RIGHT TWO-THIRDS: Monumental Interactive 3D Globe / Flat Bathymetric Chart */}
+        {/* RIGHT 7 COLUMNS: Monumental Interactive 3D Globe with On-Canvas Layer HUD */}
         <div className="relative lg:col-span-7">
           <OceanMapCanvas
             progress={progress}
             isPlaying={isPlaying}
+            speedMultiplier={speedMultiplier}
             showWind={showWind}
             showCurrents={showCurrents}
             showStorms={showStorms}
@@ -327,6 +265,11 @@ export default function HeroSection({
             onSelectPort={onSelectPort}
             mapMode={mapMode}
             onMapModeChange={onMapModeChange}
+            onCycleSpeed={onCycleSpeed}
+            onToggleWind={onToggleWind}
+            onToggleCurrents={onToggleCurrents}
+            onToggleStorms={onToggleStorms}
+            onInspectCove={handleInspectCove}
             flyToCoveNonce={flyToCoveNonce}
             customFocusTarget={customFocusTarget}
           />
@@ -335,9 +278,9 @@ export default function HeroSection({
 
       {/* BOTTOM DEEP PELAGIC-NAVY TELEMETRY & CLICKABLE HARBOR POSTMARK STAMPS BAR */}
       <div className="relative z-20 border-t-2 border-[#B08B4B] bg-[#09384E] text-[#FAFBF4]">
-        <div className="mx-auto flex max-w-[1440px] flex-col lg:flex-row items-center justify-between gap-4 px-4 sm:px-6 lg:px-10 py-3.5">
+        <div className="mx-auto flex max-w-7xl flex-col lg:flex-row items-center justify-between gap-3.5 px-4 sm:px-6 lg:px-8 py-3.5">
           {/* Condensed Tabular Telemetry Readout */}
-          <div className="flex flex-wrap items-center justify-center lg:justify-start gap-x-4 gap-y-1 font-display text-[26px] sm:text-[32px] tracking-[0.06em] tabular-nums">
+          <div className="flex flex-wrap items-center justify-center lg:justify-start gap-x-3.5 gap-y-1 font-display text-[22px] sm:text-[30px] tracking-[0.06em] tabular-nums">
             <span>
               {activeLeg.windDir} {activeLeg.windMin}&ndash;{activeLeg.windMax} KTS
             </span>
@@ -348,7 +291,7 @@ export default function HeroSection({
           </div>
 
           {/* Clickable Engraved Harbor Postmark Stamps */}
-          <div className="flex items-center gap-3 sm:gap-4 overflow-x-auto no-scrollbar py-1">
+          <div className="flex max-w-full items-center gap-3 sm:gap-4 overflow-x-auto no-scrollbar snap-x snap-mandatory py-1 px-1">
             {FEATURED_STAMPS.map((stamp) => (
               <HarborPostmarkStamp
                 key={stamp.title}

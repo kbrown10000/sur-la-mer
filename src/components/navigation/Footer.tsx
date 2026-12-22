@@ -8,7 +8,7 @@ export default function Footer() {
       {/* Top Brass Latitude Hairline */}
       <div className="h-1.5 w-full bg-gradient-to-r from-[#8C6B2C] via-[#C39F58] to-[#8C6B2C]" />
 
-      <div className="mx-auto max-w-[1440px] px-4 py-14 sm:px-6 lg:px-10">
+      <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
         <div className="grid grid-cols-1 gap-10 lg:grid-cols-12">
           {/* Vessel Thesis & CTA */}
           <div className="lg:col-span-4 space-y-4">
@@ -49,12 +49,12 @@ export default function Footer() {
                 Full Atlas
               </Link>
             </div>
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-x-4 gap-y-2 text-xs">
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-x-4 gap-y-1 text-xs">
               {CANONICAL_PORTS.map((port) => (
                 <Link
                   key={port.slug}
                   href={`/ports/${port.slug}`}
-                  className="group flex items-baseline gap-1.5 text-[#CBE3E6] hover:text-[#FAFBF4] transition-colors"
+                  className="group flex items-baseline gap-1.5 py-1 text-[#CBE3E6] hover:text-[#FAFBF4] transition-colors"
                 >
                   <span className="font-mono text-[10px] text-[#C39F58] tabular-nums">
                     {port.orderNumber}

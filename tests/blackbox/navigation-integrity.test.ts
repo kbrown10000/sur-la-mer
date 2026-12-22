@@ -900,4 +900,50 @@ describe('Challenger Probes: Boundary, Keyboard, ARIA & Edge-Case Integrity', ()
     const whalesContent = fs.readFileSync(whalesFile, 'utf-8');
     expect(whalesContent).toContain('cooperativeGestures: true');
   });
+
+  it('Challenge 7: enforces single <main> landmark, skip-to-content link, scroll-safe mobile drawer, consistent anchorage copy, and conversion-first /join', () => {
+    // 1. Root layout defines skip link and #main-content
+    const layoutContent = fs.readFileSync(path.join(SRC_APP_DIR, 'layout.tsx'), 'utf-8');
+    expect(layoutContent).toContain('href="#main-content"');
+    expect(layoutContent).toContain('id="main-content"');
+
+    // 2. No nested <main> tags in any other tsx file under src/
+    const allTsxFiles = getSourceFiles(path.join(rootDir, 'src'), ['.tsx']);
+    allTsxFiles.forEach((filePath) => {
+      if (filePath.endsWith(path.join('src', 'app', 'layout.tsx'))) return;
+      const content = fs.readFileSync(filePath, 'utf-8');
+      expect(
+        /<main\b/.test(content),
+        `${path.relative(rootDir, filePath)} must not render a nested <main> landmark`
+      ).toBe(false);
+    });
+
+    // 3. Mobile drawer is viewport-scroll-safe and toggle meets 44px touch target
+    const navbarContent = fs.readFileSync(
+      path.join(SRC_COMPONENTS_DIR, 'navigation', 'Navbar.tsx'),
+      'utf-8'
+    );
+    expect(navbarContent).toContain('max-h-[calc(100dvh-84px)]');
+    expect(navbarContent).toContain('overflow-y-auto');
+    expect(navbarContent).toContain('h-11 w-11');
+
+    // 4. Zero stale "Phase 2" or contradictory "36+" anchorage counts
+    const telemetryContent = fs.readFileSync(
+      path.join(SRC_COMPONENTS_DIR, 'home', 'TelemetryHUD.tsx'),
+      'utf-8'
+    );
+    expect(telemetryContent).not.toContain('On the Chart for Phase 2');
+
+    const portsPageContent = fs.readFileSync(path.join(SRC_APP_DIR, 'ports', 'page.tsx'), 'utf-8');
+    expect(portsPageContent).not.toContain('>36+<');
+    expect(portsPageContent).toContain('>110<');
+
+    // 5. Conversion-first /join: RsvpForm renders before the vessel photo strip
+    const joinPageContent = fs.readFileSync(path.join(SRC_APP_DIR, 'join', 'page.tsx'), 'utf-8');
+    const formIdx = joinPageContent.indexOf('<RsvpForm');
+    const photoIdx = joinPageContent.indexOf('/images/vessel/sur-la-mer-slip.jpg');
+    expect(formIdx).toBeGreaterThan(-1);
+    expect(photoIdx).toBeGreaterThan(-1);
+    expect(formIdx).toBeLessThan(photoIdx);
+  });
 });

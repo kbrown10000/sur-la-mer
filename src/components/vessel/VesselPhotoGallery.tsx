@@ -124,68 +124,75 @@ export default function VesselPhotoGallery({ variant = 'manifesto' }: VesselPhot
           </div>
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-12 gap-4">
-          {/* Row 1 (Hero Trio · 360px): Hull Portrait (4) + Helm Channel (5) + Spinnaker Sleigh Ride (3) */}
-          <PhotoTile
-            photo={slipPhoto}
-            index={0}
-            onOpen={setActiveIndex}
-            className="md:col-span-4 aspect-[4/4] md:aspect-auto md:h-[360px]"
-            featured
-          />
-          <PhotoTile
-            photo={helmChannelPhoto}
-            index={2}
-            onOpen={setActiveIndex}
-            className="md:col-span-5 aspect-[16/10] md:aspect-auto md:h-[360px]"
-          />
-          <PhotoTile
-            photo={spinnakerPhoto}
-            index={1}
-            onOpen={setActiveIndex}
-            className="md:col-span-3 aspect-[4/5] md:aspect-auto md:h-[360px]"
-          />
+        <div className="space-y-3">
+          {/* Mobile horizontal editorial filmstrip (<md) to prevent 9 stacked full-height photos */}
+          <div className="flex md:hidden items-center justify-between font-mono text-[10px] uppercase tracking-[0.14em] text-[#8C6B2C]">
+            <span>Swipe crew &amp; vessel gallery</span>
+            <span>{VESSEL_GALLERY_PHOTOS.length} frames &rarr;</span>
+          </div>
+          <div className="flex md:grid md:grid-cols-12 gap-3.5 md:gap-4 overflow-x-auto md:overflow-visible snap-x snap-mandatory no-scrollbar pb-1 md:pb-0 -mx-4 px-4 md:mx-0 md:px-0">
+            {/* Row 1 (Hero Trio · 360px): Hull Portrait (4) + Helm Channel (5) + Spinnaker Sleigh Ride (3) */}
+            <PhotoTile
+              photo={slipPhoto}
+              index={0}
+              onOpen={setActiveIndex}
+              className="w-[78vw] max-w-[320px] shrink-0 snap-center aspect-[4/3] md:w-auto md:max-w-none md:col-span-4 md:aspect-auto md:h-[360px]"
+              featured
+            />
+            <PhotoTile
+              photo={helmChannelPhoto}
+              index={2}
+              onOpen={setActiveIndex}
+              className="w-[78vw] max-w-[320px] shrink-0 snap-center aspect-[4/3] md:w-auto md:max-w-none md:col-span-5 md:aspect-auto md:h-[360px]"
+            />
+            <PhotoTile
+              photo={spinnakerPhoto}
+              index={1}
+              onOpen={setActiveIndex}
+              className="w-[78vw] max-w-[320px] shrink-0 snap-center aspect-[4/3] md:w-auto md:max-w-none md:col-span-3 md:aspect-auto md:h-[360px]"
+            />
 
-          {/* Row 2 (Island Magic · 320px): Turquoise Cove Bluff (4) + Dinghy Beach Landing (5) + Helm Joy (3) */}
-          <PhotoTile
-            photo={turquoiseBluffPhoto}
-            index={3}
-            onOpen={setActiveIndex}
-            className="md:col-span-4 aspect-[4/4] md:aspect-auto md:h-[320px]"
-            featured
-          />
-          <PhotoTile
-            photo={dinghyBeachPhoto}
-            index={4}
-            onOpen={setActiveIndex}
-            className="md:col-span-5 aspect-[16/10] md:aspect-auto md:h-[320px]"
-          />
-          <PhotoTile
-            photo={helmJoyPhoto}
-            index={5}
-            onOpen={setActiveIndex}
-            className="md:col-span-3 aspect-[4/5] md:aspect-auto md:h-[320px]"
-          />
+            {/* Row 2 (Island Magic · 320px): Turquoise Cove Bluff (4) + Dinghy Beach Landing (5) + Helm Joy (3) */}
+            <PhotoTile
+              photo={turquoiseBluffPhoto}
+              index={3}
+              onOpen={setActiveIndex}
+              className="w-[78vw] max-w-[320px] shrink-0 snap-center aspect-[4/3] md:w-auto md:max-w-none md:col-span-4 md:aspect-auto md:h-[320px]"
+              featured
+            />
+            <PhotoTile
+              photo={dinghyBeachPhoto}
+              index={4}
+              onOpen={setActiveIndex}
+              className="w-[78vw] max-w-[320px] shrink-0 snap-center aspect-[4/3] md:w-auto md:max-w-none md:col-span-5 md:aspect-auto md:h-[320px]"
+            />
+            <PhotoTile
+              photo={helmJoyPhoto}
+              index={5}
+              onOpen={setActiveIndex}
+              className="w-[78vw] max-w-[320px] shrink-0 snap-center aspect-[4/3] md:w-auto md:max-w-none md:col-span-3 md:aspect-auto md:h-[320px]"
+            />
 
-          {/* Row 3 (Life Aboard · 260px): Cockpit Brunch (5) + Aft Deck Davits (4) + Anchored Cove (3) */}
-          <PhotoTile
-            photo={brunchPhoto}
-            index={6}
-            onOpen={setActiveIndex}
-            className="md:col-span-5 aspect-[16/10] md:aspect-auto md:h-[260px]"
-          />
-          <PhotoTile
-            photo={davitsPhoto}
-            index={7}
-            onOpen={setActiveIndex}
-            className="md:col-span-4 aspect-[16/10] md:aspect-auto md:h-[260px]"
-          />
-          <PhotoTile
-            photo={anchoredPhoto}
-            index={8}
-            onOpen={setActiveIndex}
-            className="md:col-span-3 aspect-[16/10] md:aspect-auto md:h-[260px]"
-          />
+            {/* Row 3 (Life Aboard · 260px): Cockpit Brunch (5) + Aft Deck Davits (4) + Anchored Cove (3) */}
+            <PhotoTile
+              photo={brunchPhoto}
+              index={6}
+              onOpen={setActiveIndex}
+              className="w-[78vw] max-w-[320px] shrink-0 snap-center aspect-[4/3] md:w-auto md:max-w-none md:col-span-5 md:aspect-auto md:h-[260px]"
+            />
+            <PhotoTile
+              photo={davitsPhoto}
+              index={7}
+              onOpen={setActiveIndex}
+              className="w-[78vw] max-w-[320px] shrink-0 snap-center aspect-[4/3] md:w-auto md:max-w-none md:col-span-4 md:aspect-auto md:h-[260px]"
+            />
+            <PhotoTile
+              photo={anchoredPhoto}
+              index={8}
+              onOpen={setActiveIndex}
+              className="w-[78vw] max-w-[320px] shrink-0 snap-center aspect-[4/3] md:w-auto md:max-w-none md:col-span-3 md:aspect-auto md:h-[260px]"
+            />
+          </div>
         </div>
       )}
 

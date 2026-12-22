@@ -132,17 +132,17 @@ export default function SundownersPage() {
         </div>
       </section>
 
-      {/* Band 6: Closing Pelagic Navy Invitation */}
+      {/* Band 6: Sunlit Seafoam Closing Invitation */}
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-14">
-        <div className="rounded-2xl border border-[#1B576E] bg-[#09384E] p-8 sm:p-10 text-[#EDF1ED] flex flex-col lg:flex-row lg:items-center justify-between gap-6 shadow-sm">
+        <div className="rounded-2xl border border-[#C8B484] bg-[#E3F0F0] p-8 sm:p-10 text-[#09384E] flex flex-col lg:flex-row lg:items-center justify-between gap-6 shadow-sm">
           <div className="space-y-2 max-w-2xl">
-            <p className="font-mono text-[11px] font-bold uppercase tracking-[0.2em] text-[#C39F58]">
+            <p className="font-mono text-[11px] font-bold uppercase tracking-[0.2em] text-[#8C6B2C]">
               SUN OVER THE YARDARM &bull; OCT 2027 – AUG 2028
             </p>
-            <h2 className="font-display text-3xl sm:text-4xl lg:text-5xl tracking-[0.04em] text-[#FAFBF4] leading-none uppercase">
+            <h2 className="font-display text-3xl sm:text-4xl lg:text-5xl tracking-[0.04em] text-[#09384E] leading-none uppercase">
               BRING YOUR TUMBLER. WE&apos;LL HANDLE THE HORIZON.
             </h2>
-            <p className="text-sm sm:text-base text-[#CBE3E6] leading-relaxed">
+            <p className="text-sm sm:text-base text-[#2D4E5E] leading-relaxed">
               Pick a milestone across Mexico, Central America, the Caribbean, the Azores, or the Mediterranean—step onto the ship&apos;s manifest and meet us in the cockpit when the Gin Pennant goes up.
             </p>
           </div>
@@ -150,16 +150,16 @@ export default function SundownersPage() {
           <div className="flex flex-wrap items-center gap-3 shrink-0">
             <Link
               href="/join"
-              className="inline-flex items-center gap-2 rounded-full bg-[#D84F29] px-6 py-3 font-mono text-xs font-bold uppercase tracking-[0.14em] text-[#FAFBF4] transition-colors hover:bg-[#BD3F1D]"
+              className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-[#D84F29] px-6 py-3 font-mono text-xs font-bold uppercase tracking-[0.14em] text-[#FAFBF4] transition-colors hover:bg-[#BD3F1D] shadow-sm"
             >
               <Anchor className="h-4 w-4" />
               <span>Claim a Berth</span>
             </Link>
             <Link
               href="/ports"
-              className="inline-flex items-center gap-2 rounded-full border border-[#C39F58] px-5 py-3 font-mono text-xs font-bold uppercase tracking-[0.12em] text-[#FAFBF4] transition-colors hover:bg-[#C39F58] hover:text-[#062535]"
+              className="inline-flex min-h-[44px] items-center gap-2 rounded-full border border-[#D4D7C5] bg-[#FAFBF4] px-5 py-3 font-mono text-xs font-bold uppercase tracking-[0.12em] text-[#09384E] transition-colors hover:bg-[#F2F4E7]"
             >
-              <Compass className="h-4 w-4" />
+              <Compass className="h-4 w-4 text-[#1B576E]" />
               <span>Browse 12 Milestones</span>
             </Link>
           </div>

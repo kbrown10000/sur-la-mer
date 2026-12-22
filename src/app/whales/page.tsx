@@ -49,10 +49,11 @@ function WhaleAtlasSkeleton() {
  */
 export default function WhalesPage() {
   return (
-    <main className="min-h-screen bg-[#F2F4E7] text-[#09384E] selection:bg-[#E3F0F0]">
+    <div className="min-h-screen bg-[#F2F4E7] text-[#09384E] selection:bg-[#E3F0F0]">
       {/* 1. Sunlit Hydrographic Hero Header */}
-      <section className="pt-12 pb-8 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
-        <div className="max-w-4xl">
+      <section className="border-b border-[#D4D7C5] bg-[#FAFBF4] chart-grid-bg py-10 lg:py-14">
+        <div className="px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
+          <div className="max-w-4xl">
           {/* Plain-Text Kicker Rule: bare text in burnished brass */}
           <p className="font-mono text-xs uppercase tracking-widest text-[#8C6B2C] mb-2 font-bold">
             PELAGIC CETACEAN RECONNAISSANCE &middot; 9,350 NM CROSSING
@@ -88,6 +89,7 @@ export default function WhalesPage() {
               <span className="w-2 h-2 rounded-full bg-[#09384E]" aria-hidden="true" />
               <strong className="tabular-nums">9,350</strong> Nautical Miles
             </span>
+          </div>
           </div>
         </div>
       </section>
@@ -196,16 +198,16 @@ export default function WhalesPage() {
         </div>
       </section>
 
-      {/* 4. Closing Pelagic CTA Band */}
-      <section className="py-16 px-4 sm:px-6 lg:px-8 bg-[#09384E] text-[#FAFBF4] border-t border-[#062535]">
+      {/* 4. Sunlit Seafoam Closing CTA Band (Clean separation above Dark-Navy Footer) */}
+      <section className="py-14 px-4 sm:px-6 lg:px-8 bg-[#E3F0F0] text-[#09384E] border-t border-[#CBE3E6]">
         <div className="max-w-4xl mx-auto text-center">
-          <p className="font-mono text-xs uppercase tracking-widest text-[#C39F58] mb-2 font-bold">
+          <p className="font-mono text-xs uppercase tracking-widest text-[#8C6B2C] mb-2 font-bold">
             CROSS WITH THE BLUE DOT EXPEDITION
           </p>
-          <h2 className="font-display text-3xl sm:text-5xl text-[#FAFBF4] uppercase tracking-wide mb-4">
+          <h2 className="font-display text-3xl sm:text-5xl text-[#09384E] uppercase tracking-wide mb-4">
             Witness the Ocean&apos;s Greatest Wanderers
           </h2>
-          <p className="font-sans text-sm sm:text-base text-[#CBE3E6] max-w-2xl mx-auto mb-8 leading-relaxed">
+          <p className="font-sans text-sm sm:text-base text-[#2D4E5E] max-w-2xl mx-auto mb-8 leading-relaxed">
             Every leg of <em>S/V Sur La Mer</em>&apos;s 9,350-nautical-mile journey offers berths for guest crew,
             friends, and passionate sailors. Join us for a single coastal stage or a major ocean crossing.
           </p>
@@ -213,7 +215,7 @@ export default function WhalesPage() {
           <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
             <Link
               href="/join"
-              className="w-full sm:w-auto py-3.5 px-7 rounded-full bg-[#D84F29] text-white font-mono text-xs uppercase tracking-wider font-bold hover:bg-[#BD3F1D] transition-colors shadow-md flex items-center justify-center gap-2"
+              className="w-full sm:w-auto min-h-[46px] py-3.5 px-7 rounded-full bg-[#D84F29] text-white font-mono text-xs uppercase tracking-wider font-bold hover:bg-[#BD3F1D] transition-colors shadow-sm flex items-center justify-center gap-2"
             >
               <span>Claim a Berth on a Whale Passage</span>
               <ArrowRight className="w-4 h-4" aria-hidden="true" />
@@ -221,7 +223,7 @@ export default function WhalesPage() {
 
             <Link
               href="/ports"
-              className="w-full sm:w-auto py-3.5 px-6 rounded-full bg-[#FAFBF4] border border-[#D4D7C5] text-[#09384E] font-mono text-xs uppercase tracking-wider font-bold hover:bg-[#E3F0F0] transition-colors flex items-center justify-center gap-2"
+              className="w-full sm:w-auto min-h-[46px] py-3.5 px-6 rounded-full bg-[#FAFBF4] border border-[#D4D7C5] text-[#09384E] font-mono text-xs uppercase tracking-wider font-bold hover:bg-[#F2F4E7] transition-colors flex items-center justify-center gap-2"
             >
               <Anchor className="w-4 h-4 text-[#1B576E]" aria-hidden="true" />
               <span>Explore All 12 Milestone Ports</span>
@@ -229,6 +231,6 @@ export default function WhalesPage() {
           </div>
         </div>
       </section>
-    </main>
+    </div>
   );
 }

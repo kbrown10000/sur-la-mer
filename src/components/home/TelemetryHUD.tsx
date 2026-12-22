@@ -79,8 +79,8 @@ export default function TelemetryHUD({
           </div>
         </div>
 
-        {/* 12 Clickable Milestone Pills */}
-        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-2">
+        {/* 12 Clickable Milestone Pills — single-row snap rail on mobile, 6-col grid on desktop */}
+        <div className="flex sm:grid sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-2 overflow-x-auto sm:overflow-visible snap-x snap-mandatory no-scrollbar pb-1 sm:pb-0 -mx-1 px-1 sm:mx-0 sm:px-0">
           {PASSAGE_LEGS.map((p, idx) => {
             const isActive = idx === activePortIndex;
             return (
@@ -88,7 +88,7 @@ export default function TelemetryHUD({
                 key={p.id}
                 type="button"
                 onClick={() => onSelectPort(idx)}
-                className={`flex items-center gap-2 rounded-lg border px-2.5 py-2 text-left transition-all cursor-pointer ${
+                className={`flex min-h-[42px] shrink-0 sm:shrink snap-start items-center gap-2 rounded-lg border px-3 sm:px-2.5 py-2 text-left transition-all cursor-pointer ${
                   isActive
                     ? 'border-[#09384E] bg-[#09384E] text-[#FAFBF4] shadow-sm'
                     : 'border-[#D4D7C5] bg-[#F2F4E7] text-[#09384E] hover:border-[#987B48] hover:bg-[#FAFBF4]'
@@ -101,7 +101,7 @@ export default function TelemetryHUD({
                 >
                   {String(idx + 1).padStart(2, '0')}
                 </span>
-                <span className="truncate text-xs font-semibold">{p.short}</span>
+                <span className="whitespace-nowrap sm:truncate text-xs font-semibold">{p.short}</span>
               </button>
             );
           })}
@@ -251,21 +251,29 @@ export default function TelemetryHUD({
         </div>
       </div>
 
-      {/* Phase 2 Roadmap Note: Intermediate Countries & Stops Between Milestones */}
-      <div className="rounded-xl border border-[#C8B484] bg-[#FAFBF4] px-5 py-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
+      {/* Full 11-Leg Coastal Atlas & Passage Workbench Gateway */}
+      <div className="rounded-xl border border-[#C8B484] bg-[#FAFBF4] px-5 py-4 flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div className="flex items-start gap-3">
           <Route className="h-5 w-5 text-[#8C6B2C] shrink-0 mt-0.5" />
-          <div className="text-xs sm:text-sm text-[#2D4E5E]">
-            <strong className="text-[#09384E]">On the Chart for Phase 2 — Intermediate Countries &amp; Waystations: </strong>
-            These 12 ports are our headline milestones. Between them lie 15+ coastal countries and cruising havens (Ensenada, Turtle Bay, Magdalena Bay, Huatulco, Guatemala, El Salvador, Nicaragua, Providencia, Cuba, Madeira, Algarve Portugal, Sardinia &amp; Ponza) scheduled for our upcoming interactive sub-stops layer.
+          <div className="text-xs sm:text-sm text-[#2D4E5E] leading-relaxed">
+            <strong className="text-[#09384E]">All 11 Legs &amp; 110 Photo-Verified Coastal Anchorages Live: </strong>
+            Explore every cove, island bay, and harbor stay between California and Italy&mdash;or test seasonal winds and watch schedules in the Sailor&apos;s Passage Workbench.
           </div>
         </div>
-        <Link
-          href="/ports"
-          className="font-mono text-xs font-bold text-[#09384E] hover:text-[#D84F29] underline shrink-0"
-        >
-          Explore All 12 Milestones &rarr;
-        </Link>
+        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+          <Link
+            href="/ports"
+            className="inline-flex min-h-[40px] items-center justify-center rounded-full bg-[#09384E] px-4 py-2 font-mono text-[11px] font-bold uppercase tracking-[0.08em] text-[#FAFBF4] hover:bg-[#1B576E] transition-colors whitespace-nowrap"
+          >
+            12 Milestones &amp; 110 Anchorages &rarr;
+          </Link>
+          <Link
+            href="/passages"
+            className="inline-flex min-h-[40px] items-center justify-center rounded-full border border-[#D4D7C5] bg-[#F2F4E7] px-4 py-2 font-mono text-[11px] font-bold uppercase tracking-[0.08em] text-[#09384E] hover:bg-[#E3F0F0] transition-colors whitespace-nowrap"
+          >
+            Passage Workbench
+          </Link>
+        </div>
       </div>
     </div>
   );

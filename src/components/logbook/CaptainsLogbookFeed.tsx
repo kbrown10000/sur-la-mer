@@ -187,7 +187,7 @@ export default function CaptainsLogbookFeed({
 
   return (
     <section id="dispatches" className="bg-[#FAFBF4] py-12 sm:py-16">
-      <div className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-10">
+      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         {/* Header + Action Buttons */}
         <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
           <div className="space-y-2 max-w-3xl">

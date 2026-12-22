@@ -64,7 +64,7 @@ export default function DepartureCountdownBanner() {
         aria-hidden="true"
       />
 
-      <div className="relative mx-auto max-w-[1440px] px-4 py-10 sm:px-6 lg:px-10 lg:py-12">
+      <div className="relative mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8 lg:py-12">
         {/* Top Eyebrow + Quick Anchor Jumps */}
         <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#1B576E] pb-5">
           <div className="flex items-center gap-2.5">

@@ -91,7 +91,7 @@ function PlaybooksContent() {
       </section>
 
       {/* Main Content Area */}
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
         {/* Horizontal / Grid Playbook Switcher */}
         <div className="mb-8">
           <PlaybookNav activeId={activeTab} onSelect={handleSelectTab} />
@@ -327,39 +327,39 @@ function PlaybooksContent() {
           </div>
         )}
 
-        {/* Bottom Pelagic Navy CTA */}
-        <section className="mt-14 bg-[#09384E] text-[#F2F4E7] border border-[#1B576E] rounded-2xl overflow-hidden shadow-lg">
+        {/* Sunlit Vellum Closing CTA */}
+        <section className="mt-14 bg-[#FAFBF4] text-[#09384E] border border-[#C8B484] rounded-2xl overflow-hidden shadow-sm">
           <div className="grid grid-cols-1 lg:grid-cols-12 items-stretch">
-            <div className="lg:col-span-7 p-8 lg:p-12 flex flex-col justify-center">
-              <p className="font-mono text-[11px] font-bold uppercase tracking-[0.2em] text-[#C39F58] mb-2">
+            <div className="lg:col-span-7 p-8 lg:p-10 flex flex-col justify-center">
+              <p className="font-mono text-[11px] font-bold uppercase tracking-[0.2em] text-[#8C6B2C] mb-2">
                 CREW &amp; GUEST SIGN-UPS OPEN
               </p>
-              <h2 className="font-display text-4xl sm:text-5xl tracking-[0.04em] text-white uppercase leading-none">
+              <h2 className="font-display text-4xl sm:text-5xl tracking-[0.04em] text-[#09384E] uppercase leading-none">
                 READY TO MOVE THE BLUE DOT?
               </h2>
-              <p className="text-[#CBE3E6] text-sm sm:text-base mt-3 leading-relaxed max-w-2xl">
+              <p className="text-[#2D4E5E] text-sm sm:text-base mt-3 leading-relaxed max-w-2xl">
                 RSVP for an offshore passage watch under spinnaker, line-handle through the Panama Canal, or fly in for harborfront evenings across 12 iconic milestones with Jeff Burton &amp; Kevin Brown.
               </p>
 
               <div className="flex flex-wrap items-center gap-3 mt-7">
                 <Link
                   href="/join"
-                  className="px-6 py-3.5 rounded-full bg-[#D84F29] hover:bg-[#BD3F1D] text-white font-bold text-xs uppercase tracking-[0.14em] transition-colors shadow-md flex items-center gap-2"
+                  className="min-h-[44px] px-6 py-3 rounded-full bg-[#D84F29] hover:bg-[#BD3F1D] text-white font-bold text-xs uppercase tracking-[0.14em] transition-colors shadow-sm flex items-center gap-2"
                 >
                   <span>Reserve Your Berth Now</span>
                   <ArrowRight className="w-4 h-4" />
                 </Link>
                 <Link
                   href="/yacht"
-                  className="px-6 py-3.5 rounded-full bg-[#062535] hover:bg-[#1B576E] border border-[#367684] text-[#F2F4E7] font-bold text-xs uppercase tracking-[0.12em] transition-colors flex items-center gap-2"
+                  className="min-h-[44px] px-6 py-3 rounded-full bg-[#F2F4E7] hover:bg-[#E3F0F0] border border-[#D4D7C5] text-[#09384E] font-bold text-xs uppercase tracking-[0.12em] transition-colors flex items-center gap-2"
                 >
                   <span>Tour the Jeanneau 49 Deck</span>
-                  <ChevronRight className="w-4 h-4 text-[#C39F58]" />
+                  <ChevronRight className="w-4 h-4 text-[#1B576E]" />
                 </Link>
               </div>
             </div>
 
-            <div className="relative lg:col-span-5 min-h-[260px] lg:min-h-full bg-[#062535] border-t lg:border-t-0 lg:border-l border-[#1B576E]">
+            <div className="relative lg:col-span-5 min-h-[240px] lg:min-h-full bg-[#062535] border-t lg:border-t-0 lg:border-l border-[#D4D7C5]">
               <img
                 src="/images/vessel/spinnaker-sleigh-ride.jpg"
                 alt="S/V Sur La Mer flying her blue-and-white asymmetrical cruising spinnaker underway"
@@ -374,7 +374,7 @@ function PlaybooksContent() {
             </div>
           </div>
         </section>
-      </main>
+      </div>
     </div>
   );
 }

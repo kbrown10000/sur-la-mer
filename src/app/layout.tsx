@@ -73,7 +73,7 @@ export const metadata: Metadata = {
     siteName: SITE_NAME,
     title: "Move the Blue Dot — S/V Sur La Mer",
     description:
-      "9,350 NM from Santa Barbara to Italy’s Amalfi Coast across 12 milestones & 36+ anchorages. Berths open!",
+      "9,350 NM from Santa Barbara to Italy’s Amalfi Coast across 12 milestones & 110 anchorages. Berths open!",
     images: [
       {
         url: FLAGSHIP_OG_URL,
@@ -89,7 +89,7 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: "Move the Blue Dot — S/V Sur La Mer",
     description:
-      "9,350 NM from Santa Barbara to Italy’s Amalfi Coast across 12 milestones & 36+ anchorages. Berths open!",
+      "9,350 NM from Santa Barbara to Italy’s Amalfi Coast across 12 milestones & 110 anchorages. Berths open!",
     images: [
       {
         url: FLAGSHIP_OG_URL,
@@ -121,8 +121,16 @@ export default function RootLayout({
       className={`${bebasNeue.variable} ${publicSans.variable} ${jetbrainsMono.variable}`}
     >
       <body className="min-h-screen flex flex-col bg-[#F2F4E7] text-[#09384E] font-sans antialiased">
+        <a
+          href="#main-content"
+          className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[100] focus:rounded-full focus:bg-[#09384E] focus:px-4 focus:py-2 focus:text-xs focus:font-bold focus:text-[#FAFBF4] focus:shadow-lg"
+        >
+          Skip to main content
+        </a>
         <Navbar />
-        <main className="flex-1">{children}</main>
+        <main id="main-content" className="flex-1">
+          {children}
+        </main>
         <Footer />
       </body>
     </html>

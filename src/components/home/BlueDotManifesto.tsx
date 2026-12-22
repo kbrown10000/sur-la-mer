@@ -14,7 +14,7 @@ export default function BlueDotManifesto({ onSailRoute }: BlueDotManifestoProps)
       aria-labelledby="blue-dot-manifesto-heading"
       className="bg-[#FAFBF4] border-b border-[#D4D7C5]"
     >
-      <div className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-10 py-14 sm:py-20">
+      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-14 sm:py-20">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
           {/* LEFT 7 COLUMNS: Editorial Manifesto */}
           <div className="lg:col-span-7 space-y-6">

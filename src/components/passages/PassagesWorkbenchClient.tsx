@@ -211,7 +211,7 @@ export default function PassagesWorkbenchClient() {
       </section>
 
       {/* Main Interactive Chartroom Body */}
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-12">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-12">
         {/* 1. Seasonal Slider + Live Wind Rose & Point of Sail + Passage Stages */}
         <SeasonalWorkbench
           passage={activePassage}
@@ -240,16 +240,16 @@ export default function PassagesWorkbenchClient() {
           <AnchorageRhythmPlanner />
         </div>
 
-        {/* Bottom Pelagic Navy Sailor Call-to-Action */}
-        <section className="bg-[#09384E] text-[#F2F4E7] border border-[#1B576E] rounded-2xl p-8 lg:p-10 shadow-lg flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+        {/* Sunlit Vellum Sailor Call-to-Action */}
+        <section className="bg-[#FAFBF4] text-[#09384E] border border-[#C8B484] rounded-2xl p-8 lg:p-10 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-6">
           <div className="space-y-2 max-w-2xl">
-            <p className="font-mono text-[11px] font-bold uppercase tracking-[0.2em] text-[#C39F58]">
+            <p className="font-mono text-[11px] font-bold uppercase tracking-[0.2em] text-[#8C6B2C]">
               WATCH STANDERS &amp; COASTAL CREW WELCOME
             </p>
-            <h2 className="font-display text-4xl sm:text-5xl tracking-[0.04em] text-white uppercase leading-none">
+            <h2 className="font-display text-4xl sm:text-5xl tracking-[0.04em] text-[#09384E] uppercase leading-none">
               WHICH WATCH HAS YOUR NAME ON IT?
             </h2>
-            <p className="text-[#CBE3E6] text-sm sm:text-base leading-relaxed">
+            <p className="text-[#2D4E5E] text-sm sm:text-base leading-relaxed">
               Whether you want a relaxed 3-day Baja coastal hop, a Tehuantepec tactical crossing, or 1,850 miles of deep Atlantic stars into Peter Caf&eacute; Sport, claim a berth aboard <em>S/V Sur La Mer</em>.
             </p>
           </div>
@@ -257,22 +257,22 @@ export default function PassagesWorkbenchClient() {
           <div className="flex flex-wrap items-center gap-3 shrink-0">
             <Link
               href={`/join?port=${activePassage.joinPortSlug}`}
-              className="px-6 py-3.5 rounded-full bg-[#D84F29] hover:bg-[#BD3F1D] text-white font-bold text-xs uppercase tracking-[0.14em] transition-colors shadow-md flex items-center gap-2"
+              className="min-h-[44px] px-6 py-3 rounded-full bg-[#D84F29] hover:bg-[#BD3F1D] text-white font-bold text-xs uppercase tracking-[0.14em] transition-colors shadow-sm flex items-center gap-2"
             >
               <span>Claim This Leg</span>
               <ArrowRight className="w-4 h-4" />
             </Link>
             <Link
               href="/yacht"
-              className="px-5 py-3.5 rounded-full bg-[#062535] hover:bg-[#1B576E] border border-[#367684] text-[#F2F4E7] font-bold text-xs uppercase tracking-[0.12em] transition-colors flex items-center gap-1.5"
+              className="min-h-[44px] px-5 py-3 rounded-full bg-[#F2F4E7] hover:bg-[#E3F0F0] border border-[#D4D7C5] text-[#09384E] font-bold text-xs uppercase tracking-[0.12em] transition-colors flex items-center gap-1.5"
             >
-              <Waves className="w-4 h-4 text-[#C39F58]" />
+              <Waves className="w-4 h-4 text-[#1B576E]" />
               <span>J49 Polars &amp; Deck</span>
-              <ChevronRight className="w-3.5 h-3.5 text-[#C39F58]" />
+              <ChevronRight className="w-3.5 h-3.5 text-[#8C6B2C]" />
             </Link>
           </div>
         </section>
-      </main>
+      </div>
     </div>
   );
 }

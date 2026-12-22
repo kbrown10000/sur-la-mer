@@ -159,7 +159,7 @@ export default function YachtCommandDeckPage() {
       </section>
 
       {/* Main Content Sections */}
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 space-y-12">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 space-y-12">
         <section id="photo-dossier" className="scroll-mt-24">
           <VesselPhotoGallery variant="yacht" />
         </section>
@@ -180,44 +180,44 @@ export default function YachtCommandDeckPage() {
           <ProvisioningCalculator />
         </section>
 
-        {/* Pelagic Navy Berth Reservation Banner */}
-        <section className="bg-[#09384E] text-[#F2F4E7] border border-[#1B576E] rounded-2xl p-8 lg:p-12 shadow-lg relative overflow-hidden">
+        {/* Sunlit Vellum Berth Reservation Banner */}
+        <section className="bg-[#FAFBF4] text-[#09384E] border border-[#C8B484] rounded-2xl p-8 lg:p-10 shadow-sm relative overflow-hidden">
           <div className="max-w-3xl relative z-10">
-            <p className="font-mono text-[11px] font-bold uppercase tracking-[0.2em] text-[#C39F58] mb-2">
+            <p className="font-mono text-[11px] font-bold uppercase tracking-[0.2em] text-[#8C6B2C] mb-2">
               CASTING OFF LINES · LATE OCTOBER 2027
             </p>
-            <h2 className="font-display text-4xl sm:text-5xl tracking-[0.04em] text-white uppercase leading-none">
+            <h2 className="font-display text-4xl sm:text-5xl tracking-[0.04em] text-[#09384E] uppercase leading-none">
               STEP ABOARD S/V SUR LA MER
             </h2>
-            <p className="text-[#CBE3E6] text-sm sm:text-base mt-3 leading-relaxed">
+            <p className="text-[#2D4E5E] text-sm sm:text-base mt-3 leading-relaxed">
               Take a night watch across the Atlantic, handle lines inside the Panama Canal locks, or fly into Amalfi for limoncello at anchor. Berths across the 12 Major Milestones are allocated first-come to verified crew and guests.
             </p>
 
             <div className="flex flex-wrap items-center gap-3 mt-7">
               <Link
                 href="/join"
-                className="px-6 py-3.5 rounded-full bg-[#D84F29] hover:bg-[#BD3F1D] text-white font-bold text-xs uppercase tracking-[0.14em] transition-colors shadow-md flex items-center gap-2"
+                className="min-h-[44px] px-6 py-3 rounded-full bg-[#D84F29] hover:bg-[#BD3F1D] text-white font-bold text-xs uppercase tracking-[0.14em] transition-colors shadow-sm flex items-center gap-2"
               >
                 <span>Reserve Your Berth & Cabin</span>
                 <ArrowRight className="w-4 h-4" />
               </Link>
               <Link
                 href="/playbook"
-                className="px-6 py-3.5 rounded-full bg-[#062535] hover:bg-[#1B576E] border border-[#367684] text-[#F2F4E7] font-bold text-xs uppercase tracking-[0.12em] transition-colors flex items-center gap-2"
+                className="min-h-[44px] px-6 py-3 rounded-full bg-[#09384E] hover:bg-[#1B576E] text-[#FAFBF4] font-bold text-xs uppercase tracking-[0.12em] transition-colors flex items-center gap-2"
               >
                 <span>Bluewater Playbooks</span>
                 <ChevronRight className="w-4 h-4 text-[#C39F58]" />
               </Link>
               <Link
                 href="/ports"
-                className="px-6 py-3.5 rounded-full bg-transparent hover:bg-white/10 border border-[#367684] text-[#CBE3E6] font-bold text-xs uppercase tracking-[0.12em] transition-colors"
+                className="min-h-[44px] px-6 py-3 rounded-full bg-[#F2F4E7] hover:bg-[#E3F0F0] border border-[#D4D7C5] text-[#09384E] font-bold text-xs uppercase tracking-[0.12em] transition-colors flex items-center"
               >
                 Explore 12 Milestones
               </Link>
             </div>
           </div>
         </section>
-      </main>
+      </div>
     </div>
   );
 }
