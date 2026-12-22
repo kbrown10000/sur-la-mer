@@ -8,12 +8,19 @@ import CockpitEtiquette from '@/components/sundowners/CockpitEtiquette';
 import BoatCardStudio from '@/components/sundowners/BoatCardStudio';
 import DrinkLocker from '@/components/sundowners/DrinkLocker';
 import { ArrowRight, Compass, Anchor, Sun } from 'lucide-react';
+import { buildSocialMetadata } from '@/lib/social-metadata';
 
-export const metadata: Metadata = {
+export const metadata: Metadata = buildSocialMetadata({
   title: 'Sundowners & Cruising Culture • S/V Sur La Mer',
+  ogTitle: 'Sundowners & Cruising Culture',
   description:
     'Celebrate the daily sunset cockpit ritual at anchor aboard S/V Sur La Mer—from hoisting the Gin Pennant and morning VHF nets to BYOB etiquette, Cruiser Boat Cards, and the 9,350 NM Drink Locker.',
-};
+  ogDescription:
+    'Hoist the Gin Pennant, explore morning VHF nets, design Cruiser Boat Cards & browse our 12-port Drink Locker.',
+  path: '/sundowners',
+  imagePath: '/og/sundowners.jpg',
+  imageAlt: 'Sundowners & Cruising Culture aboard S/V Sur La Mer',
+});
 
 const FEATURED_SHOTS = [
   VESSEL_PHOTO_MAP['cockpit-brunch-channel-islands'],

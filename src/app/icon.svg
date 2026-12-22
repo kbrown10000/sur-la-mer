@@ -1,0 +1,96 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" fill="none">
+  <defs>
+    <!-- Deep Pelagic Ocean Sphere Gradient -->
+    <radialGradient id="pelagicOcean" cx="42%" cy="34%" r="70%">
+      <stop offset="0%" stop-color="#166487" />
+      <stop offset="48%" stop-color="#09384E" />
+      <stop offset="100%" stop-color="#041925" />
+    </radialGradient>
+
+    <!-- Brushed Nautical Brass Bezel Gradient -->
+    <linearGradient id="brassBezel" x1="12%" y1="8%" x2="88%" y2="92%">
+      <stop offset="0%" stop-color="#EBD08D" />
+      <stop offset="48%" stop-color="#C39F58" />
+      <stop offset="100%" stop-color="#8C6B2C" />
+    </linearGradient>
+
+    <!-- Unified Sunlit Brass Voyage Track -->
+    <linearGradient id="voyageArc" x1="16%" y1="70%" x2="84%" y2="28%">
+      <stop offset="0%" stop-color="#EBD08D" stop-opacity="0.88" />
+      <stop offset="52%" stop-color="#F5DF9F" stop-opacity="1" />
+      <stop offset="100%" stop-color="#D5AD5B" stop-opacity="0.96" />
+    </linearGradient>
+
+    <!-- Luminous Blue Dot Core Gradient -->
+    <radialGradient id="blueDotCore" cx="35%" cy="30%" r="70%">
+      <stop offset="0%" stop-color="#7DD3FC" />
+      <stop offset="36%" stop-color="#3B82F6" />
+      <stop offset="100%" stop-color="#1D4ED8" />
+    </radialGradient>
+
+    <!-- Soft Glass Specular Gleam -->
+    <radialGradient id="dotGleam" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.52" />
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0" />
+    </radialGradient>
+
+    <!-- Blue Dot Ocean Pulse Halo -->
+    <radialGradient id="blueDotHalo" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#60A5FA" stop-opacity="0.62" />
+      <stop offset="52%" stop-color="#38BDF8" stop-opacity="0.22" />
+      <stop offset="100%" stop-color="#38BDF8" stop-opacity="0" />
+    </radialGradient>
+
+    <clipPath id="medallionClip">
+      <rect x="20" y="20" width="472" height="472" rx="118" />
+    </clipPath>
+  </defs>
+
+  <!-- Outer Pelagic Medallion Badge -->
+  <rect x="20" y="20" width="472" height="472" rx="118" fill="url(#pelagicOcean)" />
+
+  <!-- Subtle Hydrographic Globe Graticule inside Medallion -->
+  <g clip-path="url(#medallionClip)" opacity="0.52">
+    <circle cx="256" cy="256" r="168" stroke="#247392" stroke-width="3.5" />
+    <ellipse cx="256" cy="256" rx="168" ry="68" stroke="#1B576E" stroke-width="2.8" />
+    <ellipse cx="256" cy="256" rx="70" ry="168" stroke="#1B576E" stroke-width="2.8" />
+    <line x1="88" y1="256" x2="424" y2="256" stroke="#1B576E" stroke-width="2.2" stroke-dasharray="9 9" />
+    <line x1="256" y1="88" x2="256" y2="424" stroke="#1B576E" stroke-width="2.2" stroke-dasharray="9 9" />
+  </g>
+
+  <!-- Engraved Outer Brass Bezel -->
+  <rect x="24" y="24" width="464" height="464" rx="114" stroke="url(#brassBezel)" stroke-width="14" />
+
+  <!-- Inner Compass Dial Ring + Intercardinal Brass Degree Ticks -->
+  <circle cx="256" cy="256" r="196" stroke="#C39F58" stroke-width="4" stroke-opacity="0.68" />
+  <circle cx="256" cy="256" r="184" stroke="#C39F58" stroke-width="6" stroke-opacity="0.34" stroke-dasharray="3 25.9" />
+
+  <!-- Four Cardinal Compass Pointers (North in Signal-Buoy Coral, E/S/W in Brass) -->
+  <polygon points="256,42 274,84 256,74 238,84" fill="#D84F29" />
+  <polygon points="256,470 272,430 256,439 240,430" fill="#C39F58" />
+  <polygon points="470,256 430,272 439,256 430,240" fill="#C39F58" />
+  <polygon points="42,256 82,272 73,256 82,240" fill="#C39F58" />
+
+  <!-- 9,350 NM Trans-Oceanic Voyage Course Arc (Santa Barbara -> Amalfi) -->
+  <path
+    d="M 108 326 C 174 374, 224 316, 260 252 C 296 188, 344 166, 400 186"
+    stroke="url(#voyageArc)"
+    stroke-width="14"
+    stroke-linecap="round"
+    fill="none"
+  />
+
+  <!-- Origin Waypoint (Santa Barbara, CA) -->
+  <circle cx="108" cy="326" r="16" fill="#FAFBF4" stroke="#09384E" stroke-width="5.5" />
+
+  <!-- Destination Beacon (Amalfi Coast, Italy) -->
+  <circle cx="400" cy="186" r="19" fill="#D84F29" stroke="#FAFBF4" stroke-width="6.5" />
+
+  <!-- THE BLUE DOT: Sonar Halo + Crisp Sailcloth Ring + Radiant Ocean Core -->
+  <circle cx="256" cy="256" r="138" fill="url(#blueDotHalo)" />
+  <circle cx="256" cy="256" r="96" fill="#38BDF8" fill-opacity="0.22" />
+  <circle cx="256" cy="256" r="76" fill="url(#blueDotCore)" stroke="#FAFBF4" stroke-width="17" />
+
+  <!-- Soft Luminous Specular Highlight -->
+  <ellipse cx="232" cy="228" rx="34" ry="24" transform="rotate(-26 232 228)" fill="url(#dotGleam)" />
+</svg>

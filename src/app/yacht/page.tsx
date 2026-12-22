@@ -7,17 +7,24 @@ import { PolarChartSVG } from '@/components/yacht/PolarChartSVG';
 import { SystemsChecklist } from '@/components/yacht/SystemsChecklist';
 import { ProvisioningCalculator } from '@/components/yacht/ProvisioningCalculator';
 import VesselPhotoGallery from '@/components/vessel/VesselPhotoGallery';
+import { buildSocialMetadata } from '@/lib/social-metadata';
 import {
   ChevronRight,
   ArrowRight,
   Compass,
 } from 'lucide-react';
 
-export const metadata: Metadata = {
+export const metadata: Metadata = buildSocialMetadata({
   title: 'Yacht Command Deck | S/V Sur La Mer (Jeanneau Sun Odyssey 49)',
+  ogTitle: 'S/V Sur La Mer — Jeanneau 49 Deck',
   description:
     'Vessel specifications, 3-cabin architectural deck cutaway, VPP polar target speed diagrams, systems checklist, and provisioning calculator for S/V Sur La Mer.',
-};
+  ogDescription:
+    '3-cabin deck cutaway, VPP polar curves, offshore systems checklist & provisioning math aboard our 49ft flagship.',
+  path: '/yacht',
+  imagePath: '/og/yacht.jpg',
+  imageAlt: 'S/V Sur La Mer — Jeanneau Sun Odyssey 49 Command Deck',
+});
 
 export default function YachtCommandDeckPage() {
   return (

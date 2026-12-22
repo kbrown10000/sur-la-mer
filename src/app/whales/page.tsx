@@ -2,6 +2,7 @@ import React, { Suspense } from 'react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import WhaleAtlasClient from '@/components/whales/WhaleAtlasClient';
+import { buildSocialMetadata } from '@/lib/social-metadata';
 import {
   Compass,
   Shield,
@@ -13,19 +14,17 @@ import {
   AlertTriangle,
 } from 'lucide-react';
 
-export const metadata: Metadata = {
+export const metadata: Metadata = buildSocialMetadata({
   title: 'Whales of the Voyage Atlas | S/V Sur La Mer',
+  ogTitle: 'Whales of the Voyage — S/V Sur La Mer',
   description:
     "Interactive seasonal cetacean guide along S/V Sur La Mer's 9,350 NM crossing from Santa Barbara to the Amalfi Coast. Explore feeding grounds, calving nurseries, and migration corridors across 7 species.",
-  openGraph: {
-    title: 'Whales of the Voyage Atlas | S/V Sur La Mer',
-    description:
-      'Explore the 7 whale species, 5 regional theaters, and 14 key marine sanctuaries along our 9,350 nautical mile voyage.',
-    url: 'https://sur-la-mer.com/whales',
-    siteName: 'S/V Sur La Mer',
-    type: 'website',
-  },
-};
+  ogDescription:
+    '7 whale species, 5 marine theaters & 14 sanctuaries along our 9,350 NM voyage from California to Italy.',
+  path: '/whales',
+  imagePath: '/og/whales.jpg',
+  imageAlt: 'Whales of the Voyage Atlas — 7 Cetacean Species Along 9,350 NM',
+});
 
 /**
  * Loading fallback skeleton for Suspense boundary around WhaleAtlasClient

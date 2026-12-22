@@ -3,6 +3,7 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import Link from 'next/link';
 import { CANONICAL_PORTS } from '@/data/ports';
+import { buildSocialMetadata } from '@/lib/social-metadata';
 import PassportStampSVG from '@/components/ports/PassportStampSVG';
 import PortAnchoragesSection from '@/components/ports/PortAnchoragesSection';
 import LegAnchoragesShowcase from '@/components/ports/LegAnchoragesShowcase';
@@ -42,10 +43,19 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     return { title: 'Milestone Dossier Not Found • S/V Sur La Mer' };
   }
 
-  return {
-    title: `${port.name} (Milestone ${port.orderNumber}/12) • S/V Sur La Mer`,
-    description: `${port.tagline} Detailed sailor dossier, 3+ anchorages, seasonal festivals, and harborfront stays for ${port.shortName}.`,
-  };
+  const title = `${port.name} (Milestone ${port.orderNumber}/12) • S/V Sur La Mer`;
+  const description = `${port.tagline} Detailed sailor dossier, ${port.anchorages.length} verified anchorages, seasonal festivals, and harborfront stays for ${port.shortName} (${port.arrivalWindow}).`;
+
+  return buildSocialMetadata({
+    title,
+    ogTitle: `${port.shortName} (${port.orderNumber}/12) — Move the Blue Dot`,
+    description,
+    ogDescription: `${port.tagline} (${port.arrivalWindow} • ${port.anchorages.length} anchorages aboard S/V Sur La Mer).`,
+    path: `/ports/${port.slug}`,
+    imagePath: `/og/ports/${port.slug}.jpg`,
+    imageAlt: `${port.name} — Milestone ${port.orderNumber} of 12 aboard S/V Sur La Mer`,
+    type: 'article',
+  });
 }
 
 export default async function PortDetailPage({ params, searchParams }: PageProps) {
