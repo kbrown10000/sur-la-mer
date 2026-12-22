@@ -23,7 +23,7 @@ export default function Footer() {
             </p>
             <div className="font-mono text-xs text-[#C39F58] space-y-1 pt-1">
               <div>LATE OCT 2027 &mdash; AUG 2028</div>
-              <div>12 MAJOR MILESTONES &bull; 36+ ANCHORAGES</div>
+              <div>12 MAJOR MILESTONES &bull; 110 VERIFIED ANCHORAGES</div>
             </div>
             <div className="pt-2">
               <Link
@@ -64,7 +64,7 @@ export default function Footer() {
               ))}
             </div>
             <p className="text-[11px] font-mono text-[#8FB3BF] pt-1">
-              Phase 2 Roadmap: 15+ intermediate coastal nations &amp; waystations (Baja bays, Guatemala, El Salvador, Nicaragua, Cuba, Portugal, Sardinia) planned between milestones.
+              All 11 Legs Live: 110 photo-verified coastal anchorages across 15+ nations from California to Amalfi, Italy.
             </p>
           </div>
 
@@ -84,6 +84,11 @@ export default function Footer() {
               <li>
                 <Link href="/passages" className="text-[#CBE3E6] hover:text-[#FAFBF4] hover:underline">
                   Sailor&apos;s Passage Workbench
+                </Link>
+              </li>
+              <li>
+                <Link href="/logbook" className="text-[#CBE3E6] hover:text-[#FAFBF4] hover:underline">
+                  Expedition Calendar &amp; Ship&apos;s Log
                 </Link>
               </li>
               <li>

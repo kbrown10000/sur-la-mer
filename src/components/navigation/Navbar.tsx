@@ -9,6 +9,7 @@ const NAV_LINKS = [
   { href: '/', label: 'Passage Map' },
   { href: '/passages', label: 'Passages' },
   { href: '/ports', label: '12 Milestones' },
+  { href: '/logbook', label: 'Logbook' },
   { href: '/yacht', label: 'The Yacht' },
   { href: '/playbook', label: 'Playbooks' },
   { href: '/sundowners', label: 'Sundowners' },
@@ -70,8 +71,8 @@ export default function Navbar() {
         </Link>
 
         {/* Desktop Nav Links & Signal-Buoy Coral CTA */}
-        <div className="hidden md:flex items-center gap-7 lg:gap-9">
-          <nav className="flex items-center gap-6 lg:gap-8" aria-label="Primary navigation">
+        <div className="hidden md:flex items-center gap-5 lg:gap-7">
+          <nav className="flex items-center gap-4 lg:gap-6" aria-label="Primary navigation">
             {NAV_LINKS.map((link) => {
               const active = isActive(link.href);
               return (
