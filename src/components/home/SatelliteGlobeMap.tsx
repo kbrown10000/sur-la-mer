@@ -6,6 +6,7 @@ import * as maplibregl from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import {
   createSatelliteGlobeStyle,
+  MAPLIBRE_WORKER_URL,
   TERRAIN_SOURCE_ID,
 } from '@/lib/maplibre-style';
 import {
@@ -222,6 +223,7 @@ export default function SatelliteGlobeMap({
 
     let map: maplibregl.Map;
     try {
+      maplibregl.setWorkerUrl(MAPLIBRE_WORKER_URL);
       map = new maplibregl.Map({
         container,
         style: createSatelliteGlobeStyle({

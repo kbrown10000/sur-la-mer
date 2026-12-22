@@ -29,6 +29,7 @@ export const AWS_TERRARIUM_TILES = [
 export const TERRAIN_SOURCE_ID = 'terrain-dem';
 export const SATELLITE_SOURCE_ID = 'esri-satellite';
 export const LABELS_SOURCE_ID = 'esri-reference-labels';
+export const MAPLIBRE_WORKER_URL = '/maplibre-gl-worker.js';
 
 export interface SatelliteStyleOptions {
   /** Whether to render as a 3D globe (default true) or flat mercator */
@@ -167,12 +168,12 @@ export function createSatelliteGlobeStyle(
           ],
         }
       : {
-          'sky-color': '#B9DCE3',
-          'horizon-color': '#E3F0F0',
+          'sky-color': '#8BC5D6',
+          'horizon-color': '#DCEEEF',
           'fog-color': '#E3F0F0',
-          'sky-horizon-blend': 0.55,
-          'fog-ground-blend': 0.65,
-          'horizon-fog-blend': 0.75,
+          'sky-horizon-blend': 0.5,
+          'fog-ground-blend': 0.92,
+          'horizon-fog-blend': 0.85,
           'atmosphere-blend': [
             'interpolate',
             ['linear'],

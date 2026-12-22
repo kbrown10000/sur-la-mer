@@ -7,6 +7,7 @@ import type { CanonicalPort } from '@/types/ports';
 import {
   createSatelliteGlobeStyle,
   hasWebGL2Support,
+  MAPLIBRE_WORKER_URL,
   TERRAIN_SOURCE_ID,
 } from '@/lib/maplibre-style';
 import { buildPlannedRouteGeoJSON } from '@/lib/globe-geojson';
@@ -109,6 +110,7 @@ export default function PortCoveExplorer({
 
     let map: maplibregl.Map;
     try {
+      maplibregl.setWorkerUrl(MAPLIBRE_WORKER_URL);
       map = new maplibregl.Map({
         container,
         style: createSatelliteGlobeStyle({
