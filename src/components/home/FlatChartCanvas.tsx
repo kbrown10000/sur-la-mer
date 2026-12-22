@@ -265,12 +265,38 @@ export default function FlatChartCanvas({
     setZoomDisplay(1);
   };
 
+  const renderStateRef = useRef({
+    progress,
+    showWind,
+    showCurrents,
+    showStorms,
+    activePortIndex,
+    isGlobeFallback,
+  });
+  renderStateRef.current = {
+    progress,
+    showWind,
+    showCurrents,
+    showStorms,
+    activePortIndex,
+    isGlobeFallback,
+  };
+
   useEffect(() => {
     let animId: number;
     let frame = 0;
 
     const render = () => {
       frame++;
+      const {
+        progress: curProgress,
+        showWind: curShowWind,
+        showCurrents: curShowCurrents,
+        showStorms: curShowStorms,
+        activePortIndex: curActivePortIndex,
+        isGlobeFallback: curIsGlobeFallback,
+      } = renderStateRef.current;
+
       const canvas = canvasRef.current;
       const container = containerRef.current;
       if (!canvas || !container) {
@@ -295,11 +321,11 @@ export default function FlatChartCanvas({
       ctx.scale(dpr, dpr);
       ctx.clearRect(0, 0, W, H);
 
-      const boat = getBoatPosition(progress, ROUTE_TRACK, PORT_TRACK_INDICES);
-      const curLeg = getCurrentLegFromProgress(progress, PASSAGE_LEGS);
+      const boat = getBoatPosition(curProgress, ROUTE_TRACK, PORT_TRACK_INDICES);
+      const curLeg = getCurrentLegFromProgress(curProgress, PASSAGE_LEGS);
       const monthNum = curLeg.monthNum;
 
-      if (isGlobeFallback) {
+      if (curIsGlobeFallback) {
         const cam = cameraRef.current;
         if (!cam.isDragging) {
           cam.lon += (cam.targetLon - cam.lon) * 0.065;
@@ -348,7 +374,7 @@ export default function FlatChartCanvas({
         ctx.fillStyle = oceanGrad;
         ctx.fillRect(cx - R, cy - R, R * 2, R * 2);
 
-        if (showStorms) {
+        if (curShowStorms) {
           STORM_ZONES.forEach((zone) => {
             const heat = getStormHeat(monthNum, zone.basin);
             const p = projectOrtho(zone.lon, zone.lat, cam.lon, cam.lat, cx, cy, R);
@@ -398,7 +424,7 @@ export default function FlatChartCanvas({
           ctx.stroke();
         });
 
-        if (showCurrents) {
+        if (curShowCurrents) {
           OCEAN_CURRENTS.forEach((curr) => {
             ctx.save();
             ctx.strokeStyle = 'rgba(130, 232, 240, 0.48)';
@@ -423,7 +449,7 @@ export default function FlatChartCanvas({
           });
         }
 
-        if (showWind) {
+        if (curShowWind) {
           ctx.strokeStyle = 'rgba(242, 248, 250, 0.42)';
           ctx.lineWidth = 1.1;
           windParticlesRef.current.forEach((pt) => {
@@ -476,7 +502,7 @@ export default function FlatChartCanvas({
         PASSAGE_LEGS.forEach((leg, i) => {
           const p = projectOrtho(leg.lon, leg.lat, cam.lon, cam.lat, cx, cy, R);
           if (!p.visible) return;
-          const isActive = i === activePortIndex;
+          const isActive = i === curActivePortIndex;
           ctx.beginPath();
           ctx.arc(p.x, p.y, isActive ? 6 : 4, 0, Math.PI * 2);
           ctx.fillStyle = isActive ? '#D84F29' : '#F2F4E7';
@@ -541,7 +567,7 @@ export default function FlatChartCanvas({
         }
 
         // Storm Zones on Flat Chart
-        if (showStorms) {
+        if (curShowStorms) {
           STORM_ZONES.forEach((zone) => {
             const heat = getStormHeat(monthNum, zone.basin);
             const c = projFlat(zone.lon, zone.lat, W, H);
@@ -594,7 +620,7 @@ export default function FlatChartCanvas({
         });
 
         // Ocean Currents on Flat Chart
-        if (showCurrents) {
+        if (curShowCurrents) {
           OCEAN_CURRENTS.forEach((curr) => {
             ctx.save();
             ctx.strokeStyle = 'rgba(27, 87, 110, 0.45)';
@@ -613,7 +639,7 @@ export default function FlatChartCanvas({
         }
 
         // Animated Wind Vectors on Flat Chart
-        if (showWind) {
+        if (curShowWind) {
           ctx.strokeStyle = 'rgba(9, 56, 78, 0.34)';
           ctx.lineWidth = 1.1;
           windParticlesRef.current.forEach((pt) => {
@@ -661,11 +687,18 @@ export default function FlatChartCanvas({
         ctx.strokeStyle = '#09384E';
         ctx.lineWidth = 3.2;
         ctx.beginPath();
-        const maxTrackFloat = Math.max(
+        const clampedProgress = Math.max(0, Math.min(1100, curProgress));
+        const legIdx = Math.min(PORT_TRACK_INDICES.length - 2, Math.floor(clampedProgress / 100));
+        const legFrac = (clampedProgress - legIdx * 100) / 100;
+        const startTrackIdx = PORT_TRACK_INDICES[legIdx] ?? 0;
+        const endTrackIdx = PORT_TRACK_INDICES[legIdx + 1] ?? startTrackIdx;
+        const maxIdx = Math.max(
           0,
-          Math.min(ROUTE_TRACK.length - 1, (progress / 1100) * (ROUTE_TRACK.length - 1))
+          Math.min(
+            ROUTE_TRACK.length - 1,
+            Math.floor(startTrackIdx + legFrac * (endTrackIdx - startTrackIdx))
+          )
         );
-        const maxIdx = Math.floor(maxTrackFloat);
         for (let i = 0; i <= maxIdx; i++) {
           const p = projFlat(ROUTE_TRACK[i].lon, ROUTE_TRACK[i].lat, W, H);
           if (i === 0) ctx.moveTo(p.x, p.y);
@@ -679,8 +712,8 @@ export default function FlatChartCanvas({
         // 12 Major Milestones on Flat Chart
         PASSAGE_LEGS.forEach((leg, i) => {
           const p = projFlat(leg.lon, leg.lat, W, H);
-          const isActive = i === activePortIndex;
-          const isVisited = i * 100 <= progress;
+          const isActive = i === curActivePortIndex;
+          const isVisited = i * 100 <= curProgress;
 
           if (isActive) {
             const pulseR = 10 + 4 * Math.sin(frame * 0.08);
@@ -731,7 +764,7 @@ export default function FlatChartCanvas({
 
     animId = requestAnimationFrame(render);
     return () => cancelAnimationFrame(animId);
-  }, [progress, showWind, showCurrents, showStorms, activePortIndex, isGlobeFallback]);
+  }, []);
 
   return (
     <div ref={containerRef} className="relative h-full w-full">

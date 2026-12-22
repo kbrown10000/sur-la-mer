@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { Globe, Map as MapIcon } from 'lucide-react';
 import FlatChartCanvas from './FlatChartCanvas';
@@ -61,6 +61,10 @@ export default function OceanMapCanvas({
     onMapModeChange?.(mode);
   };
 
+  const handleWebGLError = useCallback(() => {
+    setWebglReady(false);
+  }, []);
+
   const renderSatelliteGlobe = mapMode === 'globe' && webglReady !== false;
 
   return (
@@ -80,7 +84,7 @@ export default function OceanMapCanvas({
           onSelectPort={onSelectPort}
           flyToCoveNonce={flyToCoveNonce}
           customFocusTarget={customFocusTarget}
-          onWebGLError={() => setWebglReady(false)}
+          onWebGLError={handleWebGLError}
         />
       ) : (
         <FlatChartCanvas

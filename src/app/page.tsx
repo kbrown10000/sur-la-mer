@@ -44,14 +44,7 @@ export default function HomePage() {
       const dt = Math.min(0.05, (now - lastTime) / 1000);
       lastTime = now;
 
-      setProgress((prev) => {
-        const next = prev + dt * 55 * speedMultiplier;
-        if (next >= 1100) {
-          setIsPlaying(false);
-          return 1100;
-        }
-        return next;
-      });
+      setProgress((prev) => Math.min(1100, prev + dt * 55 * speedMultiplier));
 
       animId = requestAnimationFrame(step);
     };
@@ -59,6 +52,12 @@ export default function HomePage() {
     animId = requestAnimationFrame(step);
     return () => cancelAnimationFrame(animId);
   }, [isPlaying, speedMultiplier]);
+
+  useEffect(() => {
+    if (isPlaying && progress >= 1100) {
+      setIsPlaying(false);
+    }
+  }, [isPlaying, progress]);
 
   const handleSelectPort = useCallback((idx: number) => {
     const clamped = Math.max(0, Math.min(PASSAGE_LEGS.length - 1, idx));
@@ -82,7 +81,7 @@ export default function HomePage() {
 
   const handleSailFromManifesto = useCallback(() => {
     setMapMode('globe');
-    setProgress((prev) => (prev >= 1098 ? 0 : prev));
+    setProgress(0);
     setIsPlaying(true);
     if (typeof window !== 'undefined') {
       window.scrollTo({ top: 0, behavior: 'smooth' });

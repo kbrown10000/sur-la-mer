@@ -122,10 +122,22 @@ export default function SatelliteGlobeMap({
   const onSelectPortRef = useRef(onSelectPort);
   onSelectPortRef.current = onSelectPort;
 
+  const onWebGLErrorRef = useRef(onWebGLError);
+  onWebGLErrorRef.current = onWebGLError;
+
+  const progressRef = useRef(progress);
+  progressRef.current = progress;
+
+  const selectedAnchorageRef = useRef(selectedAnchorage);
+  selectedAnchorageRef.current = selectedAnchorage;
+
   const prevCoveNonceRef = useRef(flyToCoveNonce);
   const prevCustomNonceRef = useRef(customFocusTarget?.nonce ?? 0);
   const prevPortIdxRef = useRef(activePortIndex);
-  const lastPlaybackCameraTsRef = useRef(0);
+  const prevIsPlayingRef = useRef(isPlaying);
+  const lastSailedTrackTsRef = useRef(0);
+  const playbackCameraCooldownUntilRef = useRef(0);
+  const isUserDraggingRef = useRef(false);
 
   const activePort = CANONICAL_PORTS[activePortIndex] || CANONICAL_PORTS[0];
   const activeLeg = PASSAGE_LEGS[activePortIndex] || PASSAGE_LEGS[0];
@@ -257,7 +269,7 @@ export default function SatelliteGlobeMap({
         cooperativeGestures: false,
       });
     } catch {
-      onWebGLError?.();
+      onWebGLErrorRef.current?.();
       return;
     }
 
@@ -274,7 +286,7 @@ export default function SatelliteGlobeMap({
     map.on('error', (evt: { error?: { message?: string } }) => {
       const msg = String(evt?.error?.message || '').toLowerCase();
       if (msg.includes('webgl') || msg.includes('context')) {
-        onWebGLError?.();
+        onWebGLErrorRef.current?.();
       }
     });
 
@@ -654,6 +666,14 @@ export default function SatelliteGlobeMap({
       setIsMapLoaded(true);
     });
 
+    map.on('dragstart', () => {
+      isUserDraggingRef.current = true;
+    });
+
+    map.on('dragend', () => {
+      isUserDraggingRef.current = false;
+    });
+
     map.on('zoomend', () => {
       const z = map.getZoom();
       setZoomLevel(z);
@@ -663,7 +683,7 @@ export default function SatelliteGlobeMap({
 
     map.on('moveend', () => {
       const z = map.getZoom();
-      setZoomLevel(z);
+      setZoomLevel((prev) => (Math.abs(prev - z) >= 0.1 ? z : prev));
     });
 
     return () => {
@@ -677,38 +697,100 @@ export default function SatelliteGlobeMap({
       setMapInstance(null);
       setIsMapLoaded(false);
     };
-  }, [flyIntoHarbor, onWebGLError, syncTerrain]);
+  }, [flyIntoHarbor, syncTerrain]);
+
+  // When playback starts (e.g. "Watch the Blue Dot Cross Oceans" or "Sail the Route"),
+  // cleanly return from any zoomed-in harbor cove to orbital Earth overview and frame the vessel.
+  useEffect(() => {
+    const wasPlaying = prevIsPlayingRef.current;
+    prevIsPlayingRef.current = isPlaying;
+
+    const map = mapRef.current;
+    if (!map || !isMapLoaded) return;
+
+    if (isPlaying && !wasPlaying) {
+      const boatFeat = buildBoatFeatureGeoJSON(progressRef.current);
+      const [lon, lat] = boatFeat.geometry.coordinates;
+      const targetCenter: [number, number] = [
+        Math.max(-116, Math.min(12, lon * 0.85 - 6)),
+        Math.max(12, Math.min(39, lat * 0.8 + 4)),
+      ];
+      const isCompactViewport =
+        typeof window !== 'undefined' && window.innerWidth < 640;
+      const orbitalZoom = isCompactViewport ? 1.4 : 1.95;
+
+      const curCenter = map.getCenter();
+      const needsOrbitReset =
+        isHarborViewRef.current ||
+        map.getZoom() > 3.2 ||
+        map.getPitch() > 5 ||
+        Math.hypot(curCenter.lng - targetCenter[0], curCenter.lat - targetCenter[1]) > 18;
+
+      if (isHarborViewRef.current || selectedAnchorageRef.current) {
+        setIsHarborView(false);
+        setSelectedAnchorage(null);
+      }
+      if (map.isStyleLoaded() && map.getTerrain()) {
+        map.setTerrain(null);
+      }
+
+      if (needsOrbitReset) {
+        playbackCameraCooldownUntilRef.current = performance.now() + 900;
+        map.easeTo({
+          center: targetCenter,
+          zoom: orbitalZoom,
+          pitch: 0,
+          bearing: 0,
+          duration: 850,
+          essential: true,
+        });
+      }
+    }
+  }, [isPlaying, isMapLoaded]);
 
   // Update live sailed track + moving Blue Dot vessel marker on progress change
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !isMapLoaded) return;
 
-    const sailedSrc = map.getSource(SOURCE_IDS.sailedTrack) as
-      | maplibregl.GeoJSONSource
-      | undefined;
-    sailedSrc?.setData(buildSailedTrackGeoJSON(progress));
-
     const boatFeat = buildBoatFeatureGeoJSON(progress);
     boatMarkerRef.current?.setLngLat(
       boatFeat.geometry.coordinates as [number, number]
     );
 
-    // During playback, gently keep the Blue Dot framed on the globe
-    if (isPlaying && !isHarborViewRef.current) {
-      const now = performance.now();
-      if (now - lastPlaybackCameraTsRef.current > 180) {
-        lastPlaybackCameraTsRef.current = now;
-        const [lon, lat] = boatFeat.geometry.coordinates;
-        map.easeTo({
-          center: [
-            Math.max(-116, Math.min(12, lon * 0.85 - 6)),
-            Math.max(12, Math.min(39, lat * 0.8 + 4)),
-          ],
-          duration: 380,
-          easing: (t: number) => t,
-        });
-      }
+    // Throttle GeoJSON sailed-track worker updates to ~15Hz during continuous playback
+    // while flushing immediately on start, end, or manual scrubbing
+    const now = performance.now();
+    const shouldUpdateTrack =
+      !isPlaying ||
+      progress <= 0 ||
+      progress >= 1100 ||
+      now - lastSailedTrackTsRef.current >= 65;
+
+    if (shouldUpdateTrack) {
+      lastSailedTrackTsRef.current = now;
+      const sailedSrc = map.getSource(SOURCE_IDS.sailedTrack) as
+        | maplibregl.GeoJSONSource
+        | undefined;
+      sailedSrc?.setData(buildSailedTrackGeoJSON(progress));
+    }
+
+    // During orbital playback, smoothly keep the Blue Dot framed on the 3D globe
+    if (
+      isPlaying &&
+      !isHarborViewRef.current &&
+      !isUserDraggingRef.current &&
+      now >= playbackCameraCooldownUntilRef.current
+    ) {
+      const [lon, lat] = boatFeat.geometry.coordinates;
+      const targetLon = Math.max(-116, Math.min(12, lon * 0.85 - 6));
+      const targetLat = Math.max(12, Math.min(39, lat * 0.8 + 4));
+      const cur = map.getCenter();
+      const nextLon = cur.lng + (targetLon - cur.lng) * 0.08;
+      const nextLat = cur.lat + (targetLat - cur.lat) * 0.08;
+      map.jumpTo({
+        center: [nextLon, nextLat],
+      });
     }
   }, [progress, isPlaying, isMapLoaded]);
 
@@ -735,7 +817,7 @@ export default function SatelliteGlobeMap({
     }
   }, [monthNum, showStorms, showCurrents, isMapLoaded]);
 
-  // Update 12 milestone marker states & active port anchorages highlight
+  // Update active port anchorages highlight ONLY when activePortIndex changes
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !isMapLoaded) return;
@@ -744,12 +826,20 @@ export default function SatelliteGlobeMap({
       | maplibregl.GeoJSONSource
       | undefined;
     anchSrc?.setData(buildAnchoragesGeoJSON(activePortIndex));
+  }, [activePortIndex, isMapLoaded]);
+
+  // Update 12 milestone marker states only when active port, visited count, or label zoom threshold changes
+  const visitedPortIndex = Math.floor(progress / 100);
+  const showAllMilestoneLabels = zoomLevel >= 4.2;
+
+  useEffect(() => {
+    if (!isMapLoaded) return;
 
     const keyIndices = new Set([0, 1, 4, 7, 8, 11]);
     milestoneMarkersRef.current.forEach(({ idx, el }) => {
       const isActive = idx === activePortIndex;
-      const isVisited = idx * 100 <= progress;
-      const showLbl = isActive || keyIndices.has(idx) || zoomLevel >= 4.2;
+      const isVisited = idx <= visitedPortIndex;
+      const showLbl = isActive || keyIndices.has(idx) || showAllMilestoneLabels;
 
       const ring = el.querySelector<HTMLElement>('[data-ring]');
       const dot = el.querySelector<HTMLElement>('[data-dot]');
@@ -780,7 +870,7 @@ export default function SatelliteGlobeMap({
           : 'rgba(6, 37, 53, 0.72)';
       }
     });
-  }, [activePortIndex, progress, zoomLevel, isMapLoaded]);
+  }, [activePortIndex, visitedPortIndex, showAllMilestoneLabels, isMapLoaded]);
 
   // Smoothly fly camera when activePortIndex changes
   useEffect(() => {
