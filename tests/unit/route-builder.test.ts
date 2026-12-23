@@ -500,4 +500,45 @@ describe('Expanded 11-Leg Anchorage Catalog & Per-Hop Route Builder', () => {
     expect(microSummary.hops[0].sogKts).toBe(0);
     expect(microSummary.hops[0].sailHours).toBe(0);
   });
+
+  it('includes Miami — Brickell (Liam & Felicity) as a Special Family Destination on Leg 6 with verified photo and default route inclusion', async () => {
+    const fs = await import('node:fs');
+    const path = await import('node:path');
+    const leg6Passage = SAILOR_PASSAGES[5];
+    const leg6Catalog = getLegAnchorageCatalog(6);
+
+    const miami = leg6Catalog.find((s) => s.id === 'miami-brickell-liam-felicity');
+    expect(miami).toBeDefined();
+    expect(miami?.isFamilyDestination).toBe(true);
+    expect(miami?.milepostNM).toBe(475);
+    expect(miami?.imageUrl).toBe('/images/leg-6/miami-brickell-liam-felicity.jpg');
+
+    const imgDiskPath = path.join(
+      process.cwd(),
+      'public',
+      (miami!.imageUrl || '').replace(/^\//, '')
+    );
+    expect(fs.existsSync(imgDiskPath)).toBe(true);
+    expect(fs.statSync(imgDiskPath).size).toBeGreaterThan(10_000);
+
+    const classic = buildPresetSelection(leg6Catalog, 'classic');
+    expect(classic.selectedStopIds).toContain('miami-brickell-liam-felicity');
+    expect(classic.nightsByStop['miami-brickell-liam-felicity']).toBe(3);
+
+    const summary = computeCustomRoute(
+      leg6Passage,
+      leg6Catalog,
+      classic.selectedStopIds,
+      classic.nightsByStop,
+      evaluatePassageSeason(leg6Passage, leg6Passage.plannedMonthIndex)
+    );
+    const gpx = generateCustomPassageGpx({
+      passageTitle: leg6Passage.shortTitle,
+      legNumber: 6,
+      planTitle: 'Leg 6 via Brickell',
+      summary,
+    });
+    expect(gpx).toContain('Miami — Brickell');
+    expect(buildFloatPlanText(leg6Passage, summary)).toContain('Liam & Felicity');
+  });
 });

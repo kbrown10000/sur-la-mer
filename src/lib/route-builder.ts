@@ -319,7 +319,10 @@ export function buildPresetSelection(
 
   if (preset === 'classic') {
     for (const stop of slice) {
-      if (stop.tier === 'featured' && !stop.isBonusSideTrip) {
+      if (
+        (stop.tier === 'featured' || stop.isFamilyDestination) &&
+        !stop.isBonusSideTrip
+      ) {
         selectedIds.add(stop.id);
       }
     }
@@ -397,6 +400,8 @@ export function buildPresetSelection(
     const stop = selectedStops[i];
     if (i === 0 || stop.isDeparturePort || stop.kind === 'waypoint') {
       nightsByStop[stop.id] = 0;
+    } else if (stop.isFamilyDestination) {
+      nightsByStop[stop.id] = preset === 'express' ? 2 : 3;
     } else if (i === selectedStops.length - 1) {
       nightsByStop[stop.id] = preset === 'express' ? 2 : 3;
     } else if (preset === 'express') {

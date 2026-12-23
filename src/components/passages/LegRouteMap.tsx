@@ -135,22 +135,40 @@ function createMarkerButton(params: {
   btn.style.transition = 'transform 140ms ease, box-shadow 140ms ease';
 
   if (inRoute) {
-    const size = isInspected ? 30 : isEndpoint ? 28 : 24;
+    const isFamily = Boolean(stop.isFamilyDestination);
+    const size = isInspected ? 32 : isFamily ? 30 : isEndpoint ? 28 : 24;
     btn.style.width = `${size}px`;
     btn.style.height = `${size}px`;
     btn.style.borderRadius = '9999px';
-    btn.style.backgroundColor = isEndpoint ? '#D84F29' : '#09384E';
+    btn.style.backgroundColor = isFamily
+      ? '#BE185D'
+      : isEndpoint
+        ? '#D84F29'
+        : '#09384E';
     btn.style.color = '#FAFBF4';
-    btn.style.border = isInspected
-      ? '2.5px solid #C39F58'
-      : '2px solid #FAFBF4';
+    btn.style.border =
+      isInspected || isFamily ? '2.5px solid #C39F58' : '2px solid #FAFBF4';
     btn.style.fontFamily = 'var(--font-mono), ui-monospace, monospace';
     btn.style.fontSize = '11px';
     btn.style.fontWeight = '700';
-    btn.style.boxShadow = isInspected
-      ? '0 0 0 3px rgba(195,159,88,0.45), 0 3px 10px rgba(9,56,78,0.4)'
-      : '0 2px 6px rgba(9,56,78,0.35)';
-    btn.textContent = String(routeIndex + 1);
+    btn.style.boxShadow =
+      isInspected || isFamily
+        ? '0 0 0 3px rgba(195,159,88,0.45), 0 3px 10px rgba(9,56,78,0.4)'
+        : '0 2px 6px rgba(9,56,78,0.35)';
+    btn.textContent = isFamily ? `♥${routeIndex + 1}` : String(routeIndex + 1);
+  } else if (stop.isFamilyDestination) {
+    const size = isInspected ? 28 : 24;
+    btn.style.width = `${size}px`;
+    btn.style.height = `${size}px`;
+    btn.style.borderRadius = '9999px';
+    btn.style.backgroundColor = '#BE185D';
+    btn.style.border = '2.5px solid #C39F58';
+    btn.style.boxShadow =
+      '0 0 0 3px rgba(190,24,93,0.22), 0 2px 8px rgba(9,56,78,0.35)';
+    btn.style.color = '#FAFBF4';
+    btn.style.fontSize = '12px';
+    btn.style.fontWeight = '700';
+    btn.textContent = '♥';
   } else if (stop.tier === 'custom') {
     const size = isInspected ? 26 : 22;
     btn.style.width = `${size}px`;
@@ -301,7 +319,9 @@ export default function LegRouteMap({
 
   const visibleStops = useMemo(() => {
     return catalog.filter((stop) => {
-      if (mapFilter === 'featured') return stop.tier === 'featured';
+      if (mapFilter === 'featured') {
+        return stop.tier === 'featured' || Boolean(stop.isFamilyDestination);
+      }
       if (mapFilter === 'route') return selectedRouteOrder.idxMap.has(stop.id);
       if (mapFilter === 'favorites') {
         return (votesByAnchorage[stop.id]?.count ?? 0) > 0;
@@ -552,15 +572,17 @@ export default function LegRouteMap({
 
     const totalInRoute = selectedRouteOrder.ordered.length;
 
-    // Sort so in-route and inspected markers render above non-selected dots
+    // Sort so in-route, family, and inspected markers render above non-selected dots
     const orderedForZ = [...visibleStops].sort((a, b) => {
       const aScore =
         (a.id === inspectedStopId ? 100 : 0) +
         (selectedRouteOrder.idxMap.has(a.id) ? 50 : 0) +
+        (a.isFamilyDestination ? 35 : 0) +
         (a.tier === 'featured' ? 10 : a.tier === 'custom' ? 20 : 0);
       const bScore =
         (b.id === inspectedStopId ? 100 : 0) +
         (selectedRouteOrder.idxMap.has(b.id) ? 50 : 0) +
+        (b.isFamilyDestination ? 35 : 0) +
         (b.tier === 'featured' ? 10 : b.tier === 'custom' ? 20 : 0);
       return aScore - bScore;
     });
@@ -1066,21 +1088,31 @@ export default function LegRouteMap({
                     ) : (
                       <circle
                         r={
-                          stop.tier === 'custom'
-                            ? 7
-                            : stop.tier === 'featured'
-                              ? 6.5
-                              : 5
+                          stop.isFamilyDestination
+                            ? 8
+                            : stop.tier === 'custom'
+                              ? 7
+                              : stop.tier === 'featured'
+                                ? 6.5
+                                : 5
                         }
                         fill={
-                          stop.tier === 'custom'
-                            ? '#D84F29'
-                            : stop.tier === 'featured'
-                              ? '#C39F58'
-                              : '#1B7A5E'
+                          stop.isFamilyDestination
+                            ? '#BE185D'
+                            : stop.tier === 'custom'
+                              ? '#D84F29'
+                              : stop.tier === 'featured'
+                                ? '#C39F58'
+                                : '#1B7A5E'
                         }
-                        stroke={isInspected ? '#09384E' : '#FAFBF4'}
-                        strokeWidth={isInspected ? 2.2 : 1.4}
+                        stroke={
+                          stop.isFamilyDestination
+                            ? '#C39F58'
+                            : isInspected
+                              ? '#09384E'
+                              : '#FAFBF4'
+                        }
+                        strokeWidth={isInspected || stop.isFamilyDestination ? 2.2 : 1.4}
                       />
                     )}
                   </g>

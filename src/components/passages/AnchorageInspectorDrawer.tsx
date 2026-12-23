@@ -134,8 +134,9 @@ export default function AnchorageInspectorDrawer({
     }
   };
 
-  const tierLabel =
-    stop.tier === 'featured'
+  const tierLabel = stop.isFamilyDestination
+    ? 'Special Family Destination'
+    : stop.tier === 'featured'
       ? 'Featured Pilot Stop'
       : stop.tier === 'custom'
         ? 'Crew Custom Pin'
@@ -146,16 +147,29 @@ export default function AnchorageInspectorDrawer({
   return (
     <div
       aria-label={`Anchorage details for ${stop.name}`}
-      className="bg-[#FAFBF4] border border-[#C8B484] rounded-2xl p-4 sm:p-5 shadow-sm space-y-4"
+      className={`border rounded-2xl p-4 sm:p-5 shadow-sm space-y-4 ${
+        stop.isFamilyDestination
+          ? 'bg-[#FFFDF9] border-[#BE185D]/45 ring-1 ring-[#C39F58]/30'
+          : 'bg-[#FAFBF4] border-[#C8B484]'
+      }`}
     >
       {/* Header */}
       <div className="flex items-start justify-between gap-3">
         <div className="space-y-1 min-w-0">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-[#8C6B2C]">
+            <span
+              className={`font-mono text-[10px] font-bold uppercase tracking-[0.18em] ${
+                stop.isFamilyDestination ? 'text-[#BE185D]' : 'text-[#8C6B2C]'
+              }`}
+            >
               {tierLabel} &middot;{' '}
               <span className="tabular-nums">{stop.milepostNM} NM</span>
             </span>
+            {stop.isFamilyDestination && (
+              <span className="font-mono text-[9px] font-bold uppercase px-2 py-0.5 rounded-full bg-[#BE185D] text-[#FAFBF4]">
+                ♥ Family Stop
+              </span>
+            )}
             {stop.isDeparturePort && (
               <span className="font-mono text-[9px] font-bold uppercase px-2 py-0.5 rounded-full bg-[#09384E] text-[#FAFBF4]">
                 Departure Port
@@ -322,8 +336,8 @@ export default function AnchorageInspectorDrawer({
         </p>
       )}
 
-      {/* Featured Stop Rich Pilot Dossier vs. Light/Custom Summary */}
-      {stop.tier === 'featured' ? (
+      {/* Featured Stop or Special Family Destination Rich Pilot Dossier vs. Light/Custom Summary */}
+      {stop.tier === 'featured' || stop.isFamilyDestination ? (
         <div className="grid grid-cols-1 md:grid-cols-12 gap-4 pt-1">
           {stop.imageUrl && (
             <div className="md:col-span-5 space-y-1.5">

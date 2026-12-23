@@ -900,7 +900,9 @@ export default function AnchorageRouteBuilder({
   // Visible stops in the Stop & Hop Ledger (synced with map filter)
   const ledgerStops = useMemo(() => {
     return catalog.filter((stop) => {
-      if (mapFilter === 'featured') return stop.tier === 'featured';
+      if (mapFilter === 'featured') {
+        return stop.tier === 'featured' || Boolean(stop.isFamilyDestination);
+      }
       if (mapFilter === 'route') return selectedSet.has(stop.id);
       if (mapFilter === 'favorites') {
         return (collabState.votesByAnchorage[stop.id]?.count ?? 0) > 0;
@@ -908,6 +910,11 @@ export default function AnchorageRouteBuilder({
       return true;
     });
   }, [catalog, mapFilter, selectedSet, collabState.votesByAnchorage]);
+
+  const familyStops = useMemo(
+    () => catalog.filter((stop) => Boolean(stop.isFamilyDestination)),
+    [catalog]
+  );
 
   const canEditActivePlan = Boolean(
     crew && activePlan && (crew.isSkipper || crew.id === activePlan.crewId)
@@ -1209,6 +1216,75 @@ export default function AnchorageRouteBuilder({
         )}
       </div>
 
+      {/* Special Family Destination Spotlight Banner (e.g., Leg 6 Miami — Brickell) */}
+      {familyStops.length > 0 && (
+        <div className="space-y-3">
+          {familyStops.map((fam) => {
+            const famInRoute = selectedSet.has(fam.id);
+            return (
+              <div
+                key={fam.id}
+                className="rounded-2xl border border-[#BE185D]/35 bg-[#FFFDF9] p-4 sm:p-5 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4"
+              >
+                <div className="flex items-center gap-3.5 min-w-0">
+                  {fam.imageUrl && (
+                    <button
+                      type="button"
+                      onClick={() => setInspectedStopId(fam.id)}
+                      className="relative h-16 w-24 sm:h-20 sm:w-32 rounded-xl overflow-hidden border border-[#C8B484] bg-[#09384E] shrink-0 shadow-sm cursor-pointer group"
+                      title={`Inspect ${fam.name}`}
+                    >
+                      <img
+                        src={fam.imageUrl}
+                        alt={fam.imageAlt || fam.name}
+                        className="h-full w-full object-cover group-hover:scale-105 transition-transform duration-300"
+                      />
+                    </button>
+                  )}
+                  <div className="space-y-0.5 min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-[#BE185D]">
+                        ♥ Special Family Stop &middot; {fam.milepostNM} NM
+                      </span>
+                      <span className="font-mono text-[9px] font-bold uppercase px-2 py-0.5 rounded-full bg-[#E3F0F0] text-[#1B576E]">
+                        {famInRoute ? 'Included in Route' : 'Optional Detour'}
+                      </span>
+                    </div>
+                    <h3 className="font-serif text-lg sm:text-xl font-bold text-[#09384E] leading-snug">
+                      {fam.name}
+                    </h3>
+                    {fam.subtitle && (
+                      <p className="text-xs text-[#2D4E5E] leading-relaxed">
+                        {fam.subtitle}
+                      </p>
+                    )}
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => setInspectedStopId(fam.id)}
+                    className="min-h-[38px] px-4 py-2 rounded-full bg-[#BE185D] hover:bg-[#9D174D] text-[#FAFBF4] font-mono text-[11px] font-bold uppercase tracking-[0.1em] transition-colors shadow-sm cursor-pointer"
+                  >
+                    Open Family Card
+                  </button>
+                  {!famInRoute && (
+                    <button
+                      type="button"
+                      onClick={() => handleToggleStopInRoute(fam.id)}
+                      className="min-h-[38px] px-3.5 py-2 rounded-full border border-[#BE185D]/40 bg-[#FAFBF4] hover:bg-[#BE185D]/10 text-[#BE185D] font-mono text-[11px] font-bold uppercase tracking-[0.08em] transition-colors cursor-pointer"
+                    >
+                      + Add to Route
+                    </button>
+                  )}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
       {/* Split 12-Column Chartroom Deck */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
         {/* Left 7 Cols: Interactive MapLibre Leg Chart + Stop Inspector Drawer */}
@@ -1320,9 +1396,11 @@ export default function AnchorageRouteBuilder({
                       className={`px-3.5 py-2.5 transition-colors ${
                         isInspected
                           ? 'bg-[#E3F0F0]/80'
-                          : inRoute
-                            ? 'bg-[#FAFBF4]'
-                            : 'bg-[#F2F4E7]/45 hover:bg-[#F2F4E7]'
+                          : stop.isFamilyDestination
+                            ? 'bg-[#FFF7FA] border-l-[3px] border-l-[#BE185D]'
+                            : inRoute
+                              ? 'bg-[#FAFBF4]'
+                              : 'bg-[#F2F4E7]/45 hover:bg-[#F2F4E7]'
                       }`}
                     >
                       <div className="flex items-start justify-between gap-2">
@@ -1346,9 +1424,11 @@ export default function AnchorageRouteBuilder({
                               {inRoute && routeIdx !== undefined && (
                                 <span
                                   className={`inline-flex items-center justify-center min-w-[20px] h-5 px-1 rounded-full font-mono text-[10px] font-bold tabular-nums text-[#FAFBF4] ${
-                                    isPointA || isPointB
-                                      ? 'bg-[#D84F29]'
-                                      : 'bg-[#09384E]'
+                                    stop.isFamilyDestination
+                                      ? 'bg-[#BE185D]'
+                                      : isPointA || isPointB
+                                        ? 'bg-[#D84F29]'
+                                        : 'bg-[#09384E]'
                                   }`}
                                 >
                                   {routeIdx + 1}
@@ -1359,22 +1439,26 @@ export default function AnchorageRouteBuilder({
                               </span>
                               <span
                                 className={`font-mono text-[9px] font-bold uppercase px-1.5 py-0.5 rounded ${
-                                  stop.tier === 'featured'
-                                    ? 'bg-[#C39F58]/25 text-[#8C6B2C]'
-                                    : stop.tier === 'custom'
-                                      ? 'bg-[#D84F29]/15 text-[#D84F29]'
-                                      : stop.kind === 'waypoint'
-                                        ? 'bg-[#09384E]/10 text-[#09384E]'
-                                        : 'bg-[#1B7A5E]/15 text-[#1B7A5E]'
+                                  stop.isFamilyDestination
+                                    ? 'bg-[#BE185D] text-[#FAFBF4]'
+                                    : stop.tier === 'featured'
+                                      ? 'bg-[#C39F58]/25 text-[#8C6B2C]'
+                                      : stop.tier === 'custom'
+                                        ? 'bg-[#D84F29]/15 text-[#D84F29]'
+                                        : stop.kind === 'waypoint'
+                                          ? 'bg-[#09384E]/10 text-[#09384E]'
+                                          : 'bg-[#1B7A5E]/15 text-[#1B7A5E]'
                                 }`}
                               >
-                                {stop.tier === 'featured'
-                                  ? 'Featured'
-                                  : stop.tier === 'custom'
-                                    ? 'Pin'
-                                    : stop.kind === 'waypoint'
-                                      ? 'WP'
-                                      : 'Light'}
+                                {stop.isFamilyDestination
+                                  ? '♥ Family'
+                                  : stop.tier === 'featured'
+                                    ? 'Featured'
+                                    : stop.tier === 'custom'
+                                      ? 'Pin'
+                                      : stop.kind === 'waypoint'
+                                        ? 'WP'
+                                        : 'Light'}
                               </span>
                             </div>
 

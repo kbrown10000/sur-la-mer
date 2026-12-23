@@ -9,6 +9,7 @@ export interface PlannerAnchorage {
   kind: PlannerAnchorageKind;
   isDeparturePort?: boolean;
   isBonusSideTrip?: boolean;
+  isFamilyDestination?: boolean;
   name: string;
   shortName: string;
   subtitle?: string;

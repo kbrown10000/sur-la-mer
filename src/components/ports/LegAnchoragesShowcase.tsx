@@ -238,6 +238,40 @@ export default function LegAnchoragesShowcase({
         </div>
       </div>
 
+      {/* Special Family Detour Callout on Leg 6 (Miami — Brickell: Liam & Felicity) */}
+      {activeLeg.id === 'leg-6' && (
+        <div className="rounded-2xl border border-[#BE185D]/35 bg-[#FFFDF9] p-4 sm:p-5 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div className="flex items-center gap-4 min-w-0">
+            <div className="relative h-20 w-28 sm:h-24 sm:w-36 rounded-xl overflow-hidden border border-[#C8B484] bg-[#09384E] shrink-0 shadow-sm">
+              <img
+                src="/images/leg-6/miami-brickell-liam-felicity.jpg"
+                alt="Liam and Felicity smiling together in the golden-hour cockpit aboard S/V Sur La Mer"
+                className="h-full w-full object-cover"
+              />
+            </div>
+            <div className="space-y-1 min-w-0">
+              <div className="inline-flex items-center gap-1.5 font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-[#BE185D]">
+                <span>♥ SPECIAL FAMILY STOP &middot; 475 NM</span>
+              </div>
+              <h3 className="font-serif text-lg sm:text-xl font-bold text-[#09384E] leading-snug">
+                Miami &mdash; Brickell (Liam &amp; Felicity&rsquo;s Home Port)
+              </h3>
+              <p className="text-xs sm:text-sm text-[#2D4E5E] leading-relaxed">
+                Before jumping the Gulf Stream to Bimini, <em>S/V Sur La Mer</em> ducks into Biscayne Bay to reunite with Liam and Felicity in Brickell for waterfront dinners and a golden-hour bay sail.
+              </p>
+            </div>
+          </div>
+
+          <Link
+            href="/passages?leg=cayman-to-exumas"
+            className="inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-full bg-[#BE185D] hover:bg-[#9D174D] text-[#FAFBF4] px-4 py-2 font-mono text-[11px] font-bold uppercase tracking-[0.1em] transition-colors shadow-sm shrink-0"
+          >
+            <span>Plan via Miami</span>
+            <ArrowRight className="w-3.5 h-3.5" />
+          </Link>
+        </div>
+      )}
+
       {/* Zone Filter Bar + Prev/Next Stepper */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div className="flex items-center gap-1.5 overflow-x-auto pb-1 md:pb-0 no-scrollbar">
