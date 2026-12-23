@@ -5,6 +5,7 @@ import {
   PortApproachPlan,
 } from '@/types/pilotage';
 import { Anchorage, CanonicalPortSlug } from '@/types/ports';
+import type { CustomRouteSummary, PlannerAnchorage } from '@/types/planner';
 
 export { type ApproachLeg };
 
@@ -287,4 +288,127 @@ export function getApproachGpxFilename(
       .replace(/[^a-z0-9_-]/g, '-')
       .replace(/-+/g, '-');
   return `sur-la-mer-${sanitize(portSlug)}-${sanitize(approachId)}-approach.gpx`;
+}
+
+function getPlannerStopSymbol(stop: PlannerAnchorage): string {
+  if (stop.kind === 'harbor') return 'Harbor';
+  if (stop.kind === 'waypoint') return 'Waypoint';
+  return 'Anchorage';
+}
+
+function buildPlannerStopDesc(
+  stop: PlannerAnchorage,
+  nightsAtAnchor: number
+): string {
+  const parts: string[] = [formatDDM(stop.lat, stop.lon)];
+  if (stop.depthFt !== undefined) {
+    parts.push(`Depth ~${stop.depthFt} ft`);
+  }
+  if (stop.shelterQuality) {
+    parts.push(stop.shelterQuality);
+  }
+  if (stop.kind !== 'waypoint' && nightsAtAnchor > 0) {
+    parts.push(`${nightsAtAnchor} night${nightsAtAnchor === 1 ? '' : 's'} at anchor`);
+  }
+  if (stop.subtitle) {
+    parts.push(stop.subtitle);
+  }
+  return parts.join(' | ');
+}
+
+/**
+ * Generates a valid Topografix GPX 1.1 XML document for a custom anchorage-to-anchorage
+ * passage route. Preserves strict GPX 1.1 schema order:
+ * <metadata> -> <wpt> -> <rte> -> <extensions>.
+ */
+export function generateCustomPassageGpx(params: {
+  passageTitle: string;
+  legNumber: number;
+  planTitle: string;
+  summary: CustomRouteSummary;
+  generatedAt?: Date;
+}): string {
+  const { passageTitle, legNumber, planTitle, summary, generatedAt } = params;
+  const isoUtc = (generatedAt || new Date()).toISOString();
+  const safePlanTitle = planTitle.trim() || `Leg ${legNumber} Custom Route`;
+
+  const nightsLookup = new Map<string, number>();
+  for (const entry of summary.schedule) {
+    nightsLookup.set(entry.stop.id, entry.nightsAtAnchor);
+  }
+
+  const lines: string[] = [];
+
+  lines.push('<?xml version="1.0" encoding="UTF-8"?>');
+  lines.push(
+    '<gpx version="1.1" creator="Sur La Mer Nautical Workbench" xmlns="http://www.topografix.com/GPX/1/1" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.topografix.com/GPX/1/1 http://www.topografix.com/GPX/1/1/gpx.xsd">'
+  );
+
+  // 1. Metadata
+  lines.push('  <metadata>');
+  lines.push(
+    `    <name>${escapeXml(safePlanTitle)} — ${escapeXml(passageTitle)}</name>`
+  );
+  lines.push(`    <desc>${escapeXml(MANDATORY_GPX_DISCLAIMER)}</desc>`);
+  lines.push(`    <time>${isoUtc}</time>`);
+  lines.push('  </metadata>');
+
+  // 2. Waypoints (<wpt>) for every selected stop
+  for (const stop of summary.stops) {
+    const nights = nightsLookup.get(stop.id) ?? 0;
+    const desc = buildPlannerStopDesc(stop, nights);
+    lines.push(`  <wpt lat="${stop.lat}" lon="${stop.lon}">`);
+    lines.push(`    <name>${escapeXml(stop.name)}</name>`);
+    lines.push(`    <desc>${escapeXml(desc)}</desc>`);
+    lines.push(`    <sym>${getPlannerStopSymbol(stop)}</sym>`);
+    lines.push('  </wpt>');
+  }
+
+  // 3. Route (<rte>) in exact route order
+  lines.push('  <rte>');
+  lines.push(
+    `    <name>${escapeXml(safePlanTitle)} (Leg ${legNumber})</name>`
+  );
+  const rteDesc = `${summary.totalNM} NM | ${summary.totalSailHours}h underway | ${summary.totalAnchorNights} anchor nights | ${summary.overnightCount} overnight, ${summary.multiDayCount} multi-day watch`;
+  lines.push(`    <desc>${escapeXml(rteDesc)}</desc>`);
+  lines.push(`    <number>${legNumber}</number>`);
+  for (const stop of summary.stops) {
+    const nights = nightsLookup.get(stop.id) ?? 0;
+    const desc = buildPlannerStopDesc(stop, nights);
+    lines.push(`    <rtept lat="${stop.lat}" lon="${stop.lon}">`);
+    lines.push(`      <name>${escapeXml(stop.name)}</name>`);
+    lines.push(`      <desc>${escapeXml(desc)}</desc>`);
+    lines.push(`      <sym>${getPlannerStopSymbol(stop)}</sym>`);
+    lines.push('    </rtept>');
+  }
+  lines.push('  </rte>');
+
+  // 4. Extensions (<extensions>)
+  lines.push('  <extensions>');
+  lines.push(`    <surLaMer:legNumber>${legNumber}</surLaMer:legNumber>`);
+  lines.push(
+    `    <surLaMer:planTitle>${escapeXml(safePlanTitle)}</surLaMer:planTitle>`
+  );
+  lines.push('  </extensions>');
+
+  lines.push('</gpx>');
+
+  return lines.join('\n');
+}
+
+/**
+ * Returns sanitized GPX download filename for a custom passage plan:
+ * sur-la-mer-leg-01-custom-route.gpx
+ */
+export function getCustomPassageGpxFilename(
+  legNumber: number,
+  planTitle?: string
+): string {
+  const legStr = String(legNumber).padStart(2, '0');
+  const slug = (planTitle || '')
+    .toLowerCase()
+    .replace(/[^a-z0-9_-]/g, '-')
+    .replace(/-+/g, '-')
+    .replace(/^-+|-+$/g, '');
+  return `sur-la-mer-leg-${legStr}-${slug || 'custom-route'}.gpx`;
 }
