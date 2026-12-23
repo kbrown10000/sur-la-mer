@@ -3,6 +3,7 @@ import { Bebas_Neue, Public_Sans, JetBrains_Mono, Newsreader } from "next/font/g
 import "./globals.css";
 import Navbar from "@/components/navigation/Navbar";
 import Footer from "@/components/navigation/Footer";
+import { CrewProvider } from "@/components/crew/CrewProvider";
 import { getMetadataBase } from "@/lib/site-url";
 import { buildAbsoluteOgImageUrl, SITE_NAME } from "@/lib/social-metadata";
 
@@ -136,11 +137,13 @@ export default function RootLayout({
         >
           Skip to main content
         </a>
-        <Navbar />
-        <main id="main-content" className="flex-1">
-          {children}
-        </main>
-        <Footer />
+        <CrewProvider>
+          <Navbar />
+          <main id="main-content" className="flex-1">
+            {children}
+          </main>
+          <Footer />
+        </CrewProvider>
       </body>
     </html>
   );

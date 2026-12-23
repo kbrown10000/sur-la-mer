@@ -3,7 +3,8 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useState, useEffect, useRef } from 'react';
-import { Menu, X, ChevronDown } from 'lucide-react';
+import { Menu, X, ChevronDown, UserCircle2 } from 'lucide-react';
+import { useCrew } from '@/components/crew/CrewProvider';
 
 interface NavLinkItem {
   href: string;
@@ -91,6 +92,7 @@ function CompassRoseMark() {
 
 export default function Navbar() {
   const pathname = usePathname();
+  const { crew, openAuthModal } = useCrew();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [openDropdown, setOpenDropdown] = useState<DropdownKey>(null);
   const navContainerRef = useRef<HTMLDivElement | null>(null);
@@ -314,6 +316,34 @@ export default function Navbar() {
             </Link>
           </nav>
 
+          <button
+            type="button"
+            onClick={() => {
+              setOpenDropdown(null);
+              openAuthModal({ mode: crew ? 'account' : 'login' });
+            }}
+            aria-label={crew ? `Open crew account for @${crew.handle}` : 'Crew Sign-In'}
+            className="inline-flex items-center gap-2 rounded-full border border-[#C8B484] bg-[#FAFBF4] px-3.5 py-2 text-[13px] font-semibold text-[#09384E] shadow-sm transition-colors hover:bg-[#E3F0F0] whitespace-nowrap"
+          >
+            {crew ? (
+              <>
+                <span
+                  className="inline-block h-2.5 w-2.5 rounded-full shrink-0"
+                  style={{ backgroundColor: crew.avatarColor || '#1B576E' }}
+                  aria-hidden="true"
+                />
+                <span className="font-mono text-xs font-bold text-[#09384E]">
+                  @{crew.handle}
+                </span>
+              </>
+            ) : (
+              <>
+                <UserCircle2 className="h-4 w-4 text-[#1B576E]" />
+                <span>Crew Sign-In</span>
+              </>
+            )}
+          </button>
+
           <Link
             href="/join"
             className="inline-flex items-center justify-center rounded-full bg-[#D84F29] px-5 py-2.5 text-[14px] font-bold tracking-tight text-[#FAFBF4] shadow-sm transition-all hover:bg-[#BD3F1D] hover:-translate-y-0.5 active:translate-y-0 whitespace-nowrap"
@@ -452,7 +482,33 @@ export default function Navbar() {
                 })}
               </div>
 
-              <div className="pt-1 pb-2">
+              <div className="pt-1 pb-2 space-y-2.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileMenuOpen(false);
+                    openAuthModal({ mode: crew ? 'account' : 'login' });
+                  }}
+                  className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-full border border-[#C8B484] bg-[#F2F4E7] px-4 py-2.5 text-center text-sm font-bold text-[#09384E] hover:bg-[#E3F0F0] transition-colors"
+                >
+                  {crew ? (
+                    <>
+                      <span
+                        className="inline-block h-2.5 w-2.5 rounded-full shrink-0"
+                        style={{ backgroundColor: crew.avatarColor || '#1B576E' }}
+                        aria-hidden="true"
+                      />
+                      <span className="font-mono text-xs font-bold">
+                        @{crew.handle} &bull; Crew Card
+                      </span>
+                    </>
+                  ) : (
+                    <>
+                      <UserCircle2 className="h-4 w-4 text-[#1B576E]" />
+                      <span>Crew Sign-In / Join</span>
+                    </>
+                  )}
+                </button>
                 <Link
                   href="/join"
                   onClick={() => setMobileMenuOpen(false)}

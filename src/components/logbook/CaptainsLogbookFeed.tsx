@@ -26,6 +26,7 @@ import {
   VoyageDispatch,
 } from '@/types/logbook';
 import { CanonicalPortSlug } from '@/types/ports';
+import { useCrew } from '@/components/crew/CrewProvider';
 
 const CATEGORY_LABELS: Record<DispatchCategory, string> = {
   'refit-prep': 'Refit & Prep',
@@ -62,6 +63,7 @@ interface CaptainsLogbookFeedProps {
 export default function CaptainsLogbookFeed({
   initialDispatches,
 }: CaptainsLogbookFeedProps) {
+  const { openAuthModal } = useCrew();
   const [dispatches, setDispatches] = useState<VoyageDispatch[]>(initialDispatches);
   const [categoryFilter, setCategoryFilter] = useState<'all' | DispatchCategory>('all');
   const [composerOpen, setComposerOpen] = useState(false);
@@ -154,6 +156,20 @@ export default function CaptainsLogbookFeed({
       });
 
       const data = (await response.json()) as LogbookSubmissionResponse;
+
+      if (response.status === 401 || response.status === 403) {
+        const skipperReason =
+          'Sign in with a Skipper handle (kevin or jeff) to publish to the live Captain’s Logbook.';
+        setStatusMessage({
+          type: 'error',
+          text: data.message || skipperReason,
+        });
+        openAuthModal({
+          mode: 'login',
+          reason: skipperReason,
+        });
+        return;
+      }
 
       if (!response.ok || !data.success || !data.dispatch) {
         const firstFieldError = data.errors
