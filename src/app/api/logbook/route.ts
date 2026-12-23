@@ -200,10 +200,10 @@ export async function POST(
             published_at: nowIso,
             location_label: data.locationLabel,
             formatted_coords: data.formattedCoords,
-            cumulative_nm: data.cumulativeNM,
+            cumulative_nm: Math.round(data.cumulativeNM),
             wind_telemetry: data.windTelemetry,
             sea_state: data.seaState,
-            barometer_hpa: data.barometerHpa,
+            barometer_hpa: Math.round(data.barometerHpa),
             source: data.source,
             summary: data.summary,
             body: data.body,
@@ -211,6 +211,10 @@ export async function POST(
           })
           .select()
           .single();
+
+        if (error) {
+          console.warn('Supabase voyage_dispatches insert error, falling back:', error);
+        }
 
         if (!error && inserted) {
           const dispatch: VoyageDispatch = {

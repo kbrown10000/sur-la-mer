@@ -4,6 +4,7 @@ import type { CrewAuthResponse, CrewProfile } from '@/types/crew';
 import {
   buildSessionCookie,
   createSessionTokenForCrew,
+  hasSessionSecret,
   isSkipperHandle,
   normalizeHandle,
   pickAvatarColor,
@@ -23,9 +24,13 @@ const NO_STORE_HEADERS = { 'Cache-Control': 'no-store, max-age=0' };
 const CrewLoginSchema = z.object({
   handle: z
     .string()
+    .max(64, 'Handle is too long.')
     .transform((v) => normalizeHandle(v))
     .refine((v) => v.length >= 2, { message: 'Please enter your handle.' }),
-  password: z.string().min(1, 'Please enter your password.'),
+  password: z
+    .string()
+    .min(1, 'Please enter your password.')
+    .max(128, 'Password must be 128 characters or fewer.'),
 });
 
 function getClientIp(req: NextRequest): string {
@@ -64,6 +69,19 @@ export async function POST(
       return NextResponse.json(
         { success: false, message: 'Please enter both your handle and password.' },
         { status: 400, headers: NO_STORE_HEADERS }
+      );
+    }
+
+    if (!hasSessionSecret()) {
+      console.error(
+        'Crew login unavailable: CREW_SESSION_SECRET is not configured in production.'
+      );
+      return NextResponse.json(
+        {
+          success: false,
+          message: 'Crew sign-in is temporarily unavailable. Please try again shortly.',
+        },
+        { status: 503, headers: NO_STORE_HEADERS }
       );
     }
 

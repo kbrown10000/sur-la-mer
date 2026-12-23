@@ -15,6 +15,7 @@ import {
   getCustomPassageGpxFilename,
   MANDATORY_GPX_DISCLAIMER,
 } from '@/lib/nautical-gpx';
+import { calculateDistanceNM } from '@/lib/voyage-math';
 import type { PlannerAnchorage } from '@/types/planner';
 import type { EvaluatedPassageConditions } from '@/types/passages';
 import type { CoastalLegGuide } from '@/types/ports';
@@ -354,5 +355,149 @@ describe('Expanded 11-Leg Anchorage Catalog & Per-Hop Route Builder', () => {
     expect(floatPlan).toMatch(/\d{2}°\d{2}\.\d{2}'[NS]/);
     expect(floatPlan).toContain('Santa Barbara');
     expect(floatPlan).toContain('Cabo');
+  });
+
+  it('declares xmlns:surLaMer, strips XML 1.0 illegal control characters, guards invalid Date, and caps filename slugs <= 64 chars', () => {
+    const leg1Passage = SAILOR_PASSAGES[0];
+    const controlStop: PlannerAnchorage = {
+      id: 'custom-ctrl-pin',
+      legNumber: 1,
+      tier: 'custom',
+      kind: 'anchorage',
+      name: 'Control\x00\x07\x08\x0B\x0C\x1FCove',
+      shortName: 'Control Cove',
+      subtitle: 'Notes\x00with\x1Fcontrols',
+      lat: 28.5,
+      lon: -115.2,
+      formattedCoords: "28°30.00'N, 115°12.00'W",
+      milepostNM: 360,
+      zoneLabel: 'Crew Custom Pin',
+      country: 'Mexico',
+      depthFt: 24,
+      shelterQuality: 'Calm\x08lee',
+    };
+
+    const catalog = getLegAnchorageCatalog(1, [controlStop]);
+    const conditions = evaluatePassageSeason(
+      leg1Passage,
+      leg1Passage.plannedMonthIndex
+    );
+    const summary = computeCustomRoute(
+      leg1Passage,
+      catalog,
+      ['santa-barbara-harbor', 'custom-ctrl-pin', 'medano-bay-cabo'],
+      { 'custom-ctrl-pin': 1 },
+      conditions
+    );
+
+    const gpx = generateCustomPassageGpx({
+      passageTitle: 'Santa Barbara → Cabo',
+      legNumber: 1,
+      planTitle: 'Null\x00Bell\x07BS\x08VT\x0BFF\x0CUnitSep\x1FPlan <script>alert("x&y")</script> ]]>',
+      summary,
+      generatedAt: new Date('not-a-valid-date'),
+    });
+
+    // Namespace declaration bound for <surLaMer:*> extension elements
+    expect(gpx).toContain('xmlns:surLaMer="https://surlamer.voyage/ns/gpx/1"');
+    expect(gpx).toContain('<surLaMer:legNumber>1</surLaMer:legNumber>');
+    expect(gpx).toContain('<surLaMer:planTitle>');
+    // Zero XML 1.0 illegal control characters anywhere in emitted document
+    expect(gpx).not.toMatch(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/);
+    // Valid ISO timestamp fallback even when generatedAt is an invalid Date
+    expect(gpx).toMatch(/<time>\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z<\/time>/);
+    // Long title filename capped cleanly well below 255-byte filesystem limit
+    const longFilename = getCustomPassageGpxFilename(1, 'a'.repeat(300));
+    expect(longFilename.length).toBeLessThanOrEqual(86);
+    expect(longFilename).toBe(`sur-la-mer-leg-01-${'a'.repeat(64)}.gpx`);
+  });
+
+  it('keeps Leg 5 gunkhole < 950 NM, Leg 9 gunkhole < 1,450 NM (no Madeira-bypass zigzag), Leg 8 waypoints intact, and zero Light↔Featured duplicates < 0.5 NM on Legs 3–5', () => {
+    // Leg 5 gunkhole excludes bonus Swan Islands and stays < 950 NM
+    const leg5Catalog = getLegAnchorageCatalog(5);
+    const leg5Gunkhole = buildPresetSelection(leg5Catalog, 'gunkhole');
+    expect(leg5Gunkhole.selectedStopIds).not.toContain('swan-islands-cisne');
+    expect(leg5Gunkhole.selectedStopIds).not.toContain('corn-islands');
+    const leg5Summary = computeCustomRoute(
+      SAILOR_PASSAGES[4],
+      leg5Catalog,
+      leg5Gunkhole.selectedStopIds,
+      leg5Gunkhole.nightsByStop,
+      evaluatePassageSeason(SAILOR_PASSAGES[4], SAILOR_PASSAGES[4].plannedMonthIndex)
+    );
+    expect(leg5Summary.totalNM).toBeLessThan(950);
+
+    // Leg 9 gunkhole routes via Madeira without Madeira-bypass offshore waypoints (< 1,450 NM)
+    const leg9Catalog = getLegAnchorageCatalog(9);
+    const leg9Gunkhole = buildPresetSelection(leg9Catalog, 'gunkhole');
+    expect(leg9Gunkhole.selectedStopIds).toContain('funchal-madeira-marina');
+    expect(leg9Gunkhole.selectedStopIds).not.toContain('leg9-wp-direct-rhumb-west');
+    expect(leg9Gunkhole.selectedStopIds).not.toContain('leg9-wp-direct-rhumb-east');
+    const leg9Summary = computeCustomRoute(
+      SAILOR_PASSAGES[8],
+      leg9Catalog,
+      leg9Gunkhole.selectedStopIds,
+      leg9Gunkhole.nightsByStop,
+      evaluatePassageSeason(SAILOR_PASSAGES[8], SAILOR_PASSAGES[8].plannedMonthIndex)
+    );
+    expect(leg9Summary.totalNM).toBeLessThan(1450);
+
+    // Leg 8 gunkhole retains North Atlantic offshore waypoints
+    const leg8Catalog = getLegAnchorageCatalog(8);
+    const leg8Gunkhole = buildPresetSelection(leg8Catalog, 'gunkhole');
+    expect(leg8Gunkhole.selectedStopIds).toContain('leg8-wp-azores-high-west');
+    expect(leg8Gunkhole.selectedStopIds).toContain('leg8-wp-mid-atlantic-ridge');
+
+    // Zero Light↔Featured physical duplicates within < 0.5 NM on Legs 3, 4, and 5
+    for (const leg of [3, 4, 5]) {
+      const cat = getLegAnchorageCatalog(leg);
+      const featured = cat.filter((s) => s.tier === 'featured');
+      const light = cat.filter((s) => s.tier === 'light');
+      expect(light.length).toBeGreaterThanOrEqual(14);
+      for (const l of light) {
+        for (const f of featured) {
+          const dist = calculateDistanceNM(l.lat, l.lon, f.lat, f.lon);
+          expect(
+            dist,
+            `Leg ${leg} light stop ${l.id} (${l.name}) is ${dist.toFixed(2)} NM from featured ${f.id}`
+          ).toBeGreaterThanOrEqual(0.5);
+        }
+      }
+    }
+
+    // Micro-distance hop (< 0.05 NM) consistently reports distanceNM: 0, sogKts: 0, sailHours: 0
+    const leg1Passage = SAILOR_PASSAGES[0];
+    const microA: PlannerAnchorage = {
+      id: 'micro-a',
+      legNumber: 1,
+      tier: 'custom',
+      kind: 'anchorage',
+      name: 'Micro A',
+      shortName: 'Micro A',
+      lat: 34.4,
+      lon: -119.69,
+      formattedCoords: "34°24.00'N, 119°41.40'W",
+      milepostNM: 1,
+      zoneLabel: 'Test',
+      country: 'USA',
+    };
+    const microB: PlannerAnchorage = {
+      ...microA,
+      id: 'micro-b',
+      name: 'Micro B',
+      shortName: 'Micro B',
+      lat: 34.4003, // ~0.018 NM north -> rounds to 0.0 NM
+      milepostNM: 2,
+    };
+    const microSummary = computeCustomRoute(
+      leg1Passage,
+      [microA, microB],
+      ['micro-a', 'micro-b'],
+      {},
+      evaluatePassageSeason(leg1Passage, leg1Passage.plannedMonthIndex)
+    );
+    expect(microSummary.hops[0].distanceNM).toBe(0);
+    expect(microSummary.hops[0].sogKts).toBe(0);
+    expect(microSummary.hops[0].sailHours).toBe(0);
   });
 });

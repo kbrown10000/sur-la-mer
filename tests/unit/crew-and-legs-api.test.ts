@@ -15,7 +15,7 @@ import {
 import { GET as rosterGET } from '@/app/api/roster/route';
 import { POST as rsvpPOST } from '@/app/api/rsvp/route';
 import { POST as logbookPOST } from '@/app/api/logbook/route';
-import { CREW_COOKIE_NAME } from '@/lib/crew-auth';
+import { CREW_COOKIE_NAME, hashPassword, verifyPassword } from '@/lib/crew-auth';
 import { resetFallbackPlannerStore } from '@/lib/planner-store';
 import * as supabaseServer from '@/lib/supabase/server';
 
@@ -871,5 +871,117 @@ describe('Crew Auth, Skipper Tools, Leg Registrations & Roster/Logbook APIs', ()
       'sailing_experience',
       'status',
     ]);
+  });
+
+  it('caps oversized login/signup/reset auth inputs (400), tightens verifyPassword hex check, and fails closed (503) in production without creating an orphaned account', async () => {
+    // 1. Tightened verifyPassword rejects trailing non-hex garbage
+    const validHash = hashPassword('Sailing2027!');
+    expect(verifyPassword('Sailing2027!', validHash)).toBe(true);
+    expect(verifyPassword('Sailing2027!', `${validHash}zzzz`)).toBe(false);
+
+    // 2. Oversized login password (>128 chars) and handle (>64 chars) return 400 immediately
+    const bigPassLogin = await loginPOST(
+      makeJsonReq(
+        'http://localhost:3000/api/crew/login',
+        'POST',
+        { handle: 'alice', password: 'A'.repeat(129) },
+        { ip: '10.88.0.1' }
+      )
+    );
+    expect(bigPassLogin.status).toBe(400);
+
+    const bigHandleLogin = await loginPOST(
+      makeJsonReq(
+        'http://localhost:3000/api/crew/login',
+        'POST',
+        { handle: 'a'.repeat(65), password: 'valid-password' },
+        { ip: '10.88.0.2' }
+      )
+    );
+    expect(bigHandleLogin.status).toBe(400);
+
+    // Oversized inviteCode (>64 chars) on signup returns 400
+    const bigInviteSignup = await signupPOST(
+      makeJsonReq(
+        'http://localhost:3000/api/crew/signup',
+        'POST',
+        {
+          handle: 'alice',
+          displayName: 'Alice Sailor',
+          password: 'alice-password-1',
+          inviteCode: 'x'.repeat(65),
+        },
+        { ip: '10.88.0.3' }
+      )
+    );
+    expect(bigInviteSignup.status).toBe(400);
+
+    // 3. NODE_ENV=production with CREW_INVITE_CODE set and missing CREW_SESSION_SECRET fails closed (503) BEFORE DB insert (no orphaned handle!)
+    const prevNodeEnv = process.env.NODE_ENV;
+    const prevSecret = process.env.CREW_SESSION_SECRET;
+    const prevInvite = process.env.CREW_INVITE_CODE;
+
+    try {
+      vi.stubEnv('NODE_ENV', 'production');
+      vi.stubEnv('CREW_INVITE_CODE', 'bluedot27');
+      delete process.env.CREW_SESSION_SECRET;
+
+      const failedSignup = await signupPOST(
+        makeJsonReq(
+          'http://localhost:3000/api/crew/signup',
+          'POST',
+          {
+            handle: 'notorphaned',
+            displayName: 'Not Orphaned Crew',
+            password: 'secure-password-1',
+            inviteCode: 'bluedot27',
+          },
+          { ip: '10.88.0.4' }
+        )
+      );
+      expect(failedSignup.status).toBe(503);
+
+      const failedLogin = await loginPOST(
+        makeJsonReq(
+          'http://localhost:3000/api/crew/login',
+          'POST',
+          { handle: 'notorphaned', password: 'secure-password-1' },
+          { ip: '10.88.0.5' }
+        )
+      );
+      expect(failedLogin.status).toBe(503);
+
+      // Once CREW_SESSION_SECRET is configured, retrying the exact same handle succeeds with 201 (proving zero orphan!)
+      vi.stubEnv('CREW_SESSION_SECRET', 'prod-secret-for-test-only-123456');
+      const retrySignup = await signupPOST(
+        makeJsonReq(
+          'http://localhost:3000/api/crew/signup',
+          'POST',
+          {
+            handle: 'notorphaned',
+            displayName: 'Not Orphaned Crew',
+            password: 'secure-password-1',
+            inviteCode: 'bluedot27',
+          },
+          { ip: '10.88.0.6' }
+        )
+      );
+      expect(retrySignup.status).toBe(201);
+    } finally {
+      vi.unstubAllEnvs();
+      if (prevNodeEnv !== undefined) {
+        (process.env as Record<string, string | undefined>).NODE_ENV = prevNodeEnv;
+      }
+      if (prevSecret !== undefined) {
+        process.env.CREW_SESSION_SECRET = prevSecret;
+      } else {
+        delete process.env.CREW_SESSION_SECRET;
+      }
+      if (prevInvite !== undefined) {
+        process.env.CREW_INVITE_CODE = prevInvite;
+      } else {
+        delete process.env.CREW_INVITE_CODE;
+      }
+    }
   });
 });

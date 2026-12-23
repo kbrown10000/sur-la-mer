@@ -413,7 +413,16 @@ export function deleteFallbackCustomAnchorage(id: string): boolean {
   const store = getFallbackPlannerStore();
   const before = store.customAnchorages.length;
   store.customAnchorages = store.customAnchorages.filter((a) => a.id !== id);
-  return store.customAnchorages.length < before;
+  const removed = store.customAnchorages.length < before;
+  if (removed) {
+    store.anchorageVotes = store.anchorageVotes.filter(
+      (v) => v.anchorageId !== id
+    );
+    store.anchorageNotes = store.anchorageNotes.filter(
+      (n) => n.anchorageId !== id
+    );
+  }
+  return removed;
 }
 
 // ---------------------------------------------------------------------------

@@ -94,6 +94,17 @@ export async function DELETE(
         );
       }
 
+      const [votesDel, notesDel] = await Promise.all([
+        supabase.from('anchorage_votes').delete().eq('anchorage_id', id),
+        supabase.from('anchorage_notes').delete().eq('anchorage_id', id),
+      ]);
+      if (votesDel.error || notesDel.error) {
+        console.warn('Orphaned votes/notes cleanup warning on custom anchorage delete:', {
+          votesError: votesDel.error,
+          notesError: notesDel.error,
+        });
+      }
+
       return NextResponse.json(
         { success: true, removed: true, id, fallback: false },
         { status: 200, headers: NO_STORE_HEADERS }

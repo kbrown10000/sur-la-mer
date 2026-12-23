@@ -9,6 +9,24 @@ export const dynamic = 'force-dynamic';
 
 const NO_STORE_HEADERS = { 'Cache-Control': 'no-store, max-age=0' };
 
+const RESERVED_PLAN_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+
+const NightsByStopSchema = z
+  .record(
+    z
+      .string()
+      .trim()
+      .min(1, 'Stop ID cannot be empty.')
+      .max(120, 'Stop ID must be 120 characters or fewer.')
+      .refine((k) => !RESERVED_PLAN_KEYS.has(k), {
+        message: 'Invalid stop identifier.',
+      }),
+    z.number().int().min(0).max(14)
+  )
+  .refine((rec) => Object.keys(rec).length <= 60, {
+    message: 'nightsByStop may contain at most 60 stops.',
+  });
+
 const CreatePassagePlanSchema = z.object({
   legNumber: z.number().int().min(1).max(11),
   title: z.string().trim().min(2).max(80),
@@ -16,10 +34,7 @@ const CreatePassagePlanSchema = z.object({
   startStopId: z.string().trim().min(1).max(120),
   endStopId: z.string().trim().min(1).max(120),
   selectedStopIds: z.array(z.string().trim().min(1).max(120)).min(2).max(60),
-  nightsByStop: z
-    .record(z.string(), z.number().int().min(0).max(14))
-    .optional()
-    .default({}),
+  nightsByStop: NightsByStopSchema.optional().default({}),
   monthIndex: z.number().int().min(0).max(11),
   isOfficial: z.boolean().optional().default(false),
 });

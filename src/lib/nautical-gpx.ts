@@ -62,6 +62,7 @@ export function formatDDM(
 export function escapeXml(value: string): string {
   if (!value) return '';
   return value
+    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '')
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
@@ -329,7 +330,11 @@ export function generateCustomPassageGpx(params: {
   generatedAt?: Date;
 }): string {
   const { passageTitle, legNumber, planTitle, summary, generatedAt } = params;
-  const isoUtc = (generatedAt || new Date()).toISOString();
+  const effectiveDate =
+    generatedAt && Number.isFinite(generatedAt.getTime())
+      ? generatedAt
+      : new Date();
+  const isoUtc = effectiveDate.toISOString();
   const safePlanTitle = planTitle.trim() || `Leg ${legNumber} Custom Route`;
 
   const nightsLookup = new Map<string, number>();
@@ -341,7 +346,7 @@ export function generateCustomPassageGpx(params: {
 
   lines.push('<?xml version="1.0" encoding="UTF-8"?>');
   lines.push(
-    '<gpx version="1.1" creator="Sur La Mer Nautical Workbench" xmlns="http://www.topografix.com/GPX/1/1" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.topografix.com/GPX/1/1 http://www.topografix.com/GPX/1/1/gpx.xsd">'
+    '<gpx version="1.1" creator="Sur La Mer Nautical Workbench" xmlns="http://www.topografix.com/GPX/1/1" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:surLaMer="https://surlamer.voyage/ns/gpx/1" xsi:schemaLocation="http://www.topografix.com/GPX/1/1 http://www.topografix.com/GPX/1/1/gpx.xsd">'
   );
 
   // 1. Metadata
@@ -409,6 +414,8 @@ export function getCustomPassageGpxFilename(
     .toLowerCase()
     .replace(/[^a-z0-9_-]/g, '-')
     .replace(/-+/g, '-')
-    .replace(/^-+|-+$/g, '');
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 64)
+    .replace(/-+$/g, '');
   return `sur-la-mer-leg-${legStr}-${slug || 'custom-route'}.gpx`;
 }

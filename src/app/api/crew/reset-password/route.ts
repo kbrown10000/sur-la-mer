@@ -15,6 +15,7 @@ const NO_STORE_HEADERS = { 'Cache-Control': 'no-store, max-age=0' };
 const ResetPasswordSchema = z.object({
   handle: z
     .string()
+    .max(64, 'Crew handle is too long.')
     .transform((v) => normalizeHandle(v))
     .refine((v) => v.length >= 2, { message: 'Valid crew handle is required.' }),
   newPassword: z

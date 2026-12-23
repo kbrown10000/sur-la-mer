@@ -5,6 +5,7 @@ import {
   buildSessionCookie,
   createSessionTokenForCrew,
   hashPassword,
+  hasSessionSecret,
   isSkipperHandle,
   isValidHandle,
   normalizeHandle,
@@ -24,6 +25,7 @@ const NO_STORE_HEADERS = { 'Cache-Control': 'no-store, max-age=0' };
 const CrewSignupSchema = z.object({
   handle: z
     .string()
+    .max(64, 'Handle is too long.')
     .transform((v) => normalizeHandle(v))
     .refine((v) => isValidHandle(v), {
       message:
@@ -38,7 +40,11 @@ const CrewSignupSchema = z.object({
     .string()
     .min(6, 'Password must be at least 6 characters.')
     .max(128, 'Password must be 128 characters or fewer.'),
-  inviteCode: z.string().trim().min(1, 'Boat invite code is required.'),
+  inviteCode: z
+    .string()
+    .trim()
+    .min(1, 'Boat invite code is required.')
+    .max(64, 'Boat invite code is too long.'),
 });
 
 function getClientIp(req: NextRequest): string {
@@ -99,6 +105,19 @@ export async function POST(
           message: 'Invalid boat invite code. Ask Kevin or Jeff for the crew code.',
         },
         { status: 403, headers: NO_STORE_HEADERS }
+      );
+    }
+
+    if (!hasSessionSecret()) {
+      console.error(
+        'Crew signup unavailable: CREW_SESSION_SECRET is not configured in production.'
+      );
+      return NextResponse.json(
+        {
+          success: false,
+          message: 'Crew signups are temporarily unavailable. Please try again shortly.',
+        },
+        { status: 503, headers: NO_STORE_HEADERS }
       );
     }
 

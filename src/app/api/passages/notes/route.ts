@@ -9,8 +9,24 @@ export const dynamic = 'force-dynamic';
 
 const NO_STORE_HEADERS = { 'Cache-Control': 'no-store, max-age=0' };
 
+const RESERVED_OBJECT_KEYS = new Set([
+  '__proto__',
+  'constructor',
+  'prototype',
+  'toString',
+  'valueOf',
+  'hasOwnProperty',
+]);
+
 const CreateAnchorageNoteSchema = z.object({
-  anchorageId: z.string().trim().min(1).max(120),
+  anchorageId: z
+    .string()
+    .trim()
+    .min(1)
+    .max(120)
+    .refine((v) => !RESERVED_OBJECT_KEYS.has(v), {
+      message: 'Invalid anchorage identifier.',
+    }),
   legNumber: z.number().int().min(1).max(11),
   body: z.string().trim().min(2).max(360),
 });

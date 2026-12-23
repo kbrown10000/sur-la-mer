@@ -40,12 +40,17 @@ function parseRequiredLegParam(raw: string | null): number | null {
   return n;
 }
 
+const RESERVED_NIGHTS_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+
 function normalizeNightsRecord(raw: unknown): Record<string, number> {
+  const result: Record<string, number> = Object.create(null);
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
-    return {};
+    return result;
   }
-  const result: Record<string, number> = {};
   for (const [key, val] of Object.entries(raw as Record<string, unknown>)) {
+    if (RESERVED_NIGHTS_KEYS.has(key)) {
+      continue;
+    }
     if (typeof val === 'number' && Number.isFinite(val)) {
       result[key] = Math.max(0, Math.min(14, Math.round(val)));
     }
@@ -266,10 +271,10 @@ export async function GET(req: NextRequest): Promise<
         };
       });
 
-      const votesByAnchorage: Record<string, AnchorageVoteSummary> = {};
+      const votesByAnchorage: Record<string, AnchorageVoteSummary> = Object.create(null);
       for (const v of allVotes) {
         const voter = fallbackMeta(v.crew_id);
-        if (!votesByAnchorage[v.anchorage_id]) {
+        if (!Object.hasOwn(votesByAnchorage, v.anchorage_id)) {
           votesByAnchorage[v.anchorage_id] = {
             count: 0,
             voterCrewIds: [],
@@ -286,10 +291,10 @@ export async function GET(req: NextRequest): Promise<
         }
       }
 
-      const notesByAnchorage: Record<string, AnchorageNoteRecord[]> = {};
+      const notesByAnchorage: Record<string, AnchorageNoteRecord[]> = Object.create(null);
       for (const n of allNotes) {
         const author = fallbackMeta(n.crew_id);
-        if (!notesByAnchorage[n.anchorage_id]) {
+        if (!Object.hasOwn(notesByAnchorage, n.anchorage_id)) {
           notesByAnchorage[n.anchorage_id] = [];
         }
         notesByAnchorage[n.anchorage_id].push({
@@ -364,7 +369,7 @@ export async function GET(req: NextRequest): Promise<
         startStopId: row.startStopId,
         endStopId: row.endStopId,
         selectedStopIds: [...row.selectedStopIds],
-        nightsByStop: { ...row.nightsByStop },
+        nightsByStop: normalizeNightsRecord(row.nightsByStop),
         monthIndex: row.monthIndex,
         isOfficial: row.isOfficial,
         createdAt: row.createdAt,
@@ -397,10 +402,10 @@ export async function GET(req: NextRequest): Promise<
       };
     });
 
-    const votesByAnchorage: Record<string, AnchorageVoteSummary> = {};
+    const votesByAnchorage: Record<string, AnchorageVoteSummary> = Object.create(null);
     for (const v of rawVotes) {
       const voter = resolveFallbackCrew(v.crewId);
-      if (!votesByAnchorage[v.anchorageId]) {
+      if (!Object.hasOwn(votesByAnchorage, v.anchorageId)) {
         votesByAnchorage[v.anchorageId] = {
           count: 0,
           voterCrewIds: [],
@@ -417,10 +422,10 @@ export async function GET(req: NextRequest): Promise<
       }
     }
 
-    const notesByAnchorage: Record<string, AnchorageNoteRecord[]> = {};
+    const notesByAnchorage: Record<string, AnchorageNoteRecord[]> = Object.create(null);
     for (const n of rawNotes) {
       const author = resolveFallbackCrew(n.crewId);
-      if (!notesByAnchorage[n.anchorageId]) {
+      if (!Object.hasOwn(notesByAnchorage, n.anchorageId)) {
         notesByAnchorage[n.anchorageId] = [];
       }
       notesByAnchorage[n.anchorageId].push({

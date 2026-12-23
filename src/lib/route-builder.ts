@@ -324,10 +324,33 @@ export function buildPresetSelection(
       }
     }
   } else if (preset === 'gunkhole') {
+    const catalogWaypoints = catalog.filter((s) => s.kind === 'waypoint');
+    const minWpMp =
+      catalogWaypoints.length >= 2
+        ? Math.min(...catalogWaypoints.map((w) => w.milepostNM))
+        : -1;
+    const maxWpMp =
+      catalogWaypoints.length >= 2
+        ? Math.max(...catalogWaypoints.map((w) => w.milepostNM))
+        : -1;
+    const excludeBypassWaypoints =
+      catalogWaypoints.length >= 2 &&
+      catalog.some(
+        (s) =>
+          s.kind !== 'waypoint' &&
+          !s.isBonusSideTrip &&
+          s.milepostNM > minWpMp &&
+          s.milepostNM < maxWpMp
+      );
+
     for (const stop of slice) {
-      if (!stop.isBonusSideTrip) {
-        selectedIds.add(stop.id);
+      if (stop.isBonusSideTrip) {
+        continue;
       }
+      if (excludeBypassWaypoints && stop.kind === 'waypoint') {
+        continue;
+      }
+      selectedIds.add(stop.id);
     }
   } else {
     // 'express': direct fast push — use offshore routing waypoints when present,
@@ -543,7 +566,7 @@ export function computeCustomRoute(
     let watchCategory: WatchCategory = 'Day-Hop';
     let isMotorSailFloor = false;
 
-    if (Number.isFinite(rawDist) && rawDist >= 0.01) {
+    if (Number.isFinite(rawDist) && rawDist >= 0.05) {
       distanceNM = Number(rawDist.toFixed(1));
       const rawBearing = calculateBearing(from.lat, from.lon, to.lat, to.lon);
       bearingDeg = Number.isFinite(rawBearing)

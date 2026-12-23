@@ -14,7 +14,11 @@ import { POST as votesPOST } from '@/app/api/passages/votes/route';
 import { POST as notesPOST } from '@/app/api/passages/notes/route';
 import { DELETE as noteDELETE } from '@/app/api/passages/notes/[id]/route';
 import { CREW_COOKIE_NAME } from '@/lib/crew-auth';
-import { resetFallbackPlannerStore } from '@/lib/planner-store';
+import {
+  getFallbackPlannerStore,
+  resetFallbackPlannerStore,
+} from '@/lib/planner-store';
+import * as supabaseServer from '@/lib/supabase/server';
 
 function extractSessionCookie(res: Response): string {
   const setCookie = res.headers.get('set-cookie') || '';
@@ -768,5 +772,368 @@ describe('Passages Collaboration APIs (Plans, Custom Anchorages, Votes, Notes & 
     );
     expect(delRes.status).toBe(200);
     expect((await delRes.json()).removed).toBe(true);
+  });
+
+  it('rejects prototype-key anchorageIds (400), never 500s GET /api/passages/state on prototype keys (fallback & Supabase), bounds nightsByStop (400), cascades custom pin deletes, and handles vote 23505 race', async () => {
+    const sarah = await signupCrew('sarah', 'Sarah Jenkins', 'proto-safe-1');
+
+    // 1. Prototype-key anchorageIds rejected with 400 on votes & notes
+    for (const badId of ['toString', 'constructor', 'valueOf', '__proto__', 'prototype', 'hasOwnProperty']) {
+      const vRes = await votesPOST(
+        makeReq(
+          'http://localhost:3000/api/passages/votes',
+          'POST',
+          { anchorageId: badId, legNumber: 1 },
+          { cookie: sarah.cookie }
+        )
+      );
+      expect(vRes.status).toBe(400);
+
+      const nRes = await notesPOST(
+        makeReq(
+          'http://localhost:3000/api/passages/notes',
+          'POST',
+          { anchorageId: badId, legNumber: 1, body: 'Prototype test note' },
+          { cookie: sarah.cookie }
+        )
+      );
+      expect(nRes.status).toBe(400);
+    }
+
+    // 2. Even if legacy prototype-key rows exist in fallback store, GET /api/passages/state returns 200 (never 500)
+    const store = getFallbackPlannerStore();
+    store.anchorageVotes.push({
+      anchorageId: 'toString',
+      legNumber: 1,
+      crewId: sarah.crewId,
+      createdAt: new Date().toISOString(),
+    });
+    store.anchorageNotes.push({
+      id: '22222222-2222-4222-8222-222222222222',
+      anchorageId: 'constructor',
+      legNumber: 1,
+      crewId: sarah.crewId,
+      body: 'Legacy prototype key note',
+      createdAt: new Date().toISOString(),
+    });
+
+    const fallbackStateRes = await stateGET(
+      makeReq('http://localhost:3000/api/passages/state?leg=1', 'GET', undefined, {
+        cookie: sarah.cookie,
+      })
+    );
+    expect(fallbackStateRes.status).toBe(200);
+    const fallbackStateJson = await fallbackStateRes.json();
+    expect(fallbackStateJson.state.votesByAnchorage.toString.count).toBe(1);
+    expect(fallbackStateJson.state.notesByAnchorage.constructor).toHaveLength(1);
+
+    // 3. Oversized or prototype-keyed nightsByStop returns 400 on POST and PATCH
+    const oversizedNights: Record<string, number> = {};
+    for (let i = 0; i < 61; i += 1) {
+      oversizedNights[`stop-${i}`] = 1;
+    }
+
+    const oversizedCreate = await plansPOST(
+      makeReq(
+        'http://localhost:3000/api/passages/plans',
+        'POST',
+        {
+          legNumber: 1,
+          title: 'Oversized Nights Plan',
+          startStopId: 'santa-barbara-harbor',
+          endStopId: 'medano-bay-cabo',
+          selectedStopIds: ['santa-barbara-harbor', 'medano-bay-cabo'],
+          nightsByStop: oversizedNights,
+          monthIndex: 10,
+        },
+        { cookie: sarah.cookie }
+      )
+    );
+    expect(oversizedCreate.status).toBe(400);
+
+    const longKeyCreate = await plansPOST(
+      makeReq(
+        'http://localhost:3000/api/passages/plans',
+        'POST',
+        {
+          legNumber: 1,
+          title: 'Long Key Nights Plan',
+          startStopId: 'santa-barbara-harbor',
+          endStopId: 'medano-bay-cabo',
+          selectedStopIds: ['santa-barbara-harbor', 'medano-bay-cabo'],
+          nightsByStop: { ['k'.repeat(121)]: 1 },
+          monthIndex: 10,
+        },
+        { cookie: sarah.cookie }
+      )
+    );
+    expect(longKeyCreate.status).toBe(400);
+
+    const protoKeyCreate = await plansPOST(
+      makeReq(
+        'http://localhost:3000/api/passages/plans',
+        'POST',
+        {
+          legNumber: 1,
+          title: 'Proto Key Plan',
+          startStopId: 'santa-barbara-harbor',
+          endStopId: 'medano-bay-cabo',
+          selectedStopIds: ['santa-barbara-harbor', 'medano-bay-cabo'],
+          nightsByStop: { constructor: 2 },
+          monthIndex: 10,
+        },
+        { cookie: sarah.cookie }
+      )
+    );
+    expect(protoKeyCreate.status).toBe(400);
+
+    const rawProtoCreate = await plansPOST(
+      new NextRequest('http://localhost:3000/api/passages/plans', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          cookie: sarah.cookie,
+          'x-forwarded-for': '10.20.30.1',
+        },
+        body: '{"legNumber":1,"title":"Raw Proto Plan","startStopId":"santa-barbara-harbor","endStopId":"medano-bay-cabo","selectedStopIds":["santa-barbara-harbor","medano-bay-cabo"],"nightsByStop":{"__proto__":2},"monthIndex":10}',
+      })
+    );
+    expect(rawProtoCreate.status).toBe(400);
+
+    // Create a valid plan then confirm PATCH also rejects >60 nightsByStop keys
+    const validPlan = await (
+      await plansPOST(
+        makeReq(
+          'http://localhost:3000/api/passages/plans',
+          'POST',
+          {
+            legNumber: 1,
+            title: 'Valid Plan For Patch Test',
+            startStopId: 'santa-barbara-harbor',
+            endStopId: 'medano-bay-cabo',
+            selectedStopIds: ['santa-barbara-harbor', 'medano-bay-cabo'],
+            monthIndex: 10,
+          },
+          { cookie: sarah.cookie }
+        )
+      )
+    ).json();
+
+    const oversizedPatch = await planPATCH(
+      makeReq(
+        `http://localhost:3000/api/passages/plans/${validPlan.plan.id}`,
+        'PATCH',
+        { nightsByStop: oversizedNights },
+        { cookie: sarah.cookie }
+      ),
+      { params: Promise.resolve({ id: validPlan.plan.id }) }
+    );
+    expect(oversizedPatch.status).toBe(400);
+
+    // 4. Deleting a custom anchorage cascade-deletes its orphaned votes & notes
+    const pinCreated = await (
+      await customPOST(
+        makeReq(
+          'http://localhost:3000/api/passages/custom-anchorages',
+          'POST',
+          { legNumber: 2, name: 'Cascade Cove', lat: 20.5, lon: -105.5 },
+          { cookie: sarah.cookie }
+        )
+      )
+    ).json();
+    const customId = pinCreated.anchorage.id as string;
+
+    await votesPOST(
+      makeReq(
+        'http://localhost:3000/api/passages/votes',
+        'POST',
+        { anchorageId: customId, legNumber: 2 },
+        { cookie: sarah.cookie }
+      )
+    );
+    await notesPOST(
+      makeReq(
+        'http://localhost:3000/api/passages/notes',
+        'POST',
+        { anchorageId: customId, legNumber: 2, body: 'Temporary custom pin note' },
+        { cookie: sarah.cookie }
+      )
+    );
+
+    const delPinRes = await customDELETE(
+      makeReq(
+        `http://localhost:3000/api/passages/custom-anchorages/${customId}`,
+        'DELETE',
+        undefined,
+        { cookie: sarah.cookie }
+      ),
+      { params: Promise.resolve({ id: customId }) }
+    );
+    expect(delPinRes.status).toBe(200);
+
+    const leg2State = await (
+      await stateGET(makeReq('http://localhost:3000/api/passages/state?leg=2', 'GET'))
+    ).json();
+    expect(leg2State.state.votesByAnchorage[customId]).toBeUndefined();
+    expect(leg2State.state.notesByAnchorage[customId]).toBeUndefined();
+
+    // 5. Mocked Supabase branch: prototype keys in DB never 500 GET /api/passages/state, and 23505 vote race succeeds
+    const fakeSupabase = {
+      from: (table: string) => {
+        if (table === 'crew_accounts') {
+          return {
+            select: () => ({
+              eq: () => ({
+                maybeSingle: async () => ({
+                  data: {
+                    id: sarah.crewId,
+                    handle: 'sarah',
+                    display_name: 'Sarah Jenkins',
+                    is_skipper: false,
+                    avatar_color: '#1B576E',
+                    created_at: new Date().toISOString(),
+                  },
+                  error: null,
+                }),
+              }),
+              in: async () => ({
+                data: [
+                  {
+                    id: sarah.crewId,
+                    handle: 'sarah',
+                    display_name: 'Sarah Jenkins',
+                    is_skipper: false,
+                    avatar_color: '#1B576E',
+                  },
+                ],
+                error: null,
+              }),
+            }),
+          };
+        }
+        if (table === 'leg_registration_private_notes') {
+          return {
+            select: () => ({
+              eq: () => ({
+                maybeSingle: async () => ({ data: null, error: null }),
+              }),
+            }),
+          };
+        }
+        if (table === 'passage_plans') {
+          return {
+            select: () => ({
+              eq: () => ({
+                order: () => ({
+                  order: async () => ({ data: [], error: null }),
+                }),
+              }),
+            }),
+          };
+        }
+        if (table === 'custom_anchorages') {
+          return {
+            select: () => ({
+              eq: () => ({
+                order: () => ({
+                  order: async () => ({ data: [], error: null }),
+                }),
+              }),
+            }),
+          };
+        }
+        if (table === 'anchorage_votes') {
+          return {
+            select: (_cols: string, opts?: { count?: string; head?: boolean }) => {
+              if (opts?.head) {
+                return {
+                  eq: async () => ({ count: 1, error: null }),
+                };
+              }
+              return {
+                eq: (col: string) => {
+                  if (col === 'leg_number') {
+                    return Promise.resolve({
+                      data: [
+                        {
+                          anchorage_id: 'toString',
+                          leg_number: 1,
+                          crew_id: sarah.crewId,
+                          created_at: new Date().toISOString(),
+                        },
+                      ],
+                      error: null,
+                    });
+                  }
+                  return {
+                    eq: () => ({
+                      maybeSingle: async () => ({ data: null, error: null }),
+                    }),
+                  };
+                },
+                in: async () => ({ data: [], error: null }),
+              };
+            },
+            insert: async () => ({ error: { code: '23505', message: 'duplicate key' } }),
+          };
+        }
+        if (table === 'anchorage_notes') {
+          return {
+            select: () => ({
+              eq: () => ({
+                order: async () => ({
+                  data: [
+                    {
+                      id: '33333333-3333-4333-8333-333333333333',
+                      anchorage_id: 'constructor',
+                      leg_number: 1,
+                      crew_id: sarah.crewId,
+                      body: 'Supabase prototype key note',
+                      created_at: new Date().toISOString(),
+                    },
+                  ],
+                  error: null,
+                }),
+              }),
+              in: () => ({
+                order: async () => ({ data: [], error: null }),
+              }),
+            }),
+          };
+        }
+        return {};
+      },
+    };
+
+    vi.spyOn(supabaseServer, 'getSupabaseServerClient').mockReturnValue(
+      fakeSupabase as unknown as ReturnType<typeof supabaseServer.getSupabaseServerClient>
+    );
+
+    const liveStateRes = await stateGET(
+      makeReq('http://localhost:3000/api/passages/state?leg=1', 'GET', undefined, {
+        cookie: sarah.cookie,
+      })
+    );
+    expect(liveStateRes.status).toBe(200);
+    const liveStateJson = await liveStateRes.json();
+    expect(liveStateJson.fallback).toBe(false);
+    expect(liveStateJson.state.votesByAnchorage.toString.count).toBe(1);
+    expect(liveStateJson.state.notesByAnchorage.constructor).toHaveLength(1);
+
+    // Concurrent duplicate insert (23505) returns 200 voted: true
+    const raceVoteRes = await votesPOST(
+      makeReq(
+        'http://localhost:3000/api/passages/votes',
+        'POST',
+        { anchorageId: 'bahia-tortugas', legNumber: 1 },
+        { cookie: sarah.cookie }
+      )
+    );
+    expect(raceVoteRes.status).toBe(200);
+    expect(await raceVoteRes.json()).toMatchObject({
+      success: true,
+      voted: true,
+      count: 1,
+    });
   });
 });

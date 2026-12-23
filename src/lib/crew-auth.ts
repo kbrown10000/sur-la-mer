@@ -63,7 +63,7 @@ export function verifyPassword(password: string, storedHash: string): boolean {
   }
 
   const [, saltHex, expectedHex] = parts;
-  if (!saltHex || !expectedHex || expectedHex.length % 2 !== 0) {
+  if (!saltHex || !expectedHex || !/^[0-9a-f]{128}$/i.test(expectedHex)) {
     return false;
   }
 
@@ -95,6 +95,10 @@ function getSessionSecret(): string | null {
     return null;
   }
   return DEV_FALLBACK_SESSION_SECRET;
+}
+
+export function hasSessionSecret(): boolean {
+  return getSessionSecret() !== null;
 }
 
 export function signSessionToken(payload: CrewSessionPayload): string {

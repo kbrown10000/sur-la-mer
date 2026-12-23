@@ -107,10 +107,18 @@ export async function GET(
       >();
 
       if (crewIds.length > 0) {
-        const { data: crewRows } = await supabase
+        const { data: crewRows, error: crewError } = await supabase
           .from('crew_accounts')
           .select('id, handle, display_name, is_skipper, avatar_color')
           .in('id', crewIds);
+
+        if (crewError) {
+          console.error('Supabase crew_accounts GET error:', crewError);
+          return NextResponse.json(
+            { success: false, message: 'Could not load leg registrations.' },
+            { status: 500, headers: NO_STORE_HEADERS }
+          );
+        }
 
         for (const c of crewRows || []) {
           crewMap.set(c.id, {
@@ -324,20 +332,48 @@ export async function PUT(
       if (privateNote !== undefined) {
         const trimmedPrivate = privateNote.trim();
         if (trimmedPrivate.length > 0) {
-          await supabase.from('leg_registration_private_notes').upsert(
-            {
-              crew_id: caller.id,
-              contact_or_note: trimmedPrivate,
-              updated_at: nowIso,
-            },
-            { onConflict: 'crew_id' }
-          );
+          const { error: privateNoteErr } = await supabase
+            .from('leg_registration_private_notes')
+            .upsert(
+              {
+                crew_id: caller.id,
+                contact_or_note: trimmedPrivate,
+                updated_at: nowIso,
+              },
+              { onConflict: 'crew_id' }
+            );
+          if (privateNoteErr) {
+            console.error(
+              'Supabase leg_registration_private_notes upsert error:',
+              privateNoteErr
+            );
+            return NextResponse.json(
+              {
+                success: false,
+                message: 'Could not save private skipper note right now.',
+              },
+              { status: 500, headers: NO_STORE_HEADERS }
+            );
+          }
           effectivePrivateNote = trimmedPrivate;
         } else {
-          await supabase
+          const { error: privateNoteErr } = await supabase
             .from('leg_registration_private_notes')
             .delete()
             .eq('crew_id', caller.id);
+          if (privateNoteErr) {
+            console.error(
+              'Supabase leg_registration_private_notes delete error:',
+              privateNoteErr
+            );
+            return NextResponse.json(
+              {
+                success: false,
+                message: 'Could not clear private skipper note right now.',
+              },
+              { status: 500, headers: NO_STORE_HEADERS }
+            );
+          }
           effectivePrivateNote = undefined;
         }
       }
