@@ -32,8 +32,8 @@ export default function PassageGraphSVG({
   const activeLeg = PASSAGE_LEGS[inspectedIndex] || PASSAGE_LEGS[0];
 
   // Two cleanly separated, horizontally aligned chart bands sharing the same 12 milestone columns:
-  // Band 1 (Top): Trade Wind Band (0-32 kt left) + J49 Boat Speed (4-10 kt right)
-  // Band 2 (Bottom): The Hurricane Valley — Off-Season Storm Peak (0-100%) vs Our Safe Arrival Risk (0-5%)
+  // Band 1 (Top): Steady Trade Winds (0-32 kt left) + J49 Boat Speed (4-10 kt right)
+  // Band 2 (Bottom): Hurricane Safety — Our Safe 0-5% Window (bold green hero) vs Skipped Hurricane Season (faded background silhouette)
   const W = 920;
   const padL = 56;
   const padR = 54;
@@ -41,9 +41,9 @@ export default function PassageGraphSVG({
 
   const topPanelY = 28;
   const topPanelH = 122;
-  const panelGap = 38;
+  const panelGap = 40;
   const botPanelY = topPanelY + topPanelH + panelGap;
-  const botPanelH = 98;
+  const botPanelH = 100;
   const H = botPanelY + botPanelH + padB;
 
   const plotW = W - padL - padR;
@@ -76,46 +76,52 @@ export default function PassageGraphSVG({
     (p, i) => `${xAt(i).toFixed(1)},${yRisk(p.hurricaneRisk).toFixed(1)}`
   ).join(' ');
 
-  const riskReduction = Math.max(0, activeLeg.peakDangerHere - activeLeg.hurricaneRisk);
+  const safeZoneTopY = yRisk(15);
+  const safeZoneH = botPanelY + botPanelH - safeZoneTopY;
 
   return (
     <div className="rounded-2xl border border-[#D4D7C5] bg-[#FAFBF4] p-5 sm:p-6 shadow-sm space-y-4">
-      {/* Header & Purpose */}
+      {/* Header & Reassuring Plain-English Summary */}
       <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-3">
         <div>
-          <p className="font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-[#8C6B2C]">
-            CLIMATOLOGY &amp; ROUTING TIMING
-          </p>
-          <h3 className="font-serif font-bold text-2xl sm:text-3xl tracking-[-0.01em] text-[#09384E] mt-0.5">
-            Seasonal Wind, J49 Speed &amp; Hurricane Valley
+          <div className="flex flex-wrap items-center gap-2">
+            <p className="font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-[#8C6B2C]">
+              CLIMATOLOGY &amp; SAFETY TIMING
+            </p>
+            <span className="inline-flex items-center rounded-full bg-[#1B7A5E]/12 border border-[#1B7A5E]/30 px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase tracking-[0.08em] text-[#1B7A5E]">
+              All 12 Stops Safe (0&ndash;5% Storm Risk)
+            </span>
+          </div>
+          <h3 className="font-serif font-bold text-2xl sm:text-3xl tracking-[-0.01em] text-[#09384E] mt-1">
+            Why Our Schedule Stays Clear of Hurricanes
           </h3>
-          <p className="text-xs sm:text-sm text-[#2D4E5E] mt-1 max-w-3xl">
-            Two aligned views of the same 10-month track: steady trade winds &amp; boat speed on top, and how our arrival dates stay near <strong>0&ndash;5% storm risk</strong> underneath off-season hurricane peaks below. Click or hover any column to inspect.
+          <p className="text-xs sm:text-sm text-[#2D4E5E] mt-1 max-w-3xl leading-relaxed">
+            Good news: <strong className="text-[#1B7A5E]">every stop stays in the green 0&ndash;5% safe zone.</strong> We sail Mexico <em>after</em> Pacific hurricane season ends and cross the Caribbean &amp; Atlantic <em>before</em> Atlantic hurricane season begins. The faint gray mountains show the storm months we skip.
           </p>
         </div>
 
-        {/* Clean Two-Group Legend */}
+        {/* Clean Plain-English Legend */}
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[11px] font-mono text-[#2D4E5E] shrink-0">
           <span className="inline-flex items-center gap-1.5">
             <span className="h-2.5 w-3.5 rounded-sm bg-[#367684]/25 border border-[#1B576E]" />
-            <span>Wind Band</span>
+            <span>Trade Winds</span>
           </span>
           <span className="inline-flex items-center gap-1.5">
             <span className="h-0.5 w-4 rounded bg-[#1B7A5E]" />
             <span>J49 Speed</span>
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <span className="h-2.5 w-3.5 rounded-sm bg-[#D84F29]/15 border border-dashed border-[#BD3F1D]" />
-            <span>Off-Season Peak</span>
+            <span className="h-2.5 w-3.5 rounded-sm bg-[#1B7A5E]/20 border border-[#1B7A5E]" />
+            <span>Our Safe Dates</span>
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <span className="h-2 w-2 rounded-full bg-[#1B7A5E]" />
-            <span>Our Dates Risk</span>
+            <span className="h-2.5 w-3.5 rounded-sm bg-[#53717F]/12 border border-dashed border-[#53717F]/70" />
+            <span>Skipped Storm Season</span>
           </span>
         </div>
       </div>
 
-      {/* Live Inspected Milestone Readout Bar — Instant Human Decoding */}
+      {/* Live Inspected Milestone Readout Bar — Instant Good-News Decoding */}
       <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5 rounded-xl border border-[#D4D7C5] bg-[#F2F4E7] px-4 py-3 text-xs">
         <div className="col-span-2 sm:col-span-1 border-b sm:border-b-0 sm:border-r border-[#D4D7C5] pb-2 sm:pb-0 sm:pr-3">
           <div className="font-mono text-[10px] uppercase tracking-[0.1em] text-[#8C6B2C] font-bold">
@@ -134,20 +140,19 @@ export default function PassageGraphSVG({
         </div>
 
         <div>
-          <div className="font-mono text-[10px] uppercase text-[#53717F]">J49 Target Speed</div>
+          <div className="font-mono text-[10px] uppercase text-[#53717F]">J49 Boat Speed</div>
           <div className="font-mono font-bold text-[#1B7A5E] tabular-nums mt-0.5">
             {activeLeg.boatSpeed.toFixed(1)} kt avg
           </div>
         </div>
 
-        <div>
-          <div className="font-mono text-[10px] uppercase text-[#53717F]">Storm Risk (Ours vs Peak)</div>
+        <div className="col-span-2 sm:col-span-1">
+          <div className="font-mono text-[10px] uppercase text-[#53717F]">Our Hurricane Risk</div>
           <div className="font-mono font-bold tabular-nums mt-0.5">
-            <span className="text-[#1B7A5E]">{activeLeg.hurricaneRisk}%</span>
-            <span className="text-[#53717F] font-normal"> vs {activeLeg.peakDangerHere}% peak</span>
-            {riskReduction >= 40 && (
-              <span className="ml-1 text-[10px] text-[#8C6B2C]">(&minus;{riskReduction}%)</span>
-            )}
+            <span className="text-[#1B7A5E]">{activeLeg.hurricaneRisk}% &middot; Safe</span>
+            <span className="block text-[10px] font-normal text-[#53717F]">
+              Skips {activeLeg.peakDangerHere}% storm season
+            </span>
           </div>
         </div>
 
@@ -177,7 +182,7 @@ export default function PassageGraphSVG({
               fill="#1B576E"
               letterSpacing="0.08em"
             >
-              1. TRADE WIND BAND (KT) &amp; DIRECTION ARROWS
+              1. STEADY TRADE WINDS (KT) &amp; DIRECTION
             </text>
             <text
               x={W - padR}
@@ -255,17 +260,17 @@ export default function PassageGraphSVG({
               strokeLinejoin="round"
             />
 
-            {/* ==================== PANEL 2: HURRICANE VALLEY (0-100%) ==================== */}
+            {/* ==================== PANEL 2: HURRICANE SAFETY (0-100%) ==================== */}
             <text
               x={padL}
               y={botPanelY - 12}
               fontSize="10"
               fontFamily="monospace"
               fontWeight="700"
-              fill="#8C6B2C"
+              fill="#1B7A5E"
               letterSpacing="0.08em"
             >
-              2. HURRICANE RISK (%) &mdash; OFF-SEASON PEAKS VS. OUR ARRIVAL WINDOW
+              2. HURRICANE SAFETY &mdash; OUR GREEN SAFE DATES VS. SKIPPED STORM MONTHS
             </text>
             <text
               x={W - padR}
@@ -276,8 +281,17 @@ export default function PassageGraphSVG({
               fontWeight="700"
               fill="#1B7A5E"
             >
-              OUR VOYAGE FLOOR: 0&ndash;5% RISK
+              ALL STOPS: 0&ndash;5% RISK (SAFE)
             </text>
+
+            {/* Panel 2 Safe Green Zone Band (0% to 15%) */}
+            <rect
+              x={padL}
+              y={safeZoneTopY}
+              width={plotW}
+              height={safeZoneH}
+              fill="rgba(27, 122, 94, 0.14)"
+            />
 
             {/* Panel 2 Horizontal Grid (0%, 50%, 100%) */}
             {[0, 50, 100].map((pct) => {
@@ -289,7 +303,8 @@ export default function PassageGraphSVG({
                     y1={y}
                     x2={W - padR}
                     y2={y}
-                    stroke={pct === 0 ? '#B8BDA8' : '#E2E4D5'}
+                    stroke={pct === 0 ? '#1B7A5E' : '#E2E4D5'}
+                    strokeOpacity={pct === 0 ? 0.45 : 1}
                     strokeDasharray={pct === 0 ? undefined : '3 3'}
                   />
                   <text
@@ -306,26 +321,39 @@ export default function PassageGraphSVG({
               );
             })}
 
-            {/* Off-Season Hurricane Peak Danger Envelope */}
-            <path
-              d={peakDangerPath}
-              fill="rgba(216, 79, 41, 0.13)"
-              stroke="rgba(189, 63, 29, 0.65)"
-              strokeDasharray="4 3"
-              strokeWidth="1.5"
-            />
-
-            {/* Peak Callout Annotations */}
+            {/* Right-edge Safe Zone Label */}
             <text
-              x={xAt(1.85)}
-              y={yRisk(86) - 4}
-              textAnchor="middle"
+              x={W - padR + 8}
+              y={yRisk(6) + 3}
+              textAnchor="start"
               fontSize="9.5"
               fontFamily="monospace"
               fontWeight="700"
-              fill="#BD3F1D"
+              fill="#1B7A5E"
             >
-              E. PACIFIC PEAK (AUG&ndash;SEP)
+              SAFE
+            </text>
+
+            {/* Skipped Hurricane Season Background Silhouette (quiet slate—NOT scary alarm red) */}
+            <path
+              d={peakDangerPath}
+              fill="rgba(83, 113, 127, 0.12)"
+              stroke="rgba(83, 113, 127, 0.52)"
+              strokeDasharray="4 3"
+              strokeWidth="1.35"
+            />
+
+            {/* Calm Contextual Labels for Skipped Storm Seasons */}
+            <text
+              x={xAt(1.85)}
+              y={yRisk(88) - 4}
+              textAnchor="middle"
+              fontSize="9.5"
+              fontFamily="monospace"
+              fontWeight="600"
+              fill="#53717F"
+            >
+              SKIPPED: AUG&ndash;SEP STORMS
             </text>
             <text
               x={xAt(6.1)}
@@ -333,18 +361,18 @@ export default function PassageGraphSVG({
               textAnchor="middle"
               fontSize="9.5"
               fontFamily="monospace"
-              fontWeight="700"
-              fill="#BD3F1D"
+              fontWeight="600"
+              fill="#53717F"
             >
-              ATLANTIC PEAK (AUG&ndash;OCT)
+              SKIPPED: AUG&ndash;OCT STORMS
             </text>
 
-            {/* Our Actual Safe Voyage Risk Floor Line */}
+            {/* Our Actual Safe Voyage Risk Floor Line — Bold Green Good-News Hero */}
             <polyline
               points={ourRiskPts}
               fill="none"
               stroke="#1B7A5E"
-              strokeWidth="2.6"
+              strokeWidth="3"
               strokeLinecap="round"
               strokeLinejoin="round"
             />
@@ -384,7 +412,7 @@ export default function PassageGraphSVG({
                     y1={topPanelY}
                     x2={cx}
                     y2={topPanelY + topPanelH}
-                    stroke={isSelected ? '#D84F29' : isInspected ? '#8C6B2C' : '#E2E4D5'}
+                    stroke={isSelected ? '#1B7A5E' : isInspected ? '#8C6B2C' : '#E2E4D5'}
                     strokeWidth={isSelected ? 1.8 : isInspected ? 1.3 : 0.9}
                   />
                   <line
@@ -392,7 +420,7 @@ export default function PassageGraphSVG({
                     y1={botPanelY}
                     x2={cx}
                     y2={botPanelY + botPanelH}
-                    stroke={isSelected ? '#D84F29' : isInspected ? '#8C6B2C' : '#E2E4D5'}
+                    stroke={isSelected ? '#1B7A5E' : isInspected ? '#8C6B2C' : '#E2E4D5'}
                     strokeWidth={isSelected ? 1.8 : isInspected ? 1.3 : 0.9}
                   />
 
@@ -412,26 +440,26 @@ export default function PassageGraphSVG({
                     strokeWidth="1.8"
                   />
 
-                  {/* Off-Season Peak Dot on Inspected Column */}
+                  {/* Skipped Peak Reference Dot on Inspected Column */}
                   {isInspected && (
                     <circle
                       cx={cx}
                       cy={peakRiskY}
-                      r="4"
-                      fill="#BD3F1D"
+                      r="3.8"
+                      fill="#53717F"
                       stroke="#FAFBF4"
                       strokeWidth="1.4"
                     />
                   )}
 
-                  {/* Our Actual Storm Risk Node (Bottom Safe Floor) */}
+                  {/* Our Actual Safe Storm Risk Node (Green Safe Floor) */}
                   <circle
                     cx={cx}
                     cy={ourRiskY}
-                    r={isInspected ? 5 : 3.5}
+                    r={isInspected ? 5.5 : 4}
                     fill="#1B7A5E"
                     stroke="#FAFBF4"
-                    strokeWidth="1.6"
+                    strokeWidth="1.8"
                   />
 
                   {/* Distinct, Non-Truncated 2-Line Milestone Labels */}
@@ -440,8 +468,8 @@ export default function PassageGraphSVG({
                     y={botPanelY + botPanelH + (labelDef.line2 ? 15 : 20)}
                     textAnchor="middle"
                     fontSize="10.5"
-                    fontWeight={isSelected ? '700' : isInspected ? '700' : '600'}
-                    fill={isSelected ? '#D84F29' : '#09384E'}
+                    fontWeight={isSelected || isInspected ? '700' : '600'}
+                    fill={isSelected ? '#1B7A5E' : '#09384E'}
                   >
                     <tspan x={cx}>{labelDef.line1}</tspan>
                     {labelDef.line2 && (
