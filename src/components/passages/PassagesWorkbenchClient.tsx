@@ -1,19 +1,28 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
+import { useCrew } from '@/components/crew/CrewProvider';
 import { SAILOR_PASSAGES } from '@/data/sailor-passages';
 import { evaluatePassageSeason } from '@/lib/passage-planner';
+import type {
+  LegRegistrationRecord,
+  LegRegistrationsResponse,
+} from '@/types/crew';
 import { OceanSector } from '@/types/passages';
 import SeasonalWorkbench from './SeasonalWorkbench';
 import RisksAndJoysPanel from './RisksAndJoysPanel';
 import LandfallExplorer from './LandfallExplorer';
 import AnchorageRhythmPlanner from './AnchorageRhythmPlanner';
+import LegCrewStrip from './LegCrewStrip';
+import AnchorageRouteBuilder from './AnchorageRouteBuilder';
 import {
   ArrowRight,
   ChevronRight,
   Compass,
   Navigation,
+  Users,
   Waves,
 } from 'lucide-react';
 
@@ -25,19 +34,82 @@ const SECTOR_TABS: Array<{ id: 'all' | OceanSector; label: string }> = [
   { id: 'mediterranean', label: 'Mediterranean' },
 ];
 
+function resolvePassageFromParam(rawLeg: string | null) {
+  if (!rawLeg) return SAILOR_PASSAGES[0];
+  const normalized = rawLeg.trim().toLowerCase();
+  return (
+    SAILOR_PASSAGES.find(
+      (p) =>
+        p.id.toLowerCase() === normalized ||
+        String(p.legNumber) === normalized
+    ) ?? SAILOR_PASSAGES[0]
+  );
+}
+
 export default function PassagesWorkbenchClient() {
+  const searchParams = useSearchParams();
+  const { crew } = useCrew();
+
+  const initialPassage = useMemo(
+    () => resolvePassageFromParam(searchParams.get('leg')),
+    // Initialize once from current searchParams
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    []
+  );
+
   const [sectorFilter, setSectorFilter] = useState<'all' | OceanSector>('all');
   const [selectedPassageId, setSelectedPassageId] = useState<string>(
-    SAILOR_PASSAGES[0].id
+    initialPassage.id
   );
+  const [activePlanId, setActivePlanId] = useState<string | null>(() => {
+    const raw = searchParams.get('plan');
+    return raw && raw.trim() ? raw.trim() : null;
+  });
   const [monthIndex, setMonthIndex] = useState<number>(
-    SAILOR_PASSAGES[0].plannedMonthIndex
+    initialPassage.plannedMonthIndex
   );
   const [windShiftDeg, setWindShiftDeg] = useState<number>(0);
   const [windSpeedDelta, setWindSpeedDelta] = useState<number>(0);
   const [selectedLandfallId, setSelectedLandfallId] = useState<string>(
-    SAILOR_PASSAGES[0].landfallOptions[0].id
+    initialPassage.landfallOptions[0].id
   );
+
+  const [allRegistrations, setAllRegistrations] = useState<
+    LegRegistrationRecord[]
+  >([]);
+  const [loadingRegistrations, setLoadingRegistrations] = useState(true);
+
+  const fetchAllRegistrations = useCallback(async () => {
+    try {
+      const res = await fetch('/api/legs/registrations', { cache: 'no-store' });
+      if (!res.ok) return;
+      const data = (await res.json()) as LegRegistrationsResponse;
+      if (data.success && Array.isArray(data.registrations)) {
+        setAllRegistrations(data.registrations);
+      }
+    } catch {
+      // Keep current registrations cleanly if offline
+    } finally {
+      setLoadingRegistrations(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void fetchAllRegistrations();
+  }, [fetchAllRegistrations, crew?.id]);
+
+  // Sync URL cleanly when switching legs or loading/saving a plan
+  const syncUrlParams = useCallback((legId: string, planId: string | null) => {
+    if (typeof window === 'undefined') return;
+    const url = new URL(window.location.href);
+    url.searchParams.set('leg', legId);
+    if (planId) {
+      url.searchParams.set('plan', planId);
+    } else {
+      url.searchParams.delete('plan');
+    }
+    window.history.replaceState(null, '', `${url.pathname}${url.search}${url.hash}`);
+  }, []);
 
   const visiblePassages = useMemo(() => {
     if (sectorFilter === 'all') return SAILOR_PASSAGES;
@@ -49,6 +121,21 @@ export default function PassagesWorkbenchClient() {
       SAILOR_PASSAGES.find((p) => p.id === selectedPassageId) ??
       SAILOR_PASSAGES[0],
     [selectedPassageId]
+  );
+
+  const registrationsByLeg = useMemo(() => {
+    const map = new Map<number, LegRegistrationRecord[]>();
+    for (const reg of allRegistrations) {
+      const existing = map.get(reg.legNumber) ?? [];
+      existing.push(reg);
+      map.set(reg.legNumber, existing);
+    }
+    return map;
+  }, [allRegistrations]);
+
+  const activeLegRegistrations = useMemo(
+    () => registrationsByLeg.get(activePassage.legNumber) ?? [],
+    [registrationsByLeg, activePassage.legNumber]
   );
 
   const evaluatedConditions = useMemo(
@@ -66,11 +153,21 @@ export default function PassagesWorkbenchClient() {
     const next = SAILOR_PASSAGES.find((p) => p.id === id);
     if (!next) return;
     setSelectedPassageId(next.id);
+    setActivePlanId(null);
     setMonthIndex(next.plannedMonthIndex);
     setWindShiftDeg(0);
     setWindSpeedDelta(0);
     setSelectedLandfallId(next.landfallOptions[0].id);
+    syncUrlParams(next.id, null);
   };
+
+  const handleActivePlanChange = useCallback(
+    (planId: string | null) => {
+      setActivePlanId(planId);
+      syncUrlParams(activePassage.id, planId);
+    },
+    [activePassage.id, syncUrlParams]
+  );
 
   const handleSelectSector = (sector: 'all' | OceanSector) => {
     setSectorFilter(sector);
@@ -102,7 +199,7 @@ export default function PassagesWorkbenchClient() {
                 THE PASSAGES
               </h1>
               <p className="text-lg sm:text-xl text-[#1B576E] font-semibold mt-2">
-                Seasonal Wind Sliders, Points of Sail, Honest Risks, Deep Offshore Joys &amp; Landfall Choices
+                Seasonal Wind Sliders, Interactive Anchorage Chartroom, Points of Sail, Risks &amp; Landfall Choices
               </p>
               <p className="text-[#2D4E5E] text-sm sm:text-base max-w-3xl mt-3 leading-relaxed">
                 Built for sailors eyeing a watch aboard <em>S/V Sur La Mer</em>. On the Pacific side, expect relaxed coastal cruising punctuated by a few exhilarating 2&ndash;3 day offshore stretches; east of Panama, stretch your sea legs across the Caribbean, Gulf Stream, and the 11-day North Atlantic crossing to Horta.
@@ -156,6 +253,8 @@ export default function PassagesWorkbenchClient() {
             {visiblePassages.map((p) => {
               const isSelected = p.id === activePassage.id;
               const isPacific = p.sector === 'pacific-coastal';
+              const legRegs = registrationsByLeg.get(p.legNumber) ?? [];
+              const crewCount = legRegs.length;
               return (
                 <button
                   key={p.id}
@@ -194,14 +293,28 @@ export default function PassagesWorkbenchClient() {
                   </div>
 
                   <div
-                    className={`flex items-center justify-between font-mono text-[10px] ${
+                    className={`flex items-center justify-between gap-2 font-mono text-[10px] ${
                       isSelected ? 'text-[#CBE3E6]' : 'text-[#53717F]'
                     }`}
                   >
-                    <span>Best: {p.bestDatesLabel}</span>
-                    {isSelected && (
-                      <Navigation className="w-3 h-3 text-[#C39F58] shrink-0" />
-                    )}
+                    <span className="truncate">Best: {p.bestDatesLabel}</span>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      {crewCount > 0 && (
+                        <span
+                          className={`inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-[9px] font-bold tabular-nums ${
+                            isSelected
+                              ? 'bg-[#C39F58]/25 text-[#C39F58]'
+                              : 'bg-[#E3F0F0] text-[#1B7A5E]'
+                          }`}
+                        >
+                          <Users className="w-2.5 h-2.5" />
+                          {crewCount} eyeing
+                        </span>
+                      )}
+                      {isSelected && (
+                        <Navigation className="w-3 h-3 text-[#C39F58] shrink-0" />
+                      )}
+                    </div>
                   </div>
                 </button>
               );
@@ -212,6 +325,14 @@ export default function PassagesWorkbenchClient() {
 
       {/* Main Interactive Chartroom Body */}
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-12">
+        {/* 0. Inline Casual Leg Crew Strip */}
+        <LegCrewStrip
+          passage={activePassage}
+          registrations={activeLegRegistrations}
+          isLoading={loadingRegistrations}
+          onRegistrationsChanged={fetchAllRegistrations}
+        />
+
         {/* 1. Seasonal Slider + Live Wind Rose & Point of Sail + Passage Stages */}
         <SeasonalWorkbench
           passage={activePassage}
@@ -225,17 +346,27 @@ export default function PassagesWorkbenchClient() {
           onSnapToSweetSpot={handleSnapToSweetSpot}
         />
 
-        {/* 2. Honest Risks vs. Deep Joy of Being on Passage */}
+        {/* 2. Interactive Anchorage-to-Anchorage Route Builder (MapLibre + Hop Ledger + Drafts + GPX) */}
+        <AnchorageRouteBuilder
+          passage={activePassage}
+          conditions={evaluatedConditions}
+          monthIndex={monthIndex}
+          onMonthChange={setMonthIndex}
+          initialPlanId={activePlanId}
+          onActivePlanChange={handleActivePlanChange}
+        />
+
+        {/* 3. Honest Risks vs. Deep Joy of Being on Passage */}
         <RisksAndJoysPanel passage={activePassage} />
 
-        {/* 3. The Joy of Landfall & Various Landfall Options */}
+        {/* 4. The Joy of Landfall & Various Landfall Options */}
         <LandfallExplorer
           passage={activePassage}
           selectedOptionId={selectedLandfallId}
           onSelectOption={setSelectedLandfallId}
         />
 
-        {/* 4. Loose Duration & Time-at-Anchorage Planner */}
+        {/* 5. Loose Duration & Time-at-Anchorage Planner */}
         <div id="rhythm-planner" className="scroll-mt-24">
           <AnchorageRhythmPlanner />
         </div>

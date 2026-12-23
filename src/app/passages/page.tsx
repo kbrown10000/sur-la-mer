@@ -1,3 +1,4 @@
+import React, { Suspense } from 'react';
 import type { Metadata } from 'next';
 import PassagesWorkbenchClient from '@/components/passages/PassagesWorkbenchClient';
 import { buildSocialMetadata } from '@/lib/social-metadata';
@@ -15,5 +16,17 @@ export const metadata: Metadata = buildSocialMetadata({
 });
 
 export default function PassagesPage() {
-  return <PassagesWorkbenchClient />;
+  return (
+    <Suspense
+      fallback={
+        <div className="min-h-screen bg-[#F2F4E7] text-[#09384E] flex items-center justify-center p-8">
+          <div className="rounded-2xl border border-[#D4D7C5] bg-[#FAFBF4] px-6 py-4 font-mono text-xs uppercase tracking-[0.18em] text-[#8C6B2C]">
+            Loading Passage Chartroom...
+          </div>
+        </div>
+      }
+    >
+      <PassagesWorkbenchClient />
+    </Suspense>
+  );
 }
