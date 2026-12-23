@@ -1,0 +1,133 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { getCrewFromRequest } from '@/lib/crew-auth';
+import {
+  deleteFallbackAnchorageNote,
+  findFallbackAnchorageNoteById,
+} from '@/lib/planner-store';
+import { getSupabaseServerClient } from '@/lib/supabase/server';
+
+export const dynamic = 'force-dynamic';
+
+const NO_STORE_HEADERS = { 'Cache-Control': 'no-store, max-age=0' };
+
+const UUID_REGEX =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export async function DELETE(
+  req: NextRequest,
+  context: { params: Promise<{ id: string }> }
+): Promise<
+  NextResponse<{
+    success: boolean;
+    removed?: boolean;
+    id?: string;
+    fallback?: boolean;
+    message?: string;
+  }>
+> {
+  try {
+    const caller = await getCrewFromRequest(req);
+    if (!caller) {
+      return NextResponse.json(
+        { success: false, message: 'Sign in required.' },
+        { status: 401, headers: NO_STORE_HEADERS }
+      );
+    }
+
+    const { id } = await context.params;
+    if (!UUID_REGEX.test(id)) {
+      return NextResponse.json(
+        { success: false, message: 'Anchorage note not found.' },
+        { status: 404, headers: NO_STORE_HEADERS }
+      );
+    }
+
+    const supabase = getSupabaseServerClient();
+    if (supabase) {
+      const { data: existing, error: findErr } = await supabase
+        .from('anchorage_notes')
+        .select('id, crew_id')
+        .eq('id', id)
+        .maybeSingle();
+
+      if (findErr) {
+        if (findErr.code === '22P02') {
+          return NextResponse.json(
+            { success: false, message: 'Anchorage note not found.' },
+            { status: 404, headers: NO_STORE_HEADERS }
+          );
+        }
+        console.error('Supabase anchorage_notes DELETE lookup error:', findErr);
+        return NextResponse.json(
+          { success: false, message: 'Could not look up anchorage note.' },
+          { status: 500, headers: NO_STORE_HEADERS }
+        );
+      }
+
+      if (!existing) {
+        return NextResponse.json(
+          { success: false, message: 'Anchorage note not found.' },
+          { status: 404, headers: NO_STORE_HEADERS }
+        );
+      }
+
+      if (existing.crew_id !== caller.id && !caller.isSkipper) {
+        return NextResponse.json(
+          {
+            success: false,
+            message: 'You can only delete your own anchorage notes.',
+          },
+          { status: 403, headers: NO_STORE_HEADERS }
+        );
+      }
+
+      const { error: delErr } = await supabase
+        .from('anchorage_notes')
+        .delete()
+        .eq('id', id);
+
+      if (delErr) {
+        console.error('Supabase anchorage_notes DELETE error:', delErr);
+        return NextResponse.json(
+          { success: false, message: 'Could not delete anchorage note.' },
+          { status: 500, headers: NO_STORE_HEADERS }
+        );
+      }
+
+      return NextResponse.json(
+        { success: true, removed: true, id, fallback: false },
+        { status: 200, headers: NO_STORE_HEADERS }
+      );
+    }
+
+    const existing = findFallbackAnchorageNoteById(id);
+    if (!existing) {
+      return NextResponse.json(
+        { success: false, message: 'Anchorage note not found.' },
+        { status: 404, headers: NO_STORE_HEADERS }
+      );
+    }
+
+    if (existing.crewId !== caller.id && !caller.isSkipper) {
+      return NextResponse.json(
+        {
+          success: false,
+          message: 'You can only delete your own anchorage notes.',
+        },
+        { status: 403, headers: NO_STORE_HEADERS }
+      );
+    }
+
+    const removed = deleteFallbackAnchorageNote(id);
+    return NextResponse.json(
+      { success: true, removed, id, fallback: true },
+      { status: 200, headers: NO_STORE_HEADERS }
+    );
+  } catch (error) {
+    console.error('Unexpected error deleting anchorage note:', error);
+    return NextResponse.json(
+      { success: false, message: 'Internal server error deleting note.' },
+      { status: 500, headers: NO_STORE_HEADERS }
+    );
+  }
+}
