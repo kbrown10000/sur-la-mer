@@ -235,8 +235,6 @@ export default function CasualLegSignupBoard({
       if (!effectiveCrew) return;
 
       const draft = overrideDraft ?? getDraftForLeg(legNumber);
-      const effectivePrivateNote =
-        overridePrivateNote !== undefined ? overridePrivateNote : privateNoteDraft;
 
       setBusyLeg(legNumber);
       setFeedback(null);
@@ -251,7 +249,9 @@ export default function CasualLegSignupBoard({
             participationRole: draft.participationRole,
             partySize: draft.partySize,
             note: draft.note.trim(),
-            privateNote: effectivePrivateNote,
+            ...(overridePrivateNote !== undefined
+              ? { privateNote: overridePrivateNote }
+              : {}),
           }),
         });
         const data = (await res.json()) as LegRegistrationsResponse;
@@ -296,7 +296,7 @@ export default function CasualLegSignupBoard({
         setBusyLeg(null);
       }
     },
-    [crew, getDraftForLeg, privateNoteDraft, refreshCrew, onRegistrationsUpdated]
+    [crew, getDraftForLeg, refreshCrew, onRegistrationsUpdated]
   );
 
   const handleQuickStatusClick = (
@@ -425,7 +425,7 @@ export default function CasualLegSignupBoard({
     if (!firstLeg) {
       setFeedback({
         type: 'error',
-        text: 'Tap In! or Maybe on any leg below first — your private note will save automatically with it.',
+        text: 'Tap In! or Maybe on any leg below first, then click Save Private Note.',
       });
       return;
     }
@@ -461,7 +461,7 @@ export default function CasualLegSignupBoard({
           ? 'Saved your private note for Kevin & Jeff (hidden from the public manifest).'
           : 'Cleared your private note to skippers.',
       });
-      void refreshCrew();
+      await refreshCrew();
       onRegistrationsUpdated?.();
     } catch {
       setFeedback({
@@ -589,7 +589,7 @@ export default function CasualLegSignupBoard({
                   className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full bg-[#D84F29] px-5 py-2.5 text-xs sm:text-sm font-bold text-[#FAFBF4] shadow-sm hover:bg-[#BD3F1D] transition-colors"
                 >
                   <UserPlus className="h-4 w-4" />
-                  <span>Sign In or Join with Boat Code (bluedot27)</span>
+                  <span>Sign In or Join with Boat Invite Code</span>
                 </button>
                 <button
                   type="button"
@@ -637,7 +637,7 @@ export default function CasualLegSignupBoard({
             <p className="mt-1.5 text-[11px] text-[#53717F]">
               Visible only to you and the skippers (never shown publicly).{' '}
               {myLegNumbers.length === 0 && (
-                <span>Saves automatically the moment you tap In! or Maybe on any leg below.</span>
+                <span>Tap In! or Maybe on any leg below first, then click Save Private Note.</span>
               )}
             </p>
           </div>

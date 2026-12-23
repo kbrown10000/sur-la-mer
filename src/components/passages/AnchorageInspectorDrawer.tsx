@@ -46,7 +46,11 @@ export interface AnchorageInspectorDrawerProps {
   onSetPointA: (stopId: string) => void;
   onSetPointB: (stopId: string) => void;
   onToggleVote: (stopId: string) => void;
-  onPostNote: (stopId: string, body: string) => Promise<boolean>;
+  onPostNote: (
+    stopId: string,
+    body: string,
+    onSuccess?: () => void
+  ) => Promise<boolean>;
   onDeleteNote: (noteId: string, stopId: string) => Promise<void>;
   onDeleteCustomPin: (pinId: string) => Promise<void>;
   onClose: () => void;
@@ -100,7 +104,9 @@ export default function AnchorageInspectorDrawer({
     if (trimmed.length < 2) return;
     setPostingNote(true);
     try {
-      const ok = await onPostNote(stop.id, trimmed);
+      const ok = await onPostNote(stop.id, trimmed, () => {
+        setNoteBody('');
+      });
       if (ok) {
         setNoteBody('');
       }

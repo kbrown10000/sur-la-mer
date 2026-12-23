@@ -629,7 +629,7 @@ export default function LegRouteMap({
     if (!activeCrew) {
       openAuthModal({
         mode: 'signup',
-        reason: 'Sign in or join with boat code bluedot27 to drop a custom anchorage pin.',
+        reason: 'Sign in or join with the boat invite code to drop a custom anchorage pin.',
         onAuthenticated: (signedIn) => {
           void submitCustomPin(signedIn);
         },
@@ -739,9 +739,26 @@ export default function LegRouteMap({
   const handleSvgClick = (e: React.MouseEvent<SVGSVGElement>) => {
     if (!dropPinMode) return;
     const rect = e.currentTarget.getBoundingClientRect();
-    const x = ((e.clientX - rect.left) / rect.width) * svgProjection.width;
-    const y = ((e.clientY - rect.top) / rect.height) * svgProjection.height;
-    const { lat, lon } = svgProjection.unproject(x, y);
+    if (rect.width <= 0 || rect.height <= 0) return;
+
+    const scale = Math.min(
+      rect.width / svgProjection.width,
+      rect.height / svgProjection.height
+    );
+    if (scale <= 0) return;
+
+    const renderedWidth = svgProjection.width * scale;
+    const renderedHeight = svgProjection.height * scale;
+    const offsetX = (rect.width - renderedWidth) / 2;
+    const offsetY = (rect.height - renderedHeight) / 2;
+
+    const x = (e.clientX - rect.left - offsetX) / scale;
+    const y = (e.clientY - rect.top - offsetY) / scale;
+    const raw = svgProjection.unproject(x, y);
+    const lat = Number(Math.max(-90, Math.min(90, raw.lat)).toFixed(5));
+    const lon = Number(Math.max(-180, Math.min(180, raw.lon)).toFixed(5));
+    if (!Number.isFinite(lat) || !Number.isFinite(lon)) return;
+
     const milepostNM = estimateNearestMilepost(lat, lon, catalog);
     setPendingCoords({ lat, lon, milepostNM });
     setPinError(null);

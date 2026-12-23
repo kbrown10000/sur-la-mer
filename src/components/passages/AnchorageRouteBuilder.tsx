@@ -152,6 +152,8 @@ export default function AnchorageRouteBuilder({
   const [copiedFloatPlan, setCopiedFloatPlan] = useState(false);
 
   const appliedInitialPlanKeyRef = useRef<string | null>(null);
+  const collabVersionRef = useRef(0);
+  const votingInFlightRef = useRef<Set<string>>(new Set());
   const onActivePlanChangeRef = useRef(onActivePlanChange);
   onActivePlanChangeRef.current = onActivePlanChange;
   const onMonthChangeRef = useRef(onMonthChange);
@@ -208,6 +210,7 @@ export default function AnchorageRouteBuilder({
 
   // Fetch collaborative state for the active leg (and re-fetch when crew signs in/out for votedByMe)
   const fetchCollabState = useCallback(async (legNum: number) => {
+    const versionAtStart = collabVersionRef.current;
     setLoadingCollab(true);
     try {
       const res = await fetch(`/api/passages/state?leg=${legNum}`, {
@@ -218,6 +221,9 @@ export default function AnchorageRouteBuilder({
         success?: boolean;
         state?: PassageCollabState;
       };
+      if (versionAtStart !== collabVersionRef.current) {
+        return null;
+      }
       if (data.success && data.state) {
         return data.state;
       }
@@ -251,14 +257,19 @@ export default function AnchorageRouteBuilder({
     };
   }, [passage.legNumber, crew?.id, initialPlanId, fetchCollabState, applySavedPlan]);
 
-  // Escape key closes Float Plan modal
+  // Escape key closes Float Plan modal & lock body scroll while open
   useEffect(() => {
     if (!floatPlanOpen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') setFloatPlanOpen(false);
     };
     window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', onKeyDown);
+    };
   }, [floatPlanOpen]);
 
   // Compute live custom route summary synchronized with SeasonalWorkbench conditions & month
@@ -413,7 +424,7 @@ export default function AnchorageRouteBuilder({
     if (!activeCrew) {
       openAuthModal({
         mode: 'signup',
-        reason: 'Sign in or join with boat code bluedot27 to heart favorite anchorages.',
+        reason: 'Sign in or join with the boat invite code to heart favorite anchorages.',
         onAuthenticated: (signedIn) => {
           void executeToggleVote(stopId, signedIn);
         },
@@ -421,7 +432,8 @@ export default function AnchorageRouteBuilder({
       return;
     }
 
-    if (votingStopIds[stopId]) return;
+    if (votingInFlightRef.current.has(stopId) || votingStopIds[stopId]) return;
+    votingInFlightRef.current.add(stopId);
     setVotingStopIds((prev) => ({ ...prev, [stopId]: true }));
     try {
       const res = await fetch('/api/passages/votes', {
@@ -439,6 +451,7 @@ export default function AnchorageRouteBuilder({
         count?: number;
       };
       if (res.ok && data.success) {
+        collabVersionRef.current += 1;
         setCollabState((prev) => {
           const existing = prev.votesByAnchorage[stopId] ?? EMPTY_VOTE;
           const voted = Boolean(data.voted);
@@ -463,6 +476,7 @@ export default function AnchorageRouteBuilder({
         });
       }
     } finally {
+      votingInFlightRef.current.delete(stopId);
       setVotingStopIds((prev) => ({ ...prev, [stopId]: false }));
     }
   };
@@ -471,15 +485,16 @@ export default function AnchorageRouteBuilder({
   const handlePostNote = async (
     stopId: string,
     body: string,
+    onSuccess?: () => void,
     authedCrew?: CrewProfile
   ): Promise<boolean> => {
     const activeCrew = authedCrew ?? crew;
     if (!activeCrew) {
       openAuthModal({
         mode: 'signup',
-        reason: 'Sign in or join with boat code bluedot27 to post a crew tip.',
+        reason: 'Sign in or join with the boat invite code to post a crew tip.',
         onAuthenticated: (signedIn) => {
-          void handlePostNote(stopId, body, signedIn);
+          void handlePostNote(stopId, body, onSuccess, signedIn);
         },
       });
       return false;
@@ -502,6 +517,7 @@ export default function AnchorageRouteBuilder({
       };
       if (!res.ok || !data.success || !data.note) return false;
       const createdNote = data.note;
+      collabVersionRef.current += 1;
       setCollabState((prev) => ({
         ...prev,
         notesByAnchorage: {
@@ -509,6 +525,7 @@ export default function AnchorageRouteBuilder({
           [stopId]: [createdNote, ...(prev.notesByAnchorage[stopId] ?? [])],
         },
       }));
+      onSuccess?.();
       return true;
     } catch {
       return false;
@@ -522,6 +539,7 @@ export default function AnchorageRouteBuilder({
         cache: 'no-store',
       });
       if (!res.ok) return;
+      collabVersionRef.current += 1;
       setCollabState((prev) => ({
         ...prev,
         notesByAnchorage: {
@@ -538,6 +556,7 @@ export default function AnchorageRouteBuilder({
 
   // Custom Pin Created / Deleted
   const handleCustomPinCreated = (pin: PlannerAnchorage) => {
+    collabVersionRef.current += 1;
     setCollabState((prev) => ({
       ...prev,
       customAnchorages: [...prev.customAnchorages, pin],
@@ -550,22 +569,83 @@ export default function AnchorageRouteBuilder({
   };
 
   const handleDeleteCustomPin = async (pinId: string) => {
+    setPlanFeedback(null);
     try {
       const res = await fetch(`/api/passages/custom-anchorages/${pinId}`, {
         method: 'DELETE',
         cache: 'no-store',
       });
-      if (!res.ok) return;
+      if (!res.ok) {
+        let errorMsg = 'Could not delete custom anchorage pin.';
+        try {
+          const data = (await res.json()) as { message?: string };
+          if (data?.message) errorMsg = data.message;
+        } catch {
+          // Keep default error message
+        }
+        setPlanFeedback({
+          type: 'error',
+          message: errorMsg,
+        });
+        return;
+      }
+
+      collabVersionRef.current += 1;
+      const nextCustomAnchorages = collabState.customAnchorages.filter(
+        (c) => c.id !== pinId
+      );
+      const nextCatalog = getLegAnchorageCatalog(
+        passage.legNumber,
+        nextCustomAnchorages
+      );
+      const validIds = new Set(nextCatalog.map((s) => s.id));
+      const nextSelected = selectedStopIds.filter(
+        (id) => id !== pinId && validIds.has(id)
+      );
+
       setCollabState((prev) => ({
         ...prev,
         customAnchorages: prev.customAnchorages.filter((c) => c.id !== pinId),
       }));
-      setSelectedStopIds((prev) => prev.filter((id) => id !== pinId));
+
+      if (
+        nextSelected.length < 2 ||
+        startStopId === pinId ||
+        endStopId === pinId
+      ) {
+        if (nextSelected.length >= 2) {
+          const ordered = nextCatalog
+            .filter((s) => nextSelected.includes(s.id))
+            .map((s) => s.id);
+          setSelectedStopIds(ordered);
+          setStartStopId(ordered[0]);
+          setEndStopId(ordered[ordered.length - 1]);
+        } else {
+          const fallback = buildPresetSelection(nextCatalog, 'classic');
+          setStartStopId(fallback.startStopId);
+          setEndStopId(fallback.endStopId);
+          setSelectedStopIds(fallback.selectedStopIds);
+          setNightsByStop(fallback.nightsByStop);
+          setActivePreset('classic');
+        }
+      } else {
+        setSelectedStopIds(nextSelected);
+      }
+
       if (inspectedStopId === pinId) {
         setInspectedStopId(null);
+        setShow3DCove(false);
       }
+
+      setPlanFeedback({
+        type: 'success',
+        message: 'Deleted custom anchorage pin.',
+      });
     } catch {
-      // Ignore transient errors
+      setPlanFeedback({
+        type: 'error',
+        message: 'Network error deleting custom anchorage pin.',
+      });
     }
   };
 
@@ -578,7 +658,7 @@ export default function AnchorageRouteBuilder({
     if (!activeCrew) {
       openAuthModal({
         mode: 'signup',
-        reason: 'Sign in or join with boat code bluedot27 to save and share a route draft.',
+        reason: 'Sign in or join with the boat invite code to save and share a route draft.',
         onAuthenticated: (signedIn) => {
           void savePlanAction(mode, signedIn);
         },
@@ -643,6 +723,7 @@ export default function AnchorageRouteBuilder({
       }
 
       const savedPlan = data.plan;
+      collabVersionRef.current += 1;
       setCollabState((prev) => {
         const others = prev.plans.filter((p) => p.id !== savedPlan.id);
         return {
@@ -696,6 +777,7 @@ export default function AnchorageRouteBuilder({
         return;
       }
       const updated = data.plan;
+      collabVersionRef.current += 1;
       setCollabState((prev) => ({
         ...prev,
         plans: prev.plans.map((p) =>
@@ -741,6 +823,7 @@ export default function AnchorageRouteBuilder({
       }
       const deletedTitle = activePlan.title;
       const deletedId = activePlan.id;
+      collabVersionRef.current += 1;
       setCollabState((prev) => ({
         ...prev,
         plans: prev.plans.filter((p) => p.id !== deletedId),
@@ -1146,6 +1229,7 @@ export default function AnchorageRouteBuilder({
 
           {inspectedStop && (
             <AnchorageInspectorDrawer
+              key={inspectedStop.id}
               stop={inspectedStop}
               isInRoute={selectedSet.has(inspectedStop.id)}
               isStartStop={summary.stops[0]?.id === inspectedStop.id}
@@ -1165,7 +1249,9 @@ export default function AnchorageRouteBuilder({
               onSetPointA={(id) => updateEndpoints(id, endStopId)}
               onSetPointB={(id) => updateEndpoints(startStopId, id)}
               onToggleVote={(id) => void executeToggleVote(id)}
-              onPostNote={(id, body) => handlePostNote(id, body)}
+              onPostNote={(id, body, onSuccess) =>
+                handlePostNote(id, body, onSuccess)
+              }
               onDeleteNote={handleDeleteNote}
               onDeleteCustomPin={handleDeleteCustomPin}
               onClose={() => {
@@ -1537,7 +1623,7 @@ export default function AnchorageRouteBuilder({
       {/* Float Plan Modal */}
       {floatPlanOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#062535]/70 backdrop-blur-[2px] p-4"
+          className="fixed inset-0 z-[80] flex items-center justify-center bg-[#062535]/70 backdrop-blur-[2px] p-4"
           onClick={() => setFloatPlanOpen(false)}
         >
           <div

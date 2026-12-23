@@ -653,7 +653,7 @@ export default function CrewAuthModal({
                   required
                   value={inviteCode}
                   onChange={(e) => setInviteCode(e.target.value)}
-                  placeholder="Texted by Kevin or Jeff (e.g. bluedot27)"
+                  placeholder="Ask Kevin or Jeff for the boat invite code"
                   className="w-full rounded-xl border border-[#C8B484] bg-[#F2F4E7] px-3.5 py-2.5 font-mono text-sm font-semibold text-[#09384E] placeholder:font-sans placeholder:font-normal placeholder:text-[#78929E] focus:border-[#09384E] focus:bg-[#FAFBF4] focus:outline-none"
                 />
                 <p className="mt-1 text-[11px] text-[#53717F]">

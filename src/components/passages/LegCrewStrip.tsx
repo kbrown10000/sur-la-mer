@@ -107,7 +107,7 @@ export default function LegCrewStrip({
   );
 
   const submitRegistration = async (
-    targetStatus: 'in' | 'maybe',
+    targetStatus: LegRegistrationStatus,
     overrides?: {
       participationRole?: LegParticipationRole;
       partySize?: number;
@@ -120,7 +120,7 @@ export default function LegCrewStrip({
     if (!activeCrew) {
       openAuthModal({
         mode: 'signup',
-        reason: `Create a quick handle (invite code bluedot27) or sign in to join Leg ${passage.legNumber}: ${passage.shortTitle}.`,
+        reason: `Create a quick handle with the boat invite code or sign in to join Leg ${passage.legNumber}: ${passage.shortTitle}.`,
         onAuthenticated: (signedIn) => {
           void submitRegistration(targetStatus, overrides, signedIn);
         },
@@ -135,7 +135,10 @@ export default function LegCrewStrip({
     const payloadRole = overrides?.participationRole ?? role;
     const payloadParty = overrides?.partySize ?? partySize;
     const payloadNote = (overrides?.note ?? note).trim();
-    const payloadPrivate = (overrides?.privateNote ?? privateNote).trim();
+    const hasExplicitPrivateNote = overrides?.privateNote !== undefined;
+    const payloadPrivate = hasExplicitPrivateNote
+      ? overrides.privateNote!.trim()
+      : undefined;
 
     try {
       const res = await fetch('/api/legs/registrations', {
@@ -148,7 +151,7 @@ export default function LegCrewStrip({
           participationRole: payloadRole,
           partySize: payloadParty,
           note: payloadNote,
-          ...(payloadPrivate ? { privateNote: payloadPrivate } : {}),
+          ...(hasExplicitPrivateNote ? { privateNote: payloadPrivate } : {}),
         }),
       });
       const data = (await res.json()) as LegRegistrationsResponse;
@@ -157,12 +160,14 @@ export default function LegCrewStrip({
         return;
       }
       setStatusMessage(
-        targetStatus === 'in'
-          ? `You're on the Leg ${passage.legNumber} crew list!`
-          : `Marked as Maybe for Leg ${passage.legNumber}.`
+        targetStatus === 'confirmed'
+          ? `Saved your confirmed Leg ${passage.legNumber} berth details!`
+          : targetStatus === 'in'
+            ? `You're on the Leg ${passage.legNumber} crew list!`
+            : `Marked as Maybe for Leg ${passage.legNumber}.`
       );
       await onRegistrationsChanged();
-      if (payloadPrivate) {
+      if (hasExplicitPrivateNote) {
         await refreshCrew();
       }
     } catch {
@@ -235,7 +240,7 @@ export default function LegCrewStrip({
 
   const handleSaveDrawer = (e: React.FormEvent) => {
     e.preventDefault();
-    const target: 'in' | 'maybe' = myReg?.status === 'maybe' ? 'maybe' : 'in';
+    const target: LegRegistrationStatus = myReg?.status ?? 'in';
     void submitRegistration(target, {
       participationRole: role,
       partySize,
@@ -281,7 +286,11 @@ export default function LegCrewStrip({
           <button
             type="button"
             disabled={saving}
-            onClick={() => void submitRegistration('in')}
+            onClick={() =>
+              void submitRegistration(
+                myReg?.status === 'confirmed' ? 'confirmed' : 'in'
+              )
+            }
             className={`min-h-[40px] px-4 py-2 rounded-full font-bold text-xs uppercase tracking-[0.12em] transition-colors inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-60 ${
               isInOrConfirmed
                 ? 'bg-[#09384E] text-[#FAFBF4] border border-[#09384E]'
