@@ -15,21 +15,18 @@ const bebasNeue = Bebas_Neue({
 });
 
 const publicSans = Public_Sans({
-  weight: ["400", "500", "600", "700"],
   subsets: ["latin"],
   variable: "--font-sans",
   display: "swap",
 });
 
 const jetbrainsMono = JetBrains_Mono({
-  weight: ["400", "500", "600", "700"],
   subsets: ["latin"],
   variable: "--font-mono",
   display: "swap",
 });
 
 const newsreader = Newsreader({
-  weight: ["400", "500", "600", "700"],
   style: ["normal", "italic"],
   subsets: ["latin"],
   variable: "--font-editorial",
