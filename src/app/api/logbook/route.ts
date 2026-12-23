@@ -11,6 +11,7 @@ import {
   getNextLogNumber,
 } from '@/lib/logbook-store';
 import { checkRateLimit, getSupabaseServerClient } from '@/lib/supabase/server';
+import { getCrewFromRequest } from '@/lib/crew-auth';
 
 export const dynamic = 'force-dynamic';
 
@@ -111,8 +112,31 @@ export async function POST(
           success: false,
           message: 'Rate limit exceeded. Please wait before posting another dispatch.',
         },
-        { status: 429 }
+        { status: 429, headers: { 'Cache-Control': 'no-store, max-age=0' } }
       );
+    }
+
+    const supabase = getSupabaseServerClient();
+    if (supabase) {
+      const crew = await getCrewFromRequest(req);
+      if (!crew) {
+        return NextResponse.json(
+          {
+            success: false,
+            message: 'Sign in with a Skipper handle to publish to the Captain’s Logbook.',
+          },
+          { status: 401, headers: { 'Cache-Control': 'no-store, max-age=0' } }
+        );
+      }
+      if (!crew.isSkipper) {
+        return NextResponse.json(
+          {
+            success: false,
+            message: 'Only Skippers (kevin or jeff) can publish to the Captain’s Logbook.',
+          },
+          { status: 403, headers: { 'Cache-Control': 'no-store, max-age=0' } }
+        );
+      }
     }
 
     let body: unknown;
@@ -155,13 +179,20 @@ export async function POST(
     const nowIso = new Date().toISOString();
     const logNumber = getNextLogNumber();
 
-    const supabase = getSupabaseServerClient();
     if (supabase) {
       try {
+        let liveLogNumber = logNumber;
+        const { count } = await supabase
+          .from('voyage_dispatches')
+          .select('*', { count: 'exact', head: true });
+        if (typeof count === 'number' && Number.isFinite(count)) {
+          liveLogNumber = `LOG #${String(count + 1).padStart(3, '0')}`;
+        }
+
         const { data: inserted, error } = await supabase
           .from('voyage_dispatches')
           .insert({
-            log_number: logNumber,
+            log_number: liveLogNumber,
             title: data.title,
             author: data.author,
             role: data.role,
