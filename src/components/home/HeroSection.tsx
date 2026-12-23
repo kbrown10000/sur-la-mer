@@ -154,7 +154,7 @@ export default function HeroSection({
             <p className="font-mono text-[11px] font-bold uppercase tracking-[0.16em] text-[#8C6B2C]">
               OCT 2027 &ndash; AUG 2028 &bull; 12 MILESTONES &bull; 110 ANCHORAGES
             </p>
-            <h1 className="font-serif font-bold text-[38px] sm:text-[54px] xl:text-[66px] leading-[0.96] tracking-[0.01em] text-[#09384E]">
+            <h1 className="font-serif font-bold text-[34px] sm:text-[46px] xl:text-[52px] leading-[1.03] tracking-[-0.01em] text-[#09384E]">
               MOVE THE BLUE DOT
               <br />
               9,350 NM TO ITALY

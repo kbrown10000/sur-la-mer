@@ -26,14 +26,11 @@ import {
   Plus,
   Minus,
   RotateCcw,
-  Mountain,
   Anchor,
-  Compass,
   ArrowUpRight,
   X,
   Radio,
   Globe,
-  Crosshair,
 } from 'lucide-react';
 
 export interface GlobeCustomFocusTarget {
@@ -52,6 +49,9 @@ export interface SatelliteGlobeMapProps {
   activePortIndex: number;
   onSelectPort: (idx: number) => void;
   flyToCoveNonce?: number;
+  orbitResetNonce?: number;
+  terrainEnabled?: boolean;
+  onHarborViewChange?: (inHarbor: boolean) => void;
   customFocusTarget?: GlobeCustomFocusTarget | null;
   onWebGLError?: () => void;
 }
@@ -94,6 +94,9 @@ export default function SatelliteGlobeMap({
   activePortIndex,
   onSelectPort,
   flyToCoveNonce = 0,
+  orbitResetNonce = 0,
+  terrainEnabled: controlledTerrainEnabled = true,
+  onHarborViewChange,
   customFocusTarget = null,
   onWebGLError,
 }: SatelliteGlobeMapProps) {
@@ -104,7 +107,7 @@ export default function SatelliteGlobeMap({
 
   const [zoomLevel, setZoomLevel] = useState<number>(1.85);
   const [isHarborView, setIsHarborView] = useState<boolean>(false);
-  const [terrainEnabled, setTerrainEnabled] = useState<boolean>(true);
+  const terrainEnabled = controlledTerrainEnabled;
   const [selectedAnchorage, setSelectedAnchorage] =
     useState<AnchorageFeatureProperties | null>(null);
   const [activeCoveIdx, setActiveCoveIdx] = useState<number>(0);
@@ -119,6 +122,9 @@ export default function SatelliteGlobeMap({
   const isHarborViewRef = useRef(isHarborView);
   isHarborViewRef.current = isHarborView;
 
+  const onHarborViewChangeRef = useRef(onHarborViewChange);
+  onHarborViewChangeRef.current = onHarborViewChange;
+
   const onSelectPortRef = useRef(onSelectPort);
   onSelectPortRef.current = onSelectPort;
 
@@ -132,6 +138,7 @@ export default function SatelliteGlobeMap({
   selectedAnchorageRef.current = selectedAnchorage;
 
   const prevCoveNonceRef = useRef(flyToCoveNonce);
+  const prevOrbitNonceRef = useRef(orbitResetNonce);
   const prevCustomNonceRef = useRef(customFocusTarget?.nonce ?? 0);
   const prevPortIdxRef = useRef(activePortIndex);
   const prevIsPlayingRef = useRef(isPlaying);
@@ -278,7 +285,7 @@ export default function SatelliteGlobeMap({
 
     map.addControl(
       new maplibregl.AttributionControl({ compact: true }),
-      'bottom-left'
+      'bottom-right'
     );
 
     let dashAnimId = 0;
@@ -897,7 +904,12 @@ export default function SatelliteGlobeMap({
     }
   }, [activePortIndex, isPlaying, isMapLoaded, flyIntoHarbor]);
 
-  // Trigger Space-to-Harbor dive whenever HeroSection increments flyToCoveNonce
+  // Notify parent whenever harbor dive view state changes
+  useEffect(() => {
+    onHarborViewChangeRef.current?.(isHarborView);
+  }, [isHarborView]);
+
+  // Trigger Space-to-Harbor dive whenever OceanMapCanvas increments flyToCoveNonce
   useEffect(() => {
     if (flyToCoveNonce === prevCoveNonceRef.current) return;
     prevCoveNonceRef.current = flyToCoveNonce;
@@ -905,6 +917,15 @@ export default function SatelliteGlobeMap({
       flyIntoHarbor(activePortIndex, 0);
     }
   }, [flyToCoveNonce, activePortIndex, isMapLoaded, flyIntoHarbor]);
+
+  // Trigger Return-to-Orbit whenever OceanMapCanvas increments orbitResetNonce
+  useEffect(() => {
+    if (orbitResetNonce === prevOrbitNonceRef.current) return;
+    prevOrbitNonceRef.current = orbitResetNonce;
+    if (isMapLoaded) {
+      flyBackToOrbit(activePortIndex);
+    }
+  }, [orbitResetNonce, activePortIndex, isMapLoaded, flyBackToOrbit]);
 
   // Fly straight into any coastal leg stop triggered via "Fly Globe" in LegAnchoragesShowcase
   useEffect(() => {
@@ -1012,7 +1033,7 @@ export default function SatelliteGlobeMap({
 
       {/* Selected Anchorage Sunlit Chartroom Info Card */}
       {selectedAnchorage && (
-        <div className="absolute bottom-14 left-3 sm:bottom-16 sm:left-4 z-30 w-[calc(100%-24px)] max-w-[310px] rounded-xl border border-[#B08B4B] bg-[#FAFBF4] text-[#09384E] shadow-[0_14px_34px_rgba(9,56,78,0.34)] overflow-hidden">
+        <div className="absolute bottom-3 left-3 sm:bottom-4 sm:left-4 z-30 w-[calc(100%-64px)] max-w-[300px] rounded-xl border border-[#B08B4B] bg-[#FAFBF4] text-[#09384E] shadow-[0_14px_34px_rgba(9,56,78,0.34)] overflow-hidden">
           <div className="flex items-center justify-between gap-2 bg-[#09384E] px-3.5 py-2 text-[#FAFBF4]">
             <div className="flex items-center gap-1.5 min-w-0">
               <Anchor className="h-3.5 w-3.5 text-[#E5CC8F] shrink-0" />
@@ -1125,48 +1146,6 @@ export default function SatelliteGlobeMap({
           aria-label="Reset satellite globe view"
         >
           <RotateCcw className="h-3.5 w-3.5" />
-        </button>
-      </div>
-
-      {/* Bottom-Right Satellite Globe Controls (Dive Into Harbor / 3D Terrain) */}
-      <div className="absolute bottom-3 right-3 sm:bottom-4 sm:right-5 z-20 flex items-center justify-end gap-1.5">
-        {/* Primary Space-to-Harbor Action Button */}
-        {!isHarborView ? (
-          <button
-            type="button"
-            onClick={() => flyIntoHarbor(activePortIndex, 0)}
-            className="inline-flex items-center gap-1.5 rounded-full border border-[#E5CC8F] bg-[#09384E]/90 px-3 py-1.5 font-mono text-[10.5px] font-bold uppercase tracking-wider text-[#FAFBF4] shadow-md backdrop-blur-sm hover:bg-[#D84F29] hover:border-[#D84F29] transition-colors"
-            title={`Fly from space directly into ${activeLeg.short}`}
-          >
-            <Crosshair className="h-3.5 w-3.5 text-[#C39F58]" />
-            <span>Dive Into {activeLeg.short}</span>
-          </button>
-        ) : (
-          <button
-            type="button"
-            onClick={() => flyBackToOrbit(activePortIndex)}
-            className="inline-flex items-center gap-1.5 rounded-full border border-[#E5CC8F] bg-[#09384E]/90 px-3 py-1.5 font-mono text-[10.5px] font-bold uppercase tracking-wider text-[#E5CC8F] shadow-md backdrop-blur-sm hover:bg-[#062535] transition-colors"
-            title="Return to full 3D orbital Earth view"
-          >
-            <Compass className="h-3.5 w-3.5 text-[#C39F58]" />
-            <span>Back to Orbit</span>
-          </button>
-        )}
-
-        {/* 3D Terrain Elevation Toggle */}
-        <button
-          type="button"
-          onClick={() => setTerrainEnabled((v) => !v)}
-          className={`hidden sm:inline-flex items-center gap-1 rounded-full border px-2.5 py-1.5 font-mono text-[10px] font-bold uppercase tracking-wider backdrop-blur-sm transition-colors ${
-            terrainEnabled
-              ? 'border-[#C39F58]/80 bg-[#09384E]/90 text-[#E5CC8F]'
-              : 'border-[#C39F58]/40 bg-[#09384E]/60 text-[#CBE3E6]/80'
-          }`}
-          title="Toggle 3D coastal mountain & cliff terrain when zoomed into harbors"
-          aria-pressed={terrainEnabled}
-        >
-          <Mountain className="h-3 w-3" />
-          <span>3D Terrain</span>
         </button>
       </div>
     </div>

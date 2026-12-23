@@ -9,10 +9,13 @@ import {
   Waves,
   ShieldAlert,
   Crosshair,
+  Compass,
+  Mountain,
   SlidersHorizontal,
 } from 'lucide-react';
 import FlatChartCanvas from './FlatChartCanvas';
 import type { GlobeCustomFocusTarget } from './SatelliteGlobeMap';
+import { PASSAGE_LEGS } from './passage-data';
 import { hasWebGL2Support } from '@/lib/maplibre-style';
 
 const SatelliteGlobeMap = dynamic(() => import('./SatelliteGlobeMap'), {
@@ -71,7 +74,12 @@ export default function OceanMapCanvas({
   const [internalMode, setInternalMode] = useState<'globe' | 'flat'>('globe');
   const [webglReady, setWebglReady] = useState<boolean | null>(null);
   const [layersOpen, setLayersOpen] = useState<boolean>(false);
+  const [isHarborView, setIsHarborView] = useState<boolean>(false);
+  const [terrainEnabled, setTerrainEnabled] = useState<boolean>(true);
+  const [orbitResetNonce, setOrbitResetNonce] = useState<number>(0);
+
   const mapMode = controlledMapMode ?? internalMode;
+  const activeLeg = PASSAGE_LEGS[activePortIndex] || PASSAGE_LEGS[0];
 
   useEffect(() => {
     setWebglReady(hasWebGL2Support());
@@ -80,180 +88,248 @@ export default function OceanMapCanvas({
   const setMapMode = (mode: 'globe' | 'flat') => {
     setInternalMode(mode);
     onMapModeChange?.(mode);
+    if (mode === 'flat') {
+      setIsHarborView(false);
+    }
   };
 
   const handleWebGLError = useCallback(() => {
     setWebglReady(false);
   }, []);
 
+  const handleHarborViewChange = useCallback((inHarbor: boolean) => {
+    setIsHarborView(inHarbor);
+  }, []);
+
+  const handleBackToOrbit = () => {
+    setOrbitResetNonce((n) => n + 1);
+  };
+
   const renderSatelliteGlobe = mapMode === 'globe' && webglReady !== false;
-  const hasOverlayControls = Boolean(
-    onToggleWind || onToggleCurrents || onToggleStorms || onCycleSpeed || onInspectCove
+  const hasLayerControls = Boolean(
+    onToggleWind || onToggleCurrents || onToggleStorms || onCycleSpeed
   );
 
   return (
-    <div
-      className={`relative w-full select-none overflow-hidden ${
-        compactHeight
-          ? 'h-[340px] sm:h-[440px]'
-          : 'h-[350px] sm:h-[480px] lg:h-[580px]'
-      } ${mapMode === 'flat' ? 'rounded-2xl border border-[#B08B4B] shadow-lg' : ''}`}
-    >
-      {/* Subtle Atmospheric Radial Wash Behind 3D Globe */}
+    <div className="flex w-full flex-col gap-2.5 select-none">
+      {/* Unobstructed Interactive Globe / Flat Chart Stage */}
       <div
-        className="pointer-events-none absolute inset-0 z-0"
-        style={{
-          background:
-            'radial-gradient(circle at 50% 50%, rgba(14,70,95,0.45) 0%, rgba(9,56,78,0.1) 60%, transparent 75%)',
-        }}
-        aria-hidden="true"
-      />
-
-      {renderSatelliteGlobe ? (
-        <SatelliteGlobeMap
-          progress={progress}
-          isPlaying={isPlaying}
-          showWind={showWind}
-          showCurrents={showCurrents}
-          showStorms={showStorms}
-          activePortIndex={activePortIndex}
-          onSelectPort={onSelectPort}
-          flyToCoveNonce={flyToCoveNonce}
-          customFocusTarget={customFocusTarget}
-          onWebGLError={handleWebGLError}
-        />
-      ) : (
-        <FlatChartCanvas
-          mode={mapMode === 'globe' ? 'globe-fallback' : 'flat'}
-          progress={progress}
-          showWind={showWind}
-          showCurrents={showCurrents}
-          showStorms={showStorms}
-          activePortIndex={activePortIndex}
-          onSelectPort={onSelectPort}
-        />
-      )}
-
-      {/* Signature Matte Brushed-Brass 3D GLOBE / FLAT CHART Switcher */}
-      <div
-        className="absolute top-3 right-3 sm:top-4 sm:right-5 z-20 inline-flex items-center rounded-full border border-[#C39F58]/80 bg-[#FAFBF4]/95 p-1 shadow-md backdrop-blur-sm"
-        role="group"
-        aria-label="Map projection mode"
+        className={`relative w-full overflow-hidden ${
+          compactHeight
+            ? 'h-[320px] sm:h-[400px]'
+            : 'h-[320px] sm:h-[440px] lg:h-[515px]'
+        } ${mapMode === 'flat' ? 'rounded-2xl border border-[#B08B4B] shadow-lg' : ''}`}
       >
-        <button
-          type="button"
-          onClick={() => setMapMode('globe')}
-          className={`inline-flex items-center gap-1.5 rounded-full px-3 sm:px-3.5 py-1.5 font-display text-[13px] sm:text-[15px] tracking-[0.08em] transition-all ${
-            mapMode === 'globe'
-              ? 'bg-[#09384E] text-[#FAFBF4] shadow-sm'
-              : 'text-[#09384E]/80 hover:text-[#09384E]'
-          }`}
-        >
-          <Globe className="h-3.5 w-3.5" />
-          <span>3D GLOBE</span>
-        </button>
-        <button
-          type="button"
-          onClick={() => setMapMode('flat')}
-          className={`inline-flex items-center gap-1.5 rounded-full px-3 sm:px-3.5 py-1.5 font-display text-[13px] sm:text-[15px] tracking-[0.08em] transition-all ${
-            mapMode === 'flat'
-              ? 'bg-[#09384E] text-[#FAFBF4] shadow-sm'
-              : 'text-[#09384E]/80 hover:text-[#09384E]'
-          }`}
-        >
-          <MapIcon className="h-3.5 w-3.5" />
-          <span>FLAT CHART</span>
-        </button>
-      </div>
+        {/* Subtle Atmospheric Radial Wash Behind 3D Globe */}
+        <div
+          className="pointer-events-none absolute inset-0 z-0"
+          style={{
+            background:
+              'radial-gradient(circle at 50% 50%, rgba(14,70,95,0.45) 0%, rgba(9,56,78,0.1) 60%, transparent 75%)',
+          }}
+          aria-hidden="true"
+        />
 
-      {/* On-Map Chartroom Layer & Speed HUD Dock */}
-      {hasOverlayControls && (
-        <div className="absolute bottom-3 left-3 sm:bottom-4 sm:left-4 z-20 flex flex-col items-start gap-1.5 max-w-[calc(100%-150px)] sm:max-w-none">
-          {/* Mobile toggle button so map stays uncluttered on phones */}
+        {renderSatelliteGlobe ? (
+          <SatelliteGlobeMap
+            progress={progress}
+            isPlaying={isPlaying}
+            showWind={showWind}
+            showCurrents={showCurrents}
+            showStorms={showStorms}
+            activePortIndex={activePortIndex}
+            onSelectPort={onSelectPort}
+            flyToCoveNonce={flyToCoveNonce}
+            orbitResetNonce={orbitResetNonce}
+            terrainEnabled={terrainEnabled}
+            onHarborViewChange={handleHarborViewChange}
+            customFocusTarget={customFocusTarget}
+            onWebGLError={handleWebGLError}
+          />
+        ) : (
+          <FlatChartCanvas
+            mode={mapMode === 'globe' ? 'globe-fallback' : 'flat'}
+            progress={progress}
+            showWind={showWind}
+            showCurrents={showCurrents}
+            showStorms={showStorms}
+            activePortIndex={activePortIndex}
+            onSelectPort={onSelectPort}
+          />
+        )}
+
+        {/* Signature Matte Brushed-Brass 3D GLOBE / FLAT CHART Switcher */}
+        <div
+          className="absolute top-3 right-3 sm:top-4 sm:right-5 z-20 inline-flex items-center rounded-full border border-[#C39F58]/80 bg-[#FAFBF4]/95 p-1 shadow-md backdrop-blur-sm"
+          role="group"
+          aria-label="Map projection mode"
+        >
           <button
             type="button"
-            onClick={() => setLayersOpen((prev) => !prev)}
-            aria-expanded={layersOpen}
-            className="sm:hidden inline-flex items-center gap-1.5 rounded-full border border-[#C39F58]/75 bg-[#09384E]/90 px-3 py-1.5 font-mono text-[11px] font-bold text-[#FAFBF4] shadow-md backdrop-blur-sm"
+            onClick={() => setMapMode('globe')}
+            className={`inline-flex items-center gap-1.5 rounded-full px-3 sm:px-3.5 py-1.5 font-display text-[13px] sm:text-[15px] tracking-[0.08em] transition-all ${
+              mapMode === 'globe'
+                ? 'bg-[#09384E] text-[#FAFBF4] shadow-sm'
+                : 'text-[#09384E]/80 hover:text-[#09384E]'
+            }`}
           >
-            <SlidersHorizontal className="h-3.5 w-3.5 text-[#C39F58]" />
-            <span>{layersOpen ? 'Hide Layers' : 'Layers'}</span>
+            <Globe className="h-3.5 w-3.5" />
+            <span>3D GLOBE</span>
           </button>
-
-          <div
-            className={`${
-              layersOpen ? 'flex' : 'hidden sm:flex'
-            } flex-nowrap items-center gap-1.5 rounded-full border border-[#1B576E]/80 bg-[#09384E]/90 px-2.5 py-1.5 shadow-lg backdrop-blur-md overflow-x-auto no-scrollbar`}
+          <button
+            type="button"
+            onClick={() => setMapMode('flat')}
+            className={`inline-flex items-center gap-1.5 rounded-full px-3 sm:px-3.5 py-1.5 font-display text-[13px] sm:text-[15px] tracking-[0.08em] transition-all ${
+              mapMode === 'flat'
+                ? 'bg-[#09384E] text-[#FAFBF4] shadow-sm'
+                : 'text-[#09384E]/80 hover:text-[#09384E]'
+            }`}
           >
-            {onToggleWind && (
+            <MapIcon className="h-3.5 w-3.5" />
+            <span>FLAT CHART</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Single Unified Chartroom Control Dock — In Normal Flow Below Canvas (Zero Overlap at Any Width) */}
+      {(hasLayerControls || onInspectCove || renderSatelliteGlobe) && (
+        <div
+          data-testid="map-unified-dock"
+          className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#1B576E]/35 bg-[#09384E]/95 px-2.5 py-2 shadow-sm"
+        >
+          {/* Left Group: Weather Layers & Playback Speed */}
+          <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+            {hasLayerControls && (
               <button
                 type="button"
-                onClick={onToggleWind}
-                aria-pressed={showWind}
-                className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold transition-colors ${
-                  showWind
-                    ? 'bg-[#1B576E] text-[#FAFBF4] border border-[#C39F58]/50'
-                    : 'bg-[#062535]/70 text-[#A5CED4] border border-transparent hover:text-[#FAFBF4]'
-                }`}
+                onClick={() => setLayersOpen((prev) => !prev)}
+                aria-expanded={layersOpen}
+                className="sm:hidden inline-flex items-center gap-1.5 rounded-full border border-[#C39F58]/70 bg-[#062535] px-3 py-1.5 font-mono text-[11px] font-bold text-[#FAFBF4]"
               >
-                <Wind className="h-3 w-3" />
-                <span>Wind</span>
+                <SlidersHorizontal className="h-3.5 w-3.5 text-[#C39F58]" />
+                <span>{layersOpen ? 'Hide Layers' : 'Layers'}</span>
               </button>
             )}
 
-            {onToggleCurrents && (
-              <button
-                type="button"
-                onClick={onToggleCurrents}
-                aria-pressed={showCurrents}
-                className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold transition-colors ${
-                  showCurrents
-                    ? 'bg-[#1B576E] text-[#FAFBF4] border border-[#C39F58]/50'
-                    : 'bg-[#062535]/70 text-[#A5CED4] border border-transparent hover:text-[#FAFBF4]'
-                }`}
-              >
-                <Waves className="h-3 w-3" />
-                <span>Currents</span>
-              </button>
-            )}
+            <div
+              className={`${
+                layersOpen ? 'flex' : 'hidden sm:flex'
+              } flex-wrap items-center gap-1.5`}
+            >
+              {onToggleWind && (
+                <button
+                  type="button"
+                  onClick={onToggleWind}
+                  aria-pressed={showWind}
+                  className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold transition-colors ${
+                    showWind
+                      ? 'bg-[#1B576E] text-[#FAFBF4] border border-[#C39F58]/50'
+                      : 'bg-[#062535]/75 text-[#A5CED4] border border-transparent hover:text-[#FAFBF4]'
+                  }`}
+                >
+                  <Wind className="h-3 w-3" />
+                  <span>Wind</span>
+                </button>
+              )}
 
-            {onToggleStorms && (
-              <button
-                type="button"
-                onClick={onToggleStorms}
-                aria-pressed={showStorms}
-                className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold transition-colors ${
-                  showStorms
-                    ? 'bg-[#C39F58] text-[#09384E] border border-[#C39F58]'
-                    : 'bg-[#062535]/70 text-[#A5CED4] border border-transparent hover:text-[#FAFBF4]'
-                }`}
-              >
-                <ShieldAlert className="h-3 w-3" />
-                <span>Storms</span>
-              </button>
-            )}
+              {onToggleCurrents && (
+                <button
+                  type="button"
+                  onClick={onToggleCurrents}
+                  aria-pressed={showCurrents}
+                  className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold transition-colors ${
+                    showCurrents
+                      ? 'bg-[#1B576E] text-[#FAFBF4] border border-[#C39F58]/50'
+                      : 'bg-[#062535]/75 text-[#A5CED4] border border-transparent hover:text-[#FAFBF4]'
+                  }`}
+                >
+                  <Waves className="h-3 w-3" />
+                  <span>Currents</span>
+                </button>
+              )}
 
-            {onCycleSpeed && typeof speedMultiplier === 'number' && (
-              <button
-                type="button"
-                onClick={onCycleSpeed}
-                className="rounded-full border border-[#C39F58]/60 bg-[#062535]/80 px-2.5 py-1 font-mono text-[11px] font-bold text-[#C39F58] hover:bg-[#0E465F] transition-colors tabular-nums"
-                title="Playback speed"
-              >
-                {speedMultiplier}&times;
-              </button>
-            )}
+              {onToggleStorms && (
+                <button
+                  type="button"
+                  onClick={onToggleStorms}
+                  aria-pressed={showStorms}
+                  className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold transition-colors ${
+                    showStorms
+                      ? 'bg-[#C39F58] text-[#09384E] border border-[#C39F58]'
+                      : 'bg-[#062535]/75 text-[#A5CED4] border border-transparent hover:text-[#FAFBF4]'
+                  }`}
+                >
+                  <ShieldAlert className="h-3 w-3" />
+                  <span>Storms</span>
+                </button>
+              )}
 
-            {onInspectCove && (
-              <button
-                type="button"
-                onClick={onInspectCove}
-                className="inline-flex items-center gap-1 rounded-full border border-[#C39F58]/60 bg-[#062535]/80 px-2.5 py-1 font-mono text-[11px] font-bold text-[#FAFBF4] hover:border-[#C39F58] transition-colors"
-                title="Zoom 3D satellite camera into active harbor"
-              >
-                <Crosshair className="h-3 w-3 text-[#C39F58]" />
-                <span>3D Cove</span>
-              </button>
+              {onCycleSpeed && typeof speedMultiplier === 'number' && (
+                <button
+                  type="button"
+                  onClick={onCycleSpeed}
+                  className="rounded-full border border-[#C39F58]/55 bg-[#062535]/85 px-2.5 py-1 font-mono text-[11px] font-bold text-[#C39F58] hover:bg-[#0E465F] transition-colors tabular-nums"
+                  title="Playback speed"
+                >
+                  {speedMultiplier}&times;
+                </button>
+              )}
+            </div>
+          </div>
+
+          {/* Right Group: Single Unified Space-to-Harbor Dive / Orbit + 3D Terrain */}
+          <div className="flex items-center gap-1.5 shrink-0 ml-auto">
+            {renderSatelliteGlobe ? (
+              <>
+                {!isHarborView ? (
+                  <button
+                    type="button"
+                    onClick={onInspectCove}
+                    className="inline-flex items-center gap-1.5 rounded-full border border-[#E5CC8F]/80 bg-[#062535] px-3 py-1 font-mono text-[10.5px] font-bold uppercase tracking-wider text-[#FAFBF4] hover:border-[#C39F58] hover:bg-[#1B576E] transition-colors whitespace-nowrap"
+                    title={`Fly from space directly into ${activeLeg.short}`}
+                  >
+                    <Crosshair className="h-3.5 w-3.5 text-[#C39F58] shrink-0" />
+                    <span>Dive Into {activeLeg.short}</span>
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={handleBackToOrbit}
+                    className="inline-flex items-center gap-1.5 rounded-full border border-[#E5CC8F] bg-[#062535] px-3 py-1 font-mono text-[10.5px] font-bold uppercase tracking-wider text-[#E5CC8F] hover:bg-[#1B576E] transition-colors whitespace-nowrap"
+                    title="Return to full 3D orbital Earth view"
+                  >
+                    <Compass className="h-3.5 w-3.5 text-[#C39F58] shrink-0" />
+                    <span>Back to Orbit</span>
+                  </button>
+                )}
+
+                <button
+                  type="button"
+                  onClick={() => setTerrainEnabled((v) => !v)}
+                  className={`hidden md:inline-flex items-center gap-1 rounded-full border px-2.5 py-1 font-mono text-[10px] font-bold uppercase tracking-wider transition-colors whitespace-nowrap ${
+                    terrainEnabled
+                      ? 'border-[#C39F58]/70 bg-[#062535]/90 text-[#E5CC8F]'
+                      : 'border-[#1B576E] bg-[#062535]/50 text-[#A5CED4]/80 hover:text-[#FAFBF4]'
+                  }`}
+                  title="Toggle 3D coastal mountain & cliff terrain when zoomed into harbors"
+                  aria-pressed={terrainEnabled}
+                >
+                  <Mountain className="h-3 w-3 shrink-0" />
+                  <span>3D Terrain</span>
+                </button>
+              </>
+            ) : (
+              onInspectCove && (
+                <button
+                  type="button"
+                  onClick={onInspectCove}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-[#E5CC8F]/80 bg-[#062535] px-3 py-1 font-mono text-[10.5px] font-bold uppercase tracking-wider text-[#FAFBF4] hover:border-[#C39F58] hover:bg-[#1B576E] transition-colors whitespace-nowrap"
+                  title="Switch to 3D globe and zoom into active harbor"
+                >
+                  <Crosshair className="h-3.5 w-3.5 text-[#C39F58] shrink-0" />
+                  <span>3D Cove</span>
+                </button>
+              )
             )}
           </div>
         </div>
