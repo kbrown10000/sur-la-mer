@@ -3,6 +3,7 @@
 import React, { useState, Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
+import CasualLegSignupBoard from '@/components/join/CasualLegSignupBoard';
 import RsvpForm from '@/components/join/RsvpForm';
 import LiveRosterBoard from '@/components/join/LiveRosterBoard';
 import { RosterEntry, ParticipationType } from '@/types/rsvp';
@@ -10,6 +11,7 @@ import { CanonicalPortSlug } from '@/types/ports';
 import { CANONICAL_PORTS } from '@/data/ports';
 import {
   Anchor,
+  ChevronDown,
   Compass,
   ShieldCheck,
   Radio,
@@ -24,6 +26,7 @@ import {
 function JoinPortalContent() {
   const searchParams = useSearchParams();
   const portParam = searchParams.get('port');
+  const legParam = searchParams.get('leg');
   const typeParam = searchParams.get('type');
 
   const initialPortSlug: CanonicalPortSlug | null =
@@ -41,6 +44,7 @@ function JoinPortalContent() {
           : null;
 
   const [latestEntry, setLatestEntry] = useState<RosterEntry | null>(null);
+  const [rosterRefreshKey, setRosterRefreshKey] = useState(0);
 
   const selectedPortData = initialPortSlug
     ? CANONICAL_PORTS.find((p) => p.slug === initialPortSlug)
@@ -105,14 +109,43 @@ function JoinPortalContent() {
         </div>
       </section>
 
-      {/* Main Content — Boarding Pass Form First Above the Fold */}
+      {/* Main Content — Casual Friends & Family Leg Signup First Above the Fold */}
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 pt-8 sm:pt-10 space-y-12">
-        {/* 1. Primary Action: Boarding Pass Form */}
-        <RsvpForm
+        {/* 1. Primary Action: Casual Crew Leg Signup Board */}
+        <CasualLegSignupBoard
           initialPortSlug={initialPortSlug}
+          initialLegParam={legParam}
           initialParticipationType={initialParticipationType}
-          onSuccess={handleRsvpSuccess}
+          onRegistrationsUpdated={() => setRosterRefreshKey((prev) => prev + 1)}
         />
+
+        {/* 1b. Collapsible Classic Boarding Pass Note Form (No Crew Handle Needed) */}
+        <details className="group rounded-2xl border border-[#D4D7C5] bg-[#FAFBF4] shadow-sm">
+          <summary className="flex cursor-pointer list-none items-center justify-between gap-4 px-5 py-4 sm:px-6">
+            <div>
+              <div className="font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-[#8C6B2C]">
+                QUICK NOTE WITHOUT A HANDLE
+              </div>
+              <div className="text-sm sm:text-base font-bold text-[#09384E] mt-0.5">
+                Sending a quick note without creating a crew handle?
+              </div>
+              <p className="text-xs text-[#53717F] mt-0.5">
+                Expand the classic boarding pass form if you prefer to send a one-off RSVP directly to Kevin &amp; Jeff.
+              </p>
+            </div>
+            <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-[#D4D7C5] bg-[#F2F4E7] px-3.5 py-1.5 font-mono text-[11px] font-bold text-[#09384E] group-open:bg-[#09384E] group-open:text-[#FAFBF4] transition-colors">
+              <span>Open Form</span>
+              <ChevronDown className="h-3.5 w-3.5 transition-transform group-open:rotate-180" />
+            </span>
+          </summary>
+          <div className="border-t border-[#E5E7D8] p-4 sm:p-6">
+            <RsvpForm
+              initialPortSlug={initialPortSlug}
+              initialParticipationType={initialParticipationType}
+              onSuccess={handleRsvpSuccess}
+            />
+          </div>
+        </details>
 
         {/* 2. Onboard Logistics Trust Strip */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-5">
@@ -229,7 +262,11 @@ function JoinPortalContent() {
 
         {/* 5. Live Public Ship's Manifest */}
         <section id="live-manifest-section" className="scroll-mt-24">
-          <LiveRosterBoard newEntry={latestEntry} initialPortFilter={initialPortSlug} />
+          <LiveRosterBoard
+            newEntry={latestEntry}
+            initialPortFilter={initialPortSlug}
+            refreshKey={rosterRefreshKey}
+          />
         </section>
 
         {/* 6. Sunlit Vellum Bottom Reference Strip (Avoids Double-Navy Stacking Above Footer) */}

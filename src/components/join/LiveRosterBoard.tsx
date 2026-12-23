@@ -18,11 +18,13 @@ import {
 interface LiveRosterBoardProps {
   newEntry?: RosterEntry | null;
   initialPortFilter?: CanonicalPortSlug | null;
+  refreshKey?: number;
 }
 
 export default function LiveRosterBoard({
   newEntry,
   initialPortFilter,
+  refreshKey,
 }: LiveRosterBoardProps) {
   const [entries, setEntries] = useState<RosterEntry[]>([]);
   const [loading, setLoading] = useState(true);
@@ -55,7 +57,7 @@ export default function LiveRosterBoard({
 
   useEffect(() => {
     fetchRoster();
-  }, []);
+  }, [refreshKey]);
 
   useEffect(() => {
     if (initialPortFilter) setSelectedPort(initialPortFilter);
