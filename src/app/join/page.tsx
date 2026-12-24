@@ -6,6 +6,7 @@ import Link from 'next/link';
 import CasualLegSignupBoard from '@/components/join/CasualLegSignupBoard';
 import RsvpForm from '@/components/join/RsvpForm';
 import LiveRosterBoard from '@/components/join/LiveRosterBoard';
+import KevinInviteQuote from '@/components/shared/KevinInviteQuote';
 import { RosterEntry, ParticipationType } from '@/types/rsvp';
 import { CanonicalPortSlug } from '@/types/ports';
 import { CANONICAL_PORTS } from '@/data/ports';
@@ -105,6 +106,19 @@ function JoinPortalContent() {
                 <div className="text-[11px] text-[#53717F]">Capri &amp; Amalfi Coast</div>
               </div>
             </div>
+          </div>
+
+          <div className="pt-4 border-t border-[#E5E7D8]">
+            <KevinInviteQuote
+              variant="join"
+              sharePath={
+                initialPortSlug
+                  ? `/join?port=${encodeURIComponent(initialPortSlug)}`
+                  : legParam
+                    ? `/join?leg=${encodeURIComponent(legParam)}`
+                    : undefined
+              }
+            />
           </div>
         </div>
       </section>

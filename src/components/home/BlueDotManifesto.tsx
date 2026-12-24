@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { ArrowRight, Play, MapPin, Globe2, Compass } from 'lucide-react';
 import VesselPhotoGallery from '@/components/vessel/VesselPhotoGallery';
+import KevinInviteQuote from '@/components/shared/KevinInviteQuote';
 
 interface BlueDotManifestoProps {
   onSailRoute?: () => void;
@@ -50,6 +51,9 @@ export default function BlueDotManifesto({ onSailRoute }: BlueDotManifestoProps)
                 around the blue dot&mdash;9,350 nautical miles across two oceans to Italy.
               </p>
             </div>
+
+            {/* Personal Pull-Quote & One-Tap Invite Share from Kevin */}
+            <KevinInviteQuote variant="manifesto" />
 
             {/* Logbook Attribution + Actions */}
             <div className="pt-2 flex flex-col sm:flex-row sm:items-center gap-4 sm:gap-5">
