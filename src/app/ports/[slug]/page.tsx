@@ -21,6 +21,8 @@ import {
   Users,
   ArrowLeft,
   ArrowRight,
+  ChevronLeft,
+  ChevronRight,
   UserPlus,
   Layers,
   GlassWater,
@@ -86,15 +88,55 @@ export default async function PortDetailPage({ params, searchParams }: PageProps
             <span className="sm:hidden">All 12</span>
           </Link>
 
-          <div className="flex items-center gap-1.5 sm:gap-2 font-mono text-[11px] sm:text-xs truncate">
-            <span className="text-[#8C6B2C] font-bold">
-              <span className="hidden sm:inline">MILESTONE </span>
-              {port.orderNumber}/12
-            </span>
-            <span className="text-[#C8CBB8]">&bull;</span>
-            <span className="text-[#09384E] font-semibold tabular-nums truncate">
-              {port.cumNM} NM
-            </span>
+          <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
+            {prevPort ? (
+              <Link
+                href={`/ports/${prevPort.slug}`}
+                aria-label={`Previous milestone: ${prevPort.shortName}`}
+                title={`Previous milestone: ${prevPort.shortName}`}
+                className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[#D4D7C5] bg-[#F2F4E7] text-[#09384E] hover:border-[#09384E] hover:bg-[#09384E] hover:text-[#FAFBF4] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D84F29]"
+              >
+                <ChevronLeft className="w-4 h-4" aria-hidden="true" />
+              </Link>
+            ) : (
+              <span
+                aria-disabled="true"
+                aria-label="No previous milestone"
+                className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[#E5E7D8] bg-[#F2F4E7]/60 text-[#53717F] opacity-40 cursor-not-allowed"
+              >
+                <ChevronLeft className="w-4 h-4" aria-hidden="true" />
+              </span>
+            )}
+
+            <div className="flex items-center gap-1.5 sm:gap-2 font-mono text-[11px] sm:text-xs truncate px-1">
+              <span className="text-[#8C6B2C] font-bold">
+                <span className="hidden sm:inline">MILESTONE </span>
+                {port.orderNumber}/12
+              </span>
+              <span className="text-[#C8CBB8]">&bull;</span>
+              <span className="text-[#09384E] font-semibold tabular-nums truncate">
+                {port.cumNM} NM
+              </span>
+            </div>
+
+            {nextPort ? (
+              <Link
+                href={`/ports/${nextPort.slug}`}
+                aria-label={`Next milestone: ${nextPort.shortName}`}
+                title={`Next milestone: ${nextPort.shortName}`}
+                className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[#D4D7C5] bg-[#F2F4E7] text-[#09384E] hover:border-[#09384E] hover:bg-[#09384E] hover:text-[#FAFBF4] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D84F29]"
+              >
+                <ChevronRight className="w-4 h-4" aria-hidden="true" />
+              </Link>
+            ) : (
+              <span
+                aria-disabled="true"
+                aria-label="No next milestone"
+                className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[#E5E7D8] bg-[#F2F4E7]/60 text-[#53717F] opacity-40 cursor-not-allowed"
+              >
+                <ChevronRight className="w-4 h-4" aria-hidden="true" />
+              </span>
+            )}
           </div>
 
           <Link

@@ -26,6 +26,7 @@ import {
 } from 'lucide-react';
 import { COASTAL_LEG_GUIDES, COASTAL_LEG_GUIDE_MAP } from '@/data/coastal-legs';
 import { parseFormattedCoords } from '@/lib/globe-geojson';
+import HorizontalScrollRail from '@/components/shared/HorizontalScrollRail';
 import type { CoastalLegGuide, LegAnchorageStop } from '@/types/ports';
 
 const CoastalStopCoveMap = dynamic(() => import('./CoastalStopCoveMap'), {
@@ -155,13 +156,21 @@ export default function LegAnchoragesShowcase({
             {totalLiveStops} Photo-Verified Anchorages Live
           </span>
         </div>
-        <div className="flex items-center gap-2 overflow-x-auto no-scrollbar snap-x pb-0.5">
+        <HorizontalScrollRail
+          label="coastal legs"
+          leftAriaLabel="Scroll coastal legs left"
+          rightAriaLabel="Scroll coastal legs right"
+          activeKey={activeLeg.id}
+          itemCount={COASTAL_LEG_GUIDES.length}
+          trackClassName="flex items-center gap-2 overflow-x-auto no-scrollbar snap-x pb-0.5"
+        >
           {COASTAL_LEG_GUIDES.map((leg) => {
             const isActive = leg.id === activeLeg.id;
             return (
               <button
                 key={leg.id}
                 type="button"
+                data-rail-active={isActive ? 'true' : undefined}
                 onClick={() => handleSwitchLeg(leg.id)}
                 className={`inline-flex min-h-[40px] shrink-0 snap-start items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-all ${
                   isActive
@@ -182,7 +191,7 @@ export default function LegAnchoragesShowcase({
               </button>
             );
           })}
-        </div>
+        </HorizontalScrollRail>
       </div>
 
       {/* Header & Leg Passage Telemetry */}
@@ -321,13 +330,21 @@ export default function LegAnchoragesShowcase({
 
       {/* Interactive Coastal Milepost Track */}
       <div className="rounded-2xl border border-[#D4D7C5] bg-[#FAFBF4] p-3 sm:p-4 shadow-sm">
-        <div className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar">
+        <HorizontalScrollRail
+          label="coastal stops"
+          leftAriaLabel="Scroll coastal stops left"
+          rightAriaLabel="Scroll coastal stops right"
+          activeKey={`${activeLeg.id}:${selectedZone}:${activeStop.id}`}
+          itemCount={visibleStops.length}
+          trackClassName="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar"
+        >
           {visibleStops.map((stop, idx) => {
             const isActive = stop.id === activeStop.id;
             return (
               <React.Fragment key={stop.id}>
                 <button
                   type="button"
+                  data-rail-active={isActive ? 'true' : undefined}
                   onClick={() => handleSelectStop(stop.id)}
                   className={`group flex items-center gap-2.5 rounded-xl px-3 py-2 text-left transition-all shrink-0 border ${
                     isActive
@@ -363,7 +380,7 @@ export default function LegAnchoragesShowcase({
               </React.Fragment>
             );
           })}
-        </div>
+        </HorizontalScrollRail>
       </div>
 
       {/* Featured Anchorage Editorial Spread */}
