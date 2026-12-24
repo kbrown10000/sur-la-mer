@@ -260,19 +260,16 @@ describe('Challenger Gate 2: Visual Craft & Editorial Polish Regression Suite', 
       expect(dualPitchSrc).toMatch(/href="\/join\?type=sail_leg"[\s\S]*?rounded-full/);
       expect(dualPitchSrc).toMatch(/href="\/join\?type=port_visit"[\s\S]*?rounded-full/);
 
-      // PortCard Claim Berth
-      expect(portCardSrc).toMatch(/href=\{\`\/join\?port=\$\{slug\}\`\}[\s\S]*?rounded-full/);
+      // PortCard primary Milestone Dossier CTA (berth claim deferred to the dossier page)
+      expect(portCardSrc).toMatch(/href=\{\`\/ports\/\$\{slug\}\`\}[\s\S]*?rounded-full/);
+      expect(portCardSrc).not.toContain('/join?port=');
     });
 
     it('verifies secondary actions use understated editorial underlined links with arrows', () => {
       const dualPitchSrc = readFile('src/components/home/DualPitchSection.tsx');
-      const portCardSrc = readFile('src/components/ports/PortCard.tsx');
 
       // DualPitch secondary links
       expect(dualPitchSrc).toMatch(/underline\s+decoration-\[#C39F58\][\s\S]*?&rarr;/);
-
-      // PortCard dossier link
-      expect(portCardSrc).toMatch(/underline\s+decoration-\[#C39F58\][\s\S]*?&rarr;/);
     });
 
     it('strictly preserves navigation accessibility targets and query parameter contracts', () => {

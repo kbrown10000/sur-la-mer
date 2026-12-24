@@ -11,7 +11,6 @@ import {
   Wind,
   Plane,
   ArrowRight,
-  UserPlus,
 } from 'lucide-react';
 
 interface PortComparisonTableProps {
@@ -154,7 +153,7 @@ export default function PortComparisonTable({ ports }: PortComparisonTableProps)
                   </div>
                 </th>
                 <th className="py-3.5 px-4 whitespace-nowrap">Fly-In Airport</th>
-                <th className="py-3.5 px-4 text-right whitespace-nowrap">Actions</th>
+                <th className="py-3.5 px-4 text-right whitespace-nowrap">Dossier</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#E5E7D8]">
@@ -205,22 +204,13 @@ export default function PortComparisonTable({ ports }: PortComparisonTableProps)
                     </div>
                   </td>
                   <td className="py-3.5 px-4 whitespace-nowrap text-right">
-                    <div className="flex items-center justify-end gap-2">
-                      <Link
-                        href={`/ports/${port.slug}`}
-                        className="px-3 py-1.5 rounded-full text-xs font-bold text-[#09384E] bg-[#F2F4E7] hover:bg-[#09384E] hover:text-[#FAFBF4] border border-[#C8CBB8] transition-colors inline-flex items-center gap-1"
-                      >
-                        <span>Dossier</span>
-                        <ArrowRight className="w-3 h-3" />
-                      </Link>
-                      <Link
-                        href={`/join?port=${port.slug}`}
-                        className="px-3 py-1.5 rounded-full text-xs font-bold text-[#FAFBF4] bg-[#D84F29] hover:bg-[#BD3F1D] transition-colors inline-flex items-center gap-1 shadow-sm"
-                      >
-                        <UserPlus className="w-3 h-3" />
-                        <span>Claim</span>
-                      </Link>
-                    </div>
+                    <Link
+                      href={`/ports/${port.slug}`}
+                      className="px-3.5 py-1.5 rounded-full text-xs font-bold text-[#FAFBF4] bg-[#09384E] hover:bg-[#D84F29] transition-colors inline-flex items-center gap-1.5 shadow-sm"
+                    >
+                      <span>Explore Dossier</span>
+                      <ArrowRight className="w-3 h-3" aria-hidden="true" />
+                    </Link>
                   </td>
                 </tr>
               ))}

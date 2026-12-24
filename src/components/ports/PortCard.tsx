@@ -4,7 +4,7 @@ import React from 'react';
 import Link from 'next/link';
 import { CanonicalPort } from '@/types/ports';
 import PassportStampSVG from './PassportStampSVG';
-import { MapPin, Calendar, Anchor, Sparkles, ArrowRight, UserPlus } from 'lucide-react';
+import { MapPin, Calendar, Anchor, Sparkles, ArrowRight } from 'lucide-react';
 
 interface PortCardProps {
   port: CanonicalPort;
@@ -31,7 +31,10 @@ export default function PortCard({ port }: PortCardProps) {
   const primaryEvent = seasonalEvents[0];
 
   return (
-    <div className="group relative rounded-2xl border border-[#D4D7C5] bg-[#FAFBF4] overflow-hidden transition-all duration-200 hover:border-[#987B48] hover:shadow-lg flex flex-col justify-between">
+    <Link
+      href={`/ports/${slug}`}
+      className="group relative rounded-2xl border border-[#D4D7C5] bg-[#FAFBF4] overflow-hidden transition-all duration-200 hover:border-[#987B48] hover:shadow-lg hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#09384E] focus-visible:ring-offset-2 focus-visible:ring-offset-[#F2F4E7] flex flex-col justify-between"
+    >
       {/* Per-Port Signature Micro-Brand Ribbon */}
       <div
         className="h-2 w-full"
@@ -116,25 +119,13 @@ export default function PortCard({ port }: PortCardProps) {
         )}
       </div>
 
-      {/* Footer Actions */}
-      <div className="px-5 py-3.5 bg-[#F2F4E7] border-t border-[#D4D7C5] flex items-center justify-between gap-3">
-        <Link
-          href={`/ports/${slug}`}
-          className="text-xs font-medium text-[#1B576E] hover:text-[#D84F29] underline decoration-[#C39F58] underline-offset-4 inline-flex items-center gap-1.5 transition-colors"
-        >
-          <span>Milestone Dossier</span>
-          <span aria-hidden="true">&rarr;</span>
-        </Link>
-
-        <Link
-          href={`/join?port=${slug}`}
-          className="inline-flex items-center justify-center gap-1.5 py-2 px-4 rounded-full text-xs font-bold text-[#FAFBF4] bg-[#D84F29] hover:bg-[#BD3F1D] shadow-sm transition-colors whitespace-nowrap"
-          title={`Join S/V Sur La Mer in ${shortName}`}
-        >
-          <UserPlus className="w-3.5 h-3.5" />
-          <span>Claim Berth</span>
-        </Link>
+      {/* Footer Action */}
+      <div className="px-5 py-3.5 bg-[#F2F4E7] border-t border-[#D4D7C5]">
+        <span className="w-full inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-full text-xs font-bold tracking-wide text-[#FAFBF4] bg-[#09384E] group-hover:bg-[#D84F29] shadow-sm transition-colors">
+          <span>Explore Milestone Dossier</span>
+          <ArrowRight className="w-3.5 h-3.5 transition-transform duration-200 group-hover:translate-x-0.5" aria-hidden="true" />
+        </span>
       </div>
-    </div>
+    </Link>
   );
 }
