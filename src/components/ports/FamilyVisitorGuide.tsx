@@ -9,6 +9,11 @@ import {
 } from '@/types/ports';
 import { getPortLifestyleGuide } from '@/data/port-lifestyle';
 import {
+  SECURE_MARINA_HUBS,
+  getMarinasForMilestone,
+  getMilestoneTravelHub,
+} from '@/data/airports-and-marinas';
+import {
   Plane,
   Clock,
   Car,
@@ -35,6 +40,10 @@ import {
   Flame,
   Navigation,
   Star,
+  ShieldCheck,
+  ShieldAlert,
+  Ship,
+  Wrench,
 } from 'lucide-react';
 
 interface FamilyVisitorGuideProps {
@@ -61,6 +70,9 @@ const RESTAURANT_CATEGORIES: Array<'All' | RestaurantCategory> = [
 export default function FamilyVisitorGuide({ port }: FamilyVisitorGuideProps) {
   const { familyGuide, seasonalEvents, shortName, slug } = port;
   const lifestyle = getPortLifestyleGuide(slug);
+  const travelHub = getMilestoneTravelHub(slug);
+  const { primary: primaryMarina, alternates: alternateMarinas } =
+    getMarinasForMilestone(slug);
 
   const [selectedCategory, setSelectedCategory] = useState<'All' | RestaurantCategory>('All');
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
@@ -693,46 +705,234 @@ export default function FamilyVisitorGuide({ port }: FamilyVisitorGuideProps) {
         </div>
       </section>
 
-      {/* 8. FLY-IN LOGISTICS */}
+      {/* 8. FLY-IN LOGISTICS & SECURE LEAVE-THE-BOAT MARINA */}
       <section
         id="destination-logistics"
-        className="rounded-2xl border border-[#D4D7C5] bg-[#FAFBF4] p-6 shadow-sm space-y-5 scroll-mt-28"
+        className="rounded-2xl border border-[#D4D7C5] bg-[#FAFBF4] p-5 sm:p-6 shadow-sm space-y-4 scroll-mt-28"
       >
-        <div className="flex items-center gap-2 font-mono text-xs font-bold uppercase tracking-wider text-[#1B576E]">
-          <Plane className="w-4 h-4" />
-          <span>Guest &amp; Crew Fly-In Logistics</span>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2 font-mono text-xs font-bold uppercase tracking-wider text-[#1B576E]">
+            <Plane className="w-4 h-4 shrink-0" />
+            <span>Guest &amp; Crew Fly-In Logistics &amp; Safe Marina Base</span>
+          </div>
+          <Link
+            href="/ports?view=hubs"
+            className="text-xs font-medium text-[#1B576E] hover:text-[#D84F29] underline decoration-[#C39F58] underline-offset-4 inline-flex items-center gap-1 transition-colors"
+          >
+            <span>All {SECURE_MARINA_HUBS.length} Safe Marinas</span>
+            <ArrowRight className="w-3.5 h-3.5" />
+          </Link>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <div className="rounded-xl border border-[#D4D7C5] bg-[#F2F4E7] p-4">
-            <div className="flex items-center gap-2 text-[#53717F] text-[11px] uppercase font-mono mb-1.5">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
+          {/* Card 1: Primary & Backup Airport */}
+          <div className="rounded-xl border border-[#D4D7C5] bg-[#F2F4E7] p-4 space-y-2">
+            <div className="flex items-center gap-2 text-[#53717F] text-[11px] uppercase font-mono">
               <Plane className="w-3.5 h-3.5 text-[#1B576E]" />
-              <span>Nearest Airport</span>
+              <span>Primary &amp; Backup Airport</span>
             </div>
-            <p className="text-base font-bold text-[#09384E] font-mono">{familyGuide.nearestAirport}</p>
-            <p className="text-[11px] text-[#53717F] mt-1">Direct / hub connections</p>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="rounded-md bg-[#09384E] px-2 py-0.5 font-mono text-xs font-bold text-[#FAFBF4] tracking-wider tabular-nums">
+                {travelHub.primaryAirport.code}
+              </span>
+              <span className="text-sm font-bold text-[#09384E] leading-snug">
+                {travelHub.primaryAirport.name}
+              </span>
+            </div>
+            {travelHub.primaryAirport.usPreclearance && (
+              <span className="inline-block rounded bg-[#E3F0F0] text-[#1B576E] border border-[#CBE3E6] px-2 py-0.5 font-mono text-[10px] font-bold uppercase">
+                US Customs Preclearance
+              </span>
+            )}
+            {travelHub.backupAirport ? (
+              <div className="pt-1 border-t border-[#D4D7C5]/70 space-y-1">
+                <p className="text-[11px] text-[#2D4E5E] font-mono tabular-nums">
+                  Backup: <strong className="text-[#09384E]">{travelHub.backupAirport.code}</strong> ({travelHub.backupAirport.transferDuration})
+                </p>
+                {travelHub.backupAirport.usPreclearance && (
+                  <span className="inline-block rounded bg-[#E3F0F0] text-[#1B576E] border border-[#CBE3E6] px-1.5 py-0.5 font-mono text-[10px] font-bold uppercase">
+                    {travelHub.backupAirport.code} &middot; US Preclearance
+                  </span>
+                )}
+              </div>
+            ) : (
+              <p className="text-[11px] text-[#53717F]">
+                Primary commercial gateway for {shortName}
+              </p>
+            )}
           </div>
 
-          <div className="rounded-xl border border-[#D4D7C5] bg-[#F2F4E7] p-4">
-            <div className="flex items-center gap-2 text-[#53717F] text-[11px] uppercase font-mono mb-1.5">
-              <Clock className="w-3.5 h-3.5 text-[#8C6B2C]" />
-              <span>Flight Time from CA</span>
+          {/* Card 2: CA & US East Flight Times */}
+          <div className="rounded-xl border border-[#D4D7C5] bg-[#F2F4E7] p-4 space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 text-[#53717F] text-[11px] uppercase font-mono">
+                <Clock className="w-3.5 h-3.5 text-[#8C6B2C]" />
+                <span>Commercial Flight Times</span>
+              </div>
+              {travelHub.primaryAirport.nonstopFromCa && (
+                <span className="rounded bg-[#1B7A5E]/15 text-[#1B7A5E] border border-[#1B7A5E]/30 px-1.5 py-0.5 font-mono text-[10px] font-bold uppercase">
+                  CA Nonstop
+                </span>
+              )}
             </div>
-            <p className="text-base font-bold text-[#09384E] font-mono">{familyGuide.flightTimeFromCa}</p>
-            <p className="text-[11px] text-[#53717F] mt-1">Average commercial routing</p>
+            <div className="space-y-1.5">
+              <div>
+                <span className="font-mono text-[10px] uppercase text-[#53717F] block">
+                  CA (SBA / LAX)
+                </span>
+                <p className="text-xs font-bold text-[#09384E] font-mono tabular-nums leading-snug">
+                  {travelHub.flightFromCa}
+                </p>
+              </div>
+              <div className="pt-1 border-t border-[#D4D7C5]/70">
+                <span className="font-mono text-[10px] uppercase text-[#53717F] block">
+                  US East (JFK / MIA / BOS)
+                </span>
+                <p className="text-xs font-semibold text-[#2D4E5E] font-mono tabular-nums leading-snug">
+                  {travelHub.flightFromUsEast}
+                </p>
+              </div>
+            </div>
           </div>
 
-          <div className="rounded-xl border border-[#D4D7C5] bg-[#F2F4E7] p-4">
-            <div className="flex items-center gap-2 text-[#53717F] text-[11px] uppercase font-mono mb-1.5">
-              <Car className="w-3.5 h-3.5 text-[#1B7A5E]" />
-              <span>Harbor Transfer</span>
+          {/* Card 3: Door-to-Dock Transfer */}
+          <div className="rounded-xl border border-[#D4D7C5] bg-[#F2F4E7] p-4 space-y-2">
+            <div className="flex items-center gap-2 text-[#53717F] text-[11px] uppercase font-mono">
+              {travelHub.primaryAirport.transferMode === 'hopper-or-ferry' ? (
+                <Ship className="w-3.5 h-3.5 text-[#1B576E]" />
+              ) : travelHub.primaryAirport.transferMode === 'walk' ? (
+                <Navigation className="w-3.5 h-3.5 text-[#1B7A5E]" />
+              ) : (
+                <Car className="w-3.5 h-3.5 text-[#1B7A5E]" />
+              )}
+              <span>Door-to-Dock Transfer</span>
             </div>
-            <p className="text-xs font-semibold text-[#09384E] leading-snug">{familyGuide.airportTransfer}</p>
-            <p className="text-[11px] text-[#1B7A5E] font-medium mt-1">Steps to the dinghy dock</p>
+            <p className="text-sm font-bold text-[#09384E] font-mono tabular-nums leading-snug">
+              {travelHub.primaryAirport.transferDuration}
+            </p>
+            <p className="text-xs text-[#2D4E5E] leading-relaxed">
+              {travelHub.primaryAirport.transferNote}
+            </p>
           </div>
         </div>
 
-        <div className="pt-4 border-t border-[#E5E7D8] flex flex-wrap items-center justify-between gap-3 text-xs text-[#2D4E5E]">
+        {/* Compact Secure Leave-the-Boat Marina Base Inset Card */}
+        <div className="rounded-xl border border-[#D4D7C5] bg-[#F2F4E7] p-4 sm:p-5 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-[#8C6B2C]">
+              SECURE LEAVE-THE-BOAT MARINA BASE &bull; 49&apos; LOA / 7.0&apos; DRAFT CLEARED
+            </p>
+            <div className="flex flex-wrap items-center gap-1.5">
+              {travelHub.canLeaveBoatAtMilestone ? (
+                <span className="inline-flex items-center gap-1 rounded-full bg-[#1B7A5E]/15 text-[#1B7A5E] border border-[#1B7A5E]/30 px-2.5 py-0.5 font-mono text-[10px] font-bold">
+                  <ShieldCheck className="w-3 h-3 shrink-0" />
+                  <span>Safe at Milestone</span>
+                </span>
+              ) : (
+                <span className="inline-flex items-center gap-1 rounded-full bg-[#D84F29]/12 text-[#BD3F1D] border border-[#D84F29]/30 px-2.5 py-0.5 font-mono text-[10px] font-bold">
+                  <ShieldAlert className="w-3 h-3 shrink-0" />
+                  <span>Detour Required</span>
+                </span>
+              )}
+
+              <span
+                className={`inline-flex items-center rounded-md px-2 py-0.5 font-mono text-[10px] font-bold tabular-nums border ${
+                  primaryMarina.detourType === 'on-route'
+                    ? 'bg-[#1B7A5E]/15 text-[#1B7A5E] border-[#1B7A5E]/30'
+                    : 'bg-[#B08B4B]/20 text-[#8C6B2C] border-[#B08B4B]/40'
+                }`}
+              >
+                {primaryMarina.detourType === 'on-route' ? 'ON-ROUTE' : 'DETOUR'} &middot;{' '}
+                {primaryMarina.detourLabel}
+              </span>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5 items-start">
+            <div className="lg:col-span-7 space-y-2 min-w-0">
+              <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                <h4 className="text-base font-bold text-[#09384E]">{primaryMarina.name}</h4>
+                <span className="font-mono text-[11px] text-[#53717F]">
+                  {primaryMarina.location}, {primaryMarina.country}
+                </span>
+              </div>
+              <p className="text-xs text-[#2D4E5E] leading-relaxed">
+                {travelHub.leaveBoatVerdict}
+              </p>
+              <div className="flex flex-wrap items-center gap-1.5 font-mono text-[11px]">
+                <span className="inline-flex items-center gap-1 rounded-md bg-[#FAFBF4] border border-[#D4D7C5] px-2 py-0.5 text-[#09384E] font-bold tabular-nums">
+                  <Anchor className="w-3 h-3 text-[#1B576E] shrink-0" />
+                  <span>
+                    Max {primaryMarina.maxDraftFt}&apos; draft / {primaryMarina.maxLoaFt}&apos; LOA
+                  </span>
+                </span>
+                {primaryMarina.haulOutAvailable && (
+                  <span className="inline-flex items-center gap-1 rounded-md bg-[#1B7A5E]/10 border border-[#1B7A5E]/30 px-2 py-0.5 text-[#1B7A5E] font-bold">
+                    <Wrench className="w-3 h-3 shrink-0" />
+                    <span>Haul-Out</span>
+                  </span>
+                )}
+                <span className="inline-flex items-center gap-1 rounded-md bg-[#FAFBF4] border border-[#D4D7C5] px-2 py-0.5 text-[#2D4E5E] tabular-nums">
+                  <Plane className="w-3 h-3 text-[#1B576E] shrink-0" />
+                  <span>
+                    {primaryMarina.nearestAirportCode} &middot; {primaryMarina.airportTransfer}
+                  </span>
+                </span>
+                {primaryMarina.securityHighlights.slice(0, 2).map((highlight) => (
+                  <span
+                    key={highlight}
+                    className="inline-flex items-center gap-1 rounded-md bg-[#FAFBF4] border border-[#D4D7C5] px-2 py-0.5 text-[#2D4E5E]"
+                  >
+                    <ShieldCheck className="w-3 h-3 text-[#1B7A5E] shrink-0" />
+                    <span>{highlight}</span>
+                  </span>
+                ))}
+              </div>
+            </div>
+
+            <div className="lg:col-span-5 rounded-xl bg-[#E3F0F0]/80 border border-[#CBE3E6] p-3.5 space-y-1 min-w-0">
+              <div className="flex items-center gap-1.5 font-mono text-[10px] font-bold uppercase tracking-wider text-[#1B576E]">
+                <Hotel className="w-3.5 h-3.5 shrink-0" />
+                <span>{primaryMarina.attachedStay.label}</span>
+              </div>
+              <p className="text-sm font-bold text-[#09384E] leading-snug">
+                {primaryMarina.attachedStay.propertyName}
+              </p>
+              <p className="text-xs text-[#2D4E5E] leading-snug">
+                {primaryMarina.attachedStay.detail}
+              </p>
+            </div>
+          </div>
+
+          <div className="pt-2.5 border-t border-[#D4D7C5] flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+              <a
+                href={primaryMarina.websiteUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 font-mono text-xs font-bold text-[#1B576E] hover:text-[#D84F29] transition-colors"
+              >
+                <span>Inspect {primaryMarina.name}</span>
+                <ExternalLink className="w-3.5 h-3.5" />
+              </a>
+              {alternateMarinas[0] && (
+                <span className="font-mono text-[11px] text-[#53717F] tabular-nums">
+                  Backup: <strong className="text-[#09384E]">{alternateMarinas[0].name}</strong> ({alternateMarinas[0].detourLabel})
+                </span>
+              )}
+            </div>
+
+            <Link
+              href="/ports?view=hubs"
+              className="text-xs font-medium text-[#1B576E] hover:text-[#D84F29] underline decoration-[#C39F58] underline-offset-4 inline-flex items-center gap-1 transition-colors"
+            >
+              <span>12 Airports &amp; {SECURE_MARINA_HUBS.length} Safe Marinas</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </Link>
+          </div>
+        </div>
+
+        <div className="pt-3.5 border-t border-[#E5E7D8] flex flex-wrap items-center justify-between gap-3 text-xs text-[#2D4E5E]">
           <div className="flex items-center gap-2">
             <Calendar className="w-4 h-4 text-[#8C6B2C]" />
             <span className="font-bold text-[#09384E]">Optimal Visiting Window: </span>

@@ -1,13 +1,17 @@
 'use client';
 
-import React, { useState, useMemo } from 'react';
+import React, { Suspense, useState, useMemo, useEffect } from 'react';
 import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
 import { CANONICAL_PORTS } from '@/data/ports';
 import PortCard from '@/components/ports/PortCard';
 import PortComparisonTable from '@/components/ports/PortComparisonTable';
+import AirportsAndMarinasGuide from '@/components/ports/AirportsAndMarinasGuide';
+import { OceanBasin } from '@/types/hubs';
 import {
   LayoutGrid,
   Table as TableIcon,
+  Plane,
   Search,
   Anchor,
   ArrowRight,
@@ -15,10 +19,43 @@ import {
   Route,
 } from 'lucide-react';
 
-export default function PortsDirectoryPage() {
-  const [selectedRegion, setSelectedRegion] = useState<string>('all');
-  const [viewMode, setViewMode] = useState<'grid' | 'table'>('grid');
+type DirectoryViewMode = 'grid' | 'table' | 'hubs';
+
+function parseViewMode(value: string | null): DirectoryViewMode {
+  const normalized = value?.trim().toLowerCase();
+  if (normalized === 'table' || normalized === 'hubs' || normalized === 'grid') {
+    return normalized;
+  }
+  return 'grid';
+}
+
+function PortsDirectoryContent() {
+  const searchParams = useSearchParams();
+  const viewParam = searchParams.get('view');
+
+  const [selectedRegion, setSelectedRegion] = useState<'all' | OceanBasin>('all');
+  const [viewMode, setViewMode] = useState<DirectoryViewMode>(() =>
+    parseViewMode(viewParam)
+  );
   const [searchQuery, setSearchQuery] = useState<string>('');
+
+  useEffect(() => {
+    setViewMode(parseViewMode(viewParam));
+  }, [viewParam]);
+
+  const handleSelectViewMode = (mode: DirectoryViewMode) => {
+    setViewMode(mode);
+    if (typeof window !== 'undefined') {
+      const url = new URL(window.location.href);
+      if (mode === 'grid') {
+        url.searchParams.delete('view');
+      } else {
+        url.searchParams.set('view', mode);
+      }
+      const nextUrl = `${url.pathname}${url.search}${url.hash}`;
+      window.history.replaceState(window.history.state, '', nextUrl);
+    }
+  };
 
   const filteredPorts = useMemo(() => {
     return CANONICAL_PORTS.filter((port) => {
@@ -27,8 +64,9 @@ export default function PortsDirectoryPage() {
       if (selectedRegion === 'atlantic' && (port.id < 7 || port.id > 8)) return false;
       if (selectedRegion === 'mediterranean' && port.id < 9) return false;
 
-      if (searchQuery.trim()) {
-        const q = searchQuery.toLowerCase();
+      const trimmedQuery = searchQuery.trim();
+      if (trimmedQuery) {
+        const q = trimmedQuery.toLowerCase();
         return (
           port.name.toLowerCase().includes(q) ||
           port.shortName.toLowerCase().includes(q) ||
@@ -119,48 +157,51 @@ export default function PortsDirectoryPage() {
           </div>
         </div>
 
-        {/* Filters, Search & Grid/Table Toggle */}
-        <div className="rounded-2xl border border-[#D4D7C5] bg-[#FAFBF4] p-4 flex flex-col md:flex-row items-stretch md:items-center justify-between gap-4 shadow-sm">
-          <div className="flex items-center gap-1.5 overflow-x-auto pb-1 md:pb-0 no-scrollbar">
-            {[
-              { id: 'all', label: 'All Milestones (12)' },
-              { id: 'pacific', label: 'Pacific Coast (4)' },
-              { id: 'caribbean', label: 'Caribbean & Bahamas (3)' },
-              { id: 'atlantic', label: 'Atlantic Crossing (2)' },
-              { id: 'mediterranean', label: 'Mediterranean (3)' },
-            ].map((tab) => (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => setSelectedRegion(tab.id)}
-                className={`px-3.5 py-2 rounded-lg text-xs font-bold whitespace-nowrap transition-colors ${
-                  selectedRegion === tab.id
-                    ? 'bg-[#09384E] text-[#FAFBF4]'
-                    : 'bg-[#F2F4E7] text-[#2D4E5E] hover:text-[#09384E] border border-[#D4D7C5]'
-                }`}
-              >
-                {tab.label}
-              </button>
-            ))}
-          </div>
-
-          <div className="flex items-center gap-3">
-            <div className="relative flex-1 md:w-64">
-              <Search className="w-4 h-4 text-[#53717F] absolute left-3 top-1/2 -translate-y-1/2" />
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search milestones, winds..."
-                className="w-full bg-[#F2F4E7] border border-[#D4D7C5] rounded-lg pl-9 pr-3 py-2 text-xs text-[#09384E] placeholder:text-[#53717F] focus:outline-none focus:border-[#09384E]"
-              />
+        {/* Filters, Search & Grid/Ledger/Hubs Switcher */}
+        <div
+          data-testid="ports-filter-bar"
+          className="rounded-2xl border border-[#D4D7C5] bg-[#FAFBF4] p-4 space-y-3 shadow-sm"
+        >
+          <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3">
+            <div
+              data-testid="ports-basin-tabs"
+              className="flex items-center gap-1.5 overflow-x-auto pb-1 lg:pb-0 no-scrollbar"
+            >
+              {(
+                [
+                  { id: 'all', label: 'All Milestones (12)' },
+                  { id: 'pacific', label: 'Pacific Coast (4)' },
+                  { id: 'caribbean', label: 'Caribbean & Bahamas (3)' },
+                  { id: 'atlantic', label: 'Atlantic Crossing (2)' },
+                  { id: 'mediterranean', label: 'Mediterranean (3)' },
+                ] as const
+              ).map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setSelectedRegion(tab.id)}
+                  aria-pressed={selectedRegion === tab.id}
+                  className={`px-3 py-2 rounded-lg text-xs font-bold whitespace-nowrap transition-colors shrink-0 ${
+                    selectedRegion === tab.id
+                      ? 'bg-[#09384E] text-[#FAFBF4]'
+                      : 'bg-[#F2F4E7] text-[#2D4E5E] hover:text-[#09384E] border border-[#D4D7C5]'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              ))}
             </div>
 
-            <div className="flex items-center bg-[#F2F4E7] border border-[#D4D7C5] rounded-lg p-1 shrink-0">
+            <div
+              className="flex items-center bg-[#F2F4E7] border border-[#D4D7C5] rounded-lg p-1 shrink-0 gap-0.5"
+              role="group"
+              aria-label="Directory view mode"
+            >
               <button
                 type="button"
-                onClick={() => setViewMode('grid')}
-                className={`p-1.5 rounded-md transition-colors ${
+                onClick={() => handleSelectViewMode('grid')}
+                aria-pressed={viewMode === 'grid'}
+                className={`inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-bold whitespace-nowrap transition-colors flex-1 sm:flex-initial ${
                   viewMode === 'grid'
                     ? 'bg-[#09384E] text-[#FAFBF4]'
                     : 'text-[#53717F] hover:text-[#09384E]'
@@ -168,12 +209,14 @@ export default function PortsDirectoryPage() {
                 title="Milestone Poster Grid"
                 aria-label="Poster Grid View"
               >
-                <LayoutGrid className="w-4 h-4" />
+                <LayoutGrid className="w-3.5 h-3.5 shrink-0" />
+                <span>Grid</span>
               </button>
               <button
                 type="button"
-                onClick={() => setViewMode('table')}
-                className={`p-1.5 rounded-md transition-colors ${
+                onClick={() => handleSelectViewMode('table')}
+                aria-pressed={viewMode === 'table'}
+                className={`inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-bold whitespace-nowrap transition-colors flex-1 sm:flex-initial ${
                   viewMode === 'table'
                     ? 'bg-[#09384E] text-[#FAFBF4]'
                     : 'text-[#53717F] hover:text-[#09384E]'
@@ -181,9 +224,55 @@ export default function PortsDirectoryPage() {
                 title="Admiralty Matrix Ledger"
                 aria-label="Matrix Table View"
               >
-                <TableIcon className="w-4 h-4" />
+                <TableIcon className="w-3.5 h-3.5 shrink-0" />
+                <span>Ledger</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => handleSelectViewMode('hubs')}
+                aria-pressed={viewMode === 'hubs'}
+                className={`inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-bold whitespace-nowrap transition-colors flex-1 sm:flex-initial ${
+                  viewMode === 'hubs'
+                    ? 'bg-[#09384E] text-[#FAFBF4]'
+                    : 'text-[#53717F] hover:text-[#09384E]'
+                }`}
+                title="Fly-In Airports & Secure Leave-the-Boat Marinas"
+                aria-label="Airports & Marinas View"
+              >
+                <Plane className="w-3.5 h-3.5 shrink-0" />
+                <span>Airports &amp; Marinas</span>
               </button>
             </div>
+          </div>
+
+          <div className="pt-3 border-t border-[#E5E7D8] flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5">
+            <div className="relative flex-1 sm:max-w-md">
+              <Search className="w-4 h-4 text-[#53717F] absolute left-3 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder={
+                  viewMode === 'hubs'
+                    ? 'Search IATA (SJO, PVR, NAP), marina, hotel...'
+                    : 'Search milestones, winds...'
+                }
+                aria-label={
+                  viewMode === 'hubs'
+                    ? 'Search airports, marinas, or hotels'
+                    : 'Search milestones or winds'
+                }
+                className="w-full bg-[#F2F4E7] border border-[#D4D7C5] rounded-lg pl-9 pr-3 py-2 text-xs text-[#09384E] placeholder:text-[#53717F] focus:outline-none focus:border-[#09384E]"
+              />
+            </div>
+
+            <p className="font-mono text-[11px] text-[#53717F] hidden sm:block">
+              {viewMode === 'hubs'
+                ? 'Shareable logistics link: /ports?view=hubs'
+                : viewMode === 'table'
+                  ? 'Admiralty comparison ledger across all 4 ocean basins'
+                  : 'Switch to Airports & Marinas for fly-in IATA codes & safe boat-storage hubs'}
+            </p>
           </div>
         </div>
 
@@ -194,11 +283,20 @@ export default function PortsDirectoryPage() {
               <PortCard key={port.slug} port={port} />
             ))}
           </div>
-        ) : (
+        ) : viewMode === 'table' ? (
           <PortComparisonTable ports={filteredPorts} />
+        ) : (
+          <AirportsAndMarinasGuide
+            selectedBasin={selectedRegion}
+            searchQuery={searchQuery}
+            onClearFilters={() => {
+              setSelectedRegion('all');
+              setSearchQuery('');
+            }}
+          />
         )}
 
-        {filteredPorts.length === 0 && (
+        {viewMode !== 'hubs' && filteredPorts.length === 0 && (
           <div className="text-center py-16 rounded-2xl border border-[#D4D7C5] bg-[#FAFBF4] p-8">
             <Anchor className="w-10 h-10 text-[#8C6B2C] mx-auto mb-3" />
             <h3 className="font-serif font-bold text-2xl text-[#09384E]">NO MILESTONES MATCH YOUR FILTER</h3>
@@ -230,5 +328,13 @@ export default function PortsDirectoryPage() {
         </div>
       </div>
     </div>
+  );
+}
+
+export default function PortsDirectoryPage() {
+  return (
+    <Suspense fallback={<div className="min-h-screen chart-grid-bg" />}>
+      <PortsDirectoryContent />
+    </Suspense>
   );
 }
