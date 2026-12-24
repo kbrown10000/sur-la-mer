@@ -43,6 +43,7 @@ describe('Black-Box: Navigation Architecture & Route Integrity', () => {
     { route: '/yacht', file: 'yacht/page.tsx', label: 'Yacht Command Deck' },
     { route: '/logbook', file: 'logbook/page.tsx', label: 'Ship Log & Calendar' },
     { route: '/join', file: 'join/page.tsx', label: 'Claim a Berth / RSVP' },
+    { route: '/voyages', file: 'voyages/page.tsx', label: 'Multi-Destination Route Modeler' },
   ];
 
   it('verifies all 9 primary route page files exist in src/app and export default components', () => {
@@ -148,6 +149,7 @@ describe('Black-Box: Navbar & Footer Navigation Item Coverage', () => {
       '/playbook',
       '/sundowners',
       '/join',
+      '/voyages',
     ];
 
     expectedPaths.forEach((p) => {
@@ -899,6 +901,10 @@ describe('Challenger Probes: Boundary, Keyboard, ARIA & Edge-Case Integrity', ()
     const whalesFile = path.join(SRC_COMPONENTS_DIR, 'whales', 'WhaleMapLibreCanvas.tsx');
     const whalesContent = fs.readFileSync(whalesFile, 'utf-8');
     expect(whalesContent).toContain('cooperativeGestures: true');
+
+    const voyageMapFile = path.join(SRC_COMPONENTS_DIR, 'voyages', 'VoyageCorridorMap.tsx');
+    const voyageMapContent = fs.readFileSync(voyageMapFile, 'utf-8');
+    expect(voyageMapContent).toContain('cooperativeGestures: true');
   });
 
   it('Challenge 7: enforces single <main> landmark, skip-to-content link, scroll-safe mobile drawer, consistent anchorage copy, and conversion-first /join', () => {

@@ -1021,25 +1021,25 @@ describe('Passages Collaboration APIs (Plans, Custom Anchorages, Votes, Notes & 
           };
         }
         if (table === 'passage_plans') {
-          return {
-            select: () => ({
-              eq: () => ({
-                order: () => ({
-                  order: async () => ({ data: [], error: null }),
-                }),
-              }),
+          const chain = {
+            eq: () => chain,
+            order: () => ({
+              order: async () => ({ data: [], error: null }),
             }),
+          };
+          return {
+            select: () => chain,
           };
         }
         if (table === 'custom_anchorages') {
-          return {
-            select: () => ({
-              eq: () => ({
-                order: () => ({
-                  order: async () => ({ data: [], error: null }),
-                }),
-              }),
+          const chain = {
+            eq: () => chain,
+            order: () => ({
+              order: async () => ({ data: [], error: null }),
             }),
+          };
+          return {
+            select: () => chain,
           };
         }
         if (table === 'anchorage_votes') {
@@ -1078,23 +1078,25 @@ describe('Passages Collaboration APIs (Plans, Custom Anchorages, Votes, Notes & 
           };
         }
         if (table === 'anchorage_notes') {
+          const notesChain = {
+            eq: () => notesChain,
+            order: async () => ({
+              data: [
+                {
+                  id: '33333333-3333-4333-8333-333333333333',
+                  anchorage_id: 'constructor',
+                  leg_number: 1,
+                  crew_id: sarah.crewId,
+                  body: 'Supabase prototype key note',
+                  created_at: new Date().toISOString(),
+                },
+              ],
+              error: null,
+            }),
+          };
           return {
             select: () => ({
-              eq: () => ({
-                order: async () => ({
-                  data: [
-                    {
-                      id: '33333333-3333-4333-8333-333333333333',
-                      anchorage_id: 'constructor',
-                      leg_number: 1,
-                      crew_id: sarah.crewId,
-                      body: 'Supabase prototype key note',
-                      created_at: new Date().toISOString(),
-                    },
-                  ],
-                  error: null,
-                }),
-              }),
+              eq: () => notesChain,
               in: () => ({
                 order: async () => ({ data: [], error: null }),
               }),

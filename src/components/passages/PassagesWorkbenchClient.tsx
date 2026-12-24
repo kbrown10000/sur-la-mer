@@ -221,6 +221,13 @@ export default function PassagesWorkbenchClient() {
                 <Compass className="w-4 h-4 text-[#1B576E]" />
                 <span>Anchor vs. Sea Planner</span>
               </a>
+              <Link
+                href="/voyages"
+                className="px-4 py-3 rounded-full bg-[#F2F4E7] hover:bg-[#E3F0F0] border border-[#B08B4B] text-[#09384E] font-mono font-bold text-[11px] uppercase tracking-[0.1em] transition-colors flex items-center gap-1.5"
+              >
+                <span>Model another destination (Toronto, Lake America, Gibraltar)</span>
+                <ArrowRight className="w-3.5 h-3.5 text-[#8C6B2C]" />
+              </Link>
             </div>
           </div>
 

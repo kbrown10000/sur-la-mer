@@ -3,13 +3,26 @@ import { NextRequest } from 'next/server';
 import {
   metersToFeet,
   celsiusToFahrenheit,
+  kmhToKnots,
+  msToKnots,
   computeBarometerTrend,
   degreesToCompass,
   getPortWeatherTarget,
+  getNodeWeatherTarget,
   normalizeOpenMeteoResponses,
   createFallbackMarineWeather,
+  fetchLiveMarineWeather,
   PORT_APPROACH_TARGETS,
 } from '@/lib/marine-weather';
+import {
+  INLAND_BUOY_STATION_ALLOWLIST,
+  ALLOWED_BUOY_HOSTS,
+  getAllowlistedBuoyStations,
+  isAllowlistedBuoyStation,
+  buildNdbcStationUrl,
+  parseNdbcRealtimeText,
+  fetchInlandBuoyObservation,
+} from '@/lib/buoy-adapter';
 import { GET } from '@/app/api/marine-weather/route';
 import { CANONICAL_PORT_SLUGS, CanonicalPortSlug } from '@/types/ports';
 
@@ -52,6 +65,22 @@ describe('Live Marine Weather Helper & Route Proxy (Milestone M4)', () => {
       expect(degreesToCompass(315)).toBe('NW');
       expect(degreesToCompass(null)).toBeNull();
       expect(degreesToCompass(undefined)).toBeNull();
+    });
+
+    it('rejects ±Infinity and overflow values cleanly across all numeric unit converters', () => {
+      expect(metersToFeet(Infinity)).toBeNull();
+      expect(metersToFeet(-Infinity)).toBeNull();
+      expect(metersToFeet(1e308)).toBeNull();
+      expect(celsiusToFahrenheit(Infinity)).toBeNull();
+      expect(celsiusToFahrenheit(-Infinity)).toBeNull();
+      expect(celsiusToFahrenheit(1e308)).toBeNull();
+      expect(kmhToKnots(Infinity)).toBeNull();
+      expect(kmhToKnots(-Infinity)).toBeNull();
+      expect(msToKnots(Infinity)).toBeNull();
+      expect(msToKnots(-Infinity)).toBeNull();
+      expect(degreesToCompass(Infinity)).toBeNull();
+      expect(degreesToCompass(-Infinity)).toBeNull();
+      expect(computeBarometerTrend([Infinity, -Infinity, 1012.0])).toBe('Steady');
     });
 
     it('computes 3-hour barometric pressure trend according to WMO maritime thresholds (±1.2 hPa)', () => {
@@ -428,6 +457,376 @@ describe('Live Marine Weather Helper & Route Proxy (Milestone M4)', () => {
       expect(json.current.windSpeedKts).toBe(18.5);
       expect(json.current.windDirectionCompass).toBe('E');
       expect(json.current.waveHeightFt).toBeNull();
+    });
+  });
+
+  describe('Multi-Destination ?nodeId= Inland & Coastal Weather Support (Phase 3 / Task 3.3)', () => {
+    const makeRequest = (query: string): NextRequest => {
+      return new NextRequest(`http://localhost:3000/api/marine-weather?${query}`, {
+        method: 'GET',
+      });
+    };
+
+    const sampleNdbcText = [
+      '#YY  MM DD hh mm WDIR WSPD GST  WVHT   DPD   APD MWD   PRES  ATMP  WTMP  DEWP  VIS PTDY  TIDE',
+      '#yr  mo dy hr mn degT m/s  m/s     m   sec   sec degT   hPa  degC  degC  degC  nmi  hPa    ft',
+      '2026 07 15 14 00 240  6.2  8.1   0.9     4   3.2 235 1015.2  21.5  19.8  16.0   MM   MM    MM',
+    ].join('\n');
+
+    it('resolves registered NavNodes via getNodeWeatherTarget and rejects SSRF / prototype keys', () => {
+      const toronto = getNodeWeatherTarget('toronto');
+      expect(toronto).not.toBeNull();
+      expect(toronto?.nodeId).toBe('toronto');
+      expect(toronto?.isInland).toBe(true);
+      expect(toronto?.lat).toBeCloseTo(43.6363, 3);
+
+      const halifax = getNodeWeatherTarget('halifax');
+      expect(halifax).not.toBeNull();
+      expect(halifax?.isInland).toBe(false);
+
+      expect(getNodeWeatherTarget('http://169.254.169.254')).toBeNull();
+      expect(getNodeWeatherTarget('../../etc/passwd')).toBeNull();
+      expect(getNodeWeatherTarget('__proto__')).toBeNull();
+      expect(getNodeWeatherTarget('constructor')).toBeNull();
+      expect(getNodeWeatherTarget('unknown-port')).toBeNull();
+      expect(getNodeWeatherTarget('')).toBeNull();
+    });
+
+    it('returns HTTP 200 inland-wind-only for ?nodeId=toronto when buoy is unavailable and skips /v1/marine', async () => {
+      const calledUrls: string[] = [];
+      global.fetch = vi.fn().mockImplementation(async (url: string | URL) => {
+        const href = String(url);
+        calledUrls.push(href);
+        if (href.includes('ndbc.noaa.gov')) {
+          return new Response('Not Found', { status: 404 });
+        }
+        return new Response(
+          JSON.stringify({
+            current: {
+              wind_speed_10m: 11.4,
+              wind_direction_10m: 230,
+              wind_gusts_10m: 15.8,
+              pressure_msl: 1014.6,
+            },
+            hourly: {
+              time: Array.from({ length: 72 }, (_, i) => `2026-07-15T${String(i % 24).padStart(2, '0')}:00`),
+              wind_speed_10m: Array(72).fill(11.4),
+              wind_direction_10m: Array(72).fill(230),
+              wind_gusts_10m: Array(72).fill(15.8),
+              pressure_msl: Array(72).fill(1014.6),
+            },
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        );
+      });
+
+      const res = await GET(makeRequest('nodeId=toronto'));
+      expect(res.status).toBe(200);
+      expect(res.headers.get('Cache-Control')).toContain('s-maxage=900');
+
+      const json = await res.json();
+      expect(json.status).toBe('live');
+      expect(json.nodeId).toBe('toronto');
+      expect(json.portSlug).toBe('toronto');
+      expect(json.marineMode).toBe('inland-wind-only');
+      expect(json.current.windSpeedKts).toBe(11.4);
+      expect(json.current.waveHeightFt).toBeNull();
+
+      // Open-Meteo /v1/marine MUST NOT be called for inland nodes
+      expect(calledUrls.some((u) => u.includes('marine-api.open-meteo.com'))).toBe(false);
+      expect(calledUrls.some((u) => u.includes('api.open-meteo.com/v1/forecast'))).toBe(true);
+    });
+
+    it('enriches ?nodeId=toronto to inland-buoy when allowlisted NDBC station returns valid observations', async () => {
+      const calledUrls: string[] = [];
+      global.fetch = vi.fn().mockImplementation(async (url: string | URL) => {
+        const href = String(url);
+        calledUrls.push(href);
+        if (href.includes('ndbc.noaa.gov/data/realtime2/45159.txt')) {
+          return new Response(sampleNdbcText, {
+            status: 200,
+            headers: { 'Content-Type': 'text/plain' },
+          });
+        }
+        return new Response(
+          JSON.stringify({
+            current: {
+              wind_speed_10m: 12.0,
+              wind_direction_10m: 240,
+              wind_gusts_10m: 16.0,
+              pressure_msl: 1015.2,
+            },
+            hourly: {
+              time: ['2026-07-15T14:00'],
+              wind_speed_10m: [12.0],
+              wind_direction_10m: [240],
+              wind_gusts_10m: [16.0],
+              pressure_msl: [1015.2],
+            },
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        );
+      });
+
+      const res = await GET(makeRequest('nodeId=toronto'));
+      expect(res.status).toBe(200);
+      const json = await res.json();
+      expect(json.status).toBe('live');
+      expect(json.nodeId).toBe('toronto');
+      expect(json.marineMode).toBe('inland-buoy');
+      expect(json.buoyStationId).toBe('45159');
+      expect(json.current.waveHeightFt).toBe(3.0); // 0.9m * 3.28084 = 2.95 -> 3.0
+      expect(json.current.seaSurfaceTempC).toBe(19.8);
+      expect(calledUrls.some((u) => u.includes('marine-api.open-meteo.com'))).toBe(false);
+    });
+
+    it('serves inland ?nodeId=montreal (inland-wind-only) and coastal ?nodeId=halifax (ocean-marine)', async () => {
+      const calledUrls: string[] = [];
+      global.fetch = vi.fn().mockImplementation(async (url: string | URL) => {
+        const href = String(url);
+        calledUrls.push(href);
+        if (href.includes('marine-api')) {
+          return new Response(
+            JSON.stringify({
+              current: { wave_height: 1.4, sea_surface_temperature: 13.5 },
+              hourly: { time: ['2026-07-15T14:00'], wave_height: [1.4] },
+            }),
+            { status: 200, headers: { 'Content-Type': 'application/json' } }
+          );
+        }
+        return new Response(
+          JSON.stringify({
+            current: { wind_speed_10m: 14.2, wind_direction_10m: 210, pressure_msl: 1013.0 },
+            hourly: {
+              time: ['2026-07-15T14:00'],
+              wind_speed_10m: [14.2],
+              wind_direction_10m: [210],
+              pressure_msl: [1013.0],
+            },
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        );
+      });
+
+      const mtlRes = await GET(makeRequest('nodeId=montreal'));
+      expect(mtlRes.status).toBe(200);
+      const mtlJson = await mtlRes.json();
+      expect(mtlJson.nodeId).toBe('montreal');
+      expect(mtlJson.marineMode).toBe('inland-wind-only');
+      expect(calledUrls.some((u) => u.includes('marine-api.open-meteo.com'))).toBe(false);
+
+      calledUrls.length = 0;
+      const hfxRes = await GET(makeRequest('nodeId=halifax'));
+      expect(hfxRes.status).toBe(200);
+      const hfxJson = await hfxRes.json();
+      expect(hfxJson.nodeId).toBe('halifax');
+      expect(hfxJson.marineMode).toBe('ocean-marine');
+      expect(hfxJson.current.waveHeightFt).toBe(4.6);
+      expect(calledUrls.some((u) => u.includes('marine-api.open-meteo.com'))).toBe(true);
+    });
+
+    it('rejects SSRF, path traversal, prototype-pollution, and unknown nodeId values with HTTP 400', async () => {
+      const fetchSpy = vi.fn();
+      global.fetch = fetchSpy;
+
+      const badNodeIds = [
+        'http://169.254.169.254',
+        '../../etc/passwd',
+        '__proto__',
+        'constructor',
+        'unknown-port',
+      ];
+
+      for (const badId of badNodeIds) {
+        const res = await GET(makeRequest(`nodeId=${encodeURIComponent(badId)}`));
+        expect(res.status).toBe(400);
+      }
+
+      // Zero outbound network calls on invalid nodeIds
+      expect(fetchSpy).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('Hardened Great Lakes Buoy Adapter (buoy-adapter.ts)', () => {
+    it('enforces immutable station and upstream host allowlists and rejects prototype/arbitrary inputs', () => {
+      expect(INLAND_BUOY_STATION_ALLOWLIST.toronto).toEqual(['45159', '45012']);
+      expect(ALLOWED_BUOY_HOSTS.has('www.ndbc.noaa.gov')).toBe(true);
+      expect(ALLOWED_BUOY_HOSTS.has('ndbc.noaa.gov')).toBe(true);
+      expect(ALLOWED_BUOY_HOSTS.has('api.weather.gc.ca')).toBe(true);
+
+      expect(getAllowlistedBuoyStations('toronto')).toEqual(['45159', '45012']);
+      expect(getAllowlistedBuoyStations('__proto__')).toEqual([]);
+      expect(getAllowlistedBuoyStations('constructor')).toEqual([]);
+      expect(getAllowlistedBuoyStations('atlantis')).toEqual([]);
+
+      expect(isAllowlistedBuoyStation('toronto', '45159')).toBe(true);
+      expect(isAllowlistedBuoyStation('toronto', '45012')).toBe(true);
+      expect(isAllowlistedBuoyStation('toronto', '99999')).toBe(false);
+      expect(isAllowlistedBuoyStation('toronto', '../etc')).toBe(false);
+
+      expect(buildNdbcStationUrl('45159')).toBe(
+        'https://www.ndbc.noaa.gov/data/realtime2/45159.txt'
+      );
+      expect(buildNdbcStationUrl('45012')).toBe(
+        'https://www.ndbc.noaa.gov/data/realtime2/45012.txt'
+      );
+      expect(buildNdbcStationUrl('http://evil.com')).toBeNull();
+      expect(buildNdbcStationUrl('../../etc/passwd')).toBeNull();
+      expect(buildNdbcStationUrl('valueOf')).toBeNull();
+      expect(buildNdbcStationUrl('toString')).toBeNull();
+      expect(buildNdbcStationUrl('99999')).toBeNull();
+      expect(buildNdbcStationUrl('evil1234')).toBeNull();
+      expect(buildNdbcStationUrl('TORONTO')).toBeNull();
+      expect(buildNdbcStationUrl('Toronto')).toBeNull();
+    });
+
+    it('parses valid NDBC realtime text and falls back silently to null on timeouts or invalid stations', async () => {
+      const sample = [
+        '#YY  MM DD hh mm WDIR WSPD GST  WVHT   DPD   APD MWD   PRES  ATMP  WTMP  DEWP  VIS PTDY  TIDE',
+        '#yr  mo dy hr mn degT m/s  m/s     m   sec   sec degT   hPa  degC  degC  degC  nmi  hPa    ft',
+        '2026 07 15 14 00 240  6.2  8.1   0.9     4   3.2 235 1015.2  21.5  19.8  16.0   MM   MM    MM',
+      ].join('\n');
+
+      const parsed = parseNdbcRealtimeText(sample, '45159');
+      expect(parsed).not.toBeNull();
+      expect(parsed?.stationId).toBe('45159');
+      expect(parsed?.waveHeightFt).toBe(3.0);
+      expect(parsed?.windSpeedKts).toBe(12.1);
+      expect(parsed?.windGustKts).toBe(15.7);
+      expect(parsed?.pressureHpa).toBe(1015.2);
+      expect(parsed?.waterTempC).toBe(19.8);
+      expect(parsed?.waterTempF).toBe(67.6);
+
+      // Malformed / HTML payload -> null
+      expect(parseNdbcRealtimeText('<html>Error</html>', '45159')).toBeNull();
+
+      // Unlisted node or station makes zero network calls
+      const spy = vi.fn().mockRejectedValue(new Error('Timeout'));
+      global.fetch = spy;
+      expect(await fetchInlandBuoyObservation('__proto__')).toBeNull();
+      expect(await fetchInlandBuoyObservation('atlantis')).toBeNull();
+      expect(await fetchInlandBuoyObservation('toronto', '99999')).toBeNull();
+      expect(spy).not.toHaveBeenCalled();
+
+      // Timeout/error on allowlisted node silently falls back to null without throwing
+      expect(await fetchInlandBuoyObservation('toronto')).toBeNull();
+      expect(spy).toHaveBeenCalled();
+    });
+
+    it('hardens parseNdbcRealtimeText against WDIR=99/PRES=999 clobbering, first-row MM, 2-line feeds, overflow, negatives, and invalid dates', () => {
+      // (a) Preserves valid WDIR=99 (099° ESE) and PRES=999 (999 hPa)
+      const valid99And999 = [
+        '#YY  MM DD hh mm WDIR WSPD GST  WVHT   DPD   APD MWD   PRES  ATMP  WTMP',
+        '#yr  mo dy hr mn degT m/s  m/s     m   sec   sec degT   hPa  degC  degC',
+        '2026 10 15 14 00  99  8.0 10.5   1.2     5   4.1 100    999  12.0  13.5',
+      ].join('\n');
+      const parsed99 = parseNdbcRealtimeText(valid99And999, '45159');
+      expect(parsed99).not.toBeNull();
+      expect(parsed99?.windDirectionDeg).toBe(99);
+      expect(parsed99?.pressureHpa).toBe(999);
+
+      // (b) Falls back to row 2 when row 1 is all MM
+      const firstRowAllMm = [
+        '#YY  MM DD hh mm WDIR WSPD GST  WVHT   DPD   APD MWD   PRES  ATMP  WTMP',
+        '#yr  mo dy hr mn degT m/s  m/s     m   sec   sec degT   hPa  degC  degC',
+        '2026 07 15 14 10  MM   MM   MM    MM    MM    MM  MM     MM    MM    MM',
+        '2026 07 15 14 00 240  6.2  8.1   0.9     4   3.2 235 1015.2  21.5  19.8',
+      ].join('\n');
+      const parsedRow2 = parseNdbcRealtimeText(firstRowAllMm, '45159');
+      expect(parsedRow2).not.toBeNull();
+      expect(parsedRow2?.observedAt).toBe('2026-07-15T14:00:00.000Z');
+      expect(parsedRow2?.windSpeedKts).toBe(12.1);
+      expect(parsedRow2?.waveHeightFt).toBe(3.0);
+
+      // (c) Accepts valid 2-line feed (header + 1 data row, no #yr units line)
+      const twoLineFeed = [
+        '#YY  MM DD hh mm WDIR WSPD GST  WVHT   DPD   APD MWD   PRES  ATMP  WTMP',
+        '2026 07 15 14 00 240  6.2  8.1   0.9     4   3.2 235 1015.2  21.5  19.8',
+      ].join('\n');
+      const parsedTwoLine = parseNdbcRealtimeText(twoLineFeed, '45012');
+      expect(parsedTwoLine).not.toBeNull();
+      expect(parsedTwoLine?.stationId).toBe('45012');
+      expect(parsedTwoLine?.pressureHpa).toBe(1015.2);
+
+      // (d) Rejects 1e307 / 2e307 overflow (zero Infinity leaks)
+      const overflowFeed = [
+        '#YY  MM DD hh mm WDIR WSPD GST  WVHT   DPD   APD MWD   PRES  ATMP  WTMP',
+        '#yr  mo dy hr mn degT m/s  m/s     m   sec   sec degT   hPa  degC  degC',
+        '2026 07 15 14 00 240 1e307 1e307 1e307 2e307 2e307 235 2e307 21.5 1e307',
+      ].join('\n');
+      expect(parseNdbcRealtimeText(overflowFeed, '45159')).toBeNull();
+
+      // (e) Rejects physically impossible negative values & rolled-over invalid dates
+      const negativeAndBadDate = [
+        '#YY  MM DD hh mm WDIR WSPD GST  WVHT   DPD   APD MWD   PRES  ATMP  WTMP',
+        '#yr  mo dy hr mn degT m/s  m/s     m   sec   sec degT   hPa  degC  degC',
+        '2026 99 99 99 99 -90 -10.0 -20.0 -5.0 -4.0 -3.2 235 -500.0 21.5 -500.0',
+      ].join('\n');
+      expect(parseNdbcRealtimeText(negativeAndBadDate, '45159')).toBeNull();
+
+      const negativeWithGoodDate = [
+        '#YY  MM DD hh mm WDIR WSPD GST  WVHT   DPD   APD MWD   PRES  ATMP  WTMP',
+        '#yr  mo dy hr mn degT m/s  m/s     m   sec   sec degT   hPa  degC  degC',
+        '2026 07 15 14 00 -90 -10.0 -20.0 -5.0 -4.0 -3.2 235 -500.0 21.5 -500.0',
+      ].join('\n');
+      expect(parseNdbcRealtimeText(negativeWithGoodDate, '45159')).toBeNull();
+
+      const feb31Date = [
+        '#YY  MM DD hh mm WDIR WSPD GST  WVHT   DPD   APD MWD   PRES  ATMP  WTMP',
+        '2026 02 31 12 00 240  6.2  8.1   0.9     4   3.2 235 1015.2  21.5  19.8',
+      ].join('\n');
+      expect(parseNdbcRealtimeText(feb31Date, '45159')).toBeNull();
+    });
+
+    it('enforces inland weather contract and invalid approach rejection in fetchLiveMarineWeather', async () => {
+      const calledUrls: string[] = [];
+      global.fetch = vi.fn().mockImplementation(async (url: string | URL) => {
+        const href = String(url);
+        calledUrls.push(href);
+        if (href.includes('ndbc.noaa.gov/data/realtime2/45159.txt')) {
+          return new Response(
+            [
+              '#YY  MM DD hh mm WDIR WSPD GST  WVHT   DPD   APD MWD   PRES  ATMP  WTMP',
+              '#yr  mo dy hr mn degT m/s  m/s     m   sec   sec degT   hPa  degC  degC',
+              '2026 07 15 14 00 240  6.2  8.1   0.9     4   3.2 235 1015.2  21.5  19.8',
+            ].join('\n'),
+            { status: 200, headers: { 'Content-Type': 'text/plain' } }
+          );
+        }
+        return new Response(
+          JSON.stringify({
+            current: {
+              wind_speed_10m: 11.4,
+              wind_direction_10m: 230,
+              wind_gusts_10m: 15.8,
+              pressure_msl: 1014.6,
+            },
+            hourly: {
+              time: ['2026-07-15T14:00'],
+              wind_speed_10m: [11.4],
+              wind_direction_10m: [230],
+              wind_gusts_10m: [15.8],
+              pressure_msl: [1014.6],
+            },
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        );
+      });
+
+      const torontoWeather = await fetchLiveMarineWeather('toronto');
+      expect(torontoWeather.status).toBe('live');
+      expect(torontoWeather.nodeId).toBe('toronto');
+      expect(torontoWeather.marineMode).toBe('inland-buoy');
+      expect(torontoWeather.buoyStationId).toBe('45159');
+      expect(calledUrls.some((u) => u.includes('marine-api.open-meteo.com'))).toBe(false);
+      expect(calledUrls.some((u) => u.includes('api.open-meteo.com/v1/forecast'))).toBe(true);
+
+      // Invalid approach on canonical port MUST return fallback and NOT silently fall back to node target
+      calledUrls.length = 0;
+      const invalidApproach = await fetchLiveMarineWeather('santa-barbara', 'invalid-harbor');
+      expect(invalidApproach.status).toBe('fallback');
+      expect(invalidApproach.fallbackReason).toMatch(/invalid/i);
+      expect(calledUrls).toHaveLength(0);
     });
   });
 });

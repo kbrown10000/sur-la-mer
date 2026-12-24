@@ -28,6 +28,11 @@ const ROUTE_LINKS: NavLinkItem[] = [
     label: 'Passages',
     description: 'Sailor seasonal wind & routing workbench',
   },
+  {
+    href: '/voyages',
+    label: 'Route Modeler',
+    description: 'Model any destination, locks & corridors',
+  },
 ];
 
 const DIRECT_LINKS: NavLinkItem[] = [

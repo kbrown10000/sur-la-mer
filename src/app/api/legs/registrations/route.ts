@@ -12,6 +12,8 @@ import {
   findFallbackCrewById,
   getFallbackPrivateNote,
   listFallbackLegRegistrations,
+  parseVoyageIdParam,
+  resolveVoyageMaxLegs,
   updateFallbackLegRegistrationStatus,
   upsertFallbackLegRegistration,
   upsertFallbackPrivateNote,
@@ -26,7 +28,9 @@ const UUID_REGEX =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const UpsertRegistrationSchema = z.object({
-  legNumber: z.number().int().min(1).max(11),
+  voyageId: z.string().trim().max(120).optional(),
+  corridorId: z.string().trim().max(120).nullable().optional(),
+  legNumber: z.number().int().min(1),
   status: z.enum(['in', 'maybe', 'confirmed']).default('in'),
   participationRole: z
     .enum(['sail_crew', 'meet_at_anchor', 'both'])
@@ -37,12 +41,16 @@ const UpsertRegistrationSchema = z.object({
 });
 
 const PatchRegistrationStatusSchema = z.object({
+  voyageId: z.string().trim().max(120).optional(),
   crewId: z.string().trim().min(1),
-  legNumber: z.number().int().min(1).max(11),
+  legNumber: z.number().int().min(1),
   status: z.enum(['confirmed', 'in']),
 });
 
-function parseLegParam(raw: string | null): number | null | 'invalid' {
+function parseLegParam(
+  raw: string | null,
+  maxLegs: number
+): number | null | 'invalid' {
   if (raw === null || raw === '') {
     return null;
   }
@@ -50,7 +58,7 @@ function parseLegParam(raw: string | null): number | null | 'invalid' {
     return 'invalid';
   }
   const n = Number(raw);
-  if (!Number.isInteger(n) || n < 1 || n > 11) {
+  if (!Number.isInteger(n) || n < 1 || n > maxLegs) {
     return 'invalid';
   }
   return n;
@@ -60,16 +68,28 @@ export async function GET(
   req: NextRequest
 ): Promise<NextResponse<LegRegistrationsResponse>> {
   try {
-    const legParam = parseLegParam(req.nextUrl.searchParams.get('leg'));
+    const voyageId = parseVoyageIdParam(req.nextUrl.searchParams.get('voyageId'));
+    if (voyageId === 'invalid') {
+      return NextResponse.json(
+        { success: false, message: 'Invalid voyageId parameter.' },
+        { status: 400, headers: NO_STORE_HEADERS }
+      );
+    }
+
+    const supabase = getSupabaseServerClient();
+    const maxLegs = await resolveVoyageMaxLegs(voyageId, supabase);
+    const legParam = parseLegParam(req.nextUrl.searchParams.get('leg'), maxLegs);
     if (legParam === 'invalid') {
       return NextResponse.json(
-        { success: false, message: 'Invalid leg parameter. Must be an integer 1–11.' },
+        {
+          success: false,
+          message: `Invalid leg parameter. Must be an integer 1–${maxLegs}.`,
+        },
         { status: 400, headers: NO_STORE_HEADERS }
       );
     }
 
     const caller = await getCrewFromRequest(req);
-    const supabase = getSupabaseServerClient();
 
     if (supabase) {
       let query = supabase
@@ -77,6 +97,7 @@ export async function GET(
         .select(
           'id, crew_id, leg_number, status, participation_role, party_size, note, updated_at'
         )
+        .eq('voyage_id', voyageId)
         .order('updated_at', { ascending: false });
 
       if (legParam !== null) {
@@ -194,7 +215,8 @@ export async function GET(
     }
 
     const fallbackRows = listFallbackLegRegistrations(
-      legParam === null ? undefined : legParam
+      legParam === null ? undefined : legParam,
+      voyageId
     );
     const registrations: LegRegistrationRecord[] = fallbackRows.flatMap((row) => {
       const account = findFallbackCrewById(row.crewId);
@@ -279,9 +301,44 @@ export async function PUT(
       );
     }
 
-    const { legNumber, status, participationRole, partySize, note, privateNote } =
-      parsed.data;
+    const {
+      voyageId: rawVoyageId,
+      corridorId: rawCorridorId,
+      legNumber,
+      status,
+      participationRole,
+      partySize,
+      note,
+      privateNote,
+    } = parsed.data;
+    const voyageId = parseVoyageIdParam(rawVoyageId);
+    if (voyageId === 'invalid') {
+      return NextResponse.json(
+        {
+          success: false,
+          message: 'Invalid voyageId.',
+          errors: { voyageId: ['Invalid voyageId format.'] },
+        },
+        { status: 400, headers: NO_STORE_HEADERS }
+      );
+    }
+
     const supabase = getSupabaseServerClient();
+    const maxLegs = await resolveVoyageMaxLegs(voyageId, supabase);
+    if (legNumber > maxLegs) {
+      return NextResponse.json(
+        {
+          success: false,
+          message: `legNumber must be between 1 and ${maxLegs} for this voyage.`,
+          errors: {
+            legNumber: [`legNumber must be between 1 and ${maxLegs}.`],
+          },
+        },
+        { status: 400, headers: NO_STORE_HEADERS }
+      );
+    }
+
+    const corridorId = rawCorridorId?.trim() || null;
 
     if (supabase) {
       if (status === 'confirmed' && !caller.isSkipper) {
@@ -289,6 +346,7 @@ export async function PUT(
           .from('leg_registrations')
           .select('status')
           .eq('crew_id', caller.id)
+          .eq('voyage_id', voyageId)
           .eq('leg_number', legNumber)
           .maybeSingle();
 
@@ -306,6 +364,8 @@ export async function PUT(
         .upsert(
           {
             crew_id: caller.id,
+            voyage_id: voyageId,
+            corridor_id: corridorId,
             leg_number: legNumber,
             status,
             participation_role: participationRole,
@@ -313,7 +373,7 @@ export async function PUT(
             note: note || null,
             updated_at: nowIso,
           },
-          { onConflict: 'crew_id,leg_number' }
+          { onConflict: 'crew_id,voyage_id,leg_number' }
         )
         .select(
           'id, crew_id, leg_number, status, participation_role, party_size, note, updated_at'
@@ -404,7 +464,7 @@ export async function PUT(
 
     // Offline fallback mode
     if (status === 'confirmed' && !caller.isSkipper) {
-      const existing = listFallbackLegRegistrations(legNumber).find(
+      const existing = listFallbackLegRegistrations(legNumber, voyageId).find(
         (r) => r.crewId === caller.id
       );
       if (existing?.status !== 'confirmed') {
@@ -417,6 +477,8 @@ export async function PUT(
 
     const saved = upsertFallbackLegRegistration({
       crewId: caller.id,
+      voyageId,
+      corridorId,
       legNumber,
       status,
       participationRole,
@@ -496,8 +558,26 @@ export async function PATCH(
       );
     }
 
-    const { crewId, legNumber, status } = parsed.data;
+    const { voyageId: rawVoyageId, crewId, legNumber, status } = parsed.data;
+    const voyageId = parseVoyageIdParam(rawVoyageId);
+    if (voyageId === 'invalid') {
+      return NextResponse.json(
+        { success: false, message: 'Invalid voyageId.' },
+        { status: 400, headers: NO_STORE_HEADERS }
+      );
+    }
+
     const supabase = getSupabaseServerClient();
+    const maxLegs = await resolveVoyageMaxLegs(voyageId, supabase);
+    if (legNumber > maxLegs) {
+      return NextResponse.json(
+        {
+          success: false,
+          message: `legNumber must be between 1 and ${maxLegs} for this voyage.`,
+        },
+        { status: 400, headers: NO_STORE_HEADERS }
+      );
+    }
 
     if (supabase) {
       if (!UUID_REGEX.test(crewId)) {
@@ -511,6 +591,7 @@ export async function PATCH(
         .from('leg_registrations')
         .update({ status, updated_at: new Date().toISOString() })
         .eq('crew_id', crewId)
+        .eq('voyage_id', voyageId)
         .eq('leg_number', legNumber)
         .select(
           'id, crew_id, leg_number, status, participation_role, party_size, note, updated_at'
@@ -570,7 +651,12 @@ export async function PATCH(
       );
     }
 
-    const updated = updateFallbackLegRegistrationStatus(crewId, legNumber, status);
+    const updated = updateFallbackLegRegistrationStatus(
+      crewId,
+      legNumber,
+      status,
+      voyageId
+    );
     if (!updated) {
       return NextResponse.json(
         { success: false, message: 'Leg registration not found.' },
@@ -625,20 +711,33 @@ export async function DELETE(
       );
     }
 
-    const legParam = parseLegParam(req.nextUrl.searchParams.get('leg'));
-    if (legParam === null || legParam === 'invalid') {
+    const voyageId = parseVoyageIdParam(req.nextUrl.searchParams.get('voyageId'));
+    if (voyageId === 'invalid') {
       return NextResponse.json(
-        { success: false, message: 'Query parameter leg (1–11) is required.' },
+        { success: false, message: 'Invalid voyageId parameter.' },
         { status: 400, headers: NO_STORE_HEADERS }
       );
     }
 
     const supabase = getSupabaseServerClient();
+    const maxLegs = await resolveVoyageMaxLegs(voyageId, supabase);
+    const legParam = parseLegParam(req.nextUrl.searchParams.get('leg'), maxLegs);
+    if (legParam === null || legParam === 'invalid') {
+      return NextResponse.json(
+        {
+          success: false,
+          message: `Query parameter leg (1–${maxLegs}) is required.`,
+        },
+        { status: 400, headers: NO_STORE_HEADERS }
+      );
+    }
+
     if (supabase) {
       const { data: deleted, error } = await supabase
         .from('leg_registrations')
         .delete()
         .eq('crew_id', caller.id)
+        .eq('voyage_id', voyageId)
         .eq('leg_number', legParam)
         .select('id');
 
@@ -656,7 +755,7 @@ export async function DELETE(
       );
     }
 
-    const removed = deleteFallbackLegRegistration(caller.id, legParam);
+    const removed = deleteFallbackLegRegistration(caller.id, legParam, voyageId);
     return NextResponse.json(
       { success: true, removed, fallback: true },
       { status: 200, headers: NO_STORE_HEADERS }

@@ -4,11 +4,27 @@ export type OceanSector =
   | 'atlantic-bluewater'
   | 'mediterranean';
 
+export type ExpandedOceanSector =
+  | OceanSector
+  | 'gulf-of-mexico'
+  | 'us-east-coast'
+  | 'north-atlantic-westbound'
+  | 'st-lawrence-great-lakes'
+  | 'inland-waterways';
+
 export type PassageStyle =
   | 'coastal-with-3day-hops'
   | 'reef-and-trade-reach'
   | 'ocean-crossing'
   | 'med-island-hop';
+
+export type ExpandedPassageStyle =
+  | PassageStyle
+  | 'canal-lock-transit'
+  | 'tidal-estuary'
+  | 'inland-river'
+  | 'freshwater-lake'
+  | 'icw-coastal';
 
 export type WindowVerdict =
   | 'optimal'

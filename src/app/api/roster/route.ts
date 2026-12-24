@@ -1,8 +1,14 @@
-import { NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
+import { CORRIDOR_EDGE_MAP } from '@/data/network/corridors';
+import { FLAGSHIP_VOYAGE_ID } from '@/data/network/flagship-adapter';
+import { getVoyageById } from '@/data/network/voyage-presets';
 import { getSupabaseServerClient, getFallbackRosterEntries } from '@/lib/supabase/server';
 import {
   findFallbackCrewById,
+  getFallbackVoyageScenarioById,
+  getFallbackVoyageScenarioBySlug,
   listFallbackLegRegistrations,
+  parseVoyageIdParam,
 } from '@/lib/planner-store';
 import { SAILOR_PASSAGES } from '@/data/sailor-passages';
 import type { CanonicalPortSlug } from '@/types/ports';
@@ -12,8 +18,12 @@ import type {
   RosterListResponse,
 } from '@/types/rsvp';
 import type { LegParticipationRole, LegRegistrationStatus } from '@/types/crew';
+import type { CorridorRef } from '@/types/routing';
 
 export const dynamic = 'force-dynamic';
+
+const UUID_REGEX =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const NO_STORE_HEADERS = {
   'Cache-Control': 'no-store, max-age=0',
@@ -43,8 +53,40 @@ function mapRolesToParticipationType(
   return 'both';
 }
 
+function resolveLegSlugForVoyage(
+  voyageId: string,
+  legNumber: number,
+  overrideCorridorRefs?: CorridorRef[]
+): CanonicalPortSlug | undefined {
+  if (voyageId === FLAGSHIP_VOYAGE_ID) {
+    const passage = SAILOR_PASSAGES[legNumber - 1];
+    return passage?.joinPortSlug as CanonicalPortSlug | undefined;
+  }
+
+  const preset = getVoyageById(voyageId);
+  const refs =
+    overrideCorridorRefs ??
+    preset?.corridorRefs ??
+    getFallbackVoyageScenarioById(voyageId)?.corridorRefs ??
+    getFallbackVoyageScenarioBySlug(voyageId)?.corridorRefs;
+
+  const ref = refs?.[legNumber - 1];
+  if (ref) {
+    const edge = CORRIDOR_EDGE_MAP.get(ref.edgeId);
+    if (edge) {
+      const destNodeId =
+        ref.direction === 'forward' ? edge.toNodeId : edge.fromNodeId;
+      return destNodeId as CanonicalPortSlug;
+    }
+  }
+
+  return `leg-${legNumber}` as CanonicalPortSlug;
+}
+
 function buildRosterEntriesFromLegRegistrations(
-  rows: RawLegRegForRoster[]
+  rows: RawLegRegForRoster[],
+  voyageId: string = FLAGSHIP_VOYAGE_ID,
+  overrideCorridorRefs?: CorridorRef[]
 ): RosterEntry[] {
   const byCrew = new Map<string, RawLegRegForRoster[]>();
   for (const row of rows) {
@@ -64,8 +106,11 @@ function buildRosterEntriesFromLegRegistrations(
     const portSlugs: CanonicalPortSlug[] = [];
     const seenSlugs = new Set<string>();
     for (const reg of sortedByLeg) {
-      const passage = SAILOR_PASSAGES[reg.legNumber - 1];
-      const slug = passage?.joinPortSlug as CanonicalPortSlug | undefined;
+      const slug = resolveLegSlugForVoyage(
+        voyageId,
+        reg.legNumber,
+        overrideCorridorRefs
+      );
       if (slug && !seenSlugs.has(slug)) {
         seenSlugs.add(slug);
         portSlugs.push(slug);
@@ -134,9 +179,12 @@ function mergeRosterEntries(
   return merged;
 }
 
-function getFallbackMergedRoster(): RosterEntry[] {
-  const baseEntries = getFallbackRosterEntries();
-  const fallbackRegs = listFallbackLegRegistrations();
+function getFallbackMergedRoster(
+  voyageId: string = FLAGSHIP_VOYAGE_ID
+): RosterEntry[] {
+  const isFlagship = voyageId === FLAGSHIP_VOYAGE_ID;
+  const baseEntries = isFlagship ? getFallbackRosterEntries() : [];
+  const fallbackRegs = listFallbackLegRegistrations(undefined, voyageId);
 
   const rawRegs: RawLegRegForRoster[] = fallbackRegs.flatMap((reg) => {
     const account = findFallbackCrewById(reg.crewId);
@@ -157,44 +205,77 @@ function getFallbackMergedRoster(): RosterEntry[] {
     ];
   });
 
-  const crewEntries = buildRosterEntriesFromLegRegistrations(rawRegs);
+  const crewEntries = buildRosterEntriesFromLegRegistrations(rawRegs, voyageId);
   return mergeRosterEntries(baseEntries, crewEntries);
 }
 
-export async function GET(): Promise<NextResponse<RosterListResponse>> {
+type RosterRouteResponse = RosterListResponse & { message?: string };
+
+export async function GET(): Promise<NextResponse<RosterRouteResponse>>;
+export async function GET(req: NextRequest): Promise<NextResponse<RosterRouteResponse>>;
+export async function GET(
+  req?: NextRequest
+): Promise<NextResponse<RosterRouteResponse>> {
+  const parsedVoyageId = parseVoyageIdParam(
+    req?.nextUrl?.searchParams.get('voyageId')
+  );
+  if (parsedVoyageId === 'invalid') {
+    return NextResponse.json(
+      {
+        success: false,
+        count: 0,
+        entries: [],
+        message: 'Invalid voyageId query parameter.',
+      },
+      { status: 400, headers: NO_STORE_HEADERS }
+    );
+  }
+  const voyageId = parsedVoyageId;
+  const isFlagship = voyageId === FLAGSHIP_VOYAGE_ID;
+
   try {
     const supabase = getSupabaseServerClient();
 
     if (supabase) {
       try {
-        const [{ data: rosterData, error: rosterError }, { data: regData, error: regError }] =
-          await Promise.all([
-            supabase
-              .from('roster_entries')
-              .select(
-                'id, display_name, participation_type, port_slugs, party_size, sailing_experience, hype_note, status, created_at'
-              )
-              .order('created_at', { ascending: false }),
-            supabase
-              .from('leg_registrations')
-              .select(
-                'crew_id, leg_number, status, participation_role, party_size, note, updated_at'
-              )
-              .order('updated_at', { ascending: false }),
-          ]);
+        const [
+          { data: rosterData, error: rosterError },
+          { data: regData, error: regError },
+        ] = await Promise.all([
+          isFlagship
+            ? supabase
+                .from('roster_entries')
+                .select(
+                  'id, display_name, participation_type, port_slugs, party_size, sailing_experience, hype_note, status, created_at'
+                )
+                .order('created_at', { ascending: false })
+            : Promise.resolve({ data: [], error: null }),
+          supabase
+            .from('leg_registrations')
+            .select(
+              'crew_id, leg_number, status, participation_role, party_size, note, updated_at'
+            )
+            .eq('voyage_id', voyageId)
+            .order('updated_at', { ascending: false }),
+        ]);
 
-        if (!rosterError && rosterData && rosterData.length > 0) {
-          const baseEntries: RosterEntry[] = rosterData.map((row) => ({
-            id: row.id,
-            display_name: row.display_name,
-            participation_type: row.participation_type,
-            port_slugs: row.port_slugs,
-            party_size: row.party_size,
-            sailing_experience: row.sailing_experience,
-            hype_note: row.hype_note,
-            status: row.status,
-            created_at: row.created_at,
-          }));
+        if (
+          (!isFlagship && !regError) ||
+          (isFlagship && !rosterError && rosterData && rosterData.length > 0)
+        ) {
+          const baseEntries: RosterEntry[] = isFlagship
+            ? (rosterData || []).map((row) => ({
+                id: row.id,
+                display_name: row.display_name,
+                participation_type: row.participation_type,
+                port_slugs: row.port_slugs,
+                party_size: row.party_size,
+                sailing_experience: row.sailing_experience,
+                hype_note: row.hype_note,
+                status: row.status,
+                created_at: row.created_at,
+              }))
+            : [];
 
           let crewEntries: RosterEntry[] = [];
           if (!regError && regData && regData.length > 0) {
@@ -230,7 +311,30 @@ export async function GET(): Promise<NextResponse<RosterListResponse>> {
               ];
             });
 
-            crewEntries = buildRosterEntriesFromLegRegistrations(rawRegs);
+            let scenarioCorridorRefs: CorridorRef[] | undefined;
+            if (!isFlagship && !getVoyageById(voyageId)) {
+              try {
+                const tableQuery = supabase.from('voyage_scenarios');
+                if (tableQuery && typeof tableQuery.select === 'function') {
+                  const col = UUID_REGEX.test(voyageId) ? 'id' : 'slug';
+                  const { data: scenarioRow } = await tableQuery
+                    .select('corridor_refs')
+                    .eq(col, voyageId)
+                    .maybeSingle();
+                  if (scenarioRow && Array.isArray(scenarioRow.corridor_refs)) {
+                    scenarioCorridorRefs = scenarioRow.corridor_refs as CorridorRef[];
+                  }
+                }
+              } catch {
+                // Fall through to local fallback scenario store when table or mock is absent
+              }
+            }
+
+            crewEntries = buildRosterEntriesFromLegRegistrations(
+              rawRegs,
+              voyageId,
+              scenarioCorridorRefs
+            );
           }
 
           const entries = mergeRosterEntries(baseEntries, crewEntries);
@@ -253,7 +357,7 @@ export async function GET(): Promise<NextResponse<RosterListResponse>> {
       }
     }
 
-    const fallbackEntries = getFallbackMergedRoster();
+    const fallbackEntries = getFallbackMergedRoster(voyageId);
 
     return NextResponse.json(
       {
@@ -269,7 +373,7 @@ export async function GET(): Promise<NextResponse<RosterListResponse>> {
     );
   } catch (error) {
     console.error('Error fetching roster:', error);
-    const fallbackEntries = getFallbackMergedRoster();
+    const fallbackEntries = getFallbackMergedRoster(voyageId);
     return NextResponse.json(
       {
         success: true,

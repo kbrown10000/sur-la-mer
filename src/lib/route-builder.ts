@@ -1,6 +1,11 @@
 import { COASTAL_LEG_GUIDE_MAP } from '@/data/coastal-legs';
 import { LEG_LIGHT_ANCHORAGES } from '@/data/leg-light-anchorages';
 import { CANONICAL_PORTS } from '@/data/ports';
+import { SUR_LA_MER_ENVELOPE } from '@/data/yacht-specs';
+import {
+  evaluateOpposingCurrentFuelRange,
+  projectCurrentAlongBearing,
+} from '@/lib/corridor-physics';
 import { parseFormattedCoords } from '@/lib/globe-geojson';
 import { formatDDM, MANDATORY_GPX_DISCLAIMER } from '@/lib/nautical-gpx';
 import {
@@ -27,6 +32,15 @@ import type {
   WatchCategory,
 } from '@/types/planner';
 import type { CoastalLegGuide, LegAnchorageStop } from '@/types/ports';
+import type { VesselEnvelope } from '@/types/yacht';
+
+export interface RouteBuilderOptions {
+  preserveOrder?: boolean;
+  direction?: 'forward' | 'reverse';
+  currentVector?: { uKts: number; vKts: number };
+  defaultStartDate?: Date;
+  vessel?: VesselEnvelope;
+}
 
 /**
  * Canonical shared physical Featured stop ID for each leg's 0 NM departure port.
@@ -272,7 +286,8 @@ export function buildPresetSelection(
   catalog: PlannerAnchorage[],
   preset: RoutePresetId,
   startId?: string,
-  endId?: string
+  endId?: string,
+  options?: RouteBuilderOptions
 ): {
   startStopId: string;
   endStopId: string;
@@ -288,8 +303,12 @@ export function buildPresetSelection(
     };
   }
 
-  const defaultStartIdx = 0;
-  const defaultEndIdx = findDefaultEndIndex(catalog);
+  const preserveOrder =
+    options?.preserveOrder === true || options?.direction === 'reverse';
+  const defaultStartIdx =
+    options?.direction === 'reverse' ? findDefaultEndIndex(catalog) : 0;
+  const defaultEndIdx =
+    options?.direction === 'reverse' ? 0 : findDefaultEndIndex(catalog);
 
   let startIdx = startId
     ? catalog.findIndex((s) => s.id === startId)
@@ -305,8 +324,8 @@ export function buildPresetSelection(
     endIdx = defaultEndIdx;
   }
 
-  // Normalize inverted Point A / Point B selection
-  if (startIdx > endIdx) {
+  // Normalize inverted Point A / Point B selection unless preserveOrder/reverse is requested
+  if (!preserveOrder && startIdx > endIdx) {
     const tmp = startIdx;
     startIdx = endIdx;
     endIdx = tmp;
@@ -314,7 +333,10 @@ export function buildPresetSelection(
 
   const startStop = catalog[startIdx];
   const endStop = catalog[endIdx];
-  const slice = catalog.slice(startIdx, endIdx + 1);
+  const slice =
+    startIdx <= endIdx
+      ? catalog.slice(startIdx, endIdx + 1)
+      : catalog.slice(endIdx, startIdx + 1).reverse();
   const selectedIds = new Set<string>([startStop.id, endStop.id]);
 
   if (preset === 'classic') {
@@ -360,18 +382,17 @@ export function buildPresetSelection(
     // plus at most 1–2 major coastal staging stops spaced every ~250–350 NM.
     const innerSlice = slice.slice(1, -1);
     const offshoreWaypoints = innerSlice.filter((s) => s.kind === 'waypoint');
+    // Always include any data-driven mandatory corner (e.g., Cape St. Vincent / Sagres on Leg 9)
+    const mandatoryCorners = innerSlice.filter(
+      (s) => s.isMandatoryCorner || s.id === 'sagres-cape-st-vincent'
+    );
 
     if (offshoreWaypoints.length > 0) {
       for (const wp of offshoreWaypoints) {
         selectedIds.add(wp.id);
       }
-      // On Leg 9, include Cape St. Vincent (Sagres) as the natural Iberian coastal corner if inside slice
-      const sagres = innerSlice.find((s) => s.id === 'sagres-cape-st-vincent');
-      if (sagres) {
-        selectedIds.add(sagres.id);
-      }
     } else {
-      const spanNM = Math.max(0, endStop.milepostNM - startStop.milepostNM);
+      const spanNM = Math.abs(endStop.milepostNM - startStop.milepostNM);
       const targetSpacing = Math.max(220, spanNM / 3);
       let lastMilepost = startStop.milepostNM;
       let addedCount = 0;
@@ -380,8 +401,8 @@ export function buildPresetSelection(
           continue;
         }
         if (
-          stop.milepostNM - lastMilepost >= targetSpacing &&
-          endStop.milepostNM - stop.milepostNM >= 120 &&
+          Math.abs(stop.milepostNM - lastMilepost) >= targetSpacing &&
+          Math.abs(endStop.milepostNM - stop.milepostNM) >= 120 &&
           addedCount < 2
         ) {
           selectedIds.add(stop.id);
@@ -389,6 +410,10 @@ export function buildPresetSelection(
           addedCount += 1;
         }
       }
+    }
+
+    for (const corner of mandatoryCorners) {
+      selectedIds.add(corner.id);
     }
   }
 
@@ -398,7 +423,11 @@ export function buildPresetSelection(
 
   for (let i = 0; i < selectedStops.length; i += 1) {
     const stop = selectedStops[i];
-    if (i === 0 || stop.isDeparturePort || stop.kind === 'waypoint') {
+    if (
+      i === 0 ||
+      (!preserveOrder && stop.isDeparturePort) ||
+      stop.kind === 'waypoint'
+    ) {
       nightsByStop[stop.id] = 0;
     } else if (stop.isFamilyDestination) {
       nightsByStop[stop.id] = preset === 'express' ? 2 : 3;
@@ -457,9 +486,11 @@ export function computeCustomRoute(
   selectedStopIds: string[],
   nightsByStop: Record<string, number>,
   conditions: EvaluatedPassageConditions,
-  startDate?: Date
+  startDate?: Date,
+  options?: RouteBuilderOptions
 ): CustomRouteSummary {
-  const effectiveStart = startDate ?? getDefaultPassageStartDate(passage);
+  const effectiveStart =
+    startDate ?? options?.defaultStartDate ?? getDefaultPassageStartDate(passage);
   const startMs = Number.isFinite(effectiveStart.getTime())
     ? effectiveStart.getTime()
     : Date.UTC(2027, 10, 1, 14, 0, 0);
@@ -485,7 +516,11 @@ export function computeCustomRoute(
     }
   }
 
-  resolved.sort((a, b) => a.idx - b.idx);
+  const preserveOrder =
+    options?.preserveOrder === true || options?.direction === 'reverse';
+  if (!preserveOrder) {
+    resolved.sort((a, b) => a.idx - b.idx);
+  }
   const orderedStops = resolved.map((r) => r.stop);
 
   if (orderedStops.length < 2) {
@@ -570,6 +605,9 @@ export function computeCustomRoute(
     let sailHours = 0;
     let watchCategory: WatchCategory = 'Day-Hop';
     let isMotorSailFloor = false;
+    let projectedCurrentKts: number | undefined;
+    let fuelRangeWarning: string | undefined;
+    let impassableAgainstCurrent: boolean | undefined;
 
     if (Number.isFinite(rawDist) && rawDist >= 0.05) {
       distanceNM = Number(rawDist.toFixed(1));
@@ -591,9 +629,48 @@ export function computeCustomRoute(
       const adjustedPolar = isHeadwind ? rawPolar * 0.68 : rawPolar;
       polarSpeedKts = Number(Math.max(0, adjustedPolar).toFixed(1));
 
-      const realisticSog = (adjustedPolar + passage.currentAssistKts) * 0.86;
-      isMotorSailFloor = isHeadwind || isCalm || realisticSog < 4.6;
-      sogKts = Number(Math.max(4.6, realisticSog).toFixed(1));
+      if (options?.currentVector) {
+        const motorCruiseKts = options.vessel?.cruisingMotorSpeedKts ?? 6.8;
+        const sailStwKts = adjustedPolar * 0.86;
+        const stwKts =
+          isHeadwind || isCalm
+            ? Math.max(sailStwKts, motorCruiseKts)
+            : Math.max(sailStwKts, 4.6);
+        projectedCurrentKts = projectCurrentAlongBearing(
+          options.currentVector,
+          bearingDeg
+        );
+        const rawSogKts = Number((stwKts + projectedCurrentKts).toFixed(2));
+        isMotorSailFloor = isHeadwind || isCalm || sailStwKts < 4.6;
+
+        if (rawSogKts <= 0.5) {
+          sogKts = 0;
+          sailHours = 0;
+          impassableAgainstCurrent = true;
+          fuelRangeWarning =
+            'Opposing current exceeds hull speed — tidal gate required (TIDAL_GATE_REQUIRED)';
+        } else {
+          sogKts = rawSogKts;
+          sailHours = Number((distanceNM / sogKts).toFixed(1));
+          impassableAgainstCurrent = false;
+          if (isHeadwind || isCalm || isMotorSailFloor) {
+            const fuelVessel = options.vessel ?? SUR_LA_MER_ENVELOPE;
+            const fuelEval = evaluateOpposingCurrentFuelRange(
+              distanceNM,
+              fuelVessel,
+              projectedCurrentKts
+            );
+            if (fuelEval.exceedsRange || fuelEval.marginalHeadwayWarning) {
+              fuelRangeWarning = fuelEval.warningMessage;
+            }
+          }
+        }
+      } else {
+        const realisticSog = (adjustedPolar + passage.currentAssistKts) * 0.86;
+        isMotorSailFloor = isHeadwind || isCalm || realisticSog < 4.6;
+        sogKts = Number(Math.max(4.6, realisticSog).toFixed(1));
+        sailHours = Number((distanceNM / sogKts).toFixed(1));
+      }
 
       sailPlan = isHeadwind
         ? 'Motor-Sail / Reefed Main VMG'
@@ -601,7 +678,6 @@ export function computeCustomRoute(
           ? 'Yanmar 75HP Motor-Cruise'
           : getOptimalSailConfiguration(twa, avgWindKts);
 
-      sailHours = Number((distanceNM / sogKts).toFixed(1));
       watchCategory = classifyWatchCategory(sailHours);
     }
 
@@ -609,7 +685,7 @@ export function computeCustomRoute(
     const hopArriveIso = new Date(cursorMs).toISOString();
     cumulativeNM = Number((cumulativeNM + distanceNM).toFixed(1));
 
-    hops.push({
+    const hopResult: RouteHopResult = {
       fromStopId: from.id,
       toStopId: to.id,
       fromName: from.shortName || from.name,
@@ -628,7 +704,17 @@ export function computeCustomRoute(
       isMotorSailFloor,
       departIso: hopDepartIso,
       arriveIso: hopArriveIso,
-    });
+    };
+    if (projectedCurrentKts !== undefined) {
+      hopResult.projectedCurrentKts = projectedCurrentKts;
+    }
+    if (fuelRangeWarning !== undefined) {
+      hopResult.fuelRangeWarning = fuelRangeWarning;
+    }
+    if (impassableAgainstCurrent !== undefined) {
+      hopResult.impassableAgainstCurrent = impassableAgainstCurrent;
+    }
+    hops.push(hopResult);
 
     const nightsAtTo =
       to.kind === 'waypoint' ? 0 : clampNights(nightsByStop[to.id]);
@@ -664,9 +750,12 @@ export function computeCustomRoute(
   const multiDayCount = hops.filter(
     (h) => h.watchCategory === 'Multi-Day Watch'
   ).length;
+  const passableNM = hops
+    .filter((h) => !h.impassableAgainstCurrent && h.sailHours > 0)
+    .reduce((sum, h) => sum + h.distanceNM, 0);
   const avgSogKts =
     totalSailHours > 0
-      ? Number((totalNM / totalSailHours).toFixed(1))
+      ? Number((passableNM / totalSailHours).toFixed(1))
       : 0;
 
   return {

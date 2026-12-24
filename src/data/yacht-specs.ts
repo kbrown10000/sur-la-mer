@@ -1,9 +1,13 @@
 import {
   YachtSpecifications,
+  VesselEnvelope,
   PolarMatrixRow,
   DeckCompartment,
   SystemChecklistItem,
 } from '@/types/yacht';
+
+const METERS_TO_FEET = 3.28084;
+const DEFAULT_FUEL_RESERVE_FRACTION = 0.2;
 
 export const JEANNEAU_49_SPECS: YachtSpecifications = {
   model: 'Jeanneau Sun Odyssey 49',
@@ -12,12 +16,27 @@ export const JEANNEAU_49_SPECS: YachtSpecifications = {
   yearModel: 'Deep Keel Performance Cruiser',
   loaMeters: 14.98,
   loaFeet: "49' 1\"",
+  loaFt: 49.08,
   hullLengthMeters: 14.73,
   hullLengthFeet: "48' 3\"",
   beamMeters: 4.49,
   beamFeet: "14' 8\"",
+  beamFt: 14.67,
   draftMeters: 2.15,
   draftFeet: "7' 1\" (Deep Fin Keel)",
+  draftFt: 7.08,
+  airDraftMeters: 19.66,
+  airDraftFeet: "64' 6\"",
+  airDraftFt: 64.5,
+  mastheadMarginFt: 2.5,
+  mastType: 'in-mast-furling',
+  mastUnsteppable: true,
+  unsteppedAirDraftFt: 14.5,
+  unsteppedDeckOverhangFt: 10.5,
+  cruisingMotorSpeedKts: 6.8,
+  maxSustainedMotorSpeedKts: 7.8,
+  fuelBurnLph: 3.8,
+  freshwaterWatermakerAllowed: false,
   displacementKg: 12600,
   displacementLbs: 27778,
   ballastKg: 3750,
@@ -53,6 +72,74 @@ export const JEANNEAU_49_SPECS: YachtSpecifications = {
     description: '3-Cabin Owner Version with full-beam forward master suite and twin double aft guest cabins.',
   },
 };
+
+export function getVesselEnvelope(
+  specs: YachtSpecifications = JEANNEAU_49_SPECS,
+  overrides?: Partial<Pick<VesselEnvelope, 'id' | 'name' | 'fuelUsableLiters'>>
+): VesselEnvelope {
+  const loaFt = specs.loaFt ?? Number((specs.loaMeters * METERS_TO_FEET).toFixed(2));
+  const beamFt = specs.beamFt ?? Number((specs.beamMeters * METERS_TO_FEET).toFixed(2));
+  const draftFt = specs.draftFt ?? Number((specs.draftMeters * METERS_TO_FEET).toFixed(2));
+  const airDraftMeters =
+    specs.airDraftMeters ??
+    (specs.airDraftFt !== undefined
+      ? Number((specs.airDraftFt / METERS_TO_FEET).toFixed(2))
+      : 19.66);
+  const airDraftFt =
+    specs.airDraftFt ?? Number((airDraftMeters * METERS_TO_FEET).toFixed(2));
+  const mastheadMarginFt = specs.mastheadMarginFt ?? 2.5;
+  const operationalAirDraftFt = Number((airDraftFt + mastheadMarginFt).toFixed(2));
+  const fuelCapacityTotalLiters = specs.fuelCapacityTotalLiters;
+  const fuelUsableLiters =
+    overrides?.fuelUsableLiters !== undefined &&
+    Number.isFinite(overrides.fuelUsableLiters)
+      ? Math.min(Math.max(0, overrides.fuelUsableLiters), fuelCapacityTotalLiters)
+      : Number(
+          (fuelCapacityTotalLiters * (1 - DEFAULT_FUEL_RESERVE_FRACTION)).toFixed(1)
+        );
+
+  const isDefaultJ49 = specs === JEANNEAU_49_SPECS;
+  const id =
+    overrides?.id ??
+    (isDefaultJ49
+      ? 'jeanneau-so-49'
+      : specs.model
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, '-')
+          .replace(/^-+|-+$/g, '') || 'custom-vessel');
+  const name =
+    overrides?.name ??
+    (isDefaultJ49 ? 'S/V Sur La Mer (Jeanneau Sun Odyssey 49)' : specs.model);
+
+  return {
+    id,
+    name,
+    loaMeters: specs.loaMeters,
+    loaFt,
+    beamMeters: specs.beamMeters,
+    beamFt,
+    draftMeters: specs.draftMeters,
+    draftFt,
+    airDraftMeters,
+    airDraftFt,
+    mastheadMarginFt,
+    operationalAirDraftFt,
+    mastType: specs.mastType ?? 'in-mast-furling',
+    mastUnsteppable: specs.mastUnsteppable ?? false,
+    unsteppedAirDraftFt: specs.unsteppedAirDraftFt,
+    unsteppedDeckOverhangFt: specs.unsteppedDeckOverhangFt,
+    cruisingMotorSpeedKts: specs.cruisingMotorSpeedKts ?? 6.8,
+    maxSustainedMotorSpeedKts: specs.maxSustainedMotorSpeedKts ?? 7.8,
+    fuelCapacityTotalLiters,
+    fuelUsableLiters,
+    fuelBurnLph: specs.fuelBurnLph ?? 3.8,
+    freshWaterCapacityLiters: specs.freshWaterCapacityLiters,
+    watermakerRateLph: specs.watermakerRateLitersPerHour,
+    freshwaterWatermakerAllowed: specs.freshwaterWatermakerAllowed ?? false,
+  };
+}
+
+export const SUR_LA_MER_ENVELOPE: VesselEnvelope = getVesselEnvelope(JEANNEAU_49_SPECS);
 
 export const JEANNEAU_49_POLARS: PolarMatrixRow[] = [
   {

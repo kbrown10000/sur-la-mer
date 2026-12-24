@@ -1,7 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { getCrewFromRequest } from '@/lib/crew-auth';
-import { createFallbackAnchorageNote } from '@/lib/planner-store';
+import {
+  createFallbackAnchorageNote,
+  parseVoyageIdParam,
+  resolveVoyageMaxLegs,
+} from '@/lib/planner-store';
 import { getSupabaseServerClient } from '@/lib/supabase/server';
 import type { AnchorageNoteRecord } from '@/types/planner';
 
@@ -19,6 +23,7 @@ const RESERVED_OBJECT_KEYS = new Set([
 ]);
 
 const CreateAnchorageNoteSchema = z.object({
+  voyageId: z.string().trim().max(120).optional(),
   anchorageId: z
     .string()
     .trim()
@@ -27,7 +32,7 @@ const CreateAnchorageNoteSchema = z.object({
     .refine((v) => !RESERVED_OBJECT_KEYS.has(v), {
       message: 'Invalid anchorage identifier.',
     }),
-  legNumber: z.number().int().min(1).max(11),
+  legNumber: z.number().int().min(1),
   body: z.string().trim().min(2).max(360),
 });
 
@@ -77,13 +82,35 @@ export async function POST(req: NextRequest): Promise<
       );
     }
 
-    const { anchorageId, legNumber, body } = parsed.data;
+    const { anchorageId, legNumber, body, voyageId: rawVoyageId } = parsed.data;
+    const voyageId = parseVoyageIdParam(rawVoyageId);
+    if (voyageId === 'invalid') {
+      return NextResponse.json(
+        { success: false, message: 'Invalid voyageId.' },
+        { status: 400, headers: NO_STORE_HEADERS }
+      );
+    }
+
     const supabase = getSupabaseServerClient();
+    const maxLegs = await resolveVoyageMaxLegs(voyageId, supabase);
+    if (legNumber > maxLegs) {
+      return NextResponse.json(
+        {
+          success: false,
+          message: `legNumber must be between 1 and ${maxLegs} for this voyage.`,
+          errors: {
+            legNumber: [`legNumber must be between 1 and ${maxLegs}.`],
+          },
+        },
+        { status: 400, headers: NO_STORE_HEADERS }
+      );
+    }
 
     if (supabase) {
       const { data: inserted, error } = await supabase
         .from('anchorage_notes')
         .insert({
+          voyage_id: voyageId,
           anchorage_id: anchorageId,
           leg_number: legNumber,
           crew_id: caller.id,
@@ -120,6 +147,7 @@ export async function POST(req: NextRequest): Promise<
     }
 
     const saved = createFallbackAnchorageNote({
+      voyageId,
       anchorageId,
       legNumber,
       crewId: caller.id,

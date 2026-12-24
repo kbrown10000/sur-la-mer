@@ -1,12 +1,22 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { CORRIDOR_EDGE_MAP } from '@/data/network/corridors';
+import { FLAGSHIP_VOYAGE_ID } from '@/data/network/flagship-adapter';
+import { NAV_NODE_MAP } from '@/data/network/nodes';
+import { getVoyageById } from '@/data/network/voyage-presets';
 import { getCrewFromRequest, isSkipperHandle, pickAvatarColor } from '@/lib/crew-auth';
 import { formatDDM } from '@/lib/nautical-gpx';
 import {
   findFallbackCrewById,
+  findFallbackCustomAnchorageById,
+  getFallbackPlannerStore,
+  getFallbackVoyageScenarioById,
+  getFallbackVoyageScenarioBySlug,
   listFallbackAnchorageNotes,
   listFallbackAnchorageVotes,
   listFallbackCustomAnchorages,
   listFallbackPassagePlans,
+  parseVoyageIdParam,
+  resolveVoyageMaxLegs,
 } from '@/lib/planner-store';
 import { getLegAnchorageCatalog } from '@/lib/route-builder';
 import { getSupabaseServerClient } from '@/lib/supabase/server';
@@ -17,6 +27,7 @@ import type {
   PlannerAnchorage,
   SavedPassagePlan,
 } from '@/types/planner';
+import type { CorridorEdge, CorridorRef } from '@/types/routing';
 
 export const dynamic = 'force-dynamic';
 
@@ -29,18 +40,66 @@ interface SafeCrewMeta {
   avatarColor: string;
 }
 
-function parseRequiredLegParam(raw: string | null): number | null {
+function parseRequiredLegParam(
+  raw: string | null,
+  maxLegs: number
+): number | null {
   if (!raw || !/^\d+$/.test(raw)) {
     return null;
   }
   const n = Number(raw);
-  if (!Number.isInteger(n) || n < 1 || n > 11) {
+  if (!Number.isInteger(n) || n < 1 || n > maxLegs) {
     return null;
   }
   return n;
 }
 
+const UUID_REGEX =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 const RESERVED_NIGHTS_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+
+async function resolveActiveCorridorEdge(
+  voyageId: string,
+  legNumber: number,
+  isFlagship: boolean,
+  supabase: ReturnType<typeof getSupabaseServerClient>
+): Promise<CorridorEdge | undefined> {
+  let corridorRefs: CorridorRef[] | undefined =
+    getVoyageById(voyageId)?.corridorRefs;
+
+  if (!corridorRefs && !isFlagship) {
+    if (supabase) {
+      try {
+        const tableQuery = supabase.from('voyage_scenarios');
+        if (tableQuery && typeof tableQuery.select === 'function') {
+          const col = UUID_REGEX.test(voyageId) ? 'id' : 'slug';
+          const { data } = await tableQuery
+            .select('corridor_refs')
+            .eq(col, voyageId)
+            .maybeSingle();
+          if (data && Array.isArray(data.corridor_refs)) {
+            corridorRefs = data.corridor_refs as CorridorRef[];
+          }
+        }
+      } catch {
+        // Fall through to local fallback scenario store when table or mock is absent
+      }
+    }
+
+    if (!corridorRefs) {
+      corridorRefs =
+        getFallbackVoyageScenarioById(voyageId)?.corridorRefs ??
+        getFallbackVoyageScenarioBySlug(voyageId)?.corridorRefs;
+    }
+  }
+
+  const ref = corridorRefs?.[legNumber - 1];
+  if (!ref || typeof ref.edgeId !== 'string') {
+    return undefined;
+  }
+  return CORRIDOR_EDGE_MAP.get(ref.edgeId);
+}
 
 function normalizeNightsRecord(raw: unknown): Record<string, number> {
   const result: Record<string, number> = Object.create(null);
@@ -67,20 +126,53 @@ export async function GET(req: NextRequest): Promise<
   }>
 > {
   try {
-    const legNumber = parseRequiredLegParam(req.nextUrl.searchParams.get('leg'));
+    const voyageId = parseVoyageIdParam(req.nextUrl.searchParams.get('voyageId'));
+    if (voyageId === 'invalid') {
+      return NextResponse.json(
+        {
+          success: false,
+          message: 'Invalid voyageId query parameter.',
+        },
+        { status: 400, headers: NO_STORE_HEADERS }
+      );
+    }
+
+    const supabase = getSupabaseServerClient();
+    const maxLegs = await resolveVoyageMaxLegs(voyageId, supabase);
+    const legNumber = parseRequiredLegParam(
+      req.nextUrl.searchParams.get('leg'),
+      maxLegs
+    );
     if (legNumber === null) {
       return NextResponse.json(
         {
           success: false,
-          message: 'Query parameter leg (integer 1–11) is required.',
+          message: `Query parameter leg (integer 1–${maxLegs}) is required.`,
         },
         { status: 400, headers: NO_STORE_HEADERS }
       );
     }
 
     const caller = await getCrewFromRequest(req);
-    const catalogStopIds = getLegAnchorageCatalog(legNumber).map((s) => s.id);
-    const supabase = getSupabaseServerClient();
+    const isFlagship = voyageId === FLAGSHIP_VOYAGE_ID;
+    const activeEdge = await resolveActiveCorridorEdge(
+      voyageId,
+      legNumber,
+      isFlagship,
+      supabase
+    );
+    const legNodeIds = activeEdge
+      ? [activeEdge.fromNodeId, activeEdge.toNodeId]
+      : [];
+    const catalogStopIds = isFlagship
+      ? getLegAnchorageCatalog(legNumber).map((s) => s.id)
+      : activeEdge?.legacyLegNumber
+        ? getLegAnchorageCatalog(activeEdge.legacyLegNumber).map((s) => s.id)
+        : [];
+    const sharedLookupIds = Array.from(
+      new Set([...catalogStopIds, ...legNodeIds])
+    );
+    const sharedLookupSet = new Set(sharedLookupIds);
 
     if (supabase) {
       const [
@@ -96,6 +188,7 @@ export async function GET(req: NextRequest): Promise<
           .select(
             'id, leg_number, crew_id, title, description, start_stop_id, end_stop_id, selected_stop_ids, nights_by_stop, month_index, is_official, created_at, updated_at'
           )
+          .eq('voyage_id', voyageId)
           .eq('leg_number', legNumber)
           .order('is_official', { ascending: false })
           .order('updated_at', { ascending: false }),
@@ -104,38 +197,69 @@ export async function GET(req: NextRequest): Promise<
           .select(
             'id, leg_number, crew_id, name, lat, lon, milepost_nm, depth_ft, shelter_note, vibe_note, created_at'
           )
+          .eq('voyage_id', voyageId)
           .eq('leg_number', legNumber)
           .order('milepost_nm', { ascending: true })
           .order('created_at', { ascending: true }),
-        supabase
-          .from('anchorage_votes')
-          .select('anchorage_id, leg_number, crew_id, created_at')
-          .eq('leg_number', legNumber),
-        catalogStopIds.length > 0
+        isFlagship
           ? supabase
               .from('anchorage_votes')
               .select('anchorage_id, leg_number, crew_id, created_at')
-              .in('anchorage_id', catalogStopIds)
+              .eq('leg_number', legNumber)
+          : Promise.resolve({ data: [], error: null }),
+        isFlagship && sharedLookupIds.length > 0
+          ? supabase
+              .from('anchorage_votes')
+              .select('anchorage_id, leg_number, crew_id, created_at')
+              .in('anchorage_id', sharedLookupIds)
           : Promise.resolve({ data: [], error: null }),
         supabase
           .from('anchorage_notes')
           .select('id, anchorage_id, leg_number, crew_id, body, created_at')
+          .eq('voyage_id', voyageId)
           .eq('leg_number', legNumber)
           .order('created_at', { ascending: false }),
-        catalogStopIds.length > 0
+        sharedLookupIds.length > 0
           ? supabase
               .from('anchorage_notes')
               .select('id, anchorage_id, leg_number, crew_id, body, created_at')
-              .in('anchorage_id', catalogStopIds)
+              .in('anchorage_id', sharedLookupIds)
               .order('created_at', { ascending: false })
           : Promise.resolve({ data: [], error: null }),
       ]);
+
+      const ownedCustomIds = new Set(
+        (customRows || []).map((c) => c.id as string)
+      );
+
+      let scopedNonFlagshipVotes: Array<{
+        anchorage_id: string;
+        leg_number: number;
+        crew_id: string;
+        created_at: string;
+      }> = [];
+      let nonFlagshipVotesErr: unknown = null;
+
+      if (!isFlagship && !customErr) {
+        const allowedAnchorageIds = Array.from(
+          new Set([...sharedLookupIds, ...ownedCustomIds])
+        );
+        if (allowedAnchorageIds.length > 0) {
+          const { data: allowedVotes, error: allowedVotesErr } = await supabase
+            .from('anchorage_votes')
+            .select('anchorage_id, leg_number, crew_id, created_at')
+            .in('anchorage_id', allowedAnchorageIds);
+          scopedNonFlagshipVotes = allowedVotes || [];
+          nonFlagshipVotesErr = allowedVotesErr;
+        }
+      }
 
       if (
         plansErr ||
         customErr ||
         votesLegErr ||
         votesSharedErr ||
+        nonFlagshipVotesErr ||
         notesLegErr ||
         notesSharedErr
       ) {
@@ -144,6 +268,7 @@ export async function GET(req: NextRequest): Promise<
           customErr,
           votesLegErr,
           votesSharedErr,
+          nonFlagshipVotesErr,
           notesLegErr,
           notesSharedErr,
         });
@@ -153,12 +278,32 @@ export async function GET(req: NextRequest): Promise<
         );
       }
 
-      // Deduplicate votes across leg_number + shared boundary anchorage_id
+      // Deduplicate votes across leg_number + shared physical anchorage_id
       const voteMap = new Map<
         string,
         { anchorage_id: string; crew_id: string; created_at: string }
       >();
-      for (const v of [...(votesByLeg || []), ...(votesByShared || [])]) {
+      const rawCandidateVotes = isFlagship
+        ? [
+            ...(votesByLeg || []).filter((v) => {
+              if (
+                UUID_REGEX.test(v.anchorage_id) &&
+                !ownedCustomIds.has(v.anchorage_id)
+              ) {
+                return false;
+              }
+              if (
+                NAV_NODE_MAP.has(v.anchorage_id) &&
+                !sharedLookupSet.has(v.anchorage_id)
+              ) {
+                return false;
+              }
+              return true;
+            }),
+            ...(votesByShared || []),
+          ]
+        : scopedNonFlagshipVotes;
+      for (const v of rawCandidateVotes) {
         const key = `${v.anchorage_id}:${v.crew_id}`;
         if (!voteMap.has(key)) {
           voteMap.set(key, v);
@@ -346,13 +491,34 @@ export async function GET(req: NextRequest): Promise<
       };
     };
 
-    const rawPlans = listFallbackPassagePlans(legNumber);
-    const rawCustom = listFallbackCustomAnchorages(legNumber);
-    const sharedIds = Array.from(
-      new Set([...catalogStopIds, ...rawCustom.map((c) => c.id)])
+    const rawPlans = listFallbackPassagePlans(legNumber, voyageId);
+    const rawCustom = listFallbackCustomAnchorages(legNumber, voyageId);
+    const ownedCustomIds = new Set(rawCustom.map((c) => c.id));
+    const allowedAnchorageIds = Array.from(
+      new Set([...sharedLookupIds, ...ownedCustomIds])
     );
-    const rawVotes = listFallbackAnchorageVotes(legNumber, sharedIds);
-    const rawNotes = listFallbackAnchorageNotes(legNumber, sharedIds);
+    const allowedSet = new Set(allowedAnchorageIds);
+    const rawVotes = isFlagship
+      ? listFallbackAnchorageVotes(legNumber, allowedAnchorageIds).filter((v) => {
+          if (UUID_REGEX.test(v.anchorageId) && !ownedCustomIds.has(v.anchorageId)) {
+            return false;
+          }
+          const customPin = findFallbackCustomAnchorageById(v.anchorageId);
+          if (customPin && (customPin.voyageId || FLAGSHIP_VOYAGE_ID) !== voyageId) {
+            return false;
+          }
+          if (
+            NAV_NODE_MAP.has(v.anchorageId) &&
+            !sharedLookupSet.has(v.anchorageId)
+          ) {
+            return false;
+          }
+          return true;
+        })
+      : getFallbackPlannerStore().anchorageVotes.filter((v) =>
+          allowedSet.has(v.anchorageId)
+        );
+    const rawNotes = listFallbackAnchorageNotes(legNumber, sharedLookupIds, voyageId);
 
     const plans: SavedPassagePlan[] = rawPlans.map((row) => {
       const author = resolveFallbackCrew(row.crewId);

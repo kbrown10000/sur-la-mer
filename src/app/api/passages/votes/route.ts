@@ -1,7 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { getCrewFromRequest } from '@/lib/crew-auth';
-import { toggleFallbackAnchorageVote } from '@/lib/planner-store';
+import {
+  parseVoyageIdParam,
+  resolveVoyageMaxLegs,
+  toggleFallbackAnchorageVote,
+} from '@/lib/planner-store';
 import { getSupabaseServerClient } from '@/lib/supabase/server';
 
 export const dynamic = 'force-dynamic';
@@ -18,6 +22,7 @@ const RESERVED_OBJECT_KEYS = new Set([
 ]);
 
 const ToggleVoteSchema = z.object({
+  voyageId: z.string().trim().max(120).optional(),
   anchorageId: z
     .string()
     .trim()
@@ -26,7 +31,7 @@ const ToggleVoteSchema = z.object({
     .refine((v) => !RESERVED_OBJECT_KEYS.has(v), {
       message: 'Invalid anchorage identifier.',
     }),
-  legNumber: z.number().int().min(1).max(11),
+  legNumber: z.number().int().min(1),
 });
 
 export async function POST(req: NextRequest): Promise<
@@ -66,8 +71,26 @@ export async function POST(req: NextRequest): Promise<
       );
     }
 
-    const { anchorageId, legNumber } = parsed.data;
+    const { anchorageId, legNumber, voyageId: rawVoyageId } = parsed.data;
+    const voyageId = parseVoyageIdParam(rawVoyageId);
+    if (voyageId === 'invalid') {
+      return NextResponse.json(
+        { success: false, message: 'Invalid voyageId.' },
+        { status: 400, headers: NO_STORE_HEADERS }
+      );
+    }
+
     const supabase = getSupabaseServerClient();
+    const maxLegs = await resolveVoyageMaxLegs(voyageId, supabase);
+    if (legNumber > maxLegs) {
+      return NextResponse.json(
+        {
+          success: false,
+          message: `legNumber must be between 1 and ${maxLegs} for this voyage.`,
+        },
+        { status: 400, headers: NO_STORE_HEADERS }
+      );
+    }
 
     if (supabase) {
       const { data: existing, error: findErr } = await supabase

@@ -3,6 +3,8 @@
 import { useEffect, useRef } from 'react';
 import type * as maplibregl from 'maplibre-gl';
 import { getWindVectorAt, isPointOnFrontHemisphere } from '@/lib/globe-geojson';
+import { FLAGSHIP_BOUNDS } from '@/lib/voyage-math';
+import type { GeoBounds } from '@/types/voyage';
 
 interface WindParticle {
   lon: number;
@@ -11,15 +13,27 @@ interface WindParticle {
   maxAge: number;
 }
 
-interface WindOverlayCanvasProps {
+export interface WindOverlayCanvasProps {
   map: maplibregl.Map | null;
   visible: boolean;
   monthNum: number;
+  bounds?: GeoBounds;
+}
+
+function spawnParticle(bounds: GeoBounds, randomAge = false): WindParticle {
+  const lonSpan = Math.max(1, bounds.lonMax - bounds.lonMin);
+  const latSpan = Math.max(1, bounds.latMax - bounds.latMin);
+  return {
+    lon: bounds.lonMin + Math.random() * lonSpan,
+    lat: bounds.latMin + Math.random() * latSpan,
+    age: randomAge ? Math.random() * 90 : 0,
+    maxAge: 70 + Math.random() * 80,
+  };
 }
 
 /**
  * Lightweight 60fps transparent canvas layered over MapLibre GL JS.
- * Projects animated ocean trade-wind & westerly streamlines onto the front
+ * Projects animated multi-basin trade-wind & westerly streamlines onto the front
  * hemisphere of the 3D globe and fades out smoothly as the camera dives into
  * close-up harbor satellite views.
  */
@@ -27,24 +41,53 @@ export default function WindOverlayCanvas({
   map,
   visible,
   monthNum,
+  bounds,
 }: WindOverlayCanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const particlesRef = useRef<WindParticle[]>([]);
   const monthRef = useRef(monthNum);
   monthRef.current = monthNum;
 
+  const boundsRef = useRef<GeoBounds>(bounds ?? FLAGSHIP_BOUNDS);
+  const bLonMin = bounds?.lonMin;
+  const bLonMax = bounds?.lonMax;
+  const bLatMin = bounds?.latMin;
+  const bLatMax = bounds?.latMax;
+
   useEffect(() => {
-    const particles: WindParticle[] = [];
-    for (let i = 0; i < 150; i++) {
-      particles.push({
-        lon: -125 + Math.random() * 145,
-        lat: 6 + Math.random() * 41,
-        age: Math.random() * 90,
-        maxAge: 70 + Math.random() * 80,
-      });
+    const activeBounds: GeoBounds =
+      bLonMin !== undefined &&
+      bLonMax !== undefined &&
+      bLatMin !== undefined &&
+      bLatMax !== undefined
+        ? { lonMin: bLonMin, lonMax: bLonMax, latMin: bLatMin, latMax: bLatMax }
+        : FLAGSHIP_BOUNDS;
+    boundsRef.current = activeBounds;
+
+    if (particlesRef.current.length === 0) {
+      const particles: WindParticle[] = [];
+      for (let i = 0; i < 150; i++) {
+        particles.push(spawnParticle(activeBounds, true));
+      }
+      particlesRef.current = particles;
+      return;
     }
-    particlesRef.current = particles;
-  }, []);
+
+    for (const pt of particlesRef.current) {
+      if (
+        pt.lon < activeBounds.lonMin ||
+        pt.lon > activeBounds.lonMax ||
+        pt.lat < activeBounds.latMin ||
+        pt.lat > activeBounds.latMax
+      ) {
+        const fresh = spawnParticle(activeBounds, true);
+        pt.lon = fresh.lon;
+        pt.lat = fresh.lat;
+        pt.age = fresh.age;
+        pt.maxAge = fresh.maxAge;
+      }
+    }
+  }, [bLonMin, bLonMax, bLatMin, bLatMax]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -93,6 +136,9 @@ export default function WindOverlayCanvas({
         const center = map.getCenter();
         const checkHemisphere = zoom < 5.5;
         const mNum = monthRef.current;
+        const activeBounds = boundsRef.current;
+        const lonPad = 1.5;
+        const latPad = 1.0;
 
         ctx.strokeStyle = 'rgba(242, 250, 252, 0.72)';
         ctx.lineWidth = 1.2;
@@ -108,14 +154,16 @@ export default function WindOverlayCanvas({
 
           if (
             pt.age > pt.maxAge ||
-            pt.lon < -126 ||
-            pt.lon > 22 ||
-            pt.lat < 4 ||
-            pt.lat > 47
+            pt.lon < activeBounds.lonMin - lonPad ||
+            pt.lon > activeBounds.lonMax + lonPad ||
+            pt.lat < activeBounds.latMin - latPad ||
+            pt.lat > activeBounds.latMax + latPad
           ) {
-            pt.lon = -124 + Math.random() * 144;
-            pt.lat = 6 + Math.random() * 40;
+            const fresh = spawnParticle(activeBounds, false);
+            pt.lon = fresh.lon;
+            pt.lat = fresh.lat;
             pt.age = 0;
+            pt.maxAge = fresh.maxAge;
             continue;
           }
 

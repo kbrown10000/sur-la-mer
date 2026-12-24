@@ -60,6 +60,9 @@ describe('3D Satellite Globe GeoJSON & Geometry Utilities', () => {
     for (const progress of [0, 350, 725, 1100]) {
       const sailed = buildSailedTrackGeoJSON(progress);
       expect(sailed.geometry.type).toBe('LineString');
+      if (sailed.geometry.type !== 'LineString') {
+        throw new Error('Expected LineString');
+      }
       expect(sailed.geometry.coordinates.length).toBeGreaterThanOrEqual(2);
 
       const boat = getBoatPosition(progress, ROUTE_TRACK, PORT_TRACK_INDICES);

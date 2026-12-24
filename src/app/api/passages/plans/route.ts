@@ -1,7 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { getCrewFromRequest } from '@/lib/crew-auth';
-import { createFallbackPassagePlan } from '@/lib/planner-store';
+import {
+  createFallbackPassagePlan,
+  parseVoyageIdParam,
+  resolveVoyageMaxLegs,
+} from '@/lib/planner-store';
 import { getSupabaseServerClient } from '@/lib/supabase/server';
 import type { SavedPassagePlan } from '@/types/planner';
 
@@ -28,7 +32,9 @@ const NightsByStopSchema = z
   });
 
 const CreatePassagePlanSchema = z.object({
-  legNumber: z.number().int().min(1).max(11),
+  voyageId: z.string().trim().max(120).optional(),
+  corridorId: z.string().trim().max(120).nullable().optional(),
+  legNumber: z.number().int().min(1),
   title: z.string().trim().min(2).max(80),
   description: z.string().trim().max(300).optional().default(''),
   startStopId: z.string().trim().min(1).max(120),
@@ -86,6 +92,33 @@ export async function POST(req: NextRequest): Promise<
     }
 
     const data = parsed.data;
+    const voyageId = parseVoyageIdParam(data.voyageId);
+    if (voyageId === 'invalid') {
+      return NextResponse.json(
+        {
+          success: false,
+          message: 'Invalid voyageId.',
+          errors: { voyageId: ['Invalid voyageId format.'] },
+        },
+        { status: 400, headers: NO_STORE_HEADERS }
+      );
+    }
+
+    const supabase = getSupabaseServerClient();
+    const maxLegs = await resolveVoyageMaxLegs(voyageId, supabase);
+    if (data.legNumber > maxLegs) {
+      return NextResponse.json(
+        {
+          success: false,
+          message: `legNumber must be between 1 and ${maxLegs} for this voyage.`,
+          errors: {
+            legNumber: [`legNumber must be between 1 and ${maxLegs}.`],
+          },
+        },
+        { status: 400, headers: NO_STORE_HEADERS }
+      );
+    }
+
     if (data.isOfficial && !caller.isSkipper) {
       return NextResponse.json(
         {
@@ -96,12 +129,13 @@ export async function POST(req: NextRequest): Promise<
       );
     }
 
-    const supabase = getSupabaseServerClient();
+    const corridorId = data.corridorId?.trim() || null;
     if (supabase) {
       if (data.isOfficial) {
         await supabase
           .from('passage_plans')
           .update({ is_official: false, updated_at: new Date().toISOString() })
+          .eq('voyage_id', voyageId)
           .eq('leg_number', data.legNumber)
           .eq('is_official', true);
       }
@@ -110,6 +144,8 @@ export async function POST(req: NextRequest): Promise<
       const { data: inserted, error } = await supabase
         .from('passage_plans')
         .insert({
+          voyage_id: voyageId,
+          corridor_id: corridorId,
           leg_number: data.legNumber,
           crew_id: caller.id,
           title: data.title,
@@ -168,6 +204,8 @@ export async function POST(req: NextRequest): Promise<
     }
 
     const saved = createFallbackPassagePlan({
+      voyageId,
+      corridorId,
       legNumber: data.legNumber,
       crewId: caller.id,
       title: data.title,

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
+import { FLAGSHIP_VOYAGE_ID } from '@/data/network/flagship-adapter';
 import { getCrewFromRequest, isSkipperHandle, pickAvatarColor } from '@/lib/crew-auth';
 import {
   deleteFallbackPassagePlan,
@@ -115,7 +116,7 @@ export async function PATCH(
     if (supabase) {
       const { data: existing, error: findErr } = await supabase
         .from('passage_plans')
-        .select('id, leg_number, crew_id')
+        .select('id, leg_number, crew_id, voyage_id')
         .eq('id', id)
         .maybeSingle();
 
@@ -152,9 +153,14 @@ export async function PATCH(
 
       const nowIso = new Date().toISOString();
       if (patch.isOfficial === true) {
+        const planVoyageId =
+          typeof existing.voyage_id === 'string' && existing.voyage_id.trim().length > 0
+            ? existing.voyage_id
+            : FLAGSHIP_VOYAGE_ID;
         await supabase
           .from('passage_plans')
           .update({ is_official: false, updated_at: nowIso })
+          .eq('voyage_id', planVoyageId)
           .eq('leg_number', existing.leg_number)
           .neq('id', id)
           .eq('is_official', true);

@@ -1,4 +1,5 @@
 import { JEANNEAU_49_POLARS } from '@/data/yacht-specs';
+import type { PolarMatrixRow } from '@/types/yacht';
 
 export const POLAR_TWA_STEPS = [45, 60, 90, 120, 150, 180];
 export const POLAR_TWS_STEPS = [10, 15, 20, 25];
@@ -29,10 +30,15 @@ export function getPointOfSailName(twa: number): string {
 }
 
 /**
- * Returns boat speed for an exact grid intersection in the Jeanneau 49 polar matrix
+ * Returns boat speed for an exact grid intersection in the supplied polar matrix
  */
-function getGridSpeed(twaIdx: number, twsIdx: number): number {
-  const row = JEANNEAU_49_POLARS[twaIdx];
+function getGridSpeed(
+  polars: PolarMatrixRow[],
+  twaIdx: number,
+  twsIdx: number
+): number {
+  const row = polars[twaIdx];
+  if (!row) return 0;
   switch (twsIdx) {
     case 0:
       return row.tws10;
@@ -48,42 +54,71 @@ function getGridSpeed(twaIdx: number, twsIdx: number): number {
 }
 
 /**
- * Bilinear interpolation of expected Jeanneau 49 boat speed in knots (Vb)
- * given True Wind Angle (TWA: 0–180°) and True Wind Speed (TWS in knots).
+ * Bilinear interpolation of expected boat speed in knots (Vb)
+ * given True Wind Angle (TWA: 0–180°), True Wind Speed (TWS in knots),
+ * and an optional vessel polar matrix (defaults to Jeanneau Sun Odyssey 49).
  */
-export function interpolatePolarSpeed(twa: number, tws: number): number {
+export function interpolatePolarSpeed(
+  twa: number,
+  tws: number,
+  polars: PolarMatrixRow[] = JEANNEAU_49_POLARS
+): number {
+  if (
+    !polars ||
+    polars.length === 0 ||
+    !Number.isFinite(twa) ||
+    !Number.isFinite(tws)
+  ) {
+    return 0;
+  }
+
+  const orderedPolars =
+    polars === JEANNEAU_49_POLARS
+      ? polars
+      : [...polars].sort((a, b) => a.twa - b.twa);
+  const twaSteps =
+    polars === JEANNEAU_49_POLARS
+      ? POLAR_TWA_STEPS
+      : orderedPolars.map((row) => row.twa);
+  const minPolarTwa = twaSteps[0];
+
   const normTwa = normalizeTwa(twa);
 
-  // In the no-go zone (< 38 degrees), boat cannot generate lift
+  // In the no-go zone (< 35 degrees), boat cannot generate lift
   if (normTwa < 35) {
     return 0;
   }
-  if (normTwa < 45) {
-    // Ramp up from 35° to 45°
-    const speedAt45 = interpolatePolarSpeed(45, tws);
-    const fraction = (normTwa - 35) / (45 - 35);
-    return Number((speedAt45 * fraction).toFixed(2));
+  if (normTwa < minPolarTwa) {
+    // Ramp up from 35° to minimum polar TWA (45° for J49)
+    const speedAtMinTwa = interpolatePolarSpeed(minPolarTwa, tws, orderedPolars);
+    const span = minPolarTwa - 35;
+    const fraction = (normTwa - 35) / span;
+    return Number((speedAtMinTwa * fraction).toFixed(2));
   }
 
   // TWS handling: scale down below 10 kts, clamp with slight reef leveling above 25 kts
   if (tws <= 0) return 0;
   if (tws < 10) {
-    const speedAt10 = interpolatePolarSpeed(normTwa, 10);
+    const speedAt10 = interpolatePolarSpeed(normTwa, 10, orderedPolars);
     return Number((speedAt10 * (tws / 10)).toFixed(2));
   }
 
   const effectiveTws = Math.min(30, tws);
   // Locate TWA interval
   let twa0Idx = 0;
-  for (let i = 0; i < POLAR_TWA_STEPS.length - 1; i++) {
-    if (normTwa >= POLAR_TWA_STEPS[i] && normTwa <= POLAR_TWA_STEPS[i + 1]) {
-      twa0Idx = i;
-      break;
+  if (normTwa >= twaSteps[twaSteps.length - 1]) {
+    twa0Idx = twaSteps.length - 1;
+  } else {
+    for (let i = 0; i < twaSteps.length - 1; i++) {
+      if (normTwa >= twaSteps[i] && normTwa <= twaSteps[i + 1]) {
+        twa0Idx = i;
+        break;
+      }
     }
   }
-  const twa1Idx = Math.min(POLAR_TWA_STEPS.length - 1, twa0Idx + 1);
-  const twa0 = POLAR_TWA_STEPS[twa0Idx];
-  const twa1 = POLAR_TWA_STEPS[twa1Idx];
+  const twa1Idx = Math.min(twaSteps.length - 1, twa0Idx + 1);
+  const twa0 = twaSteps[twa0Idx];
+  const twa1 = twaSteps[twa1Idx];
   const tTwa = twa1 === twa0 ? 0 : (normTwa - twa0) / (twa1 - twa0);
 
   // Locate TWS interval
@@ -103,10 +138,10 @@ export function interpolatePolarSpeed(twa: number, tws: number): number {
   const tTws = Math.min(1, Math.max(0, (effectiveTws - tws0) / (tws1 - tws0)));
 
   // 4 bounding corner speeds
-  const q00 = getGridSpeed(twa0Idx, tws0Idx);
-  const q10 = getGridSpeed(twa1Idx, tws0Idx);
-  const q01 = getGridSpeed(twa0Idx, tws1Idx);
-  const q11 = getGridSpeed(twa1Idx, tws1Idx);
+  const q00 = getGridSpeed(orderedPolars, twa0Idx, tws0Idx);
+  const q10 = getGridSpeed(orderedPolars, twa1Idx, tws0Idx);
+  const q01 = getGridSpeed(orderedPolars, twa0Idx, tws1Idx);
+  const q11 = getGridSpeed(orderedPolars, twa1Idx, tws1Idx);
 
   // Bilinear interpolation
   const speedAtTwa0 = q00 + tTws * (q01 - q00);
