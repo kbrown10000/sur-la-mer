@@ -1,4 +1,11 @@
-import type { Feature, FeatureCollection, LineString, Point, Polygon } from 'geojson';
+import type {
+  Feature,
+  FeatureCollection,
+  LineString,
+  MultiLineString,
+  Point,
+  Polygon,
+} from 'geojson';
 import {
   ROUTE_TRACK,
   PORT_TRACK_INDICES,
@@ -8,8 +15,14 @@ import {
 import { CANONICAL_PORTS } from '@/data/ports';
 import { COASTAL_LEG_GUIDES } from '@/data/coastal-legs';
 import { PASSAGE_LEGS, CANONICAL_SLUGS_MAP } from '@/components/home/passage-data';
+import { getBasinHazardHeat, getBasinWindVector } from '@/lib/climatology-field';
 import { getBoatPosition } from '@/lib/voyage-math';
 import type { CanonicalPort, CoastalLegGuide } from '@/types/ports';
+import type {
+  OceanCurrentRibbon,
+  RouteTrackPoint,
+  StormZoneDefinition,
+} from '@/types/voyage';
 
 const DEG2RAD = Math.PI / 180;
 const RAD2DEG = 180 / Math.PI;
@@ -120,57 +133,26 @@ export interface BoatFeatureProperties {
 }
 
 /**
- * Seasonal tropical cyclone heat index (0..1) for Eastern Pacific and Atlantic basins.
- * Mirrors the climatological avoidance logic used across the Passage Command Center.
+ * Seasonal hazard heat index (0..1) delegated to unified multi-basin climatology.
+ * Preserves exact Eastern Pacific and Atlantic tropical cyclone curves while supporting
+ * St. Lawrence sea ice, Grand Banks icebergs/fog, Gulf of Mexico/America, and Great Lakes.
  */
 export function getStormHeat(monthNum: number, basin: string): number {
-  const m = ((monthNum - 1) % 12) + 1; // 1..12
-  if (basin === 'east_pacific') {
-    // Eastern Pacific season: May 15 – Nov 30, peak Aug–Sep
-    if (m >= 6 && m <= 10.5) {
-      return Math.min(1, Math.sin(((m - 5) / 6) * Math.PI));
-    }
-    return 0.08;
-  }
-  // Atlantic & Caribbean season: Jun 1 – Nov 30, peak Aug–Oct
-  if (m >= 6.5 && m <= 11) {
-    return Math.min(1, Math.sin(((m - 6) / 5.5) * Math.PI));
-  }
-  return 0.06;
+  return getBasinHazardHeat(monthNum, basin);
 }
 
 /**
- * Shared ocean wind vector field (degrees/step) covering Pacific, Caribbean,
- * North Atlantic, and Western Mediterranean basins.
+ * Shared ocean & inland wind vector field in geographic convention (+dx = East, +dy = North)
+ * covering East Pacific, Gulf of Mexico/America, Caribbean, U.S. East Coast, North Atlantic,
+ * St. Lawrence, Great Lakes, and Western Mediterranean basins.
  */
 export function getWindVectorAt(
   lon: number,
   lat: number,
   monthNum: number
 ): { dx: number; dy: number } {
-  let dx = 0;
-  let dy = 0;
-  if (lon < -105 && lat > 16) {
-    dx = 0.24;
-    dy = -0.3;
-  } else if (lon < -80 && lat < 19) {
-    dx = -0.2;
-    dy = -0.15;
-  } else if (lon >= -88 && lon < -62 && lat < 27) {
-    dx = -0.34;
-    dy = -0.07;
-  } else if (lat >= 31 && lon >= -72 && lon < -10) {
-    dx = 0.42;
-    dy = 0.08 + Math.sin(lon * 0.08) * 0.04;
-  } else if (lon >= -10) {
-    dx = 0.25;
-    dy = -0.09;
-  } else {
-    dx = 0.14;
-    dy = 0.05;
-  }
-  const seasonBoost = 1 + 0.14 * Math.sin(monthNum * 0.5);
-  return { dx: dx * seasonBoost, dy: dy * seasonBoost };
+  const { uEast, vNorth } = getBasinWindVector(lon, lat, monthNum);
+  return { dx: uEast, dy: vNorth };
 }
 
 /**
@@ -265,6 +247,108 @@ export function densifyGreatCircleCoords(
 }
 
 /**
+ * Splits a [lon, lat] polyline whenever consecutive vertices cross the antimeridian
+ * (|Δlon| > 180°), inserting exact linearly-interpolated [±180, crossLat] boundary
+ * vertices on both halves so MapLibre / GeoJSON renders seamlessly with zero dateline gap.
+ */
+export function splitAntimeridianCoords(
+  coords: [number, number][]
+): [number, number][][] {
+  if (coords.length === 0) return [];
+  if (coords.length === 1) return [[coords[0]]];
+
+  const segments: [number, number][][] = [];
+  let current: [number, number][] = [coords[0]];
+
+  for (let i = 0; i < coords.length - 1; i++) {
+    const [lon1, lat1] = coords[i];
+    const [lon2, lat2] = coords[i + 1];
+    const rawDelta = lon2 - lon1;
+
+    if (Math.abs(rawDelta) > 180) {
+      const movingEast = rawDelta < -180;
+      const dLon = movingEast ? rawDelta + 360 : rawDelta - 360;
+      const exitLon = movingEast ? 180 : -180;
+      const entryLon = movingEast ? -180 : 180;
+      const distToEdge = exitLon - lon1;
+      const t = dLon !== 0 ? Math.max(0, Math.min(1, distToEdge / dLon)) : 0.5;
+      const crossLat = Number((lat1 + (lat2 - lat1) * t).toFixed(4));
+
+      const exitVertex: [number, number] = [exitLon, crossLat];
+      const entryVertex: [number, number] = [entryLon, crossLat];
+
+      const lastInCurrent = current[current.length - 1];
+      if (!lastInCurrent || lastInCurrent[0] !== exitVertex[0] || lastInCurrent[1] !== exitVertex[1]) {
+        current.push(exitVertex);
+      }
+
+      if (current.length >= 2) {
+        segments.push(current);
+      }
+
+      current = [entryVertex];
+      if (lon2 !== entryVertex[0] || lat2 !== entryVertex[1]) {
+        current.push([lon2, lat2]);
+      }
+    } else {
+      current.push([lon2, lat2]);
+    }
+  }
+
+  if (current.length >= 2 || segments.length === 0) {
+    segments.push(current);
+  }
+
+  return segments;
+}
+
+/**
+ * Converts a [lon, lat] polyline into an antimeridian-safe GeoJSON LineString
+ * (when single segment) or MultiLineString (when split across ±180°).
+ */
+export function toAntimeridianSafeGeometry(
+  coords: [number, number][]
+): LineString | MultiLineString {
+  const segments = splitAntimeridianCoords(coords).map((seg) =>
+    seg.length === 1 ? [seg[0], seg[0]] : seg
+  );
+  if (segments.length <= 1) {
+    return {
+      type: 'LineString',
+      coordinates: segments[0] ?? [],
+    };
+  }
+  return {
+    type: 'MultiLineString',
+    coordinates: segments,
+  };
+}
+
+/**
+ * Builds an antimeridian-safe densified great-circle GeoJSON Feature for any voyage polyline.
+ */
+export function buildVoyageTrackGeoJSON(
+  coords: Array<[number, number] | RouteTrackPoint>,
+  properties: Record<string, unknown> = {},
+  maxSegmentDeg = 2.2
+): Feature<LineString | MultiLineString> {
+  const tuples: [number, number][] = coords.map((pt) =>
+    Array.isArray(pt) ? pt : [pt.lon, pt.lat]
+  );
+  const safeTuples: [number, number][] =
+    tuples.length >= 2
+      ? densifyGreatCircleCoords(tuples, maxSegmentDeg)
+      : tuples.length === 1
+        ? [tuples[0], tuples[0]]
+        : [];
+  return {
+    type: 'Feature',
+    properties,
+    geometry: toAntimeridianSafeGeometry(safeTuples),
+  };
+}
+
+/**
  * Computes initial forward azimuth bearing (0..360 deg, clockwise from north).
  */
 export function computeBearingDeg(
@@ -275,7 +359,8 @@ export function computeBearingDeg(
 ): number {
   const phi1 = fromLat * DEG2RAD;
   const phi2 = toLat * DEG2RAD;
-  const dLam = (toLon - fromLon) * DEG2RAD;
+  const dLonNorm = ((((toLon - fromLon + 540) % 360) + 360) % 360) - 180;
+  const dLam = dLonNorm * DEG2RAD;
   const y = Math.sin(dLam) * Math.cos(phi2);
   const x =
     Math.cos(phi1) * Math.sin(phi2) -
@@ -289,44 +374,94 @@ const DENSIFIED_FULL_ROUTE_COORDS: [number, number][] = densifyGreatCircleCoords
 );
 
 /**
- * Full planned 9,350 NM great-circle route track from Santa Barbara to Amalfi Coast.
+ * Full planned great-circle route track (defaults to the flagship 9,350 NM Santa Barbara -> Amalfi route).
  */
-export function buildPlannedRouteGeoJSON(): Feature<LineString> {
+export function buildPlannedRouteGeoJSON(
+  track: RouteTrackPoint[] = ROUTE_TRACK,
+  name = 'S/V Sur La Mer 9,350 NM Planned Route'
+): Feature<LineString> {
+  const coordinates =
+    track === ROUTE_TRACK
+      ? DENSIFIED_FULL_ROUTE_COORDS
+      : track.length >= 2
+        ? densifyGreatCircleCoords(
+            track.map((pt) => [pt.lon, pt.lat]),
+            2.2
+          )
+        : track.length === 1
+          ? [
+              [track[0].lon, track[0].lat],
+              [track[0].lon, track[0].lat],
+            ]
+          : [];
+
   return {
     type: 'Feature',
-    properties: { name: 'S/V Sur La Mer 9,350 NM Planned Route' },
+    properties: { name },
     geometry: {
       type: 'LineString',
-      coordinates: DENSIFIED_FULL_ROUTE_COORDS,
+      coordinates,
     },
   };
 }
 
 /**
- * Active sailed track arc from Santa Barbara up to the exact live vessel position
- * corresponding to `progress` (0..1100).
+ * Active sailed track arc from voyage origin up to the exact live vessel position
+ * corresponding to `progress` (0..(N-1)*100; defaults to flagship 0..1100).
  */
-export function buildSailedTrackGeoJSON(progress: number): Feature<LineString> {
-  const clamped = Math.max(0, Math.min(1100, progress));
-  const boat = getBoatPosition(clamped, ROUTE_TRACK, PORT_TRACK_INDICES);
+export function buildSailedTrackGeoJSON(
+  progress: number,
+  track: RouteTrackPoint[] = ROUTE_TRACK,
+  portIndices: number[] = PORT_TRACK_INDICES
+): Feature<LineString | MultiLineString> {
+  if (track.length === 0) {
+    return {
+      type: 'Feature',
+      properties: { progress: 0 },
+      geometry: {
+        type: 'LineString',
+        coordinates: [
+          [0, 0],
+          [0, 0],
+        ],
+      },
+    };
+  }
 
-  const legIdx = Math.min(
-    PORT_TRACK_INDICES.length - 2,
-    Math.floor(clamped / 100)
-  );
-  const legFrac = (clamped - legIdx * 100) / 100;
-  const startTrackIdx = PORT_TRACK_INDICES[legIdx] ?? 0;
-  const endTrackIdx = PORT_TRACK_INDICES[legIdx + 1] ?? startTrackIdx;
-  const trackFloat = startTrackIdx + legFrac * (endTrackIdx - startTrackIdx);
-  const lastFullIdx = Math.max(
-    0,
-    Math.min(ROUTE_TRACK.length - 1, Math.floor(trackFloat))
-  );
+  const maxProgress = Math.max(0, (portIndices.length - 1) * 100);
+  const clamped = Math.max(0, Math.min(maxProgress, Number.isFinite(progress) ? progress : 0));
+  const boat = getBoatPosition(clamped, track, portIndices);
 
   const rawPoints: [number, number][] = [];
-  for (let i = 0; i <= lastFullIdx; i++) {
-    rawPoints.push([ROUTE_TRACK[i].lon, ROUTE_TRACK[i].lat]);
+  if (track.length >= 2 && portIndices.length >= 2) {
+    const legIdx = Math.min(portIndices.length - 2, Math.floor(clamped / 100));
+    const legFrac = (clamped - legIdx * 100) / 100;
+    const rawStartIdx = portIndices[legIdx];
+    const rawEndIdx = portIndices[Math.min(portIndices.length - 1, legIdx + 1)];
+    const startTrackIdx = Math.max(
+      0,
+      Math.min(track.length - 1, Number.isFinite(rawStartIdx) ? rawStartIdx : 0)
+    );
+    const endTrackIdx = Math.max(
+      0,
+      Math.min(
+        track.length - 1,
+        Number.isFinite(rawEndIdx) ? rawEndIdx : track.length - 1
+      )
+    );
+    const trackFloat = startTrackIdx + legFrac * (endTrackIdx - startTrackIdx);
+    const lastFullIdx = Math.max(
+      0,
+      Math.min(track.length - 1, Math.floor(trackFloat))
+    );
+
+    for (let i = 0; i <= lastFullIdx; i++) {
+      rawPoints.push([track[i].lon, track[i].lat]);
+    }
+  } else {
+    rawPoints.push([track[0].lon, track[0].lat]);
   }
+
   const boatCoord: [number, number] = [
     Number(boat.lon.toFixed(4)),
     Number(boat.lat.toFixed(4)),
@@ -343,26 +478,35 @@ export function buildSailedTrackGeoJSON(progress: number): Feature<LineString> {
   return {
     type: 'Feature',
     properties: { progress: clamped },
-    geometry: {
-      type: 'LineString',
-      coordinates: densifyGreatCircleCoords(safePoints, 2.2),
-    },
+    geometry: toAntimeridianSafeGeometry(densifyGreatCircleCoords(safePoints, 2.2)),
   };
 }
 
 /**
  * Live interpolated position & heading of S/V Sur La Mer ("The Blue Dot").
+ * Supports arbitrary N-port tracks with dynamic maxProgress = (portIndices.length - 1) * 100.
  */
-export function buildBoatFeatureGeoJSON(progress: number): Feature<Point, BoatFeatureProperties> {
-  const clamped = Math.max(0, Math.min(1100, progress));
-  const boat = getBoatPosition(clamped, ROUTE_TRACK, PORT_TRACK_INDICES);
-  const ahead = getBoatPosition(Math.min(1100, clamped + 4), ROUTE_TRACK, PORT_TRACK_INDICES);
-  const behind = getBoatPosition(Math.max(0, clamped - 4), ROUTE_TRACK, PORT_TRACK_INDICES);
+export function buildBoatFeatureGeoJSON(
+  progress: number,
+  track: RouteTrackPoint[] = ROUTE_TRACK,
+  portIndices: number[] = PORT_TRACK_INDICES
+): Feature<Point, BoatFeatureProperties> {
+  const maxProgress = Math.max(0, (portIndices.length - 1) * 100);
+  const clamped = Math.max(0, Math.min(maxProgress, Number.isFinite(progress) ? progress : 0));
+  const boat = getBoatPosition(clamped, track, portIndices);
 
-  const headingDeg =
-    clamped < 1096
-      ? computeBearingDeg(boat.lon, boat.lat, ahead.lon, ahead.lat)
-      : computeBearingDeg(behind.lon, behind.lat, boat.lon, boat.lat);
+  let headingDeg = boat.headingDegrees;
+  if (maxProgress > 0 && track.length >= 2 && portIndices.length >= 2) {
+    const lookStep = Math.min(4, maxProgress);
+    const ahead = getBoatPosition(Math.min(maxProgress, clamped + lookStep), track, portIndices);
+    const behind = getBoatPosition(Math.max(0, clamped - lookStep), track, portIndices);
+    const aheadThreshold = Math.max(0, maxProgress - 4);
+
+    headingDeg =
+      clamped < aheadThreshold
+        ? computeBearingDeg(boat.lon, boat.lat, ahead.lon, ahead.lat)
+        : computeBearingDeg(behind.lon, behind.lat, boat.lon, boat.lat);
+  }
 
   return {
     type: 'Feature',
@@ -370,7 +514,7 @@ export function buildBoatFeatureGeoJSON(progress: number): Feature<Point, BoatFe
       lon: boat.lon,
       lat: boat.lat,
       leg: boat.leg,
-      headingDeg: Math.round(headingDeg),
+      headingDeg: Math.round(headingDeg) % 360,
     },
     geometry: {
       type: 'Point',
@@ -381,13 +525,53 @@ export function buildBoatFeatureGeoJSON(progress: number): Feature<Point, BoatFe
 
 const KEY_ORBITAL_LABEL_INDICES = new Set([0, 1, 4, 7, 8, 11]);
 
+export interface CustomMilestoneInput {
+  id?: number;
+  slug: string;
+  shortName: string;
+  name: string;
+  lon: number;
+  lat: number;
+  monthLabel?: string;
+  cumNM?: number;
+}
+
 /**
- * All 12 Major Voyage Milestones as clickable MapLibre GeoJSON features.
+ * Major Voyage Milestones as clickable MapLibre GeoJSON features.
+ * Defaults to the 12 canonical flagship milestones when `customMilestones` is omitted.
  */
 export function buildMilestonesGeoJSON(
   activePortIndex: number,
-  progress: number
+  progress: number,
+  customMilestones?: CustomMilestoneInput[]
 ): FeatureCollection<Point, MilestoneProperties> {
+  if (customMilestones && customMilestones.length > 0) {
+    const lastIdx = customMilestones.length - 1;
+    return {
+      type: 'FeatureCollection',
+      features: customMilestones.map((m, i) => ({
+        type: 'Feature',
+        id: m.id ?? i,
+        properties: {
+          id: m.id ?? i,
+          slug: m.slug,
+          orderNumber: String(i + 1).padStart(2, '0'),
+          shortName: m.shortName,
+          name: m.name,
+          monthLabel: m.monthLabel ?? '',
+          cumNM: m.cumNM ?? 0,
+          isActive: i === activePortIndex,
+          isVisited: i * 100 <= progress,
+          isKeyLabel: i === activePortIndex || i === 0 || i === lastIdx,
+        },
+        geometry: {
+          type: 'Point',
+          coordinates: [m.lon, m.lat],
+        },
+      })),
+    };
+  }
+
   return {
     type: 'FeatureCollection',
     features: PASSAGE_LEGS.map((leg, i) => ({
@@ -636,12 +820,15 @@ export function buildPortAnchoragesGeoJSON(
 }
 
 /**
- * Major ocean current conveyor ribbons (Gulf Stream, California Current, Gibraltar Inflow, etc.).
+ * Major ocean & river current conveyor ribbons (defaults to flagship OCEAN_CURRENTS;
+ * callers can supply MULTI_BASIN_CURRENTS for multi-destination overlays).
  */
-export function buildCurrentsGeoJSON(): FeatureCollection<LineString, CurrentFeatureProperties> {
+export function buildCurrentsGeoJSON(
+  currents: OceanCurrentRibbon[] = OCEAN_CURRENTS
+): FeatureCollection<LineString, CurrentFeatureProperties> {
   return {
     type: 'FeatureCollection',
-    features: OCEAN_CURRENTS.map((curr) => ({
+    features: currents.map((curr) => ({
       type: 'Feature',
       properties: {
         name: curr.name,
@@ -657,7 +844,7 @@ export function buildCurrentsGeoJSON(): FeatureCollection<LineString, CurrentFea
 
 /**
  * Generates a closed geodesic ellipse/circle polygon ring on the sphere for
- * hurricane avoidance zones.
+ * hurricane avoidance & seasonal hazard zones.
  */
 function createStormZoneRing(
   centerLon: number,
@@ -677,16 +864,16 @@ function createStormZoneRing(
 }
 
 /**
- * Dynamic seasonal hurricane avoidance zones that transition between Reef Emerald
- * (off-season safe window) and Signal-Buoy Coral (active storm season) as the
- * passage timeline scrubs across the calendar.
+ * Dynamic seasonal hazard zones (defaults to the 2 flagship hurricane belts;
+ * callers can supply MULTI_BASIN_HAZARD_ZONES for multi-basin sea-ice/gale views).
  */
 export function buildStormZonesGeoJSON(
-  monthNum: number
+  monthNum: number,
+  zones: StormZoneDefinition[] = STORM_ZONES
 ): FeatureCollection<Polygon, StormZoneFeatureProperties> {
   return {
     type: 'FeatureCollection',
-    features: STORM_ZONES.map((zone) => {
+    features: zones.map((zone) => {
       const heat = getStormHeat(monthNum, zone.basin);
       const isDangerous = heat > 0.35;
       return {

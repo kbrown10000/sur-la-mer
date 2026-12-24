@@ -157,11 +157,20 @@ export interface LiveMarineForecastBlock {
   swellDirectionDeg: number | null;
 }
 
+export type MarineWeatherMode =
+  | 'ocean-marine'
+  | 'inland-wind-only'
+  | 'inland-buoy';
+
 export interface LiveMarineWeatherResponse {
   status: 'live' | 'fallback';
   fallbackReason?: string;
   fetchedAt: string;
-  portSlug: CanonicalPortSlug;
+  portSlug: CanonicalPortSlug | string;
+  nodeId?: string;
+  marineMode?: MarineWeatherMode;
+  buoyStationId?: string;
+  buoySource?: string;
   approachId: string;
   pointLabel: string;
   lat: number;

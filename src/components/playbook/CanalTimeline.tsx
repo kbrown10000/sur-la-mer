@@ -28,7 +28,7 @@ const CANAL_STAGES = [
     location: 'Flamenco Marina / Playita Anchorage',
     duration: '2 Hours',
     description:
-      'Canal admeasurer boards S/V Sur La Mer, verifies LOA (49ft), speed capability (>8 kts), head facilities, and safety gear.',
+      'Canal admeasurer boards S/V Sur La Mer, verifies LOA (49ft), speed capability (5 kt min / 8 kt std), head facilities, and safety gear.',
     elevation: 0,
     lockType: 'Inspection',
   },
@@ -301,12 +301,12 @@ export function CanalTimeline() {
           <div className="space-y-2.5 text-xs tabular-nums">
             <div className="flex justify-between items-center bg-[#F2F4E7] p-3 rounded-xl border border-[#D4D7C5]">
               <div>
-                <span className="font-bold text-[#09384E] block">Panama Canal Authority Toll</span>
+                <span className="font-bold text-[#09384E] block">Panama Canal Authority Toll (Net)</span>
                 <span className="text-[#53717F] text-[11px]">
-                  Official tariff for private vessels under 50 ft LOA
+                  ACP Form 4352 (Rev. May 26, 2026), &lt;65 ft tier ($3,975 upfront incl. buffer; 5 kt min / 8 kt std)
                 </span>
               </div>
-              <span className="font-mono text-[#1B7A5E] font-bold text-sm">$1,750</span>
+              <span className="font-mono text-[#1B7A5E] font-bold text-sm">$2,940</span>
             </div>
 
             <div className="flex justify-between items-center bg-[#F2F4E7] p-3 rounded-xl border border-[#D4D7C5]">
@@ -331,17 +331,17 @@ export function CanalTimeline() {
 
             <div className="flex justify-between items-center bg-[#F2F4E7] p-3 rounded-xl border border-[#D4D7C5]">
               <div>
-                <span className="font-bold text-[#09384E] block">Security Buffer Deposit</span>
+                <span className="font-bold text-[#09384E] block">Refundable Security Buffer</span>
                 <span className="text-[#53717F] text-[11px]">
-                  100% refundable upon zero-delay lock passage
+                  $1,060 upfront buffer returned less $25 fee on zero-delay transit ($550 delay tariff if &lt;8 kts)
                 </span>
               </div>
-              <span className="font-mono text-[#8C6B2C] font-bold text-sm">$890</span>
+              <span className="font-mono text-[#8C6B2C] font-bold text-sm">$1,060</span>
             </div>
 
             <div className="flex justify-between items-center bg-[#09384E] p-3.5 rounded-xl text-white font-bold text-sm">
-              <span>Estimated Net Budget (Excl. Refund):</span>
-              <span className="font-mono text-[#C39F58]">~$2,600 – $3,100</span>
+              <span>Estimated Net Budget ($4,825 Upfront):</span>
+              <span className="font-mono text-[#C39F58]">~$3,790</span>
             </div>
           </div>
         </div>

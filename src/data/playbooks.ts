@@ -109,10 +109,10 @@ export const BLUEWATER_PLAYBOOKS: PlaybookSection[] = [
         badge: 'Day 2: Descent',
       },
       {
-        title: 'Realistic Financial Breakdown',
+        title: 'Realistic Financial Breakdown (ACP Form 4352 — May 2026)',
         description:
-          'Canal Authority toll: ~$1,750 (under 50ft). Line handlers rental & tire fenders: ~$400. Agent fee: ~$450. Security buffer deposit (refundable upon zero delays): ~$890. Total expected cost: ~$2,800–$3,400.',
-        badge: 'Budget ~$3,100',
+          'ACP Form 4352 (Rev. May 26, 2026) <65 ft tier: $3,975 upfront (includes $1,060 refundable security buffer returned less $25 processing fee = $2,940 net toll). Certified transit agent: ~$450. Line handlers & wrapped tire fenders rental: ~$400. Expected net budget: ~$3,790 ($4,825 upfront cash). Maintain 5 kt abort minimum / 8 kt standard speed ($550 delay tariff if slower).',
+        badge: 'Net ~$3,790 ($4,825 Upfront)',
       },
     ],
     faqs: [

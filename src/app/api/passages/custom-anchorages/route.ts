@@ -2,7 +2,11 @@ import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { getCrewFromRequest } from '@/lib/crew-auth';
 import { formatDDM } from '@/lib/nautical-gpx';
-import { createFallbackCustomAnchorage } from '@/lib/planner-store';
+import {
+  createFallbackCustomAnchorage,
+  parseVoyageIdParam,
+  resolveVoyageMaxLegs,
+} from '@/lib/planner-store';
 import { getSupabaseServerClient } from '@/lib/supabase/server';
 import type { PlannerAnchorage } from '@/types/planner';
 
@@ -11,11 +15,13 @@ export const dynamic = 'force-dynamic';
 const NO_STORE_HEADERS = { 'Cache-Control': 'no-store, max-age=0' };
 
 const CreateCustomAnchorageSchema = z.object({
-  legNumber: z.number().int().min(1).max(11),
+  voyageId: z.string().trim().max(120).optional(),
+  corridorId: z.string().trim().max(120).nullable().optional(),
+  legNumber: z.number().int().min(1),
   name: z.string().trim().min(2).max(80),
   lat: z.number().finite().min(-90).max(90),
   lon: z.number().finite().min(-180).max(180),
-  milepostNM: z.number().int().min(0).max(5000).optional().default(0),
+  milepostNM: z.number().int().min(0).max(25000).optional().default(0),
   depthFt: z.number().int().min(1).max(300).nullable().optional(),
   shelterNote: z.string().trim().max(200).optional(),
   vibeNote: z.string().trim().max(240).optional(),
@@ -68,6 +74,34 @@ export async function POST(req: NextRequest): Promise<
     }
 
     const data = parsed.data;
+    const voyageId = parseVoyageIdParam(data.voyageId);
+    if (voyageId === 'invalid') {
+      return NextResponse.json(
+        {
+          success: false,
+          message: 'Invalid voyageId.',
+          errors: { voyageId: ['Invalid voyageId format.'] },
+        },
+        { status: 400, headers: NO_STORE_HEADERS }
+      );
+    }
+
+    const supabase = getSupabaseServerClient();
+    const maxLegs = await resolveVoyageMaxLegs(voyageId, supabase);
+    if (data.legNumber > maxLegs) {
+      return NextResponse.json(
+        {
+          success: false,
+          message: `legNumber must be between 1 and ${maxLegs} for this voyage.`,
+          errors: {
+            legNumber: [`legNumber must be between 1 and ${maxLegs}.`],
+          },
+        },
+        { status: 400, headers: NO_STORE_HEADERS }
+      );
+    }
+
+    const corridorId = data.corridorId?.trim() || null;
     const depthFt =
       data.depthFt !== null && data.depthFt !== undefined
         ? data.depthFt
@@ -75,11 +109,12 @@ export async function POST(req: NextRequest): Promise<
     const shelterNote = data.shelterNote || undefined;
     const vibeNote = data.vibeNote || undefined;
 
-    const supabase = getSupabaseServerClient();
     if (supabase) {
       const { data: inserted, error } = await supabase
         .from('custom_anchorages')
         .insert({
+          voyage_id: voyageId,
+          corridor_id: corridorId,
           leg_number: data.legNumber,
           crew_id: caller.id,
           name: data.name,
@@ -137,6 +172,8 @@ export async function POST(req: NextRequest): Promise<
     }
 
     const saved = createFallbackCustomAnchorage({
+      voyageId,
+      corridorId,
       legNumber: data.legNumber,
       crewId: caller.id,
       name: data.name,

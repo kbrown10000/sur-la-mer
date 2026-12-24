@@ -3,6 +3,13 @@ export interface GeoCoordinates {
   lon: number;
 }
 
+export interface GeoBounds {
+  lonMin: number;
+  lonMax: number;
+  latMin: number;
+  latMax: number;
+}
+
 export interface RouteTrackPoint {
   lon: number;
   lat: number;
@@ -74,11 +81,21 @@ export interface OceanCurrentRibbon {
   points: [number, number][];
 }
 
+export type StormZoneBasin =
+  | 'east_pacific'
+  | 'atlantic'
+  | 'gulf_of_mexico'
+  | 'caribbean'
+  | 'north_atlantic'
+  | 'st_lawrence_estuary'
+  | 'great_lakes'
+  | 'mediterranean';
+
 export interface StormZoneDefinition {
   name: string;
   lon: number;
   lat: number;
   radiusLon: number;
   label: string;
-  basin: 'east_pacific' | 'atlantic';
+  basin: StormZoneBasin;
 }

@@ -80,7 +80,7 @@ export interface VoyageDispatch {
   body: string;
   imageUrl?: string;
   imageAlt?: string;
-  portSlug?: CanonicalPortSlug;
+  portSlug?: CanonicalPortSlug | string;
 }
 
 export interface ReadinessMilestone {

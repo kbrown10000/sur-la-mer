@@ -1,9 +1,48 @@
 import crypto from 'crypto';
+import type { SupabaseClient } from '@supabase/supabase-js';
+import { FLAGSHIP_VOYAGE_ID } from '@/data/network/flagship-adapter';
+import { getVoyageById, getVoyageLegCount } from '@/data/network/voyage-presets';
 import type {
   CrewProfile,
   LegParticipationRole,
   LegRegistrationStatus,
 } from '@/types/crew';
+import type {
+  CorridorRef,
+  LayoverBlock,
+  NamingDisplayMode,
+} from '@/types/routing';
+
+const RESERVED_VOYAGE_ID_KEYS = new Set([
+  '__proto__',
+  'constructor',
+  'prototype',
+  'toString',
+  'valueOf',
+  'hasOwnProperty',
+]);
+
+const VOYAGE_ID_REGEX = /^[a-z0-9][a-z0-9_-]{0,119}$/i;
+const VOYAGE_UUID_REGEX =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export function normalizeVoyageId(voyageId?: string | null): string {
+  const trimmed = typeof voyageId === 'string' ? voyageId.trim() : '';
+  return trimmed.length > 0 ? trimmed : FLAGSHIP_VOYAGE_ID;
+}
+
+export function parseVoyageIdParam(
+  raw: string | null | undefined
+): string | 'invalid' {
+  if (raw === null || raw === undefined || raw.trim() === '') {
+    return FLAGSHIP_VOYAGE_ID;
+  }
+  const trimmed = raw.trim();
+  if (RESERVED_VOYAGE_ID_KEYS.has(trimmed) || !VOYAGE_ID_REGEX.test(trimmed)) {
+    return 'invalid';
+  }
+  return trimmed;
+}
 
 export interface FallbackCrewAccount {
   id: string;
@@ -18,6 +57,8 @@ export interface FallbackCrewAccount {
 export interface FallbackLegRegistration {
   id: string;
   crewId: string;
+  voyageId?: string;
+  corridorId?: string | null;
   legNumber: number;
   status: LegRegistrationStatus;
   participationRole: LegParticipationRole;
@@ -34,6 +75,8 @@ export interface FallbackPrivateNote {
 
 export interface FallbackPassagePlan {
   id: string;
+  voyageId?: string;
+  corridorId?: string | null;
   legNumber: number;
   crewId: string;
   title: string;
@@ -50,6 +93,8 @@ export interface FallbackPassagePlan {
 
 export interface FallbackCustomAnchorage {
   id: string;
+  voyageId?: string;
+  corridorId?: string | null;
   legNumber: number;
   crewId: string;
   name: string;
@@ -71,11 +116,30 @@ export interface FallbackAnchorageVote {
 
 export interface FallbackAnchorageNote {
   id: string;
+  voyageId?: string;
   anchorageId: string;
   legNumber: number;
   crewId: string;
   body: string;
   createdAt: string;
+}
+
+export interface FallbackVoyageScenario {
+  id: string;
+  slug: string;
+  crewId: string;
+  title: string;
+  description: string | null;
+  vesselProfileId: string;
+  originNodeId: string;
+  destinationNodeId: string;
+  corridorRefs: CorridorRef[];
+  layovers: LayoverBlock[];
+  startDate: string;
+  namingMode: NamingDisplayMode;
+  isOfficial: boolean;
+  createdAt: string;
+  updatedAt: string;
 }
 
 export interface PlannerFallbackStore {
@@ -86,6 +150,7 @@ export interface PlannerFallbackStore {
   customAnchorages: FallbackCustomAnchorage[];
   anchorageVotes: FallbackAnchorageVote[];
   anchorageNotes: FallbackAnchorageNote[];
+  voyageScenarios: FallbackVoyageScenario[];
 }
 
 declare global {
@@ -102,6 +167,7 @@ function createEmptyStore(): PlannerFallbackStore {
     customAnchorages: [],
     anchorageVotes: [],
     anchorageNotes: [],
+    voyageScenarios: [],
   };
 }
 
@@ -109,11 +175,63 @@ export function getFallbackPlannerStore(): PlannerFallbackStore {
   if (!globalThis.__surLaMerPlannerStore) {
     globalThis.__surLaMerPlannerStore = createEmptyStore();
   }
+  if (!Array.isArray(globalThis.__surLaMerPlannerStore.voyageScenarios)) {
+    globalThis.__surLaMerPlannerStore.voyageScenarios = [];
+  }
   return globalThis.__surLaMerPlannerStore;
 }
 
 export function resetFallbackPlannerStore(): void {
   globalThis.__surLaMerPlannerStore = createEmptyStore();
+}
+
+export function resolveFallbackVoyageLegCount(
+  voyageId: string = FLAGSHIP_VOYAGE_ID
+): number {
+  const normalized = normalizeVoyageId(voyageId);
+  const preset = getVoyageById(normalized);
+  if (preset) {
+    return preset.corridorRefs.length;
+  }
+  const store = getFallbackPlannerStore();
+  const saved = store.voyageScenarios.find(
+    (s) => s.id === normalized || s.slug === normalized
+  );
+  if (saved && saved.corridorRefs.length > 0) {
+    return saved.corridorRefs.length;
+  }
+  return getVoyageLegCount(normalized);
+}
+
+export async function resolveVoyageMaxLegs(
+  voyageId: string = FLAGSHIP_VOYAGE_ID,
+  supabase?: SupabaseClient | null
+): Promise<number> {
+  const normalized = normalizeVoyageId(voyageId);
+  const preset = getVoyageById(normalized);
+  if (preset) {
+    return preset.corridorRefs.length;
+  }
+
+  if (supabase) {
+    try {
+      const tableQuery = supabase.from('voyage_scenarios');
+      if (tableQuery && typeof tableQuery.select === 'function') {
+        const col = VOYAGE_UUID_REGEX.test(normalized) ? 'id' : 'slug';
+        const { data } = await tableQuery
+          .select('corridor_refs')
+          .eq(col, normalized)
+          .maybeSingle();
+        if (data && Array.isArray(data.corridor_refs) && data.corridor_refs.length > 0) {
+          return data.corridor_refs.length;
+        }
+      }
+    } catch {
+      // Fall through to local/default leg count when table or mock is absent
+    }
+  }
+
+  return resolveFallbackVoyageLegCount(normalized);
 }
 
 export function toSafeCrewProfile(
@@ -220,18 +338,25 @@ export function upsertFallbackPrivateNote(crewId: string, contactOrNote: string)
 // ---------------------------------------------------------------------------
 
 export function listFallbackLegRegistrations(
-  legNumber?: number
+  legNumber?: number,
+  voyageId: string = FLAGSHIP_VOYAGE_ID
 ): FallbackLegRegistration[] {
   const store = getFallbackPlannerStore();
+  const targetVoyageId = normalizeVoyageId(voyageId);
+  const scoped = store.legRegistrations.filter(
+    (r) => (r.voyageId || FLAGSHIP_VOYAGE_ID) === targetVoyageId
+  );
   const filtered =
     typeof legNumber === 'number'
-      ? store.legRegistrations.filter((r) => r.legNumber === legNumber)
-      : [...store.legRegistrations];
+      ? scoped.filter((r) => r.legNumber === legNumber)
+      : scoped;
   return filtered.sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt));
 }
 
 export function upsertFallbackLegRegistration(input: {
   crewId: string;
+  voyageId?: string;
+  corridorId?: string | null;
   legNumber: number;
   status: LegRegistrationStatus;
   participationRole: LegParticipationRole;
@@ -239,12 +364,20 @@ export function upsertFallbackLegRegistration(input: {
   note: string;
 }): FallbackLegRegistration {
   const store = getFallbackPlannerStore();
+  const targetVoyageId = normalizeVoyageId(input.voyageId);
   const now = new Date().toISOString();
   const existing = store.legRegistrations.find(
-    (r) => r.crewId === input.crewId && r.legNumber === input.legNumber
+    (r) =>
+      r.crewId === input.crewId &&
+      (r.voyageId || FLAGSHIP_VOYAGE_ID) === targetVoyageId &&
+      r.legNumber === input.legNumber
   );
 
   if (existing) {
+    existing.voyageId = targetVoyageId;
+    if (input.corridorId !== undefined) {
+      existing.corridorId = input.corridorId;
+    }
     existing.status = input.status;
     existing.participationRole = input.participationRole;
     existing.partySize = input.partySize;
@@ -256,6 +389,8 @@ export function upsertFallbackLegRegistration(input: {
   const created: FallbackLegRegistration = {
     id: crypto.randomUUID(),
     crewId: input.crewId,
+    voyageId: targetVoyageId,
+    corridorId: input.corridorId ?? null,
     legNumber: input.legNumber,
     status: input.status,
     participationRole: input.participationRole,
@@ -270,11 +405,16 @@ export function upsertFallbackLegRegistration(input: {
 export function updateFallbackLegRegistrationStatus(
   crewId: string,
   legNumber: number,
-  status: 'confirmed' | 'in'
+  status: 'confirmed' | 'in',
+  voyageId: string = FLAGSHIP_VOYAGE_ID
 ): FallbackLegRegistration | null {
   const store = getFallbackPlannerStore();
+  const targetVoyageId = normalizeVoyageId(voyageId);
   const existing = store.legRegistrations.find(
-    (r) => r.crewId === crewId && r.legNumber === legNumber
+    (r) =>
+      r.crewId === crewId &&
+      (r.voyageId || FLAGSHIP_VOYAGE_ID) === targetVoyageId &&
+      r.legNumber === legNumber
   );
   if (!existing) {
     return null;
@@ -286,12 +426,19 @@ export function updateFallbackLegRegistrationStatus(
 
 export function deleteFallbackLegRegistration(
   crewId: string,
-  legNumber: number
+  legNumber: number,
+  voyageId: string = FLAGSHIP_VOYAGE_ID
 ): boolean {
   const store = getFallbackPlannerStore();
+  const targetVoyageId = normalizeVoyageId(voyageId);
   const before = store.legRegistrations.length;
   store.legRegistrations = store.legRegistrations.filter(
-    (r) => !(r.crewId === crewId && r.legNumber === legNumber)
+    (r) =>
+      !(
+        r.crewId === crewId &&
+        (r.voyageId || FLAGSHIP_VOYAGE_ID) === targetVoyageId &&
+        r.legNumber === legNumber
+      )
   );
   return store.legRegistrations.length < before;
 }
@@ -300,10 +447,18 @@ export function deleteFallbackLegRegistration(
 // Passage Plans CRUD (used by Task 4 routes)
 // ---------------------------------------------------------------------------
 
-export function listFallbackPassagePlans(legNumber: number): FallbackPassagePlan[] {
+export function listFallbackPassagePlans(
+  legNumber: number,
+  voyageId: string = FLAGSHIP_VOYAGE_ID
+): FallbackPassagePlan[] {
   const store = getFallbackPlannerStore();
+  const targetVoyageId = normalizeVoyageId(voyageId);
   return store.passagePlans
-    .filter((p) => p.legNumber === legNumber)
+    .filter(
+      (p) =>
+        p.legNumber === legNumber &&
+        (p.voyageId || FLAGSHIP_VOYAGE_ID) === targetVoyageId
+    )
     .sort((a, b) => {
       if (a.isOfficial !== b.isOfficial) return a.isOfficial ? -1 : 1;
       return Date.parse(b.updatedAt) - Date.parse(a.updatedAt);
@@ -316,19 +471,27 @@ export function findFallbackPassagePlanById(id: string): FallbackPassagePlan | n
 }
 
 export function createFallbackPassagePlan(
-  input: Omit<FallbackPassagePlan, 'id' | 'createdAt' | 'updatedAt'>
+  input: Omit<FallbackPassagePlan, 'id' | 'createdAt' | 'updatedAt' | 'voyageId'> & {
+    voyageId?: string;
+  }
 ): FallbackPassagePlan {
   const store = getFallbackPlannerStore();
+  const targetVoyageId = normalizeVoyageId(input.voyageId);
   const now = new Date().toISOString();
   if (input.isOfficial) {
     for (const p of store.passagePlans) {
-      if (p.legNumber === input.legNumber) {
+      if (
+        p.legNumber === input.legNumber &&
+        (p.voyageId || FLAGSHIP_VOYAGE_ID) === targetVoyageId
+      ) {
         p.isOfficial = false;
       }
     }
   }
   const plan: FallbackPassagePlan = {
     ...input,
+    voyageId: targetVoyageId,
+    corridorId: input.corridorId ?? null,
     id: crypto.randomUUID(),
     createdAt: now,
     updatedAt: now,
@@ -359,8 +522,13 @@ export function updateFallbackPassagePlan(
     return null;
   }
   if (patch.isOfficial === true) {
+    const planVoyageId = plan.voyageId || FLAGSHIP_VOYAGE_ID;
     for (const p of store.passagePlans) {
-      if (p.legNumber === plan.legNumber && p.id !== plan.id) {
+      if (
+        p.legNumber === plan.legNumber &&
+        (p.voyageId || FLAGSHIP_VOYAGE_ID) === planVoyageId &&
+        p.id !== plan.id
+      ) {
         p.isOfficial = false;
       }
     }
@@ -381,11 +549,17 @@ export function deleteFallbackPassagePlan(id: string): boolean {
 // ---------------------------------------------------------------------------
 
 export function listFallbackCustomAnchorages(
-  legNumber: number
+  legNumber: number,
+  voyageId: string = FLAGSHIP_VOYAGE_ID
 ): FallbackCustomAnchorage[] {
   const store = getFallbackPlannerStore();
+  const targetVoyageId = normalizeVoyageId(voyageId);
   return store.customAnchorages
-    .filter((a) => a.legNumber === legNumber)
+    .filter(
+      (a) =>
+        a.legNumber === legNumber &&
+        (a.voyageId || FLAGSHIP_VOYAGE_ID) === targetVoyageId
+    )
     .sort((a, b) => a.milepostNM - b.milepostNM);
 }
 
@@ -397,11 +571,15 @@ export function findFallbackCustomAnchorageById(
 }
 
 export function createFallbackCustomAnchorage(
-  input: Omit<FallbackCustomAnchorage, 'id' | 'createdAt'>
+  input: Omit<FallbackCustomAnchorage, 'id' | 'createdAt' | 'voyageId'> & {
+    voyageId?: string;
+  }
 ): FallbackCustomAnchorage {
   const store = getFallbackPlannerStore();
   const anchorage: FallbackCustomAnchorage = {
     ...input,
+    voyageId: normalizeVoyageId(input.voyageId),
+    corridorId: input.corridorId ?? null,
     id: crypto.randomUUID(),
     createdAt: new Date().toISOString(),
   };
@@ -476,13 +654,18 @@ export function toggleFallbackAnchorageVote(
 
 export function listFallbackAnchorageNotes(
   legNumber: number,
-  sharedAnchorageIds?: string[]
+  sharedAnchorageIds?: string[],
+  voyageId: string = FLAGSHIP_VOYAGE_ID
 ): FallbackAnchorageNote[] {
   const store = getFallbackPlannerStore();
+  const targetVoyageId = normalizeVoyageId(voyageId);
   const shared = sharedAnchorageIds ? new Set(sharedAnchorageIds) : null;
   return store.anchorageNotes
     .filter(
-      (n) => n.legNumber === legNumber || (shared !== null && shared.has(n.anchorageId))
+      (n) =>
+        (n.legNumber === legNumber &&
+          (n.voyageId || FLAGSHIP_VOYAGE_ID) === targetVoyageId) ||
+        (shared !== null && shared.has(n.anchorageId))
     )
     .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
 }
@@ -496,6 +679,7 @@ export function findFallbackAnchorageNoteById(
 
 export function createFallbackAnchorageNote(input: {
   anchorageId: string;
+  voyageId?: string;
   legNumber: number;
   crewId: string;
   body: string;
@@ -503,6 +687,7 @@ export function createFallbackAnchorageNote(input: {
   const store = getFallbackPlannerStore();
   const note: FallbackAnchorageNote = {
     id: crypto.randomUUID(),
+    voyageId: normalizeVoyageId(input.voyageId),
     anchorageId: input.anchorageId,
     legNumber: input.legNumber,
     crewId: input.crewId,
@@ -518,4 +703,136 @@ export function deleteFallbackAnchorageNote(id: string): boolean {
   const before = store.anchorageNotes.length;
   store.anchorageNotes = store.anchorageNotes.filter((n) => n.id !== id);
   return store.anchorageNotes.length < before;
+}
+
+// ---------------------------------------------------------------------------
+// Voyage Scenarios CRUD (Multi-Destination Route Modeling)
+// ---------------------------------------------------------------------------
+
+function cloneScenario(s: FallbackVoyageScenario): FallbackVoyageScenario {
+  return {
+    ...s,
+    corridorRefs: s.corridorRefs.map((ref) => ({ ...ref })),
+    layovers: s.layovers.map((l) => ({
+      ...l,
+      recommendedHarbors: [...l.recommendedHarbors],
+    })),
+  };
+}
+
+export function listFallbackVoyageScenarios(): FallbackVoyageScenario[] {
+  const store = getFallbackPlannerStore();
+  return store.voyageScenarios
+    .map(cloneScenario)
+    .sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt));
+}
+
+export function getFallbackVoyageScenarioById(
+  id: string
+): FallbackVoyageScenario | null {
+  const store = getFallbackPlannerStore();
+  const found = store.voyageScenarios.find((s) => s.id === id);
+  return found ? cloneScenario(found) : null;
+}
+
+export function getFallbackVoyageScenarioBySlug(
+  slug: string
+): FallbackVoyageScenario | null {
+  const store = getFallbackPlannerStore();
+  const found = store.voyageScenarios.find((s) => s.slug === slug);
+  return found ? cloneScenario(found) : null;
+}
+
+export function createFallbackVoyageScenario(
+  input: Omit<FallbackVoyageScenario, 'id' | 'createdAt' | 'updatedAt'>
+): FallbackVoyageScenario {
+  const store = getFallbackPlannerStore();
+  if (store.voyageScenarios.some((s) => s.slug === input.slug)) {
+    throw new Error('DUPLICATE_SLUG');
+  }
+  const now = new Date().toISOString();
+  const scenario: FallbackVoyageScenario = {
+    id: crypto.randomUUID(),
+    slug: input.slug,
+    crewId: input.crewId,
+    title: input.title,
+    description: input.description,
+    vesselProfileId: input.vesselProfileId,
+    originNodeId: input.originNodeId,
+    destinationNodeId: input.destinationNodeId,
+    corridorRefs: input.corridorRefs.map((ref) => ({ ...ref })),
+    layovers: input.layovers.map((l) => ({
+      ...l,
+      recommendedHarbors: [...l.recommendedHarbors],
+    })),
+    startDate: input.startDate,
+    namingMode: input.namingMode,
+    isOfficial: input.isOfficial,
+    createdAt: now,
+    updatedAt: now,
+  };
+  store.voyageScenarios.push(scenario);
+  return cloneScenario(scenario);
+}
+
+export function updateFallbackVoyageScenario(
+  id: string,
+  patch: Partial<
+    Pick<
+      FallbackVoyageScenario,
+      | 'slug'
+      | 'title'
+      | 'description'
+      | 'vesselProfileId'
+      | 'originNodeId'
+      | 'destinationNodeId'
+      | 'corridorRefs'
+      | 'layovers'
+      | 'startDate'
+      | 'namingMode'
+      | 'isOfficial'
+    >
+  >
+): FallbackVoyageScenario | null {
+  const store = getFallbackPlannerStore();
+  const existing = store.voyageScenarios.find((s) => s.id === id);
+  if (!existing) {
+    return null;
+  }
+  if (
+    patch.slug !== undefined &&
+    patch.slug !== existing.slug &&
+    store.voyageScenarios.some((s) => s.slug === patch.slug && s.id !== id)
+  ) {
+    throw new Error('DUPLICATE_SLUG');
+  }
+  if (patch.slug !== undefined) existing.slug = patch.slug;
+  if (patch.title !== undefined) existing.title = patch.title;
+  if (patch.description !== undefined) existing.description = patch.description;
+  if (patch.vesselProfileId !== undefined)
+    existing.vesselProfileId = patch.vesselProfileId;
+  if (patch.originNodeId !== undefined) existing.originNodeId = patch.originNodeId;
+  if (patch.destinationNodeId !== undefined)
+    existing.destinationNodeId = patch.destinationNodeId;
+  if (patch.corridorRefs !== undefined) {
+    existing.corridorRefs = patch.corridorRefs.map((ref) => ({ ...ref }));
+  }
+  if (patch.layovers !== undefined) {
+    existing.layovers = patch.layovers.map((l) => ({
+      ...l,
+      recommendedHarbors: [...l.recommendedHarbors],
+    }));
+  }
+  if (patch.startDate !== undefined) existing.startDate = patch.startDate;
+  if (patch.namingMode !== undefined) existing.namingMode = patch.namingMode;
+  if (patch.isOfficial !== undefined) existing.isOfficial = patch.isOfficial;
+  existing.updatedAt = new Date().toISOString();
+  return cloneScenario(existing);
+}
+
+export function deleteFallbackVoyageScenario(id: string): boolean {
+  const store = getFallbackPlannerStore();
+  const before = store.voyageScenarios.length;
+  store.voyageScenarios = store.voyageScenarios.filter((s) => s.id !== id);
+  return store.voyageScenarios.length < before;
 }

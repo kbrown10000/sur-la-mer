@@ -1,6 +1,7 @@
 import {
   ProvisioningInputs,
   ProvisioningCalculation,
+  VesselEnvelope,
 } from '@/types/yacht';
 
 export const WATER_TANK_CAPACITY_LITERS = 700;
@@ -16,39 +17,92 @@ export const MOTORING_CRUISE_SPEED_KTS = 6.8; // 6.8 kts calm water
 export const DAILY_CALORIES_PER_PERSON_OFFSHORE = 3200; // 3,200 kcal/person/day offshore
 export const DEFAULT_SAFETY_MARGIN_DAYS = 7; // +7 safety days minimum for ocean passages
 
+function finiteOr(value: number | undefined, fallback: number): number {
+  return typeof value === 'number' && Number.isFinite(value) ? value : fallback;
+}
+
 /**
  * Calculates complete passage provisioning, watermaker balances, diesel motoring range,
  * caloric requirements, and offshore watch schedules.
  */
 export function calculateProvisioningPlan(
-  inputs: ProvisioningInputs
+  inputs: ProvisioningInputs,
+  vessel?: Partial<VesselEnvelope>
 ): ProvisioningCalculation {
-  const crewCount = Math.max(1, Math.min(8, inputs.crewCount));
-  const passageDays = Math.max(1, inputs.passageDays);
-  const safetyDays = inputs.safetyMarginDays ?? DEFAULT_SAFETY_MARGIN_DAYS;
+  const crewCount = Math.max(1, Math.min(8, finiteOr(inputs.crewCount, 4)));
+  const passageDays = Math.max(1, finiteOr(inputs.passageDays, 1));
+  const safetyDays = Math.max(
+    0,
+    finiteOr(inputs.safetyMarginDays, DEFAULT_SAFETY_MARGIN_DAYS)
+  );
   const totalDays = passageDays + safetyDays;
 
-  const waterPerPerson = inputs.dailyWaterPerPersonLiters ?? DEFAULT_WATER_PER_PERSON_DAY;
-  const watermakerHours = inputs.watermakerHoursPerDay ?? 2;
-  const motoringPercent = inputs.motoringPercentage ?? 15; // default 15% motoring assumption
-  const caloriesPerPerson = inputs.dailyCaloriesPerPerson ?? DAILY_CALORIES_PER_PERSON_OFFSHORE;
+  const waterPerPerson = Math.max(
+    0,
+    finiteOr(inputs.dailyWaterPerPersonLiters, DEFAULT_WATER_PER_PERSON_DAY)
+  );
+  const watermakerHours = Math.max(0, finiteOr(inputs.watermakerHoursPerDay, 2));
+  const motoringPercent = Math.max(
+    0,
+    Math.min(100, finiteOr(inputs.motoringPercentage, 15))
+  ); // default 15% motoring assumption
+  const caloriesPerPerson = Math.max(
+    0,
+    finiteOr(inputs.dailyCaloriesPerPerson, DAILY_CALORIES_PER_PERSON_OFFSHORE)
+  );
+
+  const waterTankCapacity = Math.max(
+    0,
+    finiteOr(vessel?.freshWaterCapacityLiters, WATER_TANK_CAPACITY_LITERS)
+  );
+  const watermakerRateLph = Math.max(
+    0,
+    finiteOr(vessel?.watermakerRateLph, WATERMAKER_RATE_LPH)
+  );
+  const totalDiesel = Math.max(
+    0,
+    finiteOr(vessel?.fuelCapacityTotalLiters, TOTAL_DIESEL_CAPACITY_LITERS)
+  );
+  const hasFiniteUsableDiesel =
+    typeof vessel?.fuelUsableLiters === 'number' &&
+    Number.isFinite(vessel.fuelUsableLiters);
+  const usableDiesel = hasFiniteUsableDiesel
+    ? Math.min(Math.max(0, vessel!.fuelUsableLiters!), totalDiesel)
+    : Number((totalDiesel * (1 - FUEL_SAFETY_RESERVE_PERCENT)).toFixed(1));
+  const safetyReserveLiters = hasFiniteUsableDiesel
+    ? Number(Math.max(0, totalDiesel - usableDiesel).toFixed(1))
+    : Number((totalDiesel * FUEL_SAFETY_RESERVE_PERCENT).toFixed(1));
+  const burnRateLph = Math.max(
+    0,
+    finiteOr(vessel?.fuelBurnLph, DIESEL_BURN_RATE_LPH)
+  );
+  const cruiseSpeedKts = Math.max(
+    0,
+    finiteOr(vessel?.cruisingMotorSpeedKts, MOTORING_CRUISE_SPEED_KTS)
+  );
 
   // 1. Water calculations
   const dailyCrewConsumption = crewCount * waterPerPerson;
   const totalWaterNeeded = dailyCrewConsumption * totalDays;
-  const dailyWatermakerYield = WATERMAKER_RATE_LPH * watermakerHours;
+  const dailyWatermakerYield = watermakerRateLph * watermakerHours;
   const netDailyBuffer = dailyWatermakerYield - dailyCrewConsumption;
   // If watermaker broke, how many days from tank alone?
-  const waterAutonomousDays = Number((WATER_TANK_CAPACITY_LITERS / dailyCrewConsumption).toFixed(2));
+  const waterAutonomousDays =
+    dailyCrewConsumption > 0
+      ? Number((waterTankCapacity / dailyCrewConsumption).toFixed(2))
+      : 0;
 
   // 2. Fuel calculations
-  const maxMotoringHours = Number((USABLE_DIESEL_LITERS / DIESEL_BURN_RATE_LPH).toFixed(1));
-  const maxMotoringRangeNM = Number((maxMotoringHours * MOTORING_CRUISE_SPEED_KTS).toFixed(1));
+  const maxMotoringHours =
+    burnRateLph > 0 ? Number((usableDiesel / burnRateLph).toFixed(1)) : 0;
+  const maxMotoringRangeNM = Number((maxMotoringHours * cruiseSpeedKts).toFixed(1));
 
   const totalPassageHours = passageDays * 24;
   const plannedMotoringHours = Number(((totalPassageHours * (motoringPercent / 100))).toFixed(1));
-  const plannedFuelBurn = Number(Math.min(USABLE_DIESEL_LITERS, plannedMotoringHours * DIESEL_BURN_RATE_LPH).toFixed(1));
-  const remainingReserveLiters = Number((USABLE_DIESEL_LITERS - plannedFuelBurn).toFixed(1));
+  const plannedFuelBurn = Number(
+    Math.min(usableDiesel, plannedMotoringHours * burnRateLph).toFixed(1)
+  );
+  const remainingReserveLiters = Number((usableDiesel - plannedFuelBurn).toFixed(1));
 
   // 3. Nutrition calculations
   const dailyCaloriesCrewTotal = crewCount * caloriesPerPerson;
@@ -68,17 +122,17 @@ export function calculateProvisioningPlan(
     water: {
       dailyCrewConsumptionLiters: dailyCrewConsumption,
       totalPassageWaterNeededLiters: totalWaterNeeded,
-      tankCapacityLiters: WATER_TANK_CAPACITY_LITERS,
+      tankCapacityLiters: waterTankCapacity,
       dailyWatermakerYieldLiters: dailyWatermakerYield,
       netDailyBufferLiters: netDailyBuffer,
       waterAutonomousDays,
     },
     fuel: {
-      totalCapacityLiters: TOTAL_DIESEL_CAPACITY_LITERS,
-      safetyReserveLiters: TOTAL_DIESEL_CAPACITY_LITERS * FUEL_SAFETY_RESERVE_PERCENT,
-      usableFuelLiters: USABLE_DIESEL_LITERS,
-      burnRateLitersPerHour: DIESEL_BURN_RATE_LPH,
-      cruisingSpeedKts: MOTORING_CRUISE_SPEED_KTS,
+      totalCapacityLiters: totalDiesel,
+      safetyReserveLiters,
+      usableFuelLiters: usableDiesel,
+      burnRateLitersPerHour: burnRateLph,
+      cruisingSpeedKts: cruiseSpeedKts,
       maxMotoringHours,
       motoringRangeNM: maxMotoringRangeNM,
       plannedMotoringHours,

@@ -69,6 +69,10 @@ describe('Blue Dot Voyage Playback Stability (Regression Suite)', () => {
       expect(lat).toBeGreaterThanOrEqual(6);
       expect(lat).toBeLessThanOrEqual(43);
 
+      expect(sailed.geometry.type).toBe('LineString');
+      if (sailed.geometry.type !== 'LineString') {
+        throw new Error('Expected LineString');
+      }
       expect(sailed.geometry.coordinates.length).toBeGreaterThanOrEqual(2);
       if (progress > 0) {
         expect(sailed.geometry.coordinates.length).toBeGreaterThanOrEqual(prevTrackLen);

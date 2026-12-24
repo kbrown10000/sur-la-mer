@@ -10,6 +10,7 @@ export interface PlannerAnchorage {
   isDeparturePort?: boolean;
   isBonusSideTrip?: boolean;
   isFamilyDestination?: boolean;
+  isMandatoryCorner?: boolean;
   name: string;
   shortName: string;
   subtitle?: string;
@@ -60,6 +61,9 @@ export interface RouteHopResult {
   sailHours: number;
   watchCategory: WatchCategory;
   isMotorSailFloor: boolean;
+  projectedCurrentKts?: number;
+  fuelRangeWarning?: string;
+  impassableAgainstCurrent?: boolean;
   departIso: string;
   arriveIso: string;
 }

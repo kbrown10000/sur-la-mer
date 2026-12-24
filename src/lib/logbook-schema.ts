@@ -1,10 +1,13 @@
 import { z } from 'zod';
+import { NAV_NODE_MAP } from '@/data/network/nodes';
 import { CANONICAL_PORT_SLUGS } from '@/types/ports';
 import {
   ExpeditionMonthWindow,
   GuestSweetSpotFilter,
   OceanBasinFilter,
 } from '@/types/logbook';
+
+const CANONICAL_PORT_SLUG_SET = new Set<string>(CANONICAL_PORT_SLUGS);
 
 export const DISPATCH_CATEGORIES = [
   'refit-prep',
@@ -47,7 +50,7 @@ export const LogbookSubmissionSchema = z.object({
   cumulativeNM: z.coerce
     .number()
     .min(0, 'Cumulative NM cannot be negative')
-    .max(12000, 'Cumulative NM must be 12,000 or less'),
+    .max(50000, 'Cumulative NM must be 50,000 or less'),
   windTelemetry: z
     .string()
     .trim()
@@ -70,7 +73,16 @@ export const LogbookSubmissionSchema = z.object({
     .trim()
     .min(20, 'Dispatch log entry must be at least 20 characters')
     .max(2000, 'Dispatch log entry must be 2,000 characters or fewer'),
-  portSlug: z.enum(CANONICAL_PORT_SLUGS).optional(),
+  portSlug: z
+    .string()
+    .trim()
+    .refine(
+      (val) => CANONICAL_PORT_SLUG_SET.has(val) || NAV_NODE_MAP.has(val),
+      {
+        message: 'Port slug must be a canonical port slug or registered navigation node ID',
+      }
+    )
+    .optional(),
   website: z.string().optional(), // honeypot
 });
 

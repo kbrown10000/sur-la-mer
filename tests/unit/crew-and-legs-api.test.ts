@@ -812,23 +812,25 @@ describe('Crew Auth, Skipper Tools, Leg Registrations & Roster/Logbook APIs', ()
           };
         }
         if (table === 'leg_registrations') {
-          return {
-            select: () => ({
-              order: async () => ({
-                data: [
-                  {
-                    crew_id: 'crew-live-1',
-                    leg_number: 8,
-                    status: 'confirmed',
-                    participation_role: 'sail_crew',
-                    party_size: 2,
-                    note: 'Atlantic crossing ready!',
-                    updated_at: '2026-12-23T12:00:00Z',
-                  },
-                ],
-                error: null,
-              }),
+          const regsChain = {
+            eq: () => regsChain,
+            order: async () => ({
+              data: [
+                {
+                  crew_id: 'crew-live-1',
+                  leg_number: 8,
+                  status: 'confirmed',
+                  participation_role: 'sail_crew',
+                  party_size: 2,
+                  note: 'Atlantic crossing ready!',
+                  updated_at: '2026-12-23T12:00:00Z',
+                },
+              ],
+              error: null,
             }),
+          };
+          return {
+            select: () => regsChain,
           };
         }
         if (table === 'crew_accounts') {

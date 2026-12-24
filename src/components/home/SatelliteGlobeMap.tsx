@@ -17,10 +17,17 @@ import {
   buildAnchoragesGeoJSON,
   buildCurrentsGeoJSON,
   buildStormZonesGeoJSON,
+  buildVoyageTrackGeoJSON,
   type AnchorageFeatureProperties,
 } from '@/lib/globe-geojson';
+import { FLAGSHIP_BOUNDS } from '@/lib/voyage-math';
+import { ROUTE_TRACK, PORT_TRACK_INDICES } from '@/data/route-track';
+import { CORRIDOR_EDGE_MAP } from '@/data/network/corridors';
+import { NAV_NODE_MAP } from '@/data/network/nodes';
 import { PASSAGE_LEGS } from './passage-data';
 import { CANONICAL_PORTS } from '@/data/ports';
+import type { GeoBounds, RouteTrackPoint } from '@/types/voyage';
+import type { VoyageScenario } from '@/types/routing';
 import WindOverlayCanvas from './WindOverlayCanvas';
 import {
   Plus,
@@ -54,11 +61,14 @@ export interface SatelliteGlobeMapProps {
   onHarborViewChange?: (inHarbor: boolean) => void;
   customFocusTarget?: GlobeCustomFocusTarget | null;
   onWebGLError?: () => void;
+  voyageScenario?: VoyageScenario;
+  comparisonScenarios?: VoyageScenario[];
 }
 
 const SOURCE_IDS = {
   plannedRoute: 'voyage-planned-route',
   sailedTrack: 'voyage-sailed-track',
+  comparisonRoutes: 'voyage-comparison-routes',
   currents: 'voyage-currents',
   storms: 'voyage-storms',
   milestones: 'voyage-milestones',
@@ -70,6 +80,7 @@ const LAYER_IDS = {
   stormOutline: 'voyage-storm-outline',
   currentsGlow: 'voyage-currents-glow',
   currentsDash: 'voyage-currents-dash',
+  comparisonRoutes: 'voyage-comparison-routes-line',
   plannedRoute: 'voyage-planned-route-line',
   sailedGlow: 'voyage-sailed-glow',
   sailedCore: 'voyage-sailed-core',
@@ -77,12 +88,141 @@ const LAYER_IDS = {
   anchorageDot: 'voyage-anchorage-dot',
 } as const;
 
-function getOrbitalCenterForPort(portIndex: number): [number, number] {
+interface ResolvedScenarioTrack {
+  isNonFlagship: boolean;
+  track: RouteTrackPoint[];
+  portIndices: number[];
+  maxProgress: number;
+  bounds: GeoBounds;
+  overviewCenter: [number, number];
+  milestoneCoords: Array<{ lon: number; lat: number }>;
+}
+
+function buildScenarioTrackData(scenario?: VoyageScenario): ResolvedScenarioTrack {
+  if (!scenario || scenario.isFlagship || scenario.corridorRefs.length === 0) {
+    return {
+      isNonFlagship: false,
+      track: ROUTE_TRACK,
+      portIndices: PORT_TRACK_INDICES,
+      maxProgress: Math.max(0, (PORT_TRACK_INDICES.length - 1) * 100),
+      bounds: FLAGSHIP_BOUNDS,
+      overviewCenter: [-64, 26],
+      milestoneCoords: PASSAGE_LEGS.map((leg) => ({ lon: leg.lon, lat: leg.lat })),
+    };
+  }
+
+  const track: RouteTrackPoint[] = [];
+  const portIndices: number[] = [];
+  const milestoneCoords: Array<{ lon: number; lat: number }> = [];
+
+  for (const ref of scenario.corridorRefs) {
+    const edge = CORRIDOR_EDGE_MAP.get(ref.edgeId);
+    if (!edge || edge.waypoints.length === 0) continue;
+    const pts =
+      ref.direction === 'reverse'
+        ? [...edge.waypoints].reverse()
+        : edge.waypoints;
+
+    if (track.length === 0) {
+      portIndices.push(0);
+      milestoneCoords.push({ lon: pts[0][0], lat: pts[0][1] });
+    }
+
+    for (let i = 0; i < pts.length; i++) {
+      const [lon, lat] = pts[i];
+      const prev = track[track.length - 1];
+      if (!prev || prev.lon !== lon || prev.lat !== lat) {
+        track.push({ lon, lat });
+      }
+    }
+
+    const destIdx = Math.max(0, track.length - 1);
+    if (portIndices[portIndices.length - 1] !== destIdx) {
+      portIndices.push(destIdx);
+      const destNodeId = ref.direction === 'reverse' ? edge.fromNodeId : edge.toNodeId;
+      const destNode = NAV_NODE_MAP.get(destNodeId);
+      milestoneCoords.push(
+        destNode
+          ? { lon: destNode.lon, lat: destNode.lat }
+          : { lon: track[destIdx].lon, lat: track[destIdx].lat }
+      );
+    }
+  }
+
+  if (track.length < 2 || portIndices.length < 2) {
+    return {
+      isNonFlagship: false,
+      track: ROUTE_TRACK,
+      portIndices: PORT_TRACK_INDICES,
+      maxProgress: Math.max(0, (PORT_TRACK_INDICES.length - 1) * 100),
+      bounds: FLAGSHIP_BOUNDS,
+      overviewCenter: [-64, 26],
+      milestoneCoords: PASSAGE_LEGS.map((leg) => ({ lon: leg.lon, lat: leg.lat })),
+    };
+  }
+
+  const bounds: GeoBounds = scenario.bounds ?? {
+    lonMin: Math.min(...track.map((p) => p.lon)) - 4,
+    lonMax: Math.max(...track.map((p) => p.lon)) + 4,
+    latMin: Math.max(-75, Math.min(...track.map((p) => p.lat)) - 4),
+    latMax: Math.min(75, Math.max(...track.map((p) => p.lat)) + 4),
+  };
+
+  const overviewCenter: [number, number] = [
+    (bounds.lonMin + bounds.lonMax) / 2,
+    Math.max(-75, Math.min(75, (bounds.latMin + bounds.latMax) / 2)),
+  ];
+
+  return {
+    isNonFlagship: true,
+    track,
+    portIndices,
+    maxProgress: Math.max(0, (portIndices.length - 1) * 100),
+    bounds,
+    overviewCenter,
+    milestoneCoords,
+  };
+}
+
+function getOrbitalCenterForPort(
+  portIndex: number,
+  scenarioData?: ResolvedScenarioTrack
+): [number, number] {
+  if (scenarioData?.isNonFlagship) {
+    const pt =
+      scenarioData.milestoneCoords[portIndex] ??
+      scenarioData.milestoneCoords[0];
+    if (pt) {
+      return [
+        Math.max(-180, Math.min(180, pt.lon)),
+        Math.max(-75, Math.min(75, pt.lat)),
+      ];
+    }
+    return scenarioData.overviewCenter;
+  }
+
   const leg = PASSAGE_LEGS[portIndex] || PASSAGE_LEGS[0];
   if (portIndex === 0) return [-64, 26];
-  const lon = Math.max(-114, Math.min(10, leg.lon * 0.78 - 10));
-  const lat = Math.max(12, Math.min(40, leg.lat * 0.76 + 6));
+  const lon = Math.max(-180, Math.min(180, leg.lon * 0.78 - 10));
+  const lat = Math.max(-75, Math.min(75, leg.lat * 0.76 + 6));
   return [lon, lat];
+}
+
+function computePlaybackCameraCenter(
+  lon: number,
+  lat: number,
+  isNonFlagship: boolean
+): [number, number] {
+  if (isNonFlagship) {
+    return [
+      Math.max(-180, Math.min(180, lon)),
+      Math.max(-75, Math.min(75, lat)),
+    ];
+  }
+  return [
+    Math.max(-180, Math.min(180, lon * 0.85 - 6)),
+    Math.max(-75, Math.min(75, lat * 0.8 + 4)),
+  ];
 }
 
 export default function SatelliteGlobeMap({
@@ -99,7 +239,16 @@ export default function SatelliteGlobeMap({
   onHarborViewChange,
   customFocusTarget = null,
   onWebGLError,
+  voyageScenario,
+  comparisonScenarios,
 }: SatelliteGlobeMapProps) {
+  const scenarioTrackData = useMemo(
+    () => buildScenarioTrackData(voyageScenario),
+    [voyageScenario]
+  );
+  const scenarioTrackDataRef = useRef(scenarioTrackData);
+  scenarioTrackDataRef.current = scenarioTrackData;
+  const hadNonFlagshipRef = useRef(false);
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
   const [mapInstance, setMapInstance] = useState<maplibregl.Map | null>(null);
@@ -229,8 +378,11 @@ export default function SatelliteGlobeMap({
 
       const isCompactViewport =
         typeof window !== 'undefined' && window.innerWidth < 640;
+      const activeScenario = scenarioTrackDataRef.current;
       const center: [number, number] =
-        portIdx !== undefined ? getOrbitalCenterForPort(portIdx) : [-64, 26];
+        portIdx !== undefined
+          ? getOrbitalCenterForPort(portIdx, activeScenario)
+          : activeScenario.overviewCenter;
 
       map.flyTo({
         center,
@@ -716,12 +868,18 @@ export default function SatelliteGlobeMap({
     if (!map || !isMapLoaded) return;
 
     if (isPlaying && !wasPlaying) {
-      const boatFeat = buildBoatFeatureGeoJSON(progressRef.current);
+      const activeScenario = scenarioTrackDataRef.current;
+      const boatFeat = buildBoatFeatureGeoJSON(
+        progressRef.current,
+        activeScenario.track,
+        activeScenario.portIndices
+      );
       const [lon, lat] = boatFeat.geometry.coordinates;
-      const targetCenter: [number, number] = [
-        Math.max(-116, Math.min(12, lon * 0.85 - 6)),
-        Math.max(12, Math.min(39, lat * 0.8 + 4)),
-      ];
+      const targetCenter = computePlaybackCameraCenter(
+        lon,
+        lat,
+        activeScenario.isNonFlagship
+      );
       const isCompactViewport =
         typeof window !== 'undefined' && window.innerWidth < 640;
       const orbitalZoom = isCompactViewport ? 1.4 : 1.95;
@@ -760,7 +918,12 @@ export default function SatelliteGlobeMap({
     const map = mapRef.current;
     if (!map || !isMapLoaded) return;
 
-    const boatFeat = buildBoatFeatureGeoJSON(progress);
+    const activeScenario = scenarioTrackDataRef.current;
+    const boatFeat = buildBoatFeatureGeoJSON(
+      progress,
+      activeScenario.track,
+      activeScenario.portIndices
+    );
     boatMarkerRef.current?.setLngLat(
       boatFeat.geometry.coordinates as [number, number]
     );
@@ -771,7 +934,7 @@ export default function SatelliteGlobeMap({
     const shouldUpdateTrack =
       !isPlaying ||
       progress <= 0 ||
-      progress >= 1100 ||
+      progress >= activeScenario.maxProgress ||
       now - lastSailedTrackTsRef.current >= 65;
 
     if (shouldUpdateTrack) {
@@ -779,7 +942,13 @@ export default function SatelliteGlobeMap({
       const sailedSrc = map.getSource(SOURCE_IDS.sailedTrack) as
         | maplibregl.GeoJSONSource
         | undefined;
-      sailedSrc?.setData(buildSailedTrackGeoJSON(progress));
+      sailedSrc?.setData(
+        buildSailedTrackGeoJSON(
+          progress,
+          activeScenario.track,
+          activeScenario.portIndices
+        )
+      );
     }
 
     // During orbital playback, smoothly keep the Blue Dot framed on the 3D globe
@@ -790,8 +959,11 @@ export default function SatelliteGlobeMap({
       now >= playbackCameraCooldownUntilRef.current
     ) {
       const [lon, lat] = boatFeat.geometry.coordinates;
-      const targetLon = Math.max(-116, Math.min(12, lon * 0.85 - 6));
-      const targetLat = Math.max(12, Math.min(39, lat * 0.8 + 4));
+      const [targetLon, targetLat] = computePlaybackCameraCenter(
+        lon,
+        lat,
+        activeScenario.isNonFlagship
+      );
       const cur = map.getCenter();
       const nextLon = cur.lng + (targetLon - cur.lng) * 0.08;
       const nextLat = cur.lat + (targetLat - cur.lat) * 0.08;
@@ -799,7 +971,7 @@ export default function SatelliteGlobeMap({
         center: [nextLon, nextLat],
       });
     }
-  }, [progress, isPlaying, isMapLoaded]);
+  }, [progress, isPlaying, isMapLoaded, scenarioTrackData]);
 
   // Update storm zones seasonally & toggle layer visibility
   useEffect(() => {
@@ -893,7 +1065,10 @@ export default function SatelliteGlobeMap({
       flyIntoHarbor(activePortIndex, 0);
     } else {
       setSelectedAnchorage(null);
-      const targetCenter = getOrbitalCenterForPort(activePortIndex);
+      const targetCenter = getOrbitalCenterForPort(
+        activePortIndex,
+        scenarioTrackDataRef.current
+      );
       map.flyTo({
         center: targetCenter,
         zoom: Math.max(map.getZoom(), 2.05),
@@ -903,6 +1078,116 @@ export default function SatelliteGlobeMap({
       });
     }
   }, [activePortIndex, isPlaying, isMapLoaded, flyIntoHarbor]);
+
+  // Separate effect for non-flagship multi-destination scenario & comparison overlays
+  // (strictly isolated from the flagship anchorages useEffect above)
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !isMapLoaded) return;
+
+    const plannedSrc = map.getSource(SOURCE_IDS.plannedRoute) as
+      | maplibregl.GeoJSONSource
+      | undefined;
+    const sailedSrc = map.getSource(SOURCE_IDS.sailedTrack) as
+      | maplibregl.GeoJSONSource
+      | undefined;
+
+    if (scenarioTrackData.isNonFlagship) {
+      hadNonFlagshipRef.current = true;
+      plannedSrc?.setData(
+        buildVoyageTrackGeoJSON(scenarioTrackData.track, {
+          name: voyageScenario?.title ?? 'Multi-Destination Voyage',
+        })
+      );
+      sailedSrc?.setData(
+        buildSailedTrackGeoJSON(
+          progressRef.current,
+          scenarioTrackData.track,
+          scenarioTrackData.portIndices
+        )
+      );
+      const boatFeat = buildBoatFeatureGeoJSON(
+        progressRef.current,
+        scenarioTrackData.track,
+        scenarioTrackData.portIndices
+      );
+      boatMarkerRef.current?.setLngLat(
+        boatFeat.geometry.coordinates as [number, number]
+      );
+      map.flyTo({
+        center: scenarioTrackData.overviewCenter,
+        zoom: 2.35,
+        pitch: 0,
+        bearing: 0,
+        duration: 1200,
+        essential: true,
+      });
+    } else if (hadNonFlagshipRef.current || voyageScenario) {
+      const wasNonFlagship = hadNonFlagshipRef.current;
+      hadNonFlagshipRef.current = false;
+      plannedSrc?.setData(buildPlannedRouteGeoJSON());
+      sailedSrc?.setData(buildSailedTrackGeoJSON(progressRef.current));
+      const boatFeat = buildBoatFeatureGeoJSON(progressRef.current);
+      boatMarkerRef.current?.setLngLat(
+        boatFeat.geometry.coordinates as [number, number]
+      );
+      if (wasNonFlagship) {
+        map.flyTo({
+          center: scenarioTrackData.overviewCenter,
+          zoom: 1.85,
+          pitch: 0,
+          bearing: 0,
+          duration: 1200,
+          essential: true,
+        });
+      }
+    }
+
+    const comparisonFeatures = (comparisonScenarios ?? []).flatMap((scenario) => {
+      const resolved = buildScenarioTrackData(scenario);
+      if (!scenario.isFlagship && !resolved.isNonFlagship) {
+        return [];
+      }
+      const feat = buildVoyageTrackGeoJSON(resolved.track, {
+        id: scenario.id,
+        title: scenario.title,
+      });
+      return feat.geometry.coordinates.length > 0 ? [feat] : [];
+    });
+
+    const comparisonCollection = {
+      type: 'FeatureCollection' as const,
+      features: comparisonFeatures,
+    };
+
+    const existingCompSrc = map.getSource(SOURCE_IDS.comparisonRoutes) as
+      | maplibregl.GeoJSONSource
+      | undefined;
+
+    if (existingCompSrc) {
+      existingCompSrc.setData(comparisonCollection);
+    } else if (comparisonFeatures.length > 0) {
+      map.addSource(SOURCE_IDS.comparisonRoutes, {
+        type: 'geojson',
+        data: comparisonCollection,
+      });
+      map.addLayer(
+        {
+          id: LAYER_IDS.comparisonRoutes,
+          type: 'line',
+          source: SOURCE_IDS.comparisonRoutes,
+          layout: { 'line-cap': 'round', 'line-join': 'round' },
+          paint: {
+            'line-color': '#C39F58',
+            'line-width': 2.2,
+            'line-dasharray': [3, 2.5],
+            'line-opacity': 0.85,
+          },
+        },
+        LAYER_IDS.plannedRoute
+      );
+    }
+  }, [voyageScenario, comparisonScenarios, scenarioTrackData, isMapLoaded]);
 
   // Notify parent whenever harbor dive view state changes
   useEffect(() => {
@@ -988,6 +1273,7 @@ export default function SatelliteGlobeMap({
         map={mapInstance}
         visible={showWind && isMapLoaded}
         monthNum={monthNum}
+        bounds={scenarioTrackData.bounds}
       />
 
       {/* Subtle Loading State While First Satellite Tiles Mount */}

@@ -1,0 +1,562 @@
+import { describe, it, expect } from 'vitest';
+import {
+  MANDATORY_GPX_DISCLAIMER,
+  generateMultiLegVoyageGpx,
+  generateMultiLegFloatPlanText,
+  getVoyageGpxFilename,
+  formatDDM,
+} from '@/lib/nautical-gpx';
+import {
+  CURATED_VOYAGE_PRESETS,
+  VOYAGE_A2_SCENARIO,
+  VOYAGE_B1_SCENARIO,
+  VOYAGE_B2_SCENARIO,
+  VOYAGE_C1_SCENARIO,
+} from '@/data/network/voyage-presets';
+import { CORRIDOR_EDGES, CORRIDOR_EDGE_MAP } from '@/data/network/corridors';
+import { NAV_NODES, NAV_NODE_MAP } from '@/data/network/nodes';
+import { SUR_LA_MER_ENVELOPE } from '@/data/yacht-specs';
+import { computeVoyageTimeline } from '@/lib/layover-engine';
+import { computeVoyageRegulatoryLedger } from '@/lib/regulatory-ledger';
+import type { CorridorEdge, NavNode, VoyageScenario } from '@/types/routing';
+
+describe('Multi-Leg GPX 1.1 & Float Plan Exporter', () => {
+  const fixedDate = new Date('2026-12-24T12:00:00.000Z');
+
+  it('emits strict Topografix GPX 1.1 element order (<metadata> -> <wpt> -> <rte> -> <extensions>) with xmlns:surLaMer and disclaimer', () => {
+    const xml = generateMultiLegVoyageGpx(
+      VOYAGE_B1_SCENARIO,
+      CORRIDOR_EDGE_MAP,
+      NAV_NODE_MAP,
+      SUR_LA_MER_ENVELOPE,
+      fixedDate
+    );
+
+    expect(xml.startsWith('<?xml version="1.0" encoding="UTF-8"?>')).toBe(true);
+    expect(xml).toContain('version="1.1"');
+    expect(xml).toContain('xmlns="http://www.topografix.com/GPX/1/1"');
+    expect(xml).toContain('xmlns:surLaMer="https://surlamer.voyage/ns/gpx/1"');
+    expect(xml).toContain(MANDATORY_GPX_DISCLAIMER);
+    expect(xml).toContain('<time>2026-12-24T12:00:00.000Z</time>');
+    expect(xml).toContain('<bounds minlat=');
+    expect(xml).toContain('</gpx>');
+
+    const idxMeta = xml.indexOf('<metadata>');
+    const idxMetaClose = xml.indexOf('</metadata>');
+    const idxFirstWpt = xml.indexOf('<wpt ');
+    const idxLastWptClose = xml.lastIndexOf('</wpt>');
+    const idxFirstRte = xml.indexOf('<rte>');
+    const idxLastRteClose = xml.lastIndexOf('</rte>');
+    const idxExt = xml.indexOf('<extensions>');
+    const idxExtClose = xml.indexOf('</extensions>');
+
+    expect(idxMeta).toBeGreaterThan(0);
+    expect(idxMetaClose).toBeGreaterThan(idxMeta);
+    expect(idxFirstWpt).toBeGreaterThan(idxMetaClose);
+    expect(idxFirstRte).toBeGreaterThan(idxLastWptClose);
+    expect(idxExt).toBeGreaterThan(idxLastRteClose);
+    expect(idxExtClose).toBeGreaterThan(idxExt);
+
+    // Every corridor leg produces an ordered <rte> block
+    const rteMatches = xml.match(/<rte>/g) ?? [];
+    expect(rteMatches.length).toBe(VOYAGE_B1_SCENARIO.corridorRefs.length);
+
+    // Custom extensions populate vessel & scenario telemetry
+    expect(xml).toContain('<surLaMer:scenarioId>fl-to-toronto-seaway</surLaMer:scenarioId>');
+    expect(xml).toContain('<surLaMer:operationalAirDraftFt>67</surLaMer:operationalAirDraftFt>');
+    expect(xml).toContain('<surLaMer:draftFt>7.08</surLaMer:draftFt>');
+    expect(xml).toContain(`<surLaMer:totalCorridors>${VOYAGE_B1_SCENARIO.corridorRefs.length}</surLaMer:totalCorridors>`);
+  });
+
+  it('accepts BOTH arrays (CorridorEdge[], NavNode[]) AND ReadonlyMaps interchangeably with identical output', () => {
+    const fromArrays = generateMultiLegVoyageGpx(
+      VOYAGE_B1_SCENARIO,
+      CORRIDOR_EDGES,
+      NAV_NODES,
+      SUR_LA_MER_ENVELOPE,
+      fixedDate
+    );
+    const fromMaps = generateMultiLegVoyageGpx(
+      VOYAGE_B1_SCENARIO,
+      CORRIDOR_EDGE_MAP,
+      NAV_NODE_MAP,
+      SUR_LA_MER_ENVELOPE,
+      fixedDate
+    );
+    expect(fromArrays).toBe(fromMaps);
+  });
+
+  it('generates valid GPX 1.1 across all 5 curated presets with layovers, locks, and fuel stops', () => {
+    for (const preset of CURATED_VOYAGE_PRESETS) {
+      const xml = generateMultiLegVoyageGpx(
+        preset,
+        CORRIDOR_EDGES,
+        NAV_NODES,
+        SUR_LA_MER_ENVELOPE,
+        fixedDate
+      );
+
+      expect(xml).toContain('<gpx version="1.1"');
+      expect(xml).toContain('</gpx>');
+      expect(xml).toContain(MANDATORY_GPX_DISCLAIMER);
+      expect(xml).not.toContain('NaN');
+      expect(xml).not.toContain('Infinity');
+
+      const rteCount = (xml.match(/<rte>/g) ?? []).length;
+      expect(rteCount).toBe(preset.corridorRefs.length);
+      expect(xml).toContain(`<surLaMer:layoverCount>${preset.layovers.length}</surLaMer:layoverCount>`);
+    }
+
+    // Voyage C1 includes St. Martin winter layover annotation in waypoint metadata
+    const c1Xml = generateMultiLegVoyageGpx(
+      VOYAGE_C1_SCENARIO,
+      CORRIDOR_EDGE_MAP,
+      NAV_NODE_MAP,
+      SUR_LA_MER_ENVELOPE,
+      fixedDate
+    );
+    expect(c1Xml).toContain('[Layover Hub]');
+    expect(c1Xml).toContain('winter-ice-closure');
+    expect(c1Xml).toContain('Tadoussac');
+
+    // Voyage B1 includes St. Lawrence lock/choke & fuel stop waypoints with DDM formatting
+    const b1Xml = generateMultiLegVoyageGpx(
+      VOYAGE_B1_SCENARIO,
+      CORRIDOR_EDGE_MAP,
+      NAV_NODE_MAP,
+      SUR_LA_MER_ENVELOPE,
+      fixedDate
+    );
+    expect(b1Xml).toContain('Lock/Choke:');
+    expect(b1Xml).toContain('Fuel Stop: Trois-Rivières');
+    const torontoNode = NAV_NODE_MAP.get('toronto')!;
+    expect(b1Xml).toContain(formatDDM(torontoNode.lat, torontoNode.lon).replace(/'/g, '&apos;'));
+  });
+
+  it('reverses corridor waypoints and swaps from/to cleanly when direction === "reverse"', () => {
+    const edge = CORRIDOR_EDGE_MAP.get('kingston-to-toronto')!;
+    const reverseScenario: VoyageScenario = {
+      id: 'toronto-to-kingston-rev',
+      slug: 'toronto-to-kingston-rev',
+      title: 'Toronto -> Kingston Return',
+      tagline: 'Reverse leg verification',
+      vesselProfileId: SUR_LA_MER_ENVELOPE.id,
+      originNodeId: 'toronto',
+      destinationNodeId: 'kingston',
+      defaultStartDateIso: '2028-08-15',
+      corridorRefs: [{ edgeId: 'kingston-to-toronto', direction: 'reverse', anchorNightsAtDest: 1 }],
+      layovers: [],
+      bounds: { lonMin: -80, lonMax: -76, latMin: 43, latMax: 44.5 },
+    };
+
+    const xml = generateMultiLegVoyageGpx(
+      reverseScenario,
+      CORRIDOR_EDGE_MAP,
+      NAV_NODE_MAP,
+      SUR_LA_MER_ENVELOPE,
+      fixedDate
+    );
+
+    expect(xml).toContain('(Reverse)');
+    expect(xml).toContain('reverse direction');
+
+    // First <rtept> should be the last waypoint of the forward edge (Toronto), last <rtept> should be Kingston
+    const rteBlock = xml.slice(xml.indexOf('<rte>'), xml.indexOf('</rte>'));
+    const rteptMatches = [...rteBlock.matchAll(/<rtept lat="([^"]+)" lon="([^"]+)">/g)];
+    expect(rteptMatches.length).toBe(edge.waypoints.length);
+
+    const firstForward = edge.waypoints[0];
+    const lastForward = edge.waypoints[edge.waypoints.length - 1];
+    expect(Number(rteptMatches[0][1])).toBeCloseTo(lastForward[1], 4);
+    expect(Number(rteptMatches[0][2])).toBeCloseTo(lastForward[0], 4);
+    expect(Number(rteptMatches[rteptMatches.length - 1][1])).toBeCloseTo(firstForward[1], 4);
+    expect(Number(rteptMatches[rteptMatches.length - 1][2])).toBeCloseTo(firstForward[0], 4);
+  });
+
+  it('escapes adversarial XML injection characters, control characters, and clamps out-of-range / NaN coordinates', () => {
+    const hostileNodeA: NavNode = {
+      id: 'node-a',
+      name: 'Port <script>alert("xss")</script> & Sons\' Dock\u0000\u0007',
+      shortName: 'A&B',
+      kind: 'port',
+      country: 'Testland <"&>',
+      customsZone: 'US',
+      basinId: 'lake-ontario',
+      basin: 'great_lakes',
+      waterType: 'freshwater-lake',
+      lat: 120.5, // out of range -> clamped to 90
+      lon: -250.25, // out of range -> clamped to -180
+      weatherTarget: { lat: 43, lon: -79, label: 'Test', isInland: true },
+    };
+    const hostileNodeB: NavNode = {
+      ...hostileNodeA,
+      id: 'node-b',
+      name: 'Dest > "Safe"',
+      shortName: 'Dest',
+      lat: Number.NaN, // NaN -> skipped (never fabricated at Null Island 0,0)
+      lon: Number.POSITIVE_INFINITY, // Infinity -> skipped
+      minApproachDepthFt: Number.NaN,
+      maxTransientLoaFt: Number.POSITIVE_INFINITY,
+    };
+    const hostileEdge: CorridorEdge = {
+      id: 'edge-hostile',
+      name: 'Lock & Canal <test> "quoted" \'single\'',
+      fromNodeId: 'node-a',
+      toNodeId: 'node-b',
+      reversible: true,
+      sector: 'st-lawrence-great-lakes',
+      style: 'canal-lock-transit',
+      waterType: 'inland-canal',
+      waypoints: [
+        [-210, 95],
+        [Number.NaN, 42],
+        [-79.39, 43.63],
+      ],
+      distanceNM: 42,
+      constraints: {
+        lockCount: 2,
+        minControllingDepthFt: Number.NaN,
+        maxFixedAirDraftFt: Number.POSITIVE_INFINITY,
+        limitingStructureName: 'Bridge <21\'> & "Gate"',
+        seasonalGates: [],
+        hazardTags: [],
+      },
+      monthly: [],
+      fees: [],
+    };
+    const hostileScenario: VoyageScenario = {
+      id: 'bad<id>&1',
+      slug: 'bad-slug',
+      title: 'Voyage <img src=x onerror=alert(1)> & "Test"',
+      tagline: 'Tag\'s <desc>\u0001',
+      vesselProfileId: 'v-1',
+      originNodeId: 'node-a',
+      destinationNodeId: 'node-b',
+      defaultStartDateIso: '2028-06-01',
+      corridorRefs: [{ edgeId: 'edge-hostile', direction: 'forward', anchorNightsAtDest: Number.NaN }],
+      layovers: [],
+      bounds: { lonMin: -80, lonMax: -78, latMin: 42, latMax: 44 },
+    };
+
+    const xml = generateMultiLegVoyageGpx(
+      hostileScenario,
+      [hostileEdge],
+      [hostileNodeA, hostileNodeB],
+      { ...SUR_LA_MER_ENVELOPE, name: 'S/V <Test> & "Boat"' },
+      fixedDate
+    );
+
+    expect(xml).not.toContain('<script>');
+    expect(xml).not.toContain('<img ');
+    expect(xml).not.toContain('\u0000');
+    expect(xml).not.toContain('\u0007');
+    expect(xml).not.toContain('NaN');
+    expect(xml).not.toContain('Infinity');
+    expect(xml).toContain('&lt;script&gt;alert(&quot;xss&quot;)&lt;/script&gt;');
+    expect(xml).toContain('lat="90" lon="-180"');
+    expect(xml).not.toContain('lat="0" lon="0"');
+  });
+
+  it('sanitizes filenames via getVoyageGpxFilename cleanly', () => {
+    expect(getVoyageGpxFilename(VOYAGE_B1_SCENARIO)).toBe('sur-la-mer-fl-to-toronto-seaway.gpx');
+    expect(getVoyageGpxFilename(VOYAGE_A2_SCENARIO)).toBe('sur-la-mer-sb-to-lake-america-seaway.gpx');
+    expect(
+      getVoyageGpxFilename({
+        id: 'id',
+        slug: '  ../../UPPER Case & Weird!! ',
+        title: 'Ignored',
+      })
+    ).toBe('sur-la-mer-upper-case-weird.gpx');
+    expect(
+      getVoyageGpxFilename({
+        id: 'sur-la-mer-already-prefixed',
+        slug: 'sur-la-mer-already-prefixed',
+        title: 'Prefixed',
+      })
+    ).toBe('sur-la-mer-already-prefixed.gpx');
+  });
+
+  it('generates a complete plain-text Float Plan dossier with vessel specs, layovers, clearances, and May 2026 tolls', () => {
+    const timeline = computeVoyageTimeline(
+      VOYAGE_A2_SCENARIO,
+      CORRIDOR_EDGE_MAP,
+      NAV_NODE_MAP,
+      SUR_LA_MER_ENVELOPE,
+      VOYAGE_A2_SCENARIO.defaultStartDateIso
+    );
+    const ledger = computeVoyageRegulatoryLedger(
+      VOYAGE_A2_SCENARIO,
+      NAV_NODE_MAP,
+      CORRIDOR_EDGE_MAP,
+      SUR_LA_MER_ENVELOPE
+    );
+
+    const text = generateMultiLegFloatPlanText(
+      VOYAGE_A2_SCENARIO,
+      CORRIDOR_EDGE_MAP,
+      NAV_NODE_MAP,
+      SUR_LA_MER_ENVELOPE,
+      timeline,
+      ledger
+    );
+
+    expect(text).toContain(MANDATORY_GPX_DISCLAIMER);
+    expect(text).toContain('7082 NM');
+    expect(text).toContain('67 ft operational');
+    expect(text).toContain('1-888-226-7277');
+    expect(text).toContain('CBP ROAM');
+    expect(text).toContain('3975.00');
+    expect(text).toContain('2940.00');
+    expect(text).toContain('John Quay');
+    expect(text).toContain('spring-staging');
+
+    // Also verify Voyage B2 mast-down float plan
+    const b2Timeline = computeVoyageTimeline(
+      VOYAGE_B2_SCENARIO,
+      CORRIDOR_EDGE_MAP,
+      NAV_NODE_MAP,
+      SUR_LA_MER_ENVELOPE,
+      VOYAGE_B2_SCENARIO.defaultStartDateIso
+    );
+    const b2Text = generateMultiLegFloatPlanText(
+      VOYAGE_B2_SCENARIO,
+      CORRIDOR_EDGE_MAP,
+      NAV_NODE_MAP,
+      SUR_LA_MER_ENVELOPE,
+      b2Timeline
+    );
+    expect(b2Text).toContain('CONDITIONAL_MAST_DOWN');
+    expect(b2Text).toContain('MAST UNSTEP REQUIRED');
+  });
+
+  it('strips XML 1.0 illegal non-characters (U+FFFE, U+FFFF) and unpaired UTF-16 surrogates while preserving valid surrogate pairs', () => {
+    const scenarioWithNonChars: VoyageScenario = {
+      ...VOYAGE_B1_SCENARIO,
+      id: 'nonchar-test',
+      slug: 'nonchar-test',
+      title: 'Title nonchar\uFFFE\uFFFF loneHigh\uD800 loneLow\uDC00 validPair\uD83D\uDE80end',
+      tagline: 'Desc\uFFFE\uD83Dmiddle\uDC00\uFFFF',
+      corridorRefs: [],
+      layovers: [],
+    };
+
+    const xml = generateMultiLegVoyageGpx(
+      scenarioWithNonChars,
+      CORRIDOR_EDGE_MAP,
+      NAV_NODE_MAP,
+      SUR_LA_MER_ENVELOPE,
+      fixedDate
+    );
+
+    expect(xml).not.toContain('\uFFFE');
+    expect(xml).not.toContain('\uFFFF');
+    expect(xml).toContain('Title nonchar loneHigh loneLow validPair\uD83D\uDE80end');
+    expect(xml).toContain('Descmiddle');
+    // Confirm zero lone surrogates exist anywhere in the XML output
+    for (let i = 0; i < xml.length; i++) {
+      const code = xml.charCodeAt(i);
+      if (code >= 0xd800 && code <= 0xdbff) {
+        const next = i + 1 < xml.length ? xml.charCodeAt(i + 1) : 0;
+        expect(next).toBeGreaterThanOrEqual(0xdc00);
+        expect(next).toBeLessThanOrEqual(0xdfff);
+        i++;
+      } else {
+        expect(code < 0xdc00 || code > 0xdfff).toBe(true);
+      }
+    }
+  });
+
+  it('interpolates antimeridian-crossing lock/choke and fuel-stop <wpt> pins across ±180° (never 0°)', () => {
+    const fijiNode: NavNode = {
+      id: 'fiji-west',
+      name: 'Fiji West',
+      shortName: 'Fiji',
+      kind: 'port',
+      country: 'FJ',
+      customsZone: 'EU',
+      basinId: 'east-pacific',
+      basin: 'east_pacific',
+      waterType: 'ocean',
+      lat: 18.0,
+      lon: 179.0,
+      weatherTarget: { lat: 18.0, lon: 179.0, label: 'Fiji', isInland: false },
+    };
+    const tongaNode: NavNode = {
+      ...fijiNode,
+      id: 'tonga-east',
+      name: 'Tonga East',
+      shortName: 'Tonga',
+      lat: 18.0,
+      lon: -179.0,
+      weatherTarget: { lat: 18.0, lon: -179.0, label: 'Tonga', isInland: false },
+    };
+    const antimeridianEdge: CorridorEdge = {
+      id: 'fiji-to-tonga',
+      name: 'Date Line Crossing',
+      fromNodeId: 'fiji-west',
+      toNodeId: 'tonga-east',
+      reversible: true,
+      sector: 'pacific-coastal',
+      style: 'ocean-crossing',
+      waterType: 'ocean',
+      waypoints: [
+        [179.0, 18.0],
+        [-179.0, 18.0],
+      ],
+      distanceNM: 114,
+      constraints: {
+        lockCount: 1,
+        limitingStructureName: 'Date Line Gate',
+        seasonalGates: [],
+        hazardTags: [],
+      },
+      intermediateFuelStops: ['DateLine Barge'],
+      monthly: [],
+      fees: [],
+    };
+    const scenario: VoyageScenario = {
+      id: 'antimeridian-test',
+      slug: 'antimeridian-test',
+      title: 'Fiji -> Tonga',
+      tagline: 'Date line crossing',
+      vesselProfileId: SUR_LA_MER_ENVELOPE.id,
+      originNodeId: 'fiji-west',
+      destinationNodeId: 'tonga-east',
+      defaultStartDateIso: '2028-06-01',
+      corridorRefs: [{ edgeId: 'fiji-to-tonga', direction: 'forward' }],
+      layovers: [],
+      bounds: { lonMin: -180, lonMax: 180, latMin: 17, latMax: 19 },
+    };
+
+    const xml = generateMultiLegVoyageGpx(
+      scenario,
+      [antimeridianEdge],
+      [fijiNode, tongaNode],
+      SUR_LA_MER_ENVELOPE,
+      fixedDate
+    );
+
+    const wptRegex = /<wpt lat="([^"]+)" lon="([^"]+)">\s*<name>([^<]+)<\/name>/g;
+    const pins = [...xml.matchAll(wptRegex)].map((m) => ({
+      lat: Number(m[1]),
+      lon: Number(m[2]),
+      name: m[3],
+    }));
+
+    const lockPin = pins.find((p) => p.name.includes('Date Line Gate'));
+    const fuelPin = pins.find((p) => p.name.includes('DateLine Barge'));
+    expect(lockPin).toBeDefined();
+    expect(fuelPin).toBeDefined();
+    expect(Math.abs(lockPin!.lon)).toBe(180);
+    expect(Math.abs(fuelPin!.lon)).toBe(180);
+    expect(lockPin!.lon).not.toBe(0);
+    expect(fuelPin!.lon).not.toBe(0);
+  });
+
+  it('maintains byte-for-byte array-vs-Map parity when corridorRefs is empty [] (0 <rte> tracks)', () => {
+    const emptyRefsScenario: VoyageScenario = {
+      ...VOYAGE_B1_SCENARIO,
+      corridorRefs: [],
+    };
+
+    const gpxArray = generateMultiLegVoyageGpx(
+      emptyRefsScenario,
+      CORRIDOR_EDGES,
+      NAV_NODES,
+      SUR_LA_MER_ENVELOPE,
+      fixedDate
+    );
+    const gpxMap = generateMultiLegVoyageGpx(
+      emptyRefsScenario,
+      CORRIDOR_EDGE_MAP,
+      NAV_NODE_MAP,
+      SUR_LA_MER_ENVELOPE,
+      fixedDate
+    );
+    expect(gpxArray).toBe(gpxMap);
+    expect((gpxArray.match(/<rte>/g) ?? []).length).toBe(0);
+    expect(gpxArray).toContain('<surLaMer:totalCorridors>0</surLaMer:totalCorridors>');
+
+    const fpArray = generateMultiLegFloatPlanText(
+      emptyRefsScenario,
+      CORRIDOR_EDGES,
+      NAV_NODES,
+      SUR_LA_MER_ENVELOPE
+    );
+    const fpMap = generateMultiLegFloatPlanText(
+      emptyRefsScenario,
+      CORRIDOR_EDGE_MAP,
+      NAV_NODE_MAP,
+      SUR_LA_MER_ENVELOPE
+    );
+    expect(fpArray).toBe(fpMap);
+    expect(fpArray).toContain('0 NM across 0 corridor legs');
+  });
+
+  it('guards undefined layovers and NaN/Infinity metrics in generateMultiLegFloatPlanText without throwing or leaking NaN/Infinity', () => {
+    const badNode: NavNode = {
+      id: 'bad-node',
+      name: 'Bad Node',
+      shortName: 'Bad',
+      kind: 'port',
+      country: 'US',
+      customsZone: 'US',
+      basinId: 'lake-ontario',
+      basin: 'great_lakes',
+      waterType: 'freshwater-lake',
+      lat: Number.NaN,
+      lon: Number.POSITIVE_INFINITY,
+      minApproachDepthFt: Number.NaN,
+      weatherTarget: { lat: 43, lon: -79, label: 'Bad', isInland: true },
+    };
+    const badEdge: CorridorEdge = {
+      id: 'bad-edge',
+      name: 'Bad Edge',
+      fromNodeId: 'bad-node',
+      toNodeId: 'bad-node',
+      reversible: true,
+      sector: 'st-lawrence-great-lakes',
+      style: 'inland-river',
+      waterType: 'inland-river',
+      waypoints: [],
+      distanceNM: Number.NaN,
+      constraints: {
+        lockCount: Number.POSITIVE_INFINITY,
+        minControllingDepthFt: Number.NaN,
+        maxFixedAirDraftFt: Number.POSITIVE_INFINITY,
+        seasonalGates: [],
+        hazardTags: [],
+      },
+      monthly: [],
+      fees: [],
+    };
+    const malformedScenario = {
+      ...VOYAGE_B1_SCENARIO,
+      originNodeId: 'bad-node',
+      destinationNodeId: 'bad-node',
+      corridorRefs: [{ edgeId: 'bad-edge', direction: 'forward' as const, anchorNightsAtDest: Number.NaN }],
+      layovers: undefined as unknown as VoyageScenario['layovers'],
+    };
+
+    const gpx = generateMultiLegVoyageGpx(
+      malformedScenario,
+      [badEdge],
+      [badNode],
+      SUR_LA_MER_ENVELOPE,
+      fixedDate
+    );
+    expect(gpx).not.toContain('NaN');
+    expect(gpx).not.toContain('Infinity');
+    expect(gpx).not.toContain('lat="0" lon="0"');
+
+    const floatPlan = generateMultiLegFloatPlanText(
+      malformedScenario,
+      [badEdge],
+      [badNode],
+      SUR_LA_MER_ENVELOPE
+    );
+    expect(floatPlan).toContain(MANDATORY_GPX_DISCLAIMER);
+    expect(floatPlan).not.toContain('NaN');
+    expect(floatPlan).not.toContain('Infinity');
+  });
+});
