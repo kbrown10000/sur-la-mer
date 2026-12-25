@@ -198,10 +198,16 @@ export function resolveOverlayYear(yearOrStartDateIso?: number | string): number
     }
     return 2027;
   }
-  if (typeof yearOrStartDateIso === 'string' && yearOrStartDateIso.trim().length > 0) {
-    const parsedYear = parseUtcIsoDate(yearOrStartDateIso).getUTCFullYear();
-    if (Number.isFinite(parsedYear) && parsedYear >= 1900 && parsedYear <= 2200) {
-      return parsedYear;
+  if (typeof yearOrStartDateIso === 'string') {
+    const trimmed = yearOrStartDateIso.trim();
+    if (trimmed.length > 0) {
+      const isoPrefix = /^([+-]?\d{4,6})-\d{2}-\d{2}(?:$|[T\s])/.exec(trimmed);
+      const parsedYear = isoPrefix
+        ? Number(isoPrefix[1])
+        : parseUtcIsoDate(trimmed).getUTCFullYear();
+      if (Number.isFinite(parsedYear) && parsedYear >= 1900 && parsedYear <= 2200) {
+        return parsedYear;
+      }
     }
   }
   return 2027;

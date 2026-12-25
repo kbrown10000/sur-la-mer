@@ -350,6 +350,30 @@ describe('Voyage Chart Overlays (Phase 1)', () => {
         expect(febSeaway?.properties.year).toBe(2027);
         expect(febSeaway?.properties.verdict).toBe('BLOCKED');
       }
+
+      // Low 0000..0099 and extreme 9999 ISO year strings must NOT expand via Date.UTC(+1900)
+      const invalidIsoInputs = [
+        '0000-01-01',
+        '0002-04-15',
+        '0020-04-15',
+        '0050-04-15',
+        '0099-12-31',
+        ' 0050-04-15 ',
+        '9999-01-01',
+      ] as const;
+      for (const isoInput of invalidIsoInputs) {
+        expect(resolveOverlayYear(isoInput)).toBe(2027);
+        const febGates = buildSeasonalGateCorridorsGeoJSON(
+          [seawayEdge],
+          2,
+          isoInput
+        );
+        const febSeaway = febGates.features.find(
+          (f) => f.properties.edgeId === 'montreal-to-kingston-seaway'
+        );
+        expect(febSeaway?.properties.year).toBe(2027);
+        expect(febSeaway?.properties.verdict).toBe('BLOCKED');
+      }
     });
 
     it('skips non-finite custom hazard zones cleanly with zero NaN coords and enforces exact 0.35 boundary consistency', () => {
@@ -417,6 +441,21 @@ describe('Voyage Chart Overlays (Phase 1)', () => {
     it('labels us_east_coast Aug-Oct hurricane peak accurately while keeping Winter Gale Belt for winter and 2-arg callers', () => {
       const sepEastCoast = getHazardStatusLabel('us_east_coast', 0.86, 9);
       expect(sepEastCoast).toEqual({
+        severity: 'high',
+        category: 'hurricane',
+        statusLabel: 'Hurricane & Coastal Storm Belt',
+      });
+
+      // Wrapped multi-year month (21 -> 9) and mid-October fractional month (10.2) match getBasinHazardHeat
+      const wrappedSepEastCoast = getHazardStatusLabel('us_east_coast', 0.86, 21);
+      expect(wrappedSepEastCoast).toEqual({
+        severity: 'high',
+        category: 'hurricane',
+        statusLabel: 'Hurricane & Coastal Storm Belt',
+      });
+
+      const midOctEastCoast = getHazardStatusLabel('us_east_coast', 0.72, 10.2);
+      expect(midOctEastCoast).toEqual({
         severity: 'high',
         category: 'hurricane',
         statusLabel: 'Hurricane & Coastal Storm Belt',

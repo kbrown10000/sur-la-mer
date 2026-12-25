@@ -352,13 +352,17 @@ export function getHazardStatusLabel(
   const severity: HazardStatusInfo['severity'] =
     safeHeat >= 0.65 ? 'high' : safeHeat >= 0.35 ? 'moderate' : 'clear';
 
+  const normalizedMonth =
+    monthNum !== undefined && Number.isFinite(monthNum)
+      ? normalizeMonth(monthNum)
+      : undefined;
+
   const isUsEastCoastHurricanePeak =
     basin === 'us_east_coast' &&
     severity === 'high' &&
-    monthNum !== undefined &&
-    Number.isFinite(monthNum) &&
-    monthNum >= 8 &&
-    monthNum <= 10;
+    normalizedMonth !== undefined &&
+    normalizedMonth >= 8 &&
+    normalizedMonth <= 10.5;
 
   let category: HazardStatusInfo['category'];
   switch (basin) {
