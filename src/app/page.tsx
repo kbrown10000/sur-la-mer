@@ -8,6 +8,7 @@ import TelemetryHUD from '@/components/home/TelemetryHUD';
 import PassageGraphSVG from '@/components/home/PassageGraphSVG';
 import ExperienceMatcher from '@/components/home/ExperienceMatcher';
 import DualPitchSection from '@/components/home/DualPitchSection';
+import AlternateRoutesShowcase from '@/components/home/AlternateRoutesShowcase';
 import LiveRosterStrip from '@/components/home/LiveRosterStrip';
 import { PASSAGE_LEGS } from '@/components/home/passage-data';
 
@@ -114,6 +115,9 @@ export default function HomePage() {
           <ExperienceMatcher />
         </div>
       </section>
+
+      {/* 3b. EXPEDITION BALLOT & ALTERNATE ROUTES DISCOVERY */}
+      <AlternateRoutesShowcase />
 
       {/* 4. 12 MAJOR MILESTONES TIMELINE & SEASONAL METEOROLOGY BAND */}
       <section className="chart-grid-bg border-b border-[#D4D7C5]">

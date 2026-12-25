@@ -1,9 +1,12 @@
 'use client';
 
 import React, { useMemo, useState } from 'react';
+import Link from 'next/link';
 import {
   Anchor,
+  ArrowRight,
   Check,
+  Compass,
   Copy,
   DollarSign,
   Download,
@@ -12,10 +15,13 @@ import {
   Scale,
   ShieldAlert,
   ShieldCheck,
+  Star,
 } from 'lucide-react';
 import { CORRIDOR_EDGE_MAP } from '@/data/network/corridors';
 import { NAV_NODE_MAP } from '@/data/network/nodes';
 import {
+  getVariantScenarioId,
+  resolveKnownVoyageById,
   UPPER_LAKES_VARIANT_SUMMARY,
   VOYAGE_VARIANT_SUMMARIES,
   type ExtendedVariantCode,
@@ -32,6 +38,8 @@ import {
 } from '@/components/voyages/VesselCompatibilityRibbon';
 import type {
   RankedRouteCandidate,
+  RouteVoteTier,
+  VoyageRouteTally,
   VoyageScenario,
   VoyageTimelineResult,
 } from '@/types/routing';
@@ -48,6 +56,10 @@ export interface ScenarioComparatorDrawerProps {
   shareUrl: string;
   onLoadVariant?: (code: ExtendedVariantCode) => void;
   activeVariantCode?: ExtendedVariantCode | null;
+  tallies?: Record<string, VoyageRouteTally>;
+  myVotes?: Record<string, RouteVoteTier>;
+  onVote?: (voyageId: string, tier: RouteVoteTier) => Promise<void>;
+  onRemoveVote?: (voyageId: string) => Promise<void>;
 }
 
 function computePeakHazardRiskPct(timeline: VoyageTimelineResult): number {
@@ -108,11 +120,20 @@ export default function ScenarioComparatorDrawer({
   vessel,
   shareUrl,
   onLoadVariant,
-  activeVariantCode,
+  activeVariantCode = null,
+  tallies,
+  myVotes,
+  onVote,
+  onRemoveVote,
 }: ScenarioComparatorDrawerProps) {
   const [copyStatus, setCopyStatus] = useState<'idle' | 'copied' | 'error'>('idle');
 
   const destNode = NAV_NODE_MAP.get(activeScenario.destinationNodeId);
+  const isJoinableScenario =
+    Boolean(resolveKnownVoyageById(activeScenario.id)) ||
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+      activeScenario.id
+    );
 
   // Surface relevant secondary variant cards (A1/A3/A4, B3_CHICAGO, or C2/C3) when modeling those route families
   const relevantVariants = useMemo(() => {
@@ -219,6 +240,15 @@ export default function ScenarioComparatorDrawer({
               <FileText className="h-4 w-4 text-[#C39F58]" aria-hidden="true" />
               <span>Float Plan (.txt)</span>
             </button>
+            {isJoinableScenario && (
+              <Link
+                href={`/join?voyage=${encodeURIComponent(activeScenario.id)}`}
+                className="inline-flex items-center gap-2 rounded-full border border-[#C39F58]/60 bg-[#FAFBF4]/10 hover:bg-[#FAFBF4]/20 px-4 py-2.5 font-mono text-xs font-bold uppercase tracking-[0.1em] text-[#FAFBF4] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C39F58]"
+              >
+                <Anchor className="h-4 w-4 text-[#C39F58]" aria-hidden="true" />
+                <span>Claim Legs</span>
+              </Link>
+            )}
             <button
               type="button"
               onClick={handleCopyShareUrl}
@@ -365,8 +395,12 @@ export default function ScenarioComparatorDrawer({
             </p>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
               {relevantVariants.map((variant) => {
+                const variantId = getVariantScenarioId(variant.code);
+                const isActiveVariant =
+                  activeVariantCode === variant.code || activeScenario.id === variantId;
                 const vBadge = getVerdictBadgeClasses(variant.expectedVerdict);
-                const isActiveVariant = activeVariantCode === variant.code;
+                const variantTally = tallies?.[variantId];
+                const myVariantVote = myVotes?.[variantId];
                 const displayCode =
                   variant.code === 'B3_CHICAGO'
                     ? 'Upper Lakes B3'
@@ -374,7 +408,7 @@ export default function ScenarioComparatorDrawer({
                 return (
                   <div
                     key={variant.code}
-                    className={`rounded-xl border p-3.5 flex flex-col justify-between gap-3 ${
+                    className={`flex flex-col justify-between gap-3 rounded-xl border p-3.5 transition-colors ${
                       isActiveVariant
                         ? 'border-[#09384E] bg-[#E3F0F0]'
                         : 'border-[#D4D7C5] bg-[#F2F4E7]/70'
@@ -400,20 +434,59 @@ export default function ScenarioComparatorDrawer({
                         {variant.notes}
                       </p>
                     </div>
-                    {onLoadVariant && (
-                      <button
-                        type="button"
-                        onClick={() => onLoadVariant(variant.code)}
-                        aria-pressed={isActiveVariant}
-                        className={`self-start rounded-full border px-3.5 py-1.5 font-mono text-[10px] font-bold uppercase tracking-[0.1em] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E] cursor-pointer ${
-                          isActiveVariant
-                            ? 'border-[#09384E] bg-[#09384E] text-[#FAFBF4]'
-                            : 'border-[#09384E] bg-[#FAFBF4] text-[#09384E] hover:bg-[#09384E] hover:text-[#FAFBF4]'
-                        }`}
+
+                    <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-[#D4D7C5]">
+                      {onLoadVariant && (
+                        <button
+                          type="button"
+                          aria-pressed={isActiveVariant}
+                          onClick={() => onLoadVariant(variant.code)}
+                          className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-full border px-3 py-1.5 font-mono text-[10px] font-bold uppercase tracking-[0.06em] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E] ${
+                            isActiveVariant
+                              ? 'border-[#09384E] bg-[#09384E] text-[#FAFBF4]'
+                              : 'border-[#B08B4B] bg-[#FAFBF4] text-[#09384E] hover:bg-[#E3F0F0]'
+                          }`}
+                        >
+                          <Compass className="h-3.5 w-3.5" aria-hidden="true" />
+                          <span>{isActiveVariant ? 'Loaded on Map' : 'Load on Map'}</span>
+                        </button>
+                      )}
+
+                      {onVote && (
+                        <button
+                          type="button"
+                          aria-pressed={Boolean(myVariantVote)}
+                          aria-label={
+                            myVariantVote
+                              ? `Remove vote for ${displayCode}`
+                              : `Vote for ${displayCode}`
+                          }
+                          onClick={() => {
+                            if (myVariantVote && onRemoveVote) {
+                              void onRemoveVote(variantId);
+                            } else {
+                              void onVote(variantId, 'would_join');
+                            }
+                          }}
+                          className={`inline-flex min-h-[38px] items-center gap-1 rounded-full border px-2.5 py-1.5 font-mono text-[10px] font-bold uppercase tabular-nums transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B7A5E] ${
+                            myVariantVote
+                              ? 'border-[#1B7A5E] bg-[#1B7A5E] text-white'
+                              : 'border-[#D4D7C5] bg-[#FAFBF4] text-[#2D4E5E] hover:bg-[#E3F0F0]'
+                          }`}
+                        >
+                          <Star className="h-3 w-3" aria-hidden="true" />
+                          <span>{variantTally?.totalBackers ?? 0}</span>
+                        </button>
+                      )}
+
+                      <Link
+                        href={`/join?voyage=${encodeURIComponent(variantId)}`}
+                        className="ml-auto inline-flex min-h-[38px] items-center gap-1 font-mono text-[10px] font-bold uppercase text-[#1B576E] hover:text-[#D84F29] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D84F29] rounded"
                       >
-                        {isActiveVariant ? 'Loaded on Map' : 'Load on Map'}
-                      </button>
-                    )}
+                        <span>Claim Legs</span>
+                        <ArrowRight className="h-3 w-3" aria-hidden="true" />
+                      </Link>
+                    </div>
                   </div>
                 );
               })}

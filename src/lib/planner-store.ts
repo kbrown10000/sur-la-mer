@@ -1,7 +1,7 @@
 import crypto from 'crypto';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { FLAGSHIP_VOYAGE_ID } from '@/data/network/flagship-adapter';
-import { getVoyageById, getVoyageLegCount } from '@/data/network/voyage-presets';
+import { getVoyageLegCount, resolveKnownVoyageById } from '@/data/network/voyage-presets';
 import type {
   CrewProfile,
   LegParticipationRole,
@@ -11,6 +11,7 @@ import type {
   CorridorRef,
   LayoverBlock,
   NamingDisplayMode,
+  RouteVoteTier,
 } from '@/types/routing';
 
 const RESERVED_VOYAGE_ID_KEYS = new Set([
@@ -142,6 +143,18 @@ export interface FallbackVoyageScenario {
   updatedAt: string;
 }
 
+export interface FallbackVoyageRouteVote {
+  id: string;
+  voyageId: string;
+  voterKey: string;
+  crewId: string | null;
+  voterName: string | null;
+  preferenceTier: RouteVoteTier;
+  pitchNote: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface PlannerFallbackStore {
   crewAccounts: FallbackCrewAccount[];
   legRegistrations: FallbackLegRegistration[];
@@ -151,6 +164,7 @@ export interface PlannerFallbackStore {
   anchorageVotes: FallbackAnchorageVote[];
   anchorageNotes: FallbackAnchorageNote[];
   voyageScenarios: FallbackVoyageScenario[];
+  voyageRouteVotes: FallbackVoyageRouteVote[];
 }
 
 declare global {
@@ -168,6 +182,7 @@ function createEmptyStore(): PlannerFallbackStore {
     anchorageVotes: [],
     anchorageNotes: [],
     voyageScenarios: [],
+    voyageRouteVotes: [],
   };
 }
 
@@ -177,6 +192,9 @@ export function getFallbackPlannerStore(): PlannerFallbackStore {
   }
   if (!Array.isArray(globalThis.__surLaMerPlannerStore.voyageScenarios)) {
     globalThis.__surLaMerPlannerStore.voyageScenarios = [];
+  }
+  if (!Array.isArray(globalThis.__surLaMerPlannerStore.voyageRouteVotes)) {
+    globalThis.__surLaMerPlannerStore.voyageRouteVotes = [];
   }
   return globalThis.__surLaMerPlannerStore;
 }
@@ -189,9 +207,9 @@ export function resolveFallbackVoyageLegCount(
   voyageId: string = FLAGSHIP_VOYAGE_ID
 ): number {
   const normalized = normalizeVoyageId(voyageId);
-  const preset = getVoyageById(normalized);
-  if (preset) {
-    return preset.corridorRefs.length;
+  const known = resolveKnownVoyageById(normalized);
+  if (known) {
+    return known.corridorRefs.length;
   }
   const store = getFallbackPlannerStore();
   const saved = store.voyageScenarios.find(
@@ -208,9 +226,9 @@ export async function resolveVoyageMaxLegs(
   supabase?: SupabaseClient | null
 ): Promise<number> {
   const normalized = normalizeVoyageId(voyageId);
-  const preset = getVoyageById(normalized);
-  if (preset) {
-    return preset.corridorRefs.length;
+  const known = resolveKnownVoyageById(normalized);
+  if (known) {
+    return known.corridorRefs.length;
   }
 
   if (supabase) {
@@ -835,4 +853,110 @@ export function deleteFallbackVoyageScenario(id: string): boolean {
   const before = store.voyageScenarios.length;
   store.voyageScenarios = store.voyageScenarios.filter((s) => s.id !== id);
   return store.voyageScenarios.length < before;
+}
+
+function cloneRouteVote(
+  vote: FallbackVoyageRouteVote
+): FallbackVoyageRouteVote {
+  return { ...vote };
+}
+
+export function listFallbackVoyageRouteVotes(): FallbackVoyageRouteVote[] {
+  const store = getFallbackPlannerStore();
+  return store.voyageRouteVotes
+    .map(cloneRouteVote)
+    .sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt));
+}
+
+export function upsertFallbackVoyageRouteVote(input: {
+  voyageId: string;
+  voterKey: string;
+  crewId?: string | null;
+  voterName?: string | null;
+  preferenceTier: RouteVoteTier;
+  pitchNote?: string | null;
+}): FallbackVoyageRouteVote {
+  const store = getFallbackPlannerStore();
+  const now = new Date().toISOString();
+
+  if (input.preferenceTier === 'top_pick') {
+    for (const v of store.voyageRouteVotes) {
+      if (
+        v.voterKey === input.voterKey &&
+        v.voyageId !== input.voyageId &&
+        v.preferenceTier === 'top_pick'
+      ) {
+        v.preferenceTier = 'would_join';
+        v.updatedAt = now;
+      }
+    }
+  }
+
+  const existing = store.voyageRouteVotes.find(
+    (v) => v.voyageId === input.voyageId && v.voterKey === input.voterKey
+  );
+
+  if (existing) {
+    existing.preferenceTier = input.preferenceTier;
+    if (input.crewId !== undefined) existing.crewId = input.crewId;
+    if (input.voterName !== undefined) existing.voterName = input.voterName;
+    if (input.pitchNote !== undefined) existing.pitchNote = input.pitchNote;
+    existing.updatedAt = now;
+    return cloneRouteVote(existing);
+  }
+
+  const created: FallbackVoyageRouteVote = {
+    id: crypto.randomUUID(),
+    voyageId: input.voyageId,
+    voterKey: input.voterKey,
+    crewId: input.crewId ?? null,
+    voterName: input.voterName ?? null,
+    preferenceTier: input.preferenceTier,
+    pitchNote: input.pitchNote ?? null,
+    createdAt: now,
+    updatedAt: now,
+  };
+  store.voyageRouteVotes.push(created);
+  return cloneRouteVote(created);
+}
+
+export function removeFallbackVoyageRouteVote(
+  voyageId: string,
+  voterKey: string
+): boolean {
+  const store = getFallbackPlannerStore();
+  const before = store.voyageRouteVotes.length;
+  store.voyageRouteVotes = store.voyageRouteVotes.filter(
+    (v) => !(v.voyageId === voyageId && v.voterKey === voterKey)
+  );
+  return store.voyageRouteVotes.length < before;
+}
+
+export function getFallbackLegSignupCountsByVoyage(): Record<
+  string,
+  { crewCount: number; berths: number }
+> {
+  const store = getFallbackPlannerStore();
+  const crewSets = new Map<string, Set<string>>();
+  const berthSums = new Map<string, number>();
+
+  for (const reg of store.legRegistrations) {
+    const voyageId = normalizeVoyageId(reg.voyageId);
+    let set = crewSets.get(voyageId);
+    if (!set) {
+      set = new Set<string>();
+      crewSets.set(voyageId, set);
+    }
+    set.add(reg.crewId);
+    berthSums.set(voyageId, (berthSums.get(voyageId) ?? 0) + (reg.partySize || 1));
+  }
+
+  const out: Record<string, { crewCount: number; berths: number }> = {};
+  for (const [voyageId, set] of crewSets.entries()) {
+    out[voyageId] = {
+      crewCount: set.size,
+      berths: berthSums.get(voyageId) ?? 0,
+    };
+  }
+  return out;
 }

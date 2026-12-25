@@ -1,8 +1,14 @@
+import { CORRIDOR_EDGE_MAP } from '@/data/network/corridors';
 import {
   FLAGSHIP_VOYAGE_ID,
   FLAGSHIP_VOYAGE_SCENARIO,
 } from '@/data/network/flagship-adapter';
-import type { VoyageScenario } from '@/types/routing';
+import type {
+  CorridorRef,
+  GeoBounds,
+  LayoverBlock,
+  VoyageScenario,
+} from '@/types/routing';
 
 export const VOYAGE_A2_SCENARIO: VoyageScenario = {
   id: 'sb-to-lake-america-seaway',
@@ -284,25 +290,6 @@ const PRESET_BY_ID: ReadonlyMap<string, VoyageScenario> = new Map(
   CURATED_VOYAGE_PRESETS.map((preset) => [preset.id, preset])
 );
 
-export function getVoyageById(voyageId: string): VoyageScenario | undefined {
-  if (typeof voyageId !== 'string' || voyageId.length === 0) {
-    return undefined;
-  }
-  return PRESET_BY_ID.get(voyageId);
-}
-
-/**
- * Returns the canonical leg count for a known curated voyage preset,
- * defaulting to 11 for the flagship 'sb-to-amalfi-2027' expedition or unknown legacy IDs.
- */
-export function getVoyageLegCount(voyageId: string = FLAGSHIP_VOYAGE_ID): number {
-  const preset = getVoyageById(voyageId);
-  if (preset) {
-    return preset.corridorRefs.length;
-  }
-  return FLAGSHIP_VOYAGE_SCENARIO.corridorRefs.length;
-}
-
 export type ExtendedVariantCode = VoyageVariantSummary['code'] | 'B3_CHICAGO';
 
 export interface UpperLakesVariantSummary {
@@ -336,13 +323,41 @@ export const UPPER_LAKES_VARIANT_SUMMARY: UpperLakesVariantSummary = {
     '100% mast-up deep-draft Upper Great Lakes extension past Toronto: 7 MLO locks + 8 Welland Canal locks (326 ft Niagara lift) + Lake Erie, Huron, Mackinac & Lake Michigan to Monroe/DuSable Harbor.',
 };
 
+const VARIANT_SCENARIO_ID_BY_CODE: Record<ExtendedVariantCode, string> = {
+  A1: 'variant-a1-sb-to-key-west',
+  A3: 'variant-a3-sb-to-toronto-erie',
+  A4: 'variant-a4-sb-to-toronto-great-loop',
+  C2: 'variant-c2-gibraltar-azores-bermuda',
+  C3: 'variant-c3-gibraltar-direct-northern',
+  B3_CHICAGO: 'variant-b3-miami-to-chicago-welland',
+};
+
+const VARIANT_ALIAS_TO_CODE: Readonly<Record<string, ExtendedVariantCode>> = {
+  'variant-a1': 'A1',
+  'variant-a3': 'A3',
+  'variant-a4': 'A4',
+  'variant-c2': 'C2',
+  'variant-c3': 'C3',
+  'variant-b3': 'B3_CHICAGO',
+  'variant-b3-chicago': 'B3_CHICAGO',
+  'variant-b3_chicago': 'B3_CHICAGO',
+};
+
+export function getVariantScenarioId(code: ExtendedVariantCode): string {
+  return VARIANT_SCENARIO_ID_BY_CODE[code];
+}
+
 /**
  * Builds a complete, endpoint-contiguous VoyageScenario for any reference variant
  * (A1/A3/A4, C2/C3, or B3_CHICAGO) while keeping CURATED_VOYAGE_PRESETS locked at 5.
+ * Accepts either an ExtendedVariantCode string or a variant summary object.
  */
 export function buildScenarioFromVariant(
-  code: ExtendedVariantCode
+  codeOrSummary: ExtendedVariantCode | VoyageVariantSummary | UpperLakesVariantSummary
 ): VoyageScenario {
+  const code: ExtendedVariantCode =
+    typeof codeOrSummary === 'string' ? codeOrSummary : codeOrSummary.code;
+
   switch (code) {
     case 'A1':
       return {
@@ -696,5 +711,71 @@ export function buildScenarioWithAdjustedLayover(
         : lv
     ),
   };
+}
+
+export const ALL_VARIANT_SCENARIOS: readonly VoyageScenario[] =
+  VOYAGE_VARIANT_SUMMARIES.map((variant) => buildScenarioFromVariant(variant.code));
+
+export const ALL_EXTENDED_VARIANT_SCENARIOS: readonly VoyageScenario[] = [
+  ...ALL_VARIANT_SCENARIOS,
+  buildScenarioFromVariant('B3_CHICAGO'),
+];
+
+const EXTRA_LAYOVER_VARIANTS: readonly VoyageScenario[] = [
+  buildGibraltarVariantWithLayoverHub('antigua'),
+  buildGibraltarVariantWithLayoverHub('nassau-bahamas'),
+  buildGibraltarVariantWithLayoverHub('miami'),
+];
+
+const VARIANT_SCENARIO_BY_ID: ReadonlyMap<string, VoyageScenario> = new Map(
+  [...ALL_EXTENDED_VARIANT_SCENARIOS, ...EXTRA_LAYOVER_VARIANTS].flatMap(
+    (scenario) => [
+      [scenario.id, scenario],
+      [scenario.slug, scenario],
+    ]
+  )
+);
+
+export function getVariantScenarioById(id: string): VoyageScenario | undefined {
+  if (typeof id !== 'string' || id.length === 0) {
+    return undefined;
+  }
+  const exact = VARIANT_SCENARIO_BY_ID.get(id);
+  if (exact) {
+    return exact;
+  }
+  const aliasCode = VARIANT_ALIAS_TO_CODE[id.toLowerCase()];
+  if (aliasCode) {
+    return VARIANT_SCENARIO_BY_ID.get(getVariantScenarioId(aliasCode));
+  }
+  return undefined;
+}
+
+export function getVoyageById(voyageId: string): VoyageScenario | undefined {
+  if (typeof voyageId !== 'string' || voyageId.length === 0) {
+    return undefined;
+  }
+  return PRESET_BY_ID.get(voyageId);
+}
+
+export function resolveKnownVoyageById(
+  voyageId: string
+): VoyageScenario | undefined {
+  if (typeof voyageId !== 'string' || voyageId.length === 0) {
+    return undefined;
+  }
+  return PRESET_BY_ID.get(voyageId) ?? getVariantScenarioById(voyageId);
+}
+
+/**
+ * Returns the canonical leg count for a known curated voyage preset or variant scenario,
+ * defaulting to 11 for the flagship 'sb-to-amalfi-2027' expedition or unknown legacy IDs.
+ */
+export function getVoyageLegCount(voyageId: string = FLAGSHIP_VOYAGE_ID): number {
+  const known = resolveKnownVoyageById(voyageId);
+  if (known) {
+    return known.corridorRefs.length;
+  }
+  return FLAGSHIP_VOYAGE_SCENARIO.corridorRefs.length;
 }
 

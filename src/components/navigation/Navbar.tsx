@@ -30,8 +30,8 @@ const ROUTE_LINKS: NavLinkItem[] = [
   },
   {
     href: '/voyages',
-    label: 'Route Modeler',
-    description: 'Model any destination, locks & corridors',
+    label: 'Alternate Routes',
+    description: 'Vote on expeditions, model custom routes & locks',
   },
 ];
 

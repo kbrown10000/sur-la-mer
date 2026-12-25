@@ -29,6 +29,7 @@ function JoinPortalContent() {
   const portParam = searchParams.get('port');
   const legParam = searchParams.get('leg');
   const typeParam = searchParams.get('type');
+  const voyageParam = searchParams.get('voyage') ?? searchParams.get('scenario');
 
   const initialPortSlug: CanonicalPortSlug | null =
     portParam && CANONICAL_PORTS.some((p) => p.slug === portParam)
@@ -46,6 +47,11 @@ function JoinPortalContent() {
 
   const [latestEntry, setLatestEntry] = useState<RosterEntry | null>(null);
   const [rosterRefreshKey, setRosterRefreshKey] = useState(0);
+  const [activeVoyageInfo, setActiveVoyageInfo] = useState<{
+    id: string;
+    title: string;
+    isFlagship: boolean;
+  } | null>(null);
 
   const selectedPortData = initialPortSlug
     ? CANONICAL_PORTS.find((p) => p.slug === initialPortSlug)
@@ -80,7 +86,7 @@ function JoinPortalContent() {
                 CLAIM YOUR BERTH ON S/V SUR LA MER
               </h1>
               <p className="text-sm sm:text-base text-[#2D4E5E] max-w-2xl leading-relaxed">
-                Join Jeff Burton &amp; Kevin Brown on an offshore watch or fly in for harbor weeks across our 12 major milestones. Complete your boarding pass below to step onto the live ship&apos;s manifest.
+                Join Jeff Burton &amp; Kevin Brown on an offshore watch or fly in for harbor weeks across our 12 major milestones&mdash;or switch expeditions below to claim legs on an alternate route.
               </p>
 
               {selectedPortData && (
@@ -90,6 +96,21 @@ function JoinPortalContent() {
                     Pre-selected Milestone #{selectedPortData.orderNumber}:{' '}
                     <strong>{selectedPortData.name}</strong> ({selectedPortData.arrivalWindow})
                   </span>
+                </div>
+              )}
+
+              {activeVoyageInfo && !activeVoyageInfo.isFlagship && (
+                <div className="inline-flex flex-wrap items-center gap-2.5 rounded-xl border border-[#C39F58] bg-[#F2F4E7] px-3.5 py-2 text-xs text-[#09384E]">
+                  <Compass className="h-4 w-4 text-[#8C6B2C] shrink-0" aria-hidden="true" />
+                  <span>
+                    Viewing legs for: <strong>{activeVoyageInfo.title}</strong>
+                  </span>
+                  <Link
+                    href={`/voyages?scenario=${encodeURIComponent(activeVoyageInfo.id)}#route-ballot`}
+                    className="font-mono text-[11px] font-bold text-[#1B576E] underline decoration-[#C39F58] underline-offset-4 hover:text-[#D84F29] transition-colors"
+                  >
+                    Compare Routes &amp; Vote
+                  </Link>
                 </div>
               )}
             </div>
@@ -116,7 +137,9 @@ function JoinPortalContent() {
                   ? `/join?port=${encodeURIComponent(initialPortSlug)}`
                   : legParam
                     ? `/join?leg=${encodeURIComponent(legParam)}`
-                    : undefined
+                    : voyageParam
+                      ? `/join?voyage=${encodeURIComponent(voyageParam)}`
+                      : undefined
               }
             />
           </div>
@@ -130,6 +153,8 @@ function JoinPortalContent() {
           initialPortSlug={initialPortSlug}
           initialLegParam={legParam}
           initialParticipationType={initialParticipationType}
+          initialVoyageId={voyageParam}
+          onActiveVoyageChange={setActiveVoyageInfo}
           onRegistrationsUpdated={() => setRosterRefreshKey((prev) => prev + 1)}
         />
 

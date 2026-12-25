@@ -14,22 +14,23 @@ import {
   Fuel,
   Gauge,
   Globe,
+  MapPin,
   Navigation,
   Search,
   Sparkles,
   Users,
   Wind,
+  X,
 } from 'lucide-react';
 import { useCrew } from '@/components/crew/CrewProvider';
+import AlternateRouteBallot from '@/components/voyages/AlternateRouteBallot';
 import CorridorLegInspector from '@/components/voyages/CorridorLegInspector';
 import CorridorPlaybookPanel from '@/components/voyages/CorridorPlaybookPanel';
 import MultiSeasonTimeline from '@/components/voyages/MultiSeasonTimeline';
 import RoutePortDossiersPanel from '@/components/voyages/RoutePortDossiersPanel';
 import ScenarioComparatorDrawer from '@/components/voyages/ScenarioComparatorDrawer';
 import VesselCompatibilityRibbon, {
-  getVerdictBadgeClasses,
   getVesselProfileByKey,
-  VerdictIcon,
   type VesselProfileKey,
 } from '@/components/voyages/VesselCompatibilityRibbon';
 import VoyageCorridorMap from '@/components/voyages/VoyageCorridorMap';
@@ -46,6 +47,7 @@ import {
   buildScenarioFromVariant,
   buildScenarioWithAdjustedLayover,
   CURATED_VOYAGE_PRESETS,
+  getVariantScenarioById,
   VOYAGE_A2_SCENARIO,
   type ExtendedVariantCode,
   type VoyageCLayoverHubId,
@@ -58,6 +60,7 @@ import {
 import { findNavigableRoutes } from '@/lib/corridor-router';
 import { computeVoyageTimeline } from '@/lib/layover-engine';
 import { computeVoyageRegulatoryLedger } from '@/lib/regulatory-ledger';
+import { getOrCreateVoyageVoterKey } from '@/lib/voyage-voter';
 import type { LiveMarineWeatherResponse } from '@/types/pilotage';
 import type {
   CorridorRef,
@@ -65,7 +68,10 @@ import type {
   NamingDisplayMode,
   RankedRouteCandidate,
   RouteOptimizationMode,
+  RouteVoteTier,
+  VoyageRouteTally,
   VoyageScenario,
+  VoyageVotesResponse,
 } from '@/types/routing';
 
 export interface SavedScenarioSummary {
@@ -113,6 +119,16 @@ const QUICK_DESTINATION_SUGGESTIONS = [
   'Santa Barbara',
 ];
 
+const VIA_WAYPOINT_CHIPS = [
+  { id: 'exuma-cays', label: 'Exumas' },
+  { id: 'bermuda', label: 'Bermuda' },
+  { id: 'key-west', label: 'Key West' },
+  { id: 'halifax', label: 'Halifax' },
+  { id: 'horta-azores', label: 'Horta Azores' },
+  { id: 'panama-san-blas', label: 'San Blas' },
+  { id: 'antigua', label: 'Antigua' },
+];
+
 function slugifyScenarioTitle(input: string): string {
   const clean = input
     .toLowerCase()
@@ -156,12 +172,40 @@ function parseValidStartDateIso(
   return trimmed;
 }
 
+function parseValidViaParam(
+  raw: string | null | undefined,
+  originNodeId: string,
+  destinationNodeId: string
+): string[] {
+  if (typeof raw !== 'string' || !raw.trim()) return [];
+  const out: string[] = [];
+  const seen = new Set<string>();
+  for (const part of raw.split(',')) {
+    const id = part.trim();
+    if (
+      !id ||
+      id === originNodeId ||
+      id === destinationNodeId ||
+      seen.has(id) ||
+      !NAV_NODE_MAP.has(id)
+    ) {
+      continue;
+    }
+    seen.add(id);
+    out.push(id);
+    if (out.length >= 2) break;
+  }
+  return out;
+}
+
 export interface InitialVoyageHydration {
   explicitCuratedPreset: VoyageScenario | null;
+  explicitVariantScenario: VoyageScenario | null;
   pendingSavedScenarioParam: string | null;
   initialPreset: VoyageScenario;
   originNodeId: string;
   destinationNodeId: string;
+  viaNodeIds: string[];
   startDateIso: string;
   namingMode: NamingDisplayMode;
   optMode: RouteOptimizationMode;
@@ -208,6 +252,7 @@ export function resolveInitialVoyageHydration(params: {
   scenario?: string | null;
   origin?: string | null;
   dest?: string | null;
+  via?: string | null;
   start?: string | null;
   naming?: string | null;
   mode?: string | null;
@@ -218,8 +263,14 @@ export function resolveInitialVoyageHydration(params: {
         (p) => p.id === rawScenario || p.slug === rawScenario
       ) ?? null
     : null;
+  const explicitVariantScenario =
+    rawScenario && !explicitCuratedPreset
+      ? getVariantScenarioById(rawScenario) ?? null
+      : null;
   const pendingSavedScenarioParam =
-    rawScenario && !explicitCuratedPreset ? rawScenario : null;
+    rawScenario && !explicitCuratedPreset && !explicitVariantScenario
+      ? rawScenario
+      : null;
 
   const namingMode: NamingDisplayMode =
     params.naming === 'dual' ||
@@ -237,7 +288,8 @@ export function resolveInitialVoyageHydration(params: {
       ? params.mode
       : 'compare-all';
 
-  const basePreset = explicitCuratedPreset ?? VOYAGE_A2_SCENARIO;
+  const basePreset =
+    explicitCuratedPreset ?? explicitVariantScenario ?? VOYAGE_A2_SCENARIO;
 
   const resolvedOrigin = params.origin
     ? resolveDestinationQuery(params.origin, NAV_NODES, BASIN_REGISTRY)
@@ -248,10 +300,16 @@ export function resolveInitialVoyageHydration(params: {
 
   const originNodeId = resolvedOrigin?.nodeId ?? basePreset.originNodeId;
   const destinationNodeId = resolvedDest?.nodeId ?? basePreset.destinationNodeId;
+  const viaNodeIds = parseValidViaParam(
+    params.via,
+    originNodeId,
+    destinationNodeId
+  );
 
   const matchedPairPreset =
     explicitCuratedPreset ??
-    (!pendingSavedScenarioParam
+    explicitVariantScenario ??
+    (!pendingSavedScenarioParam && viaNodeIds.length === 0
       ? CURATED_VOYAGE_PRESETS.find(
           (p) =>
             p.originNodeId === originNodeId &&
@@ -267,16 +325,18 @@ export function resolveInitialVoyageHydration(params: {
 
   const activePresetId = explicitCuratedPreset
     ? explicitCuratedPreset.id
-    : pendingSavedScenarioParam
+    : explicitVariantScenario || pendingSavedScenarioParam || viaNodeIds.length > 0
       ? null
       : matchedPairPreset?.id ?? null;
 
   return {
     explicitCuratedPreset,
+    explicitVariantScenario,
     pendingSavedScenarioParam,
     initialPreset,
     originNodeId,
     destinationNodeId,
+    viaNodeIds,
     startDateIso,
     namingMode,
     optMode,
@@ -321,6 +381,7 @@ export default function VoyageModelerClient() {
         scenario: searchParams.get('scenario'),
         origin: searchParams.get('origin'),
         dest: searchParams.get('dest'),
+        via: searchParams.get('via'),
         start: searchParams.get('start'),
         naming: searchParams.get('naming'),
         mode: searchParams.get('mode'),
@@ -354,6 +415,7 @@ export default function VoyageModelerClient() {
 
   const [originNodeId, setOriginNodeId] = useState<string>(initialOriginId);
   const [destinationNodeId, setDestinationNodeId] = useState<string>(initialDestId);
+  const [viaNodeIds, setViaNodeIds] = useState<string[]>(initialHydration.viaNodeIds);
   const [originInput, setOriginInput] = useState<string>(
     NAV_NODE_MAP.get(initialOriginId)?.shortName ?? 'Santa Barbara'
   );
@@ -407,14 +469,27 @@ export default function VoyageModelerClient() {
     message?: string;
   }>({ kind: 'idle' });
 
+  // Live route ballot voting state
+  const [voterKey, setVoterKey] = useState<string>('');
+  const [tallies, setTallies] = useState<Record<string, VoyageRouteTally>>({});
+  const [myVotes, setMyVotes] = useState<Record<string, RouteVoteTier>>({});
+  const [totalUniqueBackers, setTotalUniqueBackers] = useState<number>(0);
+  const [totalTopPicks, setTotalTopPicks] = useState<number>(0);
+  const [busyVoyageId, setBusyVoyageId] = useState<string | null>(null);
+  const [voteFeedback, setVoteFeedback] = useState<{
+    type: 'success' | 'error';
+    text: string;
+  } | null>(null);
+
   const vessel = useMemo(() => getVesselProfileByKey(vesselKey), [vesselKey]);
 
-  // Run 2-stage multi-season Pareto pathfinder for current (origin, dest, startDate, optMode, vessel)
+  // Run 2-stage multi-season Pareto pathfinder for current (origin, dest, via, startDate, optMode, vessel)
   const searchResult = useMemo(() => {
     return findNavigableRoutes(
       {
         originNodeId,
         destinationNodeId,
+        viaNodeIds,
         startDateIso,
         mode: optMode,
         allowMultiSeasonLayovers: true,
@@ -423,7 +498,7 @@ export default function VoyageModelerClient() {
       routeGraph,
       vessel
     );
-  }, [originNodeId, destinationNodeId, startDateIso, optMode, routeGraph, vessel]);
+  }, [originNodeId, destinationNodeId, viaNodeIds, startDateIso, optMode, routeGraph, vessel]);
 
   // Build candidate list combining curated presets matching (origin, dest) + discovered Pareto candidates
   const comparedCandidates: RankedRouteCandidate[] = useMemo(() => {
@@ -462,11 +537,13 @@ export default function VoyageModelerClient() {
     if (customLoadedScenario) {
       const customTag = activeVariantCode
         ? `Corridor Variant ${activeVariantCode === 'B3_CHICAGO' ? 'B3' : activeVariantCode}`
-        : customLoadedScenario.id.includes('layover')
-          ? 'Custom Layover'
-          : savedScenarios.some((s) => s.id === customLoadedScenario.id)
-            ? 'Saved Crew Scenario'
-            : 'Custom Modeled Route';
+        : customLoadedScenario.id.startsWith('variant-')
+          ? 'Corridor Variant'
+          : customLoadedScenario.id.includes('layover')
+            ? 'Custom Layover'
+            : savedScenarios.some((s) => s.id === customLoadedScenario.id)
+              ? 'Saved Crew Scenario'
+              : 'Custom Modeled Route';
       const customCand = makeCandidateFromScenario(customLoadedScenario, [
         customTag,
       ]);
@@ -475,20 +552,22 @@ export default function VoyageModelerClient() {
       }
     }
 
-    // Include curated presets matching the active origin/destination pair
-    for (const preset of CURATED_VOYAGE_PRESETS) {
-      if (
-        preset.originNodeId === originNodeId &&
-        preset.destinationNodeId === destinationNodeId
-      ) {
-        const tags = [preset.isFlagship ? 'Flagship Expedition' : 'Curated Preset'];
-        const presetCand = makeCandidateFromScenario(preset, tags);
-        if (optMode === 'mast-up-only' && presetCand.mastUnstepRequired) {
-          continue;
-        }
-        const sig = sigOf(preset);
-        if (!byCorridorSig.has(sig)) {
-          byCorridorSig.set(sig, presetCand);
+    // Include curated presets matching the active origin/destination pair only when no via waypoints are pinned
+    if (viaNodeIds.length === 0) {
+      for (const preset of CURATED_VOYAGE_PRESETS) {
+        if (
+          preset.originNodeId === originNodeId &&
+          preset.destinationNodeId === destinationNodeId
+        ) {
+          const tags = [preset.isFlagship ? 'Flagship Expedition' : 'Curated Preset'];
+          const presetCand = makeCandidateFromScenario(preset, tags);
+          if (optMode === 'mast-up-only' && presetCand.mastUnstepRequired) {
+            continue;
+          }
+          const sig = sigOf(preset);
+          if (!byCorridorSig.has(sig)) {
+            byCorridorSig.set(sig, presetCand);
+          }
         }
       }
     }
@@ -520,6 +599,7 @@ export default function VoyageModelerClient() {
     savedScenarios,
     originNodeId,
     destinationNodeId,
+    viaNodeIds,
     optMode,
     vessel,
     startDateIso,
@@ -632,6 +712,7 @@ export default function VoyageModelerClient() {
     const params = new URLSearchParams();
     params.set('origin', originNodeId);
     params.set('dest', destinationNodeId);
+    if (viaNodeIds.length > 0) params.set('via', viaNodeIds.join(','));
     if (activeScenario.id) params.set('scenario', activeScenario.id);
     if (comparedCandidates.length > 1) {
       params.set(
@@ -655,6 +736,7 @@ export default function VoyageModelerClient() {
     awaitingSavedHydration,
     originNodeId,
     destinationNodeId,
+    viaNodeIds,
     activeScenario.id,
     activeVariantCode,
     comparedCandidates,
@@ -662,6 +744,36 @@ export default function VoyageModelerClient() {
     namingMode,
     optMode,
   ]);
+
+  // Initialize anonymous voter key on mount
+  useEffect(() => {
+    setVoterKey(getOrCreateVoyageVoterKey());
+  }, []);
+
+  const loadRouteVotes = useCallback(async (activeVoterKey?: string) => {
+    const effectiveKey = activeVoterKey ?? voterKey;
+    try {
+      const qs = effectiveKey
+        ? `?voterKey=${encodeURIComponent(effectiveKey)}`
+        : '';
+      const res = await fetch(`/api/voyages/votes${qs}`, { cache: 'no-store' });
+      if (!res.ok) return;
+      const data = (await res.json()) as VoyageVotesResponse;
+      if (data.success) {
+        setTallies(data.tallies ?? {});
+        setMyVotes(data.myVotes ?? {});
+        setTotalUniqueBackers(data.totalUniqueBackers ?? 0);
+        setTotalTopPicks(data.totalTopPicks ?? 0);
+      }
+    } catch {
+      // Graceful offline fallback keeps ballot usable without console errors
+    }
+  }, [voterKey]);
+
+  useEffect(() => {
+    if (!voterKey && !crew) return;
+    void loadRouteVotes(voterKey);
+  }, [voterKey, crew?.id, loadRouteVotes]);
 
   // Fetch live destination marine/inland weather gracefully (zero console errors)
   useEffect(() => {
@@ -719,6 +831,7 @@ export default function VoyageModelerClient() {
     setCustomLoadedScenario(scenario);
     setActivePresetId(null);
     setActiveVariantCode(null);
+    setViaNodeIds([]);
     setSelectedCandidateId(scenario.id);
     setSelectedLegIndex(null);
     setSearchNotice(null);
@@ -825,11 +938,15 @@ export default function VoyageModelerClient() {
     setSelectedLegIndex(null);
 
     // Auto-select matching curated preset if one exists for this pair
-    const matchingPreset = CURATED_VOYAGE_PRESETS.find(
-      (p) =>
-        p.originNodeId === resOrigin.nodeId &&
-        p.destinationNodeId === resDest.nodeId
-    );
+    const matchingPreset =
+      viaNodeIds.length === 0
+        ? CURATED_VOYAGE_PRESETS.find(
+            (p) =>
+              p.originNodeId === resOrigin.nodeId &&
+              p.destinationNodeId === resDest.nodeId
+          )
+        : undefined;
+    setActiveVariantCode(null);
     if (matchingPreset) {
       setActivePresetId(matchingPreset.id);
       setSelectedCandidateId(matchingPreset.id);
@@ -861,6 +978,7 @@ export default function VoyageModelerClient() {
     setDestInput(NAV_NODE_MAP.get(preset.destinationNodeId)?.shortName ?? preset.destinationNodeId);
     setActivePresetId(preset.id);
     setActiveVariantCode(null);
+    setViaNodeIds([]);
     setSelectedCandidateId(preset.id);
     setCustomLoadedScenario(null);
     setStartDateIso(preset.defaultStartDateIso);
@@ -906,6 +1024,7 @@ export default function VoyageModelerClient() {
       );
       setActivePresetId(null);
       setActiveVariantCode(code);
+      setViaNodeIds([]);
       setCustomLoadedScenario(variantScenario);
       setSelectedCandidateId(variantScenario.id);
       setStartDateIso(variantScenario.defaultStartDateIso);
@@ -928,6 +1047,28 @@ export default function VoyageModelerClient() {
     [vessel]
   );
 
+  const handleToggleViaNode = (nodeId: string) => {
+    initialScenarioParamRef.current = null;
+    setAwaitingSavedHydration(false);
+    if (nodeId === originNodeId || nodeId === destinationNodeId) {
+      return;
+    }
+    setActivePresetId(null);
+    setActiveVariantCode(null);
+    setCustomLoadedScenario(null);
+    setSelectedCandidateId('');
+    setSelectedLegIndex(null);
+    setViaNodeIds((prev) => {
+      if (prev.includes(nodeId)) {
+        return prev.filter((id) => id !== nodeId);
+      }
+      if (prev.length >= 2) {
+        return [prev[1], nodeId];
+      }
+      return [...prev, nodeId];
+    });
+  };
+
   const handleSwitchLayoverHub = useCallback(
     (hubId: VoyageCLayoverHubId) => {
       initialScenarioParamRef.current = null;
@@ -942,6 +1083,7 @@ export default function VoyageModelerClient() {
       setDestinationNodeId(nextScenario.destinationNodeId);
       setActivePresetId(nextScenario.isCuratedPreset ? nextScenario.id : null);
       setActiveVariantCode(null);
+      setViaNodeIds([]);
       setCustomLoadedScenario(
         nextScenario.isCuratedPreset ? null : nextScenario
       );
@@ -976,16 +1118,138 @@ export default function VoyageModelerClient() {
     setDestInput(NAV_NODE_MAP.get(nextDest)?.shortName ?? nextDest);
     setActivePresetId(null);
     setActiveVariantCode(null);
+    setViaNodeIds([]);
     setCustomLoadedScenario(null);
     setSelectedCandidateId('');
     setSelectedLegIndex(null);
   };
 
+  const handleVoteRoute = useCallback(
+    async (
+      voyageId: string,
+      tier: RouteVoteTier,
+      opts?: { voterName?: string; pitchNote?: string }
+    ) => {
+      const effectiveKey = voterKey || getOrCreateVoyageVoterKey();
+      if (!voterKey) setVoterKey(effectiveKey);
+      setBusyVoyageId(voyageId);
+      setVoteFeedback(null);
+      try {
+        const body: Record<string, unknown> = {
+          voyageId,
+          action: 'set',
+          preferenceTier: tier,
+          voterKey: effectiveKey,
+        };
+        if (opts?.voterName !== undefined) body.voterName = opts.voterName;
+        if (opts?.pitchNote !== undefined) body.pitchNote = opts.pitchNote;
+
+        const res = await fetch('/api/voyages/votes', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body),
+        });
+        const data = (await res.json()) as VoyageVotesResponse;
+        if (!res.ok || !data.success) {
+          setVoteFeedback({
+            type: 'error',
+            text: data.message || 'Could not save your vote right now.',
+          });
+          return;
+        }
+        setTallies(data.tallies ?? {});
+        setMyVotes(data.myVotes ?? {});
+        setTotalUniqueBackers(data.totalUniqueBackers ?? 0);
+        setTotalTopPicks(data.totalTopPicks ?? 0);
+        setVoteFeedback({
+          type: 'success',
+          text:
+            tier === 'top_pick'
+              ? 'Recorded as your #1 Pick! Any previous #1 pick moved to "I\'d Join".'
+              : 'Added your "I\'d Join" vote to the expedition ballot.',
+        });
+      } catch {
+        setVoteFeedback({
+          type: 'error',
+          text: 'Network error recording your vote. Please try again.',
+        });
+      } finally {
+        setBusyVoyageId(null);
+      }
+    },
+    [voterKey]
+  );
+
+  const handleRemoveVote = useCallback(
+    async (voyageId: string) => {
+      const effectiveKey = voterKey || getOrCreateVoyageVoterKey();
+      if (!voterKey) setVoterKey(effectiveKey);
+      setBusyVoyageId(voyageId);
+      setVoteFeedback(null);
+      try {
+        const res = await fetch('/api/voyages/votes', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            voyageId,
+            action: 'remove',
+            voterKey: effectiveKey,
+          }),
+        });
+        const data = (await res.json()) as VoyageVotesResponse;
+        if (!res.ok || !data.success) {
+          setVoteFeedback({
+            type: 'error',
+            text: data.message || 'Could not remove your vote right now.',
+          });
+          return;
+        }
+        setTallies(data.tallies ?? {});
+        setMyVotes(data.myVotes ?? {});
+        setTotalUniqueBackers(data.totalUniqueBackers ?? 0);
+        setTotalTopPicks(data.totalTopPicks ?? 0);
+        setVoteFeedback({
+          type: 'success',
+          text: 'Removed your vote from this route.',
+        });
+      } catch {
+        setVoteFeedback({
+          type: 'error',
+          text: 'Network error removing your vote. Please try again.',
+        });
+      } finally {
+        setBusyVoyageId(null);
+      }
+    },
+    [voterKey]
+  );
+
+  const handleCopyRouteBallotLink = useCallback(async (voyageId: string) => {
+    const targetUrl =
+      typeof window !== 'undefined'
+        ? `${window.location.origin}/voyages?scenario=${encodeURIComponent(voyageId)}#route-ballot`
+        : `/voyages?scenario=${encodeURIComponent(voyageId)}#route-ballot`;
+    try {
+      if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(targetUrl);
+        setVoteFeedback({
+          type: 'success',
+          text: 'Copied share & vote link to clipboard.',
+        });
+      }
+    } catch {
+      setVoteFeedback({
+        type: 'error',
+        text: 'Copy unavailable in this browser context.',
+      });
+    }
+  }, []);
+
   const handleOpenSavePanel = () => {
     if (!crew) {
       openAuthModal({
         mode: 'login',
-        reason: 'Sign in with your crew account to save and share custom multi-destination voyage scenarios.',
+        reason: 'Sign in with your crew account to pitch and save custom alternate routes onto the live ballot.',
         onAuthenticated: () => {
           setSaveTitle(activeScenario.title.slice(0, 90));
           setSaveDescription(activeScenario.tagline.slice(0, 350));
@@ -1008,7 +1272,7 @@ export default function VoyageModelerClient() {
     }
     const cleanTitle = saveTitle.trim();
     if (cleanTitle.length < 2) {
-      setSaveStatus({ kind: 'error', message: 'Enter a scenario title (2–100 characters).' });
+      setSaveStatus({ kind: 'error', message: 'Enter a route title (2–100 characters).' });
       return;
     }
 
@@ -1040,19 +1304,19 @@ export default function VoyageModelerClient() {
       if (!res.ok) {
         setSaveStatus({
           kind: 'error',
-          message: data?.message || 'Unable to save scenario.',
+          message: data?.message || 'Unable to save alternate route.',
         });
         return;
       }
       setSaveStatus({
         kind: 'saved',
-        message: `Saved "${cleanTitle}" to crew scenarios.`,
+        message: `Pitched "${cleanTitle}" onto the live crew ballot!`,
       });
-      await loadSavedScenarios();
+      await Promise.all([loadSavedScenarios(), loadRouteVotes(voterKey)]);
     } catch {
       setSaveStatus({
         kind: 'error',
-        message: 'Network error while saving scenario.',
+        message: 'Network error while saving alternate route.',
       });
     }
   };
@@ -1119,11 +1383,42 @@ export default function VoyageModelerClient() {
 
           <div className="brass-latitude-ruler my-7" />
 
-          {/* Origin -> Destination Search Form + Optimization Mode Controls */}
+          {/* Live Alternate Route Ballot & Curated / Crew-Pitched Presets */}
+          <AlternateRouteBallot
+            curatedPresets={curatedPresetSummaries}
+            savedScenarios={savedScenarios}
+            activeScenarioId={activeScenario.id}
+            namingMode={namingMode}
+            tallies={tallies}
+            myVotes={myVotes}
+            totalUniqueBackers={totalUniqueBackers}
+            totalTopPicks={totalTopPicks}
+            busyVoyageId={busyVoyageId}
+            voteFeedback={voteFeedback}
+            signedInDisplayName={crew?.displayName ?? null}
+            onSelectPreset={handleSelectPreset}
+            onSelectSavedScenario={handleLoadSavedScenario}
+            onVote={handleVoteRoute}
+            onRemoveVote={handleRemoveVote}
+            onCopyRouteLink={handleCopyRouteBallotLink}
+          />
+
+          <div className="brass-latitude-ruler my-7" />
+
+          {/* Origin -> Destination Search Form + Via Waypoints + Optimization Mode Controls */}
           <form
+            id="route-builder"
             onSubmit={handleSearchSubmit}
-            className="rounded-2xl border border-[#D4D7C5] bg-[#FAFBF4] p-4 sm:p-5"
+            className="scroll-mt-24 rounded-2xl border border-[#D4D7C5] bg-[#FAFBF4] p-4 sm:p-5"
           >
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+              <p className="font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-[#8C6B2C]">
+                CUSTOM ALTERNATE ROUTE BUILDER &bull; 34 PORTS &amp; 46 CORRIDORS
+              </p>
+              <span className="font-mono text-[10px] text-[#53717F]">
+                Model any origin, destination &amp; optional via stops
+              </span>
+            </div>
             <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
               <div className="md:col-span-4">
                 <label
@@ -1207,8 +1502,50 @@ export default function VoyageModelerClient() {
               ))}
             </datalist>
 
+            {/* Optional Must-Stop Via Waypoints (0–2) */}
+            <div className="mt-4 pt-3.5 border-t border-[#D4D7C5] flex flex-wrap items-center gap-2">
+              <span className="inline-flex items-center gap-1 font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-[#53717F] mr-1">
+                <MapPin className="h-3.5 w-3.5 text-[#8C6B2C]" aria-hidden="true" />
+                <span>Must-Stop Via (0&ndash;2):</span>
+              </span>
+              {VIA_WAYPOINT_CHIPS.map((chip) => {
+                const disabledEndpoint =
+                  chip.id === originNodeId || chip.id === destinationNodeId;
+                const active = viaNodeIds.includes(chip.id);
+                return (
+                  <button
+                    key={chip.id}
+                    type="button"
+                    disabled={disabledEndpoint}
+                    aria-pressed={active}
+                    onClick={() => handleToggleViaNode(chip.id)}
+                    className={`rounded-full border px-3 py-1 font-mono text-[11px] font-bold transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E] ${
+                      active
+                        ? 'border-[#1B7A5E] bg-[#1B7A5E] text-white'
+                        : 'border-[#D4D7C5] bg-[#F2F4E7] text-[#2D4E5E] hover:bg-[#E3F0F0]'
+                    }`}
+                  >
+                    {chip.label}
+                  </button>
+                );
+              })}
+              {viaNodeIds.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setViaNodeIds([]);
+                    setSelectedLegIndex(null);
+                  }}
+                  className="inline-flex items-center gap-1 rounded-full border border-[#D4D7C5] bg-[#FAFBF4] px-2.5 py-1 font-mono text-[10px] font-bold text-[#D84F29] hover:bg-[#D84F29]/10 transition-colors cursor-pointer"
+                >
+                  <X className="h-3 w-3" aria-hidden="true" />
+                  <span>Clear Via</span>
+                </button>
+              )}
+            </div>
+
             {/* Route Optimization Mode Row + Crew Save Trigger */}
-            <div className="mt-4 pt-3.5 border-t border-[#D4D7C5] flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+            <div className="mt-3.5 pt-3.5 border-t border-[#D4D7C5] flex flex-col lg:flex-row lg:items-center justify-between gap-3">
               <div className="flex flex-wrap items-center gap-1.5">
                 <span className="font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-[#53717F] mr-1">
                   Optimization:
@@ -1220,7 +1557,7 @@ export default function VoyageModelerClient() {
                     onClick={() => handleChangeOptMode(m.id)}
                     title={m.shortDesc}
                     aria-pressed={optMode === m.id}
-                    className={`rounded-full border px-3 py-1 font-mono text-[11px] font-bold uppercase tracking-[0.06em] transition-colors cursor-pointer ${
+                    className={`rounded-full border px-3 py-1 font-mono text-[11px] font-bold uppercase tracking-[0.06em] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E] ${
                       optMode === m.id
                         ? 'border-[#09384E] bg-[#09384E] text-[#FAFBF4]'
                         : 'border-[#D4D7C5] bg-[#F2F4E7] text-[#2D4E5E] hover:bg-[#E3F0F0]'
@@ -1235,22 +1572,25 @@ export default function VoyageModelerClient() {
                 <button
                   type="button"
                   onClick={handleOpenSavePanel}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-[#B08B4B] bg-[#F2F4E7] hover:bg-[#E3F0F0] px-3.5 py-1.5 font-mono text-[11px] font-bold uppercase tracking-[0.08em] text-[#09384E] transition-colors cursor-pointer"
+                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full border border-[#B08B4B] bg-[#F2F4E7] hover:bg-[#E3F0F0] px-3.5 py-1.5 font-mono text-[11px] font-bold uppercase tracking-[0.08em] text-[#09384E] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E]"
                 >
                   <BookmarkPlus className="h-3.5 w-3.5 text-[#8C6B2C]" aria-hidden="true" />
-                  <span>{crew ? 'Save Crew Scenario' : 'Sign In to Save'}</span>
+                  <span>{crew ? 'Pitch & Save Alternate Route' : 'Sign In to Pitch Route'}</span>
                 </button>
                 <Link
-                  href="/join"
-                  className="inline-flex items-center gap-1.5 rounded-full border border-[#D4D7C5] bg-[#FAFBF4] hover:bg-[#E3F0F0] px-3.5 py-1.5 font-mono text-[11px] font-bold uppercase tracking-[0.08em] text-[#1B576E] transition-colors"
+                  href={`/join?voyage=${encodeURIComponent(activeScenario.id)}`}
+                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full border border-[#D4D7C5] bg-[#FAFBF4] hover:bg-[#E3F0F0] px-3.5 py-1.5 font-mono text-[11px] font-bold uppercase tracking-[0.08em] text-[#1B576E] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E]"
                 >
-                  <span>Claim a Berth</span>
+                  <span>Claim Legs on This Route</span>
                 </Link>
               </div>
             </div>
 
             {searchNotice && (
-              <div className="mt-3 rounded-xl border border-[#D84F29]/40 bg-[#D84F29]/10 px-3.5 py-2 text-xs font-semibold text-[#D84F29]">
+              <div
+                role="alert"
+                className="mt-3 rounded-xl border border-[#D84F29]/40 bg-[#D84F29]/10 px-3.5 py-2 text-xs font-semibold text-[#D84F29]"
+              >
                 {searchNotice}
               </div>
             )}
@@ -1280,7 +1620,7 @@ export default function VoyageModelerClient() {
             )}
           </form>
 
-          {/* Optional Crew Save Scenario Drawer */}
+          {/* Optional Crew Pitch & Save Alternate Route Drawer */}
           {savePanelOpen && crew && (
             <form
               onSubmit={handleSaveScenarioSubmit}
@@ -1289,7 +1629,7 @@ export default function VoyageModelerClient() {
               <div className="flex items-center justify-between gap-2 mb-3">
                 <h3 className="font-mono text-xs font-bold uppercase tracking-[0.14em] text-[#09384E] flex items-center gap-1.5">
                   <BookmarkCheck className="h-4 w-4 text-[#1B7A5E]" aria-hidden="true" />
-                  <span>Save Modeled Scenario as @{crew.handle}</span>
+                  <span>Pitch &amp; Save Alternate Route as @{crew.handle}</span>
                 </h3>
                 <button
                   type="button"
@@ -1305,7 +1645,7 @@ export default function VoyageModelerClient() {
                     htmlFor="save-scenario-title"
                     className="block font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-[#53717F] mb-1"
                   >
-                    Scenario Title
+                    Route Title
                   </label>
                   <input
                     id="save-scenario-title"
@@ -1314,7 +1654,7 @@ export default function VoyageModelerClient() {
                     maxLength={100}
                     value={saveTitle}
                     onChange={(e) => setSaveTitle(e.target.value)}
-                    placeholder="Scenario Title (e.g., Fall 2027 Gibraltar -> Antigua -> Toronto)"
+                    placeholder="e.g., Fall 2027 Gibraltar to Antigua to Toronto"
                     className="w-full rounded-xl border border-[#D4D7C5] bg-[#F2F4E7] px-3 py-2 text-sm text-[#09384E] focus:border-[#1B576E] focus:bg-[#FAFBF4] focus:outline-none focus:ring-2 focus:ring-[#1B576E]/25"
                   />
                 </div>
@@ -1323,7 +1663,7 @@ export default function VoyageModelerClient() {
                     htmlFor="save-scenario-desc"
                     className="block font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-[#53717F] mb-1"
                   >
-                    Crew Notes (Optional)
+                    Route Pitch (Why should crew pick this?)
                   </label>
                   <input
                     id="save-scenario-desc"
@@ -1331,7 +1671,7 @@ export default function VoyageModelerClient() {
                     maxLength={400}
                     value={saveDescription}
                     onChange={(e) => setSaveDescription(e.target.value)}
-                    placeholder="Optional crew notes (e.g., winter haul-out preference)"
+                    placeholder="e.g., Warm Caribbean winter + June Halifax arrival"
                     className="w-full rounded-xl border border-[#D4D7C5] bg-[#F2F4E7] px-3 py-2 text-sm text-[#09384E] focus:border-[#1B576E] focus:bg-[#FAFBF4] focus:outline-none focus:ring-2 focus:ring-[#1B576E]/25"
                   />
                 </div>
@@ -1349,7 +1689,7 @@ export default function VoyageModelerClient() {
                   </label>
                 ) : (
                   <span className="font-mono text-[11px] text-[#53717F]">
-                    Saved to shared crew library ({activeScenario.corridorRefs.length} corridors, {activeScenario.layovers.length} layovers)
+                    Published directly to the live crew ballot ({activeScenario.corridorRefs.length} corridors, {activeScenario.layovers.length} layovers)
                   </span>
                 )}
                 <button
@@ -1357,11 +1697,13 @@ export default function VoyageModelerClient() {
                   disabled={saveStatus.kind === 'saving'}
                   className="rounded-full bg-[#D84F29] hover:bg-[#BD3F1D] disabled:opacity-60 px-5 py-2 font-mono text-xs font-bold uppercase tracking-[0.12em] text-white cursor-pointer"
                 >
-                  {saveStatus.kind === 'saving' ? 'Saving…' : 'Save Scenario'}
+                  {saveStatus.kind === 'saving' ? 'Publishing…' : 'Publish to Ballot'}
                 </button>
               </div>
               {saveStatus.message && (
                 <p
+                  role={saveStatus.kind === 'error' ? 'alert' : 'status'}
+                  aria-live="polite"
                   className={`mt-2 text-xs font-semibold ${
                     saveStatus.kind === 'error' ? 'text-[#D84F29]' : 'text-[#1B7A5E]'
                   }`}
@@ -1371,90 +1713,6 @@ export default function VoyageModelerClient() {
               )}
             </form>
           )}
-
-          {/* 5 Curated Preset Cards */}
-          <div className="mt-6">
-            <div className="flex items-center justify-between mb-2.5">
-              <p className="font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-[#8C6B2C]">
-                5 CURATED EXPEDITION &amp; CORRIDOR PRESETS
-              </p>
-              <span className="font-mono text-[10px] text-[#53717F]">
-                1-click multi-basin load
-              </span>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
-              {curatedPresetSummaries.map(({ preset, timeline: presetTimeline }) => {
-                const isSelected = activeScenario.id === preset.id;
-                const badge = getVerdictBadgeClasses(presetTimeline.overallVerdict);
-                const displayTitle =
-                  preset.id === 'sb-to-lake-america-seaway'
-                    ? `Santa Barbara → ${formattedLakeName}`
-                    : preset.id === 'sb-to-amalfi-2027'
-                      ? 'Santa Barbara → Amalfi (Flagship)'
-                      : preset.id === 'fl-to-toronto-seaway'
-                        ? 'Florida → Toronto (Seaway Mast-Up)'
-                        : preset.id === 'fl-to-toronto-erie'
-                          ? 'Florida → Toronto (Erie Mast-Down)'
-                          : 'Gibraltar → Toronto (Trades + Layover)';
-
-                return (
-                  <button
-                    key={preset.id}
-                    type="button"
-                    aria-pressed={isSelected}
-                    onClick={() => handleSelectPreset(preset)}
-                    className={`text-left rounded-2xl border p-3.5 transition-colors cursor-pointer flex flex-col justify-between gap-2.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E] ${
-                      isSelected
-                        ? 'border-[#09384E] bg-[#09384E] text-[#FAFBF4] shadow-sm'
-                        : 'border-[#D4D7C5] bg-[#FAFBF4] text-[#09384E] hover:bg-[#E3F0F0]'
-                    }`}
-                  >
-                    <div>
-                      <div className="flex items-center justify-between gap-1.5">
-                        <span
-                          className={`font-mono text-[10px] font-bold uppercase tracking-[0.1em] tabular-nums ${
-                            isSelected ? 'text-[#C39F58]' : 'text-[#8C6B2C]'
-                          }`}
-                        >
-                          {presetTimeline.totalDistanceNM.toLocaleString()} NM
-                        </span>
-                        <span
-                          className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 font-mono text-[9px] font-bold uppercase ${
-                            isSelected
-                              ? 'border-[#C39F58]/60 bg-[#FAFBF4]/10 text-[#FAFBF4]'
-                              : `${badge.bg} ${badge.text} ${badge.border}`
-                          }`}
-                        >
-                          <VerdictIcon
-                            verdict={presetTimeline.overallVerdict}
-                            className="h-2.5 w-2.5"
-                          />
-                          <span>
-                            {presetTimeline.overallVerdict === 'CONDITIONAL_MAST_DOWN'
-                              ? 'MAST DOWN'
-                              : presetTimeline.overallVerdict}
-                          </span>
-                        </span>
-                      </div>
-                      <div className="mt-1.5 font-bold text-xs leading-snug">
-                        {displayTitle}
-                      </div>
-                    </div>
-
-                    <div
-                      className={`font-mono text-[10px] tabular-nums ${
-                        isSelected ? 'text-[#CBE3E6]' : 'text-[#53717F]'
-                      }`}
-                    >
-                      {preset.corridorRefs.length} legs &bull; {presetTimeline.totalLocks} locks
-                      {preset.layovers.length > 0 ? ' • Layover' : ''}
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
         </div>
       </section>
 
@@ -1727,13 +1985,31 @@ export default function VoyageModelerClient() {
             setActivePresetId(
               CURATED_VOYAGE_PRESETS.some((p) => p.id === cand.id) ? cand.id : null
             );
-            setActiveVariantCode(null);
+            setActiveVariantCode(
+              cand.id.startsWith('variant-a1')
+                ? 'A1'
+                : cand.id.startsWith('variant-a3')
+                  ? 'A3'
+                  : cand.id.startsWith('variant-a4')
+                    ? 'A4'
+                    : cand.id.startsWith('variant-b3')
+                      ? 'B3_CHICAGO'
+                      : cand.id.startsWith('variant-c2')
+                        ? 'C2'
+                        : cand.id.startsWith('variant-c3')
+                          ? 'C3'
+                          : null
+            );
             setSelectedLegIndex(null);
           }}
           vessel={vessel}
           shareUrl={shareUrl}
           onLoadVariant={handleLoadVariant}
           activeVariantCode={activeVariantCode}
+          tallies={tallies}
+          myVotes={myVotes}
+          onVote={(voyageId, tier) => handleVoteRoute(voyageId, tier)}
+          onRemoveVote={handleRemoveVote}
         />
       </div>
     </div>

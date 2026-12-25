@@ -36,6 +36,8 @@ import { SHOAL_CRUISER_ENVELOPE } from '@/components/voyages/VesselCompatibility
 const rootDir = process.cwd();
 const VOYAGES_COMPONENT_FILES = [
   'src/app/voyages/page.tsx',
+  'src/components/voyages/AlternateRouteBallot.tsx',
+  'src/components/home/AlternateRoutesShowcase.tsx',
   'src/components/voyages/VesselCompatibilityRibbon.tsx',
   'src/components/voyages/MultiSeasonTimeline.tsx',
   'src/components/voyages/ScenarioComparatorDrawer.tsx',
