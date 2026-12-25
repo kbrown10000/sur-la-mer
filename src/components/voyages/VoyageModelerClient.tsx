@@ -1737,6 +1737,9 @@ export default function VoyageModelerClient() {
               vessel={vessel}
               selectedLegIndex={selectedLegIndex}
               onSelectLeg={setSelectedLegIndex}
+              startDateIso={startDateIso}
+              timeline={activeTimeline}
+              onApplyStartMonth={handleChangeStartDate}
             />
           </div>
 

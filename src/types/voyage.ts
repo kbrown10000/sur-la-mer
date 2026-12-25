@@ -88,6 +88,8 @@ export type StormZoneBasin =
   | 'caribbean'
   | 'north_atlantic'
   | 'st_lawrence_estuary'
+  | 'st_lawrence_seaway'
+  | 'us_east_coast'
   | 'great_lakes'
   | 'mediterranean';
 
@@ -98,4 +100,5 @@ export interface StormZoneDefinition {
   radiusLon: number;
   label: string;
   basin: StormZoneBasin;
+  hazardKind?: 'tropical-cyclone' | 'sea-ice' | 'lock-closure' | 'gale';
 }

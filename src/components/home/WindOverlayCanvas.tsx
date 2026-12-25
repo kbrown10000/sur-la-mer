@@ -18,6 +18,8 @@ export interface WindOverlayCanvasProps {
   visible: boolean;
   monthNum: number;
   bounds?: GeoBounds;
+  strokeColor?: string;
+  isGlobeProjection?: boolean;
 }
 
 function spawnParticle(bounds: GeoBounds, randomAge = false): WindParticle {
@@ -34,19 +36,25 @@ function spawnParticle(bounds: GeoBounds, randomAge = false): WindParticle {
 /**
  * Lightweight 60fps transparent canvas layered over MapLibre GL JS.
  * Projects animated multi-basin trade-wind & westerly streamlines onto the front
- * hemisphere of the 3D globe and fades out smoothly as the camera dives into
- * close-up harbor satellite views.
+ * hemisphere of the 3D globe (or full 2D nautical chart) and fades out smoothly as
+ * the camera dives into close-up harbor satellite views.
  */
 export default function WindOverlayCanvas({
   map,
   visible,
   monthNum,
   bounds,
+  strokeColor = 'rgba(242, 250, 252, 0.72)',
+  isGlobeProjection = true,
 }: WindOverlayCanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const particlesRef = useRef<WindParticle[]>([]);
   const monthRef = useRef(monthNum);
   monthRef.current = monthNum;
+  const strokeColorRef = useRef(strokeColor);
+  strokeColorRef.current = strokeColor;
+  const isGlobeProjectionRef = useRef(isGlobeProjection);
+  isGlobeProjectionRef.current = isGlobeProjection;
 
   const boundsRef = useRef<GeoBounds>(bounds ?? FLAGSHIP_BOUNDS);
   const bLonMin = bounds?.lonMin;
@@ -105,9 +113,26 @@ export default function WindOverlayCanvas({
     if (prefersReducedMotion) return;
 
     let animId = 0;
+    let cancelled = false;
 
     const render = () => {
-      const container = map.getContainer();
+      if (cancelled) return;
+
+      let container: HTMLElement | null = null;
+      let zoom: number;
+      let center: maplibregl.LngLat;
+      try {
+        container = map.getContainer();
+        if (!container || !container.isConnected) {
+          return;
+        }
+        zoom = map.getZoom();
+        center = map.getCenter();
+      } catch {
+        // MapLibre instance was disposed mid-frame during 2D <-> 3D switch
+        return;
+      }
+
       const rect = container.getBoundingClientRect();
       const W = Math.max(1, Math.round(rect.width));
       const H = Math.max(1, Math.round(rect.height));
@@ -128,20 +153,18 @@ export default function WindOverlayCanvas({
       ctx.scale(dpr, dpr);
       ctx.clearRect(0, 0, W, H);
 
-      const zoom = map.getZoom();
       // Fade streamlines cleanly out between zoom 5.8 and 8.2 so close harbor views stay crisp
       const zoomAlpha = zoom >= 8.2 ? 0 : zoom <= 5.8 ? 1 : (8.2 - zoom) / 2.4;
 
       if (zoomAlpha > 0.02) {
-        const center = map.getCenter();
-        const checkHemisphere = zoom < 5.5;
+        const checkHemisphere = isGlobeProjectionRef.current && zoom < 5.5;
         const mNum = monthRef.current;
         const activeBounds = boundsRef.current;
         const lonPad = 1.5;
         const latPad = 1.0;
 
-        ctx.strokeStyle = 'rgba(242, 250, 252, 0.72)';
-        ctx.lineWidth = 1.2;
+        ctx.strokeStyle = strokeColorRef.current;
+        ctx.lineWidth = 1.25;
         ctx.lineCap = 'round';
 
         for (const pt of particlesRef.current) {
@@ -174,10 +197,21 @@ export default function WindOverlayCanvas({
             continue;
           }
 
-          const p1 = map.project([oldLon, oldLat]);
-          const p2 = map.project([pt.lon, pt.lat]);
+          let p1: maplibregl.Point;
+          let p2: maplibregl.Point;
+          try {
+            p1 = map.project([oldLon, oldLat]);
+            p2 = map.project([pt.lon, pt.lat]);
+          } catch {
+            ctx.restore();
+            return;
+          }
 
           if (
+            !Number.isFinite(p1.x) ||
+            !Number.isFinite(p1.y) ||
+            !Number.isFinite(p2.x) ||
+            !Number.isFinite(p2.y) ||
             p1.x < -30 ||
             p1.x > W + 30 ||
             p1.y < -30 ||
@@ -202,11 +236,16 @@ export default function WindOverlayCanvas({
       }
 
       ctx.restore();
-      animId = requestAnimationFrame(render);
+      if (!cancelled) {
+        animId = requestAnimationFrame(render);
+      }
     };
 
     animId = requestAnimationFrame(render);
-    return () => cancelAnimationFrame(animId);
+    return () => {
+      cancelled = true;
+      cancelAnimationFrame(animId);
+    };
   }, [map, visible]);
 
   return (

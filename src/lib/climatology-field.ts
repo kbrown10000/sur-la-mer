@@ -333,10 +333,95 @@ export const MULTI_BASIN_CURRENTS: OceanCurrentRibbon[] = [
   },
 ];
 
+export interface HazardStatusInfo {
+  severity: 'high' | 'moderate' | 'clear';
+  statusLabel: string;
+  category: 'hurricane' | 'ice' | 'locks' | 'gale';
+}
+
+/**
+ * Classifies a basin's seasonal hazard heat index into an emoji-free severity tier,
+ * tactical category, and accurate basin-specific operational status label.
+ */
+export function getHazardStatusLabel(basin: string, heat: number): HazardStatusInfo {
+  const safeHeat = Number.isFinite(heat) ? Math.max(0, Math.min(1, heat)) : 0;
+  const severity: HazardStatusInfo['severity'] =
+    safeHeat >= 0.65 ? 'high' : safeHeat >= 0.35 ? 'moderate' : 'clear';
+
+  let category: HazardStatusInfo['category'];
+  switch (basin) {
+    case 'st_lawrence_seaway':
+      category = 'locks';
+      break;
+    case 'st_lawrence_estuary':
+    case 'north_atlantic':
+      category = 'ice';
+      break;
+    case 'us_east_coast':
+    case 'great_lakes':
+    case 'mediterranean':
+      category = 'gale';
+      break;
+    case 'east_pacific':
+    case 'atlantic':
+    case 'caribbean':
+    case 'gulf_of_mexico':
+    default:
+      category = 'hurricane';
+      break;
+  }
+
+  if (severity === 'clear') {
+    return {
+      severity,
+      category,
+      statusLabel: 'Seasonal Clear Window',
+    };
+  }
+
+  switch (category) {
+    case 'locks':
+      return {
+        severity,
+        category,
+        statusLabel:
+          severity === 'high'
+            ? 'Locks Closed / Winter Freeze'
+            : 'Shoulder Lock Schedule',
+      };
+    case 'ice':
+      return {
+        severity,
+        category,
+        statusLabel:
+          severity === 'high'
+            ? 'Sea Ice & Icebergs'
+            : 'Drift Ice & Advection Fog',
+      };
+    case 'gale':
+      return {
+        severity,
+        category,
+        statusLabel:
+          severity === 'high' ? 'Winter Gale Belt' : 'Seasonal Gale & Fronts',
+      };
+    case 'hurricane':
+    default:
+      return {
+        severity,
+        category,
+        statusLabel:
+          severity === 'high'
+            ? 'Peak Hurricane Corridor'
+            : 'Tropical Wave Shoulder',
+      };
+  }
+}
+
 /**
  * Multi-basin seasonal hazard polygons covering tropical cyclones, Gulf of Mexico/America,
- * Grand Banks icebergs & fog, St. Lawrence winter sea ice, Great Lakes autumn gales,
- * and Western Mediterranean Mistral corridors.
+ * Grand Banks icebergs & fog, St. Lawrence winter sea ice, Seaway & Erie–Oswego lock closures,
+ * Cape Hatteras & Gulf Stream winter gales, Great Lakes autumn gales, and Western Med Mistral corridors.
  */
 export const MULTI_BASIN_HAZARD_ZONES: StormZoneDefinition[] = [
   ...STORM_ZONES,
@@ -347,6 +432,7 @@ export const MULTI_BASIN_HAZARD_ZONES: StormZoneDefinition[] = [
     radiusLon: 7.5,
     label: '🌀 Gulf of Mexico / America Belt',
     basin: 'gulf_of_mexico',
+    hazardKind: 'tropical-cyclone',
   },
   {
     name: 'Eastern Caribbean Trade & Tropical Wave Corridor',
@@ -355,6 +441,7 @@ export const MULTI_BASIN_HAZARD_ZONES: StormZoneDefinition[] = [
     radiusLon: 8.5,
     label: '🌀 Caribbean Hurricane Belt',
     basin: 'caribbean',
+    hazardKind: 'tropical-cyclone',
   },
   {
     name: 'Grand Banks & Cabot Strait Icebergs & Fog',
@@ -363,6 +450,7 @@ export const MULTI_BASIN_HAZARD_ZONES: StormZoneDefinition[] = [
     radiusLon: 7.5,
     label: '🧊 Grand Banks Icebergs & Fog',
     basin: 'north_atlantic',
+    hazardKind: 'sea-ice',
   },
   {
     name: 'Gulf of St. Lawrence & Seaway Winter Sea Ice',
@@ -371,6 +459,25 @@ export const MULTI_BASIN_HAZARD_ZONES: StormZoneDefinition[] = [
     radiusLon: 5.8,
     label: '🧊 St. Lawrence Sea Ice Zone',
     basin: 'st_lawrence_estuary',
+    hazardKind: 'sea-ice',
+  },
+  {
+    name: 'St. Lawrence Seaway & Erie–Oswego Lock Closure',
+    lon: -75.2,
+    lat: 44.3,
+    radiusLon: 3.6,
+    label: 'St. Lawrence Seaway & Erie–Oswego Lock Closure',
+    basin: 'st_lawrence_seaway',
+    hazardKind: 'lock-closure',
+  },
+  {
+    name: 'Cape Hatteras & Gulf Stream Winter Gale Corridor',
+    lon: -74.0,
+    lat: 35.5,
+    radiusLon: 4.5,
+    label: 'Cape Hatteras & Gulf Stream Winter Gale Corridor',
+    basin: 'us_east_coast',
+    hazardKind: 'gale',
   },
   {
     name: 'Great Lakes Autumn Gales & Winter Freeze-Up',
@@ -379,6 +486,7 @@ export const MULTI_BASIN_HAZARD_ZONES: StormZoneDefinition[] = [
     radiusLon: 4.8,
     label: '💨 Great Lakes Gales & Ice',
     basin: 'great_lakes',
+    hazardKind: 'gale',
   },
   {
     name: 'Gulf of Lion & Western Med Mistral Corridor',
@@ -387,5 +495,6 @@ export const MULTI_BASIN_HAZARD_ZONES: StormZoneDefinition[] = [
     radiusLon: 4.5,
     label: '💨 Western Med Mistral Zone',
     basin: 'mediterranean',
+    hazardKind: 'gale',
   },
 ];
