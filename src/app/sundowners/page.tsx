@@ -7,7 +7,8 @@ import SundownerTimeline from '@/components/sundowners/SundownerTimeline';
 import CockpitEtiquette from '@/components/sundowners/CockpitEtiquette';
 import BoatCardStudio from '@/components/sundowners/BoatCardStudio';
 import DrinkLocker from '@/components/sundowners/DrinkLocker';
-import { ArrowRight, Compass, Anchor, Sun } from 'lucide-react';
+import CockpitJukeboxSection from '@/components/sundowners/CockpitJukeboxSection';
+import { ArrowRight, Compass, Anchor, Sun, Radio } from 'lucide-react';
 import { buildSocialMetadata } from '@/lib/social-metadata';
 
 export const metadata: Metadata = buildSocialMetadata({
@@ -62,8 +63,15 @@ export default function SundownersPage() {
                 href="#drink-locker"
                 className="inline-flex items-center gap-2 rounded-full border border-[#D4D7C5] bg-[#FAFBF4] px-5 py-3 font-mono text-xs font-bold uppercase tracking-[0.12em] text-[#09384E] transition-colors hover:bg-[#E3F0F0]"
               >
-                <Sun className="h-3.5 w-3.5 text-[#8C6B2C]" />
+                <Sun className="h-3.5 w-3.5 text-[#8C6B2C]" aria-hidden="true" />
                 <span>Jump to Drink Locker</span>
+              </a>
+              <a
+                href="#cockpit-jukebox"
+                className="inline-flex items-center gap-2 rounded-full border border-[#D4D7C5] bg-[#FAFBF4] px-5 py-3 font-mono text-xs font-bold uppercase tracking-[0.12em] text-[#09384E] transition-colors hover:bg-[#E3F0F0]"
+              >
+                <Radio className="h-3.5 w-3.5 text-[#1B576E]" aria-hidden="true" />
+                <span>Buffett Jukebox &amp; Coach</span>
               </a>
             </div>
           </div>
@@ -131,6 +139,11 @@ export default function SundownersPage() {
           </Suspense>
         </div>
       </section>
+
+      {/* Band 5.5: Jimmy Buffett Cockpit Jukebox & Coach Salty McGuffin */}
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-14">
+        <CockpitJukeboxSection />
+      </div>
 
       {/* Band 6: Sunlit Seafoam Closing Invitation */}
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-14">
