@@ -196,6 +196,19 @@ const VARIANT_STORY_OVERRIDES: Record<string, Partial<AlternateRouteStory>> = {
     heroImage: '/images/leg-8/horta-marina-faial.jpg',
     heroImageAlt: 'Horta Marina harbor in Faial, Azores',
   },
+  'variant-b3': {
+    shortTitle: 'Upper Lakes to Chicago (B3)',
+    badgeLabel: 'Great Lakes Extension',
+    pitchHeadline: 'Miami → St. Lawrence Seaway → Welland Canal → Chicago',
+    whyChoose:
+      'Push 100% mast-up deep past Toronto through 7 St. Lawrence locks and 8 Welland Canal locks (326 ft lift) into Lakes Erie, Huron, and Michigan to Monroe Harbor.',
+    bestForTags: ['Mast-Up', 'Welland Locks', 'Upper Lakes'],
+    signatureStops: ['Miami', 'Halifax', 'Toronto', 'Welland', 'Chicago'],
+    commitmentLabel: '~2–3 mos • 9 legs • 15 locks',
+    seasonSummary: 'May – Jul 2028',
+    heroImage: '/images/vessel/spinnaker-sleigh-ride.jpg',
+    heroImageAlt: 'S/V Sur La Mer sailing downwind under spinnaker',
+  },
   'variant-c3': {
     shortTitle: 'Direct North Atlantic Beat (C3)',
     badgeLabel: 'Heavy-Weather Variant',
@@ -233,7 +246,10 @@ export function getAlternateRouteStory(
     return curated;
   }
 
-  const variantOverride = VARIANT_STORY_OVERRIDES[scenario.id];
+  const variantPrefix = scenario.id.match(/^(variant-[a-z]\d+)/)?.[1];
+  const variantOverride =
+    VARIANT_STORY_OVERRIDES[scenario.id] ??
+    (variantPrefix ? VARIANT_STORY_OVERRIDES[variantPrefix] : undefined);
   if (variantOverride) {
     return {
       voyageId: scenario.id,

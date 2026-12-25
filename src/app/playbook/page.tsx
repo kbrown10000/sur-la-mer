@@ -374,6 +374,28 @@ function PlaybooksContent() {
             </div>
           </div>
         </section>
+
+        {/* Cross-Link to New Multi-Destination Corridor Playbooks */}
+        <section className="mt-8 rounded-2xl border border-[#C39F58]/80 bg-[#09384E] p-6 sm:p-8 text-[#FAFBF4] flex flex-col lg:flex-row lg:items-center justify-between gap-5">
+          <div className="max-w-3xl">
+            <p className="font-mono text-[11px] font-bold uppercase tracking-[0.18em] text-[#C39F58]">
+              EXPANDED ROUTE &amp; CANAL FIELD MANUALS
+            </p>
+            <h2 className="mt-1 font-display text-3xl sm:text-4xl tracking-[0.04em] uppercase leading-none">
+              SEAWAY, ERIE–OSWEGO &amp; GIBRALTAR LAYOVER PLAYBOOKS
+            </h2>
+            <p className="mt-2 text-xs sm:text-sm text-[#CBE3E6] leading-relaxed">
+              Explore the 7-lock St. Lawrence Seaway (MLO) chamber elevation profile, the 30-lock Erie–Oswego mast-down unstepping playbook, and the westbound Gibraltar trade-wind winter layover strategy inside the Route Modeler Studio.
+            </p>
+          </div>
+          <Link
+            href="/voyages"
+            className="inline-flex min-h-[44px] shrink-0 items-center justify-center gap-2 rounded-full bg-[#D84F29] hover:bg-[#BD3F1D] px-6 py-3 font-mono text-xs font-bold uppercase tracking-[0.14em] text-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D84F29] focus-visible:ring-offset-2 focus-visible:ring-offset-[#09384E]"
+          >
+            <span>Open Route Modeler</span>
+            <ArrowRight className="w-4 h-4" aria-hidden="true" />
+          </Link>
+        </section>
       </div>
     </div>
   );

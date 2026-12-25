@@ -17,8 +17,8 @@ import {
 const rootDir = process.cwd();
 
 describe('The Blue Dot Store — Catalog Integrity, Artwork & Sea Bag Hygiene', () => {
-  it('ships 12 unique curated products with flagship Starlink tee and Baja Sol Mexican straw hat', () => {
-    expect(STORE_PRODUCTS).toHaveLength(12);
+  it('ships 13 unique curated products with flagship Starlink tee, Baja Sol straw hat, and Bots at Work colleague tee', () => {
+    expect(STORE_PRODUCTS).toHaveLength(13);
     expect(STORE_CATEGORIES).toHaveLength(4);
     expect(BATCH_01_TARGET_PIECES).toBeGreaterThanOrEqual(20);
 

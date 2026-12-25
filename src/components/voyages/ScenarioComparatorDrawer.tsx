@@ -22,8 +22,9 @@ import { NAV_NODE_MAP } from '@/data/network/nodes';
 import {
   getVariantScenarioId,
   resolveKnownVoyageById,
+  UPPER_LAKES_VARIANT_SUMMARY,
   VOYAGE_VARIANT_SUMMARIES,
-  type VoyageVariantSummary,
+  type ExtendedVariantCode,
 } from '@/data/network/voyage-presets';
 import {
   generateMultiLegFloatPlanText,
@@ -53,8 +54,8 @@ export interface ScenarioComparatorDrawerProps {
   onSelectCandidate: (candidate: RankedRouteCandidate) => void;
   vessel: VesselEnvelope;
   shareUrl: string;
-  onSelectVariant?: (variant: VoyageVariantSummary) => void;
-  activeVariantCode?: VoyageVariantSummary['code'] | null;
+  onLoadVariant?: (code: ExtendedVariantCode) => void;
+  activeVariantCode?: ExtendedVariantCode | null;
   tallies?: Record<string, VoyageRouteTally>;
   myVotes?: Record<string, RouteVoteTier>;
   onVote?: (voyageId: string, tier: RouteVoteTier) => Promise<void>;
@@ -118,7 +119,7 @@ export default function ScenarioComparatorDrawer({
   onSelectCandidate,
   vessel,
   shareUrl,
-  onSelectVariant,
+  onLoadVariant,
   activeVariantCode = null,
   tallies,
   myVotes,
@@ -134,12 +135,15 @@ export default function ScenarioComparatorDrawer({
       activeScenario.id
     );
 
-  // Surface relevant secondary variant cards (A1/A3/A4 or C2/C3) when modeling those route families
+  // Surface relevant secondary variant cards (A1/A3/A4, B3_CHICAGO, or C2/C3) when modeling those route families
   const relevantVariants = useMemo(() => {
     const origin = activeScenario.originNodeId;
     const dest = activeScenario.destinationNodeId;
     if (origin === 'santa-barbara' && (dest === 'toronto' || dest === 'key-west' || dest === 'miami' || dest === 'chicago-monroe')) {
       return VOYAGE_VARIANT_SUMMARIES.filter((v) => v.parentFamily === 'A');
+    }
+    if (origin === 'miami' && (dest === 'toronto' || dest === 'chicago-monroe')) {
+      return [UPPER_LAKES_VARIANT_SUMMARY];
     }
     if (origin === 'gibraltar' && (dest === 'toronto' || dest === 'halifax' || dest === 'montreal')) {
       return VOYAGE_VARIANT_SUMMARIES.filter((v) => v.parentFamily === 'C');
@@ -383,11 +387,11 @@ export default function ScenarioComparatorDrawer({
           </table>
         </div>
 
-        {/* Relevant Secondary Variant Reference Cards (A1/A3/A4 or C2/C3) */}
+        {/* Relevant Secondary Variant Reference Cards (A1/A3/A4, B3_CHICAGO, or C2/C3) */}
         {relevantVariants.length > 0 && (
           <div className="mt-5 pt-4 border-t border-[#D4D7C5]">
             <p className="font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-[#8C6B2C] mb-2.5">
-              CLICKABLE CORRIDOR VARIANTS IN THIS ROUTE FAMILY
+              LOADABLE CORRIDOR VARIANTS IN THIS ROUTE FAMILY
             </p>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
               {relevantVariants.map((variant) => {
@@ -397,6 +401,10 @@ export default function ScenarioComparatorDrawer({
                 const vBadge = getVerdictBadgeClasses(variant.expectedVerdict);
                 const variantTally = tallies?.[variantId];
                 const myVariantVote = myVotes?.[variantId];
+                const displayCode =
+                  variant.code === 'B3_CHICAGO'
+                    ? 'Upper Lakes B3'
+                    : `Variant ${variant.code}`;
                 return (
                   <div
                     key={variant.code}
@@ -409,7 +417,7 @@ export default function ScenarioComparatorDrawer({
                     <div>
                       <div className="flex items-center justify-between gap-2">
                         <span className="font-mono text-xs font-bold text-[#09384E] tabular-nums">
-                          Variant {variant.code} &bull; {variant.distanceNM.toLocaleString()} NM
+                          {displayCode} &bull; {variant.distanceNM.toLocaleString()} NM
                         </span>
                         <span
                           className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 font-mono text-[9px] font-bold uppercase ${vBadge.bg} ${vBadge.text} ${vBadge.border}`}
@@ -428,11 +436,11 @@ export default function ScenarioComparatorDrawer({
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-[#D4D7C5]">
-                      {onSelectVariant && (
+                      {onLoadVariant && (
                         <button
                           type="button"
                           aria-pressed={isActiveVariant}
-                          onClick={() => onSelectVariant(variant)}
+                          onClick={() => onLoadVariant(variant.code)}
                           className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-full border px-3 py-1.5 font-mono text-[10px] font-bold uppercase tracking-[0.06em] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E] ${
                             isActiveVariant
                               ? 'border-[#09384E] bg-[#09384E] text-[#FAFBF4]'
@@ -440,7 +448,7 @@ export default function ScenarioComparatorDrawer({
                           }`}
                         >
                           <Compass className="h-3.5 w-3.5" aria-hidden="true" />
-                          <span>{isActiveVariant ? 'Loaded' : 'Load on Chart'}</span>
+                          <span>{isActiveVariant ? 'Loaded on Map' : 'Load on Map'}</span>
                         </button>
                       )}
 
@@ -450,8 +458,8 @@ export default function ScenarioComparatorDrawer({
                           aria-pressed={Boolean(myVariantVote)}
                           aria-label={
                             myVariantVote
-                              ? `Remove vote for Variant ${variant.code}`
-                              : `Vote for Variant ${variant.code}`
+                              ? `Remove vote for ${displayCode}`
+                              : `Vote for ${displayCode}`
                           }
                           onClick={() => {
                             if (myVariantVote && onRemoveVote) {

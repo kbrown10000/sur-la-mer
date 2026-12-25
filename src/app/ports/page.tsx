@@ -326,6 +326,50 @@ function PortsDirectoryContent() {
             <ArrowRight className="w-4 h-4" />
           </Link>
         </div>
+
+        {/* Network Port Dossiers Cross-Link */}
+        <section className="rounded-2xl border border-[#1B576E] bg-[#09384E] p-6 sm:p-8 text-[#FAFBF4] space-y-4">
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+            <div className="max-w-2xl">
+              <p className="font-mono text-[11px] font-bold uppercase tracking-[0.18em] text-[#C39F58]">
+                22 NEW MULTI-DESTINATION NETWORK PORT DOSSIERS
+              </p>
+              <h2 className="mt-1 font-display text-3xl sm:text-4xl tracking-[0.04em] uppercase leading-none">
+                BEYOND AMALFI: GREAT LAKES, GULF &amp; CARIBBEAN HUBS
+              </h2>
+              <p className="mt-2 text-xs sm:text-sm text-[#CBE3E6] leading-relaxed">
+                Deep-draft marinas, staging anchorages, fly-in airports, and VHF pilotage for every new hub on Santa Barbara &rarr; Lake America / Lake Ontario, Florida &rarr; Toronto, and Gibraltar &rarr; Toronto.
+              </p>
+            </div>
+            <Link
+              href="/voyages"
+              className="inline-flex min-h-[44px] shrink-0 items-center justify-center gap-2 rounded-full bg-[#D84F29] hover:bg-[#BD3F1D] px-6 py-3 font-mono text-xs font-bold uppercase tracking-[0.12em] text-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D84F29] focus-visible:ring-offset-2 focus-visible:ring-offset-[#09384E]"
+            >
+              <span>Open Route Modeler</span>
+              <ArrowRight className="w-4 h-4" aria-hidden="true" />
+            </Link>
+          </div>
+          <div className="flex flex-wrap gap-2 pt-2 border-t border-[#1B576E]">
+            {[
+              { href: '/voyages/ports/toronto', label: 'Toronto (Lake Ontario / Lake America)' },
+              { href: '/voyages/ports/halifax', label: 'Halifax, NS' },
+              { href: '/voyages/ports/montreal', label: 'Montréal (Seaway)' },
+              { href: '/voyages/ports/catskill-albany', label: 'Catskill / Albany (Mast Crane)' },
+              { href: '/voyages/ports/st-martin', label: 'St. Martin (Winter Layover)' },
+              { href: '/voyages/ports/las-palmas-canaries', label: 'Las Palmas (Canaries)' },
+              { href: '/voyages/ports/chicago-monroe', label: 'Chicago (Welland)' },
+            ].map((hub) => (
+              <Link
+                key={hub.href}
+                href={hub.href}
+                className="inline-flex items-center gap-1 rounded-full border border-[#CBE3E6]/35 bg-[#062535] hover:bg-[#1B576E] px-3.5 py-1.5 font-mono text-[11px] font-bold text-[#FAFBF4] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C39F58]"
+              >
+                <span>{hub.label}</span>
+                <ArrowRight className="w-3 h-3 text-[#C39F58]" aria-hidden="true" />
+              </Link>
+            ))}
+          </div>
+        </section>
       </div>
     </div>
   );

@@ -4,29 +4,38 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import {
+  Anchor,
   ArrowLeftRight,
   BookmarkCheck,
   BookmarkPlus,
+  BookOpen,
   CloudSun,
   Compass,
+  Fuel,
   Gauge,
   Globe,
   MapPin,
   Navigation,
   Search,
   Sparkles,
+  Users,
   Wind,
   X,
 } from 'lucide-react';
 import { useCrew } from '@/components/crew/CrewProvider';
 import AlternateRouteBallot from '@/components/voyages/AlternateRouteBallot';
+import CorridorLegInspector from '@/components/voyages/CorridorLegInspector';
+import CorridorPlaybookPanel from '@/components/voyages/CorridorPlaybookPanel';
 import MultiSeasonTimeline from '@/components/voyages/MultiSeasonTimeline';
+import RoutePortDossiersPanel from '@/components/voyages/RoutePortDossiersPanel';
 import ScenarioComparatorDrawer from '@/components/voyages/ScenarioComparatorDrawer';
 import VesselCompatibilityRibbon, {
   getVesselProfileByKey,
   type VesselProfileKey,
 } from '@/components/voyages/VesselCompatibilityRibbon';
 import VoyageCorridorMap from '@/components/voyages/VoyageCorridorMap';
+import VoyageCrewInterestPanel from '@/components/voyages/VoyageCrewInterestPanel';
+import VoyageProvisioningPanel from '@/components/voyages/VoyageProvisioningPanel';
 import { BASIN_BY_ID, BASIN_REGISTRY } from '@/data/network/basins-and-aliases';
 import {
   CORRIDOR_EDGE_MAP,
@@ -34,11 +43,14 @@ import {
 } from '@/data/network/corridors';
 import { NAV_NODE_MAP, NAV_NODES } from '@/data/network/nodes';
 import {
+  buildGibraltarVariantWithLayoverHub,
   buildScenarioFromVariant,
+  buildScenarioWithAdjustedLayover,
   CURATED_VOYAGE_PRESETS,
   getVariantScenarioById,
   VOYAGE_A2_SCENARIO,
-  type VoyageVariantSummary,
+  type ExtendedVariantCode,
+  type VoyageCLayoverHubId,
 } from '@/data/network/voyage-presets';
 import {
   formatJurisdictionalName,
@@ -332,12 +344,37 @@ export function resolveInitialVoyageHydration(params: {
   };
 }
 
+const VALID_VARIANT_CODES: ReadonlySet<string> = new Set([
+  'A1',
+  'A3',
+  'A4',
+  'C2',
+  'C3',
+  'B3_CHICAGO',
+]);
+
+function parseVariantCodeParam(raw?: string | null): ExtendedVariantCode | null {
+  if (!raw) return null;
+  const upper = raw.trim().toUpperCase();
+  if (VALID_VARIANT_CODES.has(upper)) {
+    return upper as ExtendedVariantCode;
+  }
+  return null;
+}
+
+type DeepDiveTabKey = 'ports' | 'playbooks' | 'provisioning' | 'crew';
+
 export default function VoyageModelerClient() {
   const searchParams = useSearchParams();
   const { crew, openAuthModal } = useCrew();
   const routeGraph = useMemo(() => getRouteGraph(), []);
 
   // Derive initial state from URL search params (resolving origin/dest first so pair-matched presets supply their default start date)
+  const initialVariantCode = useMemo(
+    () => parseVariantCodeParam(searchParams.get('variant')),
+    [searchParams]
+  );
+
   const initialHydration = useMemo(
     () =>
       resolveInitialVoyageHydration({
@@ -352,17 +389,28 @@ export default function VoyageModelerClient() {
     [searchParams]
   );
 
+  const initialVariantScenario = useMemo(
+    () =>
+      initialVariantCode ? buildScenarioFromVariant(initialVariantCode) : null,
+    [initialVariantCode]
+  );
+
   const initialPreset = initialHydration.initialPreset;
-  const initialOriginId = initialHydration.originNodeId;
-  const initialDestId = initialHydration.destinationNodeId;
+  const initialOriginId =
+    initialVariantScenario?.originNodeId ?? initialHydration.originNodeId;
+  const initialDestId =
+    initialVariantScenario?.destinationNodeId ??
+    initialHydration.destinationNodeId;
   const initialNaming = initialHydration.namingMode;
   const initialMode = initialHydration.optMode;
 
   const initialScenarioParamRef = useRef<string | null>(
-    initialHydration.pendingSavedScenarioParam
+    initialVariantScenario ? null : initialHydration.pendingSavedScenarioParam
   );
   const [awaitingSavedHydration, setAwaitingSavedHydration] = useState<boolean>(
-    Boolean(initialHydration.pendingSavedScenarioParam)
+    initialVariantScenario
+      ? false
+      : Boolean(initialHydration.pendingSavedScenarioParam)
   );
 
   const [originNodeId, setOriginNodeId] = useState<string>(initialOriginId);
@@ -383,29 +431,23 @@ export default function VoyageModelerClient() {
   const [searchNotice, setSearchNotice] = useState<string | null>(null);
 
   const [activePresetId, setActivePresetId] = useState<string | null>(
-    initialHydration.activePresetId
+    initialVariantScenario ? null : initialHydration.activePresetId
   );
-  const [activeVariantCode, setActiveVariantCode] = useState<
-    VoyageVariantSummary['code'] | null
-  >(() => {
-    const id = initialHydration.explicitVariantScenario?.id;
-    if (!id || !id.startsWith('variant-')) return null;
-    return id.replace('variant-', '').toUpperCase() as VoyageVariantSummary['code'];
-  });
+  const [activeVariantCode, setActiveVariantCode] =
+    useState<ExtendedVariantCode | null>(initialVariantCode);
   const [customLoadedScenario, setCustomLoadedScenario] =
-    useState<VoyageScenario | null>(initialHydration.explicitVariantScenario);
+    useState<VoyageScenario | null>(initialVariantScenario);
   const [startDateIso, setStartDateIso] = useState<string>(
-    initialHydration.startDateIso
+    initialVariantScenario?.defaultStartDateIso ?? initialHydration.startDateIso
   );
   const [namingMode, setNamingMode] = useState<NamingDisplayMode>(initialNaming);
   const [optMode, setOptMode] = useState<RouteOptimizationMode>(initialMode);
   const [vesselKey, setVesselKey] = useState<VesselProfileKey>('sur-la-mer');
   const [selectedCandidateId, setSelectedCandidateId] = useState<string>(
-    initialHydration.activePresetId ??
-      initialHydration.explicitVariantScenario?.id ??
-      ''
+    initialVariantScenario?.id ?? initialHydration.activePresetId ?? ''
   );
   const [selectedLegIndex, setSelectedLegIndex] = useState<number | null>(null);
+  const [deepDiveTab, setDeepDiveTab] = useState<DeepDiveTabKey>('ports');
 
   const optModeRef = useRef<RouteOptimizationMode>(optMode);
   optModeRef.current = optMode;
@@ -493,9 +535,15 @@ export default function VoyageModelerClient() {
       sc.corridorRefs.map((r) => `${r.edgeId}:${r.direction}`).join('|');
 
     if (customLoadedScenario) {
-      const customTag = customLoadedScenario.id.startsWith('variant-')
-        ? 'Corridor Variant'
-        : 'Saved Crew Scenario';
+      const customTag = activeVariantCode
+        ? `Corridor Variant ${activeVariantCode === 'B3_CHICAGO' ? 'B3' : activeVariantCode}`
+        : customLoadedScenario.id.startsWith('variant-')
+          ? 'Corridor Variant'
+          : customLoadedScenario.id.includes('layover')
+            ? 'Custom Layover'
+            : savedScenarios.some((s) => s.id === customLoadedScenario.id)
+              ? 'Saved Crew Scenario'
+              : 'Custom Modeled Route';
       const customCand = makeCandidateFromScenario(customLoadedScenario, [
         customTag,
       ]);
@@ -547,6 +595,8 @@ export default function VoyageModelerClient() {
     return list.slice(0, 3);
   }, [
     customLoadedScenario,
+    activeVariantCode,
+    savedScenarios,
     originNodeId,
     destinationNodeId,
     viaNodeIds,
@@ -670,6 +720,7 @@ export default function VoyageModelerClient() {
         comparedCandidates.map((c) => c.id).join(',')
       );
     }
+    if (activeVariantCode) params.set('variant', activeVariantCode);
     params.set('start', startDateIso.slice(0, 10));
     params.set('naming', namingMode);
     params.set('mode', optMode);
@@ -687,6 +738,7 @@ export default function VoyageModelerClient() {
     destinationNodeId,
     viaNodeIds,
     activeScenario.id,
+    activeVariantCode,
     comparedCandidates,
     startDateIso,
     namingMode,
@@ -882,6 +934,7 @@ export default function VoyageModelerClient() {
     setDestinationNodeId(resDest.nodeId);
     setLastDestResolution(resDest);
     setCustomLoadedScenario(null);
+    setActiveVariantCode(null);
     setSelectedLegIndex(null);
 
     // Auto-select matching curated preset if one exists for this pair
@@ -942,35 +995,57 @@ export default function VoyageModelerClient() {
     }
   };
 
-  const handleSelectVariant = (variant: VoyageVariantSummary) => {
-    initialScenarioParamRef.current = null;
-    setAwaitingSavedHydration(false);
-    const scenario = buildScenarioFromVariant(variant);
-    if (optMode === 'mast-up-only' && variant.expectedVerdict === 'CONDITIONAL_MAST_DOWN') {
-      setOptMode('compare-all');
-    }
-    setOriginNodeId(scenario.originNodeId);
-    setDestinationNodeId(scenario.destinationNodeId);
-    setOriginInput(NAV_NODE_MAP.get(scenario.originNodeId)?.shortName ?? scenario.originNodeId);
-    setDestInput(NAV_NODE_MAP.get(scenario.destinationNodeId)?.shortName ?? scenario.destinationNodeId);
-    setCustomLoadedScenario(scenario);
-    setActivePresetId(null);
-    setActiveVariantCode(variant.code);
-    setViaNodeIds([]);
-    setSelectedCandidateId(scenario.id);
-    setStartDateIso(scenario.defaultStartDateIso);
-    setSelectedLegIndex(null);
-    setSearchNotice(null);
-    if (scenario.destinationNodeId === 'toronto') {
-      setLastDestResolution(
-        resolveDestinationQuery('Lake America', NAV_NODES, BASIN_REGISTRY)
+  const handleLoadVariant = useCallback(
+    (code: ExtendedVariantCode) => {
+      initialScenarioParamRef.current = null;
+      setAwaitingSavedHydration(false);
+      const variantScenario = buildScenarioFromVariant(code);
+      if (optModeRef.current === 'mast-up-only') {
+        const tlProbe = computeVoyageTimeline(
+          variantScenario,
+          CORRIDOR_EDGE_MAP,
+          NAV_NODE_MAP,
+          vessel,
+          variantScenario.defaultStartDateIso
+        );
+        if (tlProbe.mastUnstepRequired) {
+          setOptMode('compare-all');
+        }
+      }
+      setOriginNodeId(variantScenario.originNodeId);
+      setDestinationNodeId(variantScenario.destinationNodeId);
+      setOriginInput(
+        NAV_NODE_MAP.get(variantScenario.originNodeId)?.shortName ??
+          variantScenario.originNodeId
       );
-    } else {
-      setLastDestResolution(
-        resolveDestinationQuery(scenario.destinationNodeId, NAV_NODES, BASIN_REGISTRY)
+      setDestInput(
+        NAV_NODE_MAP.get(variantScenario.destinationNodeId)?.shortName ??
+          variantScenario.destinationNodeId
       );
-    }
-  };
+      setActivePresetId(null);
+      setActiveVariantCode(code);
+      setViaNodeIds([]);
+      setCustomLoadedScenario(variantScenario);
+      setSelectedCandidateId(variantScenario.id);
+      setStartDateIso(variantScenario.defaultStartDateIso);
+      setSelectedLegIndex(null);
+      setSearchNotice(null);
+      if (variantScenario.destinationNodeId === 'toronto') {
+        setLastDestResolution(
+          resolveDestinationQuery('Lake America', NAV_NODES, BASIN_REGISTRY)
+        );
+      } else {
+        setLastDestResolution(
+          resolveDestinationQuery(
+            variantScenario.destinationNodeId,
+            NAV_NODES,
+            BASIN_REGISTRY
+          )
+        );
+      }
+    },
+    [vessel]
+  );
 
   const handleToggleViaNode = (nodeId: string) => {
     initialScenarioParamRef.current = null;
@@ -993,6 +1068,44 @@ export default function VoyageModelerClient() {
       return [...prev, nodeId];
     });
   };
+
+  const handleSwitchLayoverHub = useCallback(
+    (hubId: VoyageCLayoverHubId) => {
+      initialScenarioParamRef.current = null;
+      setAwaitingSavedHydration(false);
+      const currentLv = activeScenario.layovers[0];
+      const nextScenario = buildGibraltarVariantWithLayoverHub(
+        hubId,
+        currentLv?.targetResumeMonthIndex ?? 4,
+        currentLv?.targetResumeDay ?? 25
+      );
+      setOriginNodeId(nextScenario.originNodeId);
+      setDestinationNodeId(nextScenario.destinationNodeId);
+      setActivePresetId(nextScenario.isCuratedPreset ? nextScenario.id : null);
+      setActiveVariantCode(null);
+      setViaNodeIds([]);
+      setCustomLoadedScenario(
+        nextScenario.isCuratedPreset ? null : nextScenario
+      );
+      setSelectedCandidateId(nextScenario.id);
+      setSelectedLegIndex(null);
+    },
+    [activeScenario]
+  );
+
+  const handleAdjustLayoverResume = useCallback(
+    (monthIndex: number, day: number) => {
+      const adjusted = buildScenarioWithAdjustedLayover(
+        activeScenario,
+        monthIndex,
+        day
+      );
+      setActivePresetId(null);
+      setCustomLoadedScenario(adjusted);
+      setSelectedCandidateId(adjusted.id);
+    },
+    [activeScenario]
+  );
 
   const handleSwapEndpoints = () => {
     initialScenarioParamRef.current = null;
@@ -1648,7 +1761,7 @@ export default function VoyageModelerClient() {
 
               {weatherLoading && !weather ? (
                 <p className="mt-3 font-mono text-xs text-[#53717F]">
-                  Sampling weather station...
+                  Sampling weather station…
                 </p>
               ) : weather ? (
                 <div className="mt-3.5 space-y-2.5 text-xs">
@@ -1755,9 +1868,112 @@ export default function VoyageModelerClient() {
           onChangeStartDate={handleChangeStartDate}
           selectedLegIndex={selectedLegIndex}
           onSelectLeg={setSelectedLegIndex}
+          onSelectLayoverHub={handleSwitchLayoverHub}
+          activeLayoverHubId={activeScenario.layovers[0]?.nodeId}
+          onAdjustLayoverResume={handleAdjustLayoverResume}
         />
 
-        {/* 4. Side-by-Side Scenario Comparator, Tolls Ledger, Clearances & GPX Export */}
+        {/* 4. Corridor Leg Inspector (Polars, 12-Month Climatology & Pilotage Brief) */}
+        <CorridorLegInspector
+          scenario={activeScenario}
+          timeline={activeTimeline}
+          vessel={vessel}
+          selectedLegIndex={selectedLegIndex}
+          onSelectLeg={setSelectedLegIndex}
+        />
+
+        {/* 5. Route Deep-Dive Command Deck (Dossiers, Playbooks, Provisioning & Crew Sign-Ups) */}
+        <section
+          aria-label="Route Deep-Dive Command Deck"
+          className="rounded-2xl border border-[#D4D7C5] bg-[#FAFBF4] p-5 sm:p-6 space-y-5"
+        >
+          <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 pb-4 border-b border-[#D4D7C5]">
+            <div>
+              <p className="font-mono text-[11px] font-bold uppercase tracking-[0.18em] text-[#8C6B2C]">
+                FLAGSHIP-CALIBER EXPEDITION DOSSIER
+              </p>
+              <h2 className="mt-1 font-display text-2xl sm:text-3xl tracking-[0.04em] text-[#09384E] uppercase leading-none">
+                ROUTE DEEP-DIVE COMMAND DECK
+              </h2>
+            </div>
+
+            <div
+              role="tablist"
+              aria-label="Route deep-dive sections"
+              className="flex flex-wrap items-center gap-1.5"
+            >
+              {(
+                [
+                  { id: 'ports', label: 'Port & Marina Dossiers', Icon: Anchor },
+                  { id: 'playbooks', label: 'Corridor Playbooks', Icon: BookOpen },
+                  { id: 'provisioning', label: 'Provisioning & Watch Bill', Icon: Fuel },
+                  { id: 'crew', label: 'Crew Leg Sign-Up', Icon: Users },
+                ] as const
+              ).map(({ id, label, Icon }) => {
+                const isActive = deepDiveTab === id;
+                return (
+                  <button
+                    key={id}
+                    id={`deep-dive-tab-${id}`}
+                    type="button"
+                    role="tab"
+                    aria-selected={isActive}
+                    aria-controls={`deep-dive-panel-${id}`}
+                    onClick={() => setDeepDiveTab(id)}
+                    className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-full border px-4 py-1.5 font-mono text-[11px] font-bold uppercase tracking-[0.08em] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E] cursor-pointer ${
+                      isActive
+                        ? 'border-[#09384E] bg-[#09384E] text-[#FAFBF4]'
+                        : 'border-[#D4D7C5] bg-[#F2F4E7] text-[#2D4E5E] hover:bg-[#E3F0F0]'
+                    }`}
+                  >
+                    <Icon
+                      className={`h-3.5 w-3.5 ${isActive ? 'text-[#C39F58]' : 'text-[#1B576E]'}`}
+                      aria-hidden="true"
+                    />
+                    <span>{label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div
+            id={`deep-dive-panel-${deepDiveTab}`}
+            role="tabpanel"
+            aria-labelledby={`deep-dive-tab-${deepDiveTab}`}
+          >
+            {deepDiveTab === 'ports' && (
+              <RoutePortDossiersPanel scenario={activeScenario} vessel={vessel} />
+            )}
+            {deepDiveTab === 'playbooks' && (
+              <CorridorPlaybookPanel scenario={activeScenario} />
+            )}
+            {deepDiveTab === 'provisioning' && (
+              <VoyageProvisioningPanel
+                scenario={activeScenario}
+                timeline={activeTimeline}
+                vessel={vessel}
+              />
+            )}
+            {deepDiveTab === 'crew' && (
+              <VoyageCrewInterestPanel
+                scenario={activeScenario}
+                timeline={activeTimeline}
+                isSavedScenario={savedScenarios.some(
+                  (s) => s.id === activeScenario.id
+                )}
+                onRequestSaveScenario={() => {
+                  handleOpenSavePanel();
+                  if (typeof window !== 'undefined') {
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                  }
+                }}
+              />
+            )}
+          </div>
+        </section>
+
+        {/* 6. Side-by-Side Scenario Comparator, Tolls Ledger, Clearances & GPX Export */}
         <ScenarioComparatorDrawer
           activeScenario={activeScenario}
           activeTimeline={activeTimeline}
@@ -1770,15 +1986,25 @@ export default function VoyageModelerClient() {
               CURATED_VOYAGE_PRESETS.some((p) => p.id === cand.id) ? cand.id : null
             );
             setActiveVariantCode(
-              cand.id.startsWith('variant-')
-                ? (cand.id.replace('variant-', '').toUpperCase() as VoyageVariantSummary['code'])
-                : null
+              cand.id.startsWith('variant-a1')
+                ? 'A1'
+                : cand.id.startsWith('variant-a3')
+                  ? 'A3'
+                  : cand.id.startsWith('variant-a4')
+                    ? 'A4'
+                    : cand.id.startsWith('variant-b3')
+                      ? 'B3_CHICAGO'
+                      : cand.id.startsWith('variant-c2')
+                        ? 'C2'
+                        : cand.id.startsWith('variant-c3')
+                          ? 'C3'
+                          : null
             );
             setSelectedLegIndex(null);
           }}
           vessel={vessel}
           shareUrl={shareUrl}
-          onSelectVariant={handleSelectVariant}
+          onLoadVariant={handleLoadVariant}
           activeVariantCode={activeVariantCode}
           tallies={tallies}
           myVotes={myVotes}
