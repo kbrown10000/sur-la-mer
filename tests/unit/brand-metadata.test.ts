@@ -70,6 +70,7 @@ describe('Site URL & Brand Icon / Unfurl Assets', () => {
       'public/og/yacht.jpg',
       'public/og/passages.jpg',
       'public/og/sundowners.jpg',
+      'public/og/store.jpg',
       'public/og/playbook.jpg',
       'public/og/logbook.jpg',
       'public/og/join.jpg',

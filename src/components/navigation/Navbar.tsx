@@ -50,6 +50,11 @@ const DIRECT_LINKS: NavLinkItem[] = [
 
 const GUIDE_LINKS: NavLinkItem[] = [
   {
+    href: '/store',
+    label: 'Blue Dot Store',
+    description: 'Starlink tees, Mexican straw hats & sailor gear',
+  },
+  {
     href: '/sundowners',
     label: 'Sundowners',
     description: 'Cockpit etiquette, boat cards & drink locker',

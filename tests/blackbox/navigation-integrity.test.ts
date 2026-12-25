@@ -39,6 +39,7 @@ describe('Black-Box: Navigation Architecture & Route Integrity', () => {
     { route: '/ports', file: 'ports/page.tsx', label: '12 Milestones Directory' },
     { route: '/whales', file: 'whales/page.tsx', label: 'Whales Atlas' },
     { route: '/sundowners', file: 'sundowners/page.tsx', label: 'Sundowners' },
+    { route: '/store', file: 'store/page.tsx', label: 'The Blue Dot Store' },
     { route: '/playbook', file: 'playbook/page.tsx', label: 'Bluewater Playbooks' },
     { route: '/yacht', file: 'yacht/page.tsx', label: 'Yacht Command Deck' },
     { route: '/logbook', file: 'logbook/page.tsx', label: 'Ship Log & Calendar' },
@@ -46,7 +47,7 @@ describe('Black-Box: Navigation Architecture & Route Integrity', () => {
     { route: '/voyages', file: 'voyages/page.tsx', label: 'Multi-Destination Route Modeler' },
   ];
 
-  it('verifies all 9 primary route page files exist in src/app and export default components', () => {
+  it('verifies all 10 primary route page files exist in src/app and export default components', () => {
     PRIMARY_ROUTE_FILES.forEach(({ route, file }) => {
       const fullPath = path.join(SRC_APP_DIR, file);
       expect(fs.existsSync(fullPath), `Expected ${file} to exist for route ${route}`).toBe(true);
@@ -114,12 +115,15 @@ describe('Black-Box: Navigation Architecture & Route Integrity', () => {
     });
   });
 
-  it('verifies all 4 primary backend API route handlers exist and export required HTTP methods', () => {
+  it('verifies all primary backend API route handlers exist and export required HTTP methods', () => {
     const expectedApiRoutes = [
       { route: '/api/logbook', file: path.join(SRC_APP_DIR, 'api', 'logbook', 'route.ts'), methods: ['GET'] },
       { route: '/api/marine-weather', file: path.join(SRC_APP_DIR, 'api', 'marine-weather', 'route.ts'), methods: ['GET'] },
       { route: '/api/roster', file: path.join(SRC_APP_DIR, 'api', 'roster', 'route.ts'), methods: ['GET'] },
       { route: '/api/rsvp', file: path.join(SRC_APP_DIR, 'api', 'rsvp', 'route.ts'), methods: ['POST'] },
+      { route: '/api/store/state', file: path.join(SRC_APP_DIR, 'api', 'store', 'state', 'route.ts'), methods: ['GET'] },
+      { route: '/api/store/orders', file: path.join(SRC_APP_DIR, 'api', 'store', 'orders', 'route.ts'), methods: ['POST'] },
+      { route: '/api/store/votes', file: path.join(SRC_APP_DIR, 'api', 'store', 'votes', 'route.ts'), methods: ['POST'] },
     ];
 
     expectedApiRoutes.forEach(({ route, file, methods }) => {
@@ -148,6 +152,7 @@ describe('Black-Box: Navbar & Footer Navigation Item Coverage', () => {
       '/yacht',
       '/playbook',
       '/sundowners',
+      '/store',
       '/join',
       '/voyages',
     ];
@@ -161,7 +166,7 @@ describe('Black-Box: Navbar & Footer Navigation Item Coverage', () => {
     const navLinkHrefMatches = [...content.matchAll(/href:\s*['"]([^'"]+)['"]/g)].map((m) => m[1]);
     const literalHrefMatches = [...content.matchAll(/href=['"]([^'"]+)['"]/g)].map((m) => m[1]);
     const allNavbarDestinations = [...navLinkHrefMatches, ...literalHrefMatches];
-    expect(allNavbarDestinations.length).toBeGreaterThanOrEqual(12);
+    expect(allNavbarDestinations.length).toBeGreaterThanOrEqual(13);
 
     const validPrimarySet = new Set(expectedPaths);
     allNavbarDestinations.forEach((href) => {
@@ -169,7 +174,7 @@ describe('Black-Box: Navbar & Footer Navigation Item Coverage', () => {
     });
   });
 
-  it('verifies Footer contains links to all 12 canonical ports and 9 Chartroom Desk links', () => {
+  it('verifies Footer contains links to all 12 canonical ports and 10 Chartroom Desk links', () => {
     const footerFile = path.join(SRC_COMPONENTS_DIR, 'navigation', 'Footer.tsx');
     const content = fs.readFileSync(footerFile, 'utf-8');
 
@@ -185,6 +190,7 @@ describe('Black-Box: Navbar & Footer Navigation Item Coverage', () => {
       'href="/yacht"',
       'href="/playbook"',
       'href="/sundowners"',
+      'href="/store"',
       'href="/join"',
     ];
 
