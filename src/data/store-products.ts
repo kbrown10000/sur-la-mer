@@ -569,6 +569,48 @@ export const STORE_PRODUCTS: StoreProduct[] = [
     fabricOrMaterial: '100% Twill Backing, Dense Rayon Embroidery Thread, Dual Iron-On / Sew-On',
     linkedPortSlug: 'costa-rica',
   },
+  {
+    slug: 'bots-at-work-tee',
+    sku: 'BD-013',
+    name: '"Bots at Work — Humans on Watch" Colleague Tee',
+    shortTitle: 'Bots at Work Tee',
+    tagline:
+      'Official uniform of the Leg 10 Colleague Sprint: AI bots grinding laptops below while humans toast sundowners on deck.',
+    category: 'tees-layers',
+    estimatedPriceUsd: 34,
+    badge: 'Colleague Leg',
+    imageSrc: '/images/store/bots-at-work-tee.jpg',
+    imageAlt:
+      'Heavyweight deep pelagic navy t-shirt laid on sailcloth beside a brass compass showing vintage screenprint of two AI robots working on laptops below deck while two sailors toast sundowners above under Starlink reading Bots at Work Humans on Watch S/V Sur La Mer',
+    colorways: [
+      {
+        id: 'pelagic-navy',
+        name: 'Pelagic Navy',
+        hex: '#09384E',
+        inkHex: '#FAFBF4',
+        ringHex: '#C39F58',
+      },
+      {
+        id: 'sailcloth-cream',
+        name: 'Sailcloth Cream',
+        hex: '#F2F0E2',
+        inkHex: '#09384E',
+        ringHex: '#C39F58',
+      },
+    ],
+    sizes: APPAREL_SIZES,
+    sailorSpec: 'LEG 10 COLLEAGUE DROP • 100% AGENT-APPROVED',
+    description:
+      'Designed for colleagues, builders, and anyone who figured out that AI agents can keep shipping while you sail from Gibraltar to Mallorca. Heavyweight deep Pelagic Navy cotton with a crisp cream, brass, and coral back print of two cheerful bots manning the chart table laptops while humans handle sundowner watch above.',
+    highlights: [
+      'Official shirt of the Leg 10 "Bots at Work" Med Colleague Sprint (Gibraltar -> Mallorca)',
+      'Heavyweight 6.5 oz garment-dyed cotton in Pelagic Navy or Sailcloth Cream',
+      'Back print reads "BOTS AT WORK • HUMANS ON WATCH • S/V SUR LA MER"',
+      'Zero-friction conversation starter at every marina, airport lounge, and standup call',
+    ],
+    fabricOrMaterial: '100% Ring-Spun Combed Cotton (6.5 oz / 220 GSM), Soft-Hand Discharge Ink',
+    linkedPortSlug: 'mallorca',
+  },
 ];
 
 export const CUSTOM_TEE_MOTIFS: CustomTeeMotif[] = [
@@ -605,6 +647,7 @@ export const CUSTOM_TEE_MOTIFS: CustomTeeMotif[] = [
 export const SEEDED_STORE_VOTES: Record<string, number> = {
   'tethered-by-starlink-tee': 24,
   'baja-sol-straw-hat': 19,
+  'bots-at-work-tee': 17,
   'live-best-life-pocket-tee': 15,
   'soft-duffel-dry-bag': 14,
   'gin-pennant-tumbler': 12,

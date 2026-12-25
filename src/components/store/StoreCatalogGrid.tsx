@@ -547,7 +547,7 @@ export default function StoreCatalogGrid({
       <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-5">
         <div className="space-y-2 max-w-2xl">
           <p className="font-mono text-[11px] font-bold uppercase tracking-[0.2em] text-[#8C6B2C]">
-            BATCH 01 OUTFITTER RACK &middot; 12 VOYAGE ESSENTIALS
+            BATCH 01 OUTFITTER RACK &middot; {products.length} VOYAGE ESSENTIALS
           </p>
           <h2
             id="outfitter-rack-heading"

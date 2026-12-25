@@ -215,7 +215,7 @@ export default function FlagshipDropHero({
                 href="#outfitter-rack"
                 className="inline-flex items-center gap-1 text-[#09384E] font-bold underline decoration-[#C39F58] underline-offset-4 hover:text-[#1B576E]"
               >
-                <span>Browse All 12 Pieces</span>
+                <span>Browse Full Outfitter Rack</span>
                 <ArrowDown className="h-3 w-3" />
               </a>
               <button

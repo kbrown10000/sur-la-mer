@@ -1,21 +1,28 @@
 'use client';
 
 import React, { useEffect, useMemo, useState } from 'react';
+import Link from 'next/link';
 import {
   AlertCircle,
+  Bot,
   Check,
   CheckCircle2,
   ChevronDown,
   ChevronUp,
+  Flag,
+  Heart,
   Lock,
   Sailboat,
   ShieldCheck,
   SlidersHorizontal,
+  Sparkles,
   Trash2,
   UserPlus,
   Users,
 } from 'lucide-react';
 import { useCrew } from '@/components/crew/CrewProvider';
+import { SEEDED_LEG_HOSTS, getLegHostThemeMeta } from '@/data/leg-hosts';
+import type { LegHostRecord, LegHostsResponse } from '@/types/leg-hosts';
 import type {
   CrewProfile,
   LegParticipationRole,
@@ -72,6 +79,29 @@ export default function LegCrewStrip({
   const [confirmingCrewId, setConfirmingCrewId] = useState<string | null>(null);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [legHosts, setLegHosts] = useState<LegHostRecord[]>(SEEDED_LEG_HOSTS);
+
+  useEffect(() => {
+    let active = true;
+    fetch('/api/legs/hosts', { cache: 'no-store' })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: LegHostsResponse | null) => {
+        if (active && data?.success && Array.isArray(data.hosts)) {
+          setLegHosts(data.hosts);
+        }
+      })
+      .catch(() => {
+        // Keep seeded hosts offline
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const activeHost = useMemo(
+    () => legHosts.find((h) => h.legNumber === passage.legNumber) ?? null,
+    [legHosts, passage.legNumber]
+  );
 
   // Sync draft editor whenever leg, user, or user's existing registration changes
   useEffect(() => {
@@ -343,6 +373,65 @@ export default function LegCrewStrip({
           )}
         </div>
       </div>
+
+      {/* Hosted / Sponsored Leg Banner (when active leg has a Host/Sponsor) */}
+      {activeHost ? (
+        <div
+          className={`flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl border px-4 py-3 ${
+            activeHost.theme === 'colleagues-bots'
+              ? 'border-[#1B576E] bg-[#09384E] text-[#EDF1ED]'
+              : 'border-[#C8B484] bg-[#E3F0F0] text-[#09384E]'
+          }`}
+        >
+          <div className="space-y-0.5">
+            <div
+              className={`inline-flex items-center gap-1.5 font-mono text-[10px] font-bold uppercase tracking-[0.14em] ${
+                activeHost.theme === 'colleagues-bots' ? 'text-[#C39F58]' : 'text-[#8C6B2C]'
+              }`}
+            >
+              {activeHost.theme === 'colleagues-bots' && <Bot className="h-3.5 w-3.5" />}
+              {activeHost.theme === 'family' && <Heart className="h-3.5 w-3.5" />}
+              {activeHost.theme === 'friends' && <Users className="h-3.5 w-3.5" />}
+              {activeHost.theme === 'celebration' && <Sparkles className="h-3.5 w-3.5" />}
+              <span>
+                {getLegHostThemeMeta(activeHost.theme).badgeLabel} &bull; {activeHost.hostName}
+              </span>
+            </div>
+            <div className="text-sm font-bold leading-snug">{activeHost.title}</div>
+            <p
+              className={`text-xs leading-relaxed ${
+                activeHost.theme === 'colleagues-bots' ? 'text-[#CBE3E6]' : 'text-[#2D4E5E]'
+              }`}
+            >
+              {activeHost.tagline}
+            </p>
+          </div>
+          <Link
+            href={`/join?leg=${passage.legNumber}`}
+            className={`shrink-0 inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 font-mono text-[10px] font-bold uppercase tracking-[0.12em] transition-colors ${
+              activeHost.theme === 'colleagues-bots'
+                ? 'bg-[#C39F58] text-[#09384E] hover:bg-[#D6B778]'
+                : 'bg-[#09384E] text-[#FAFBF4] hover:bg-[#1B576E]'
+            }`}
+          >
+            <span>Rally / Join Circle &rarr;</span>
+          </Link>
+        </div>
+      ) : (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-dashed border-[#C8B484] bg-[#F2F4E7]/80 px-3.5 py-2 text-xs text-[#2D4E5E]">
+          <span>
+            <strong className="text-[#09384E]">Leg {passage.legNumber} is open to host:</strong>{' '}
+            Sponsor it for your family, friends, or work crew so everyone joins together.
+          </span>
+          <Link
+            href={`/join?leg=${passage.legNumber}`}
+            className="inline-flex items-center gap-1 font-mono text-[10px] font-bold uppercase tracking-[0.12em] text-[#09384E] underline decoration-[#C39F58] underline-offset-4 hover:text-[#D84F29]"
+          >
+            <Flag className="h-3 w-3 text-[#D84F29]" />
+            <span>Host on /join &rarr;</span>
+          </Link>
+        </div>
+      )}
 
       {/* Feedback Banners */}
       {errorMessage && (
