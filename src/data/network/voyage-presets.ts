@@ -302,3 +302,399 @@ export function getVoyageLegCount(voyageId: string = FLAGSHIP_VOYAGE_ID): number
   }
   return FLAGSHIP_VOYAGE_SCENARIO.corridorRefs.length;
 }
+
+export type ExtendedVariantCode = VoyageVariantSummary['code'] | 'B3_CHICAGO';
+
+export interface UpperLakesVariantSummary {
+  code: 'B3_CHICAGO';
+  parentFamily: 'B';
+  title: string;
+  corridorIds: string[];
+  distanceNM: number;
+  expectedVerdict: 'PASS';
+  notes: string;
+}
+
+export const UPPER_LAKES_VARIANT_SUMMARY: UpperLakesVariantSummary = {
+  code: 'B3_CHICAGO',
+  parentFamily: 'B',
+  title: 'Florida (Miami) → Chicago via St. Lawrence Seaway & Welland Canal (Mast-Up)',
+  corridorIds: [
+    'miami-to-halifax-offshore',
+    'halifax-to-cabot-strait',
+    'cabot-to-tadoussac',
+    'tadoussac-to-quebec-city',
+    'quebec-city-to-montreal',
+    'montreal-to-kingston-seaway',
+    'kingston-to-toronto',
+    'toronto-to-welland',
+    'welland-to-chicago',
+  ],
+  distanceNM: 3406,
+  expectedVerdict: 'PASS',
+  notes:
+    '100% mast-up deep-draft Upper Great Lakes extension past Toronto: 7 MLO locks + 8 Welland Canal locks (326 ft Niagara lift) + Lake Erie, Huron, Mackinac & Lake Michigan to Monroe/DuSable Harbor.',
+};
+
+/**
+ * Builds a complete, endpoint-contiguous VoyageScenario for any reference variant
+ * (A1/A3/A4, C2/C3, or B3_CHICAGO) while keeping CURATED_VOYAGE_PRESETS locked at 5.
+ */
+export function buildScenarioFromVariant(
+  code: ExtendedVariantCode
+): VoyageScenario {
+  switch (code) {
+    case 'A1':
+      return {
+        id: 'variant-a1-sb-to-key-west',
+        slug: 'variant-a1-sb-to-key-west',
+        title:
+          'Variant A1: Santa Barbara → Gulf of Mexico / Gulf of America (Key West)',
+        tagline:
+          '4,320 NM mast-up single-season Gulf staging route via Panama Canal — terminates cleanly at Key West prior to hurricane season.',
+        isFlagship: false,
+        isCuratedPreset: false,
+        vesselProfileId: 'jeanneau-so-49',
+        originNodeId: 'santa-barbara',
+        destinationNodeId: 'key-west',
+        defaultStartDateIso: '2027-10-28',
+        corridorRefs: [
+          { edgeId: 'sb-to-cabo', direction: 'forward', anchorNightsAtDest: 12 },
+          { edgeId: 'cabo-to-zihua', direction: 'forward', anchorNightsAtDest: 14 },
+          { edgeId: 'zihua-to-costa-rica', direction: 'forward', anchorNightsAtDest: 12 },
+          { edgeId: 'costa-rica-to-panama', direction: 'forward', anchorNightsAtDest: 14 },
+          { edgeId: 'panama-to-key-west', direction: 'forward', anchorNightsAtDest: 0 },
+        ],
+        layovers: [],
+        bounds: { lonMin: -122.0, lonMax: -76.0, latMin: 6.0, latMax: 37.0 },
+      };
+
+    case 'A3':
+      return {
+        id: 'variant-a3-sb-to-toronto-erie',
+        slug: 'variant-a3-sb-to-toronto-erie',
+        title:
+          'Variant A3: Santa Barbara → Toronto via Hudson & Erie–Oswego (Mast-Down)',
+        tagline:
+          '5,930 NM (1,152 NM shorter than A2): Panama → Miami spring staging → offshore to NYC → unstep 64\'6" spar at Catskill → 30 free NYS locks → Toronto.',
+        isFlagship: false,
+        isCuratedPreset: false,
+        vesselProfileId: 'jeanneau-so-49',
+        originNodeId: 'santa-barbara',
+        destinationNodeId: 'toronto',
+        defaultStartDateIso: '2027-10-28',
+        corridorRefs: [
+          { edgeId: 'sb-to-cabo', direction: 'forward', anchorNightsAtDest: 16 },
+          { edgeId: 'cabo-to-zihua', direction: 'forward', anchorNightsAtDest: 20 },
+          { edgeId: 'zihua-to-costa-rica', direction: 'forward', anchorNightsAtDest: 16 },
+          { edgeId: 'costa-rica-to-panama', direction: 'forward', anchorNightsAtDest: 18 },
+          { edgeId: 'panama-to-key-west', direction: 'forward', anchorNightsAtDest: 10 },
+          { edgeId: 'key-west-to-miami', direction: 'forward', anchorNightsAtDest: 0 },
+          { edgeId: 'miami-to-nyc-offshore', direction: 'forward', anchorNightsAtDest: 2 },
+          { edgeId: 'nyc-to-catskill-hudson', direction: 'forward', anchorNightsAtDest: 3 },
+          { edgeId: 'catskill-to-oswego-erie-oswego', direction: 'forward', anchorNightsAtDest: 3 },
+          { edgeId: 'oswego-to-toronto', direction: 'forward', anchorNightsAtDest: 0 },
+        ],
+        layovers: [
+          {
+            nodeId: 'miami',
+            reason: 'spring-staging',
+            minStayDays: 45,
+            targetResumeMonthIndex: 4, // May
+            targetResumeDay: 12,
+            recommendedHarbors: [
+              'Miami Beach Marina',
+              'Ft. Lauderdale / Port Everglades',
+              'Key West',
+            ],
+            note: 'Wait for May calm Atlantic & NYS Canal opening (May 15) before departing north to NYC and Catskill.',
+          },
+        ],
+        bounds: { lonMin: -122.0, lonMax: -71.0, latMin: 6.0, latMax: 46.0 },
+      };
+
+    case 'A4':
+      return {
+        id: 'variant-a4-sb-to-toronto-great-loop',
+        slug: 'variant-a4-sb-to-toronto-great-loop',
+        title:
+          'Variant A4: Santa Barbara → Toronto via Great Loop Rivers (Not Recommended)',
+        tagline:
+          '6,919 NM inland marathon: Panama → Mobile (unstep mast) → 1,550 NM upriver past 19\'1" Lemont RR bridge → Chicago → reverse Lake Michigan/Huron/Erie & Welland to Toronto.',
+        isFlagship: false,
+        isCuratedPreset: false,
+        vesselProfileId: 'jeanneau-so-49',
+        originNodeId: 'santa-barbara',
+        destinationNodeId: 'toronto',
+        defaultStartDateIso: '2027-10-28',
+        corridorRefs: [
+          { edgeId: 'sb-to-cabo', direction: 'forward', anchorNightsAtDest: 12 },
+          { edgeId: 'cabo-to-zihua', direction: 'forward', anchorNightsAtDest: 16 },
+          { edgeId: 'zihua-to-costa-rica', direction: 'forward', anchorNightsAtDest: 14 },
+          { edgeId: 'costa-rica-to-panama', direction: 'forward', anchorNightsAtDest: 14 },
+          { edgeId: 'panama-to-mobile', direction: 'forward', anchorNightsAtDest: 4 },
+          { edgeId: 'mobile-to-chicago-great-loop', direction: 'forward', anchorNightsAtDest: 3 },
+          { edgeId: 'welland-to-chicago', direction: 'reverse', anchorNightsAtDest: 1 },
+          { edgeId: 'toronto-to-welland', direction: 'reverse', anchorNightsAtDest: 0 },
+        ],
+        layovers: [],
+        bounds: { lonMin: -122.0, lonMax: -76.0, latMin: 6.0, latMax: 48.0 },
+      };
+
+    case 'C2':
+      return {
+        id: 'variant-c2-gibraltar-azores-bermuda',
+        slug: 'variant-c2-gibraltar-azores-bermuda',
+        title:
+          'Variant C2: Gibraltar → Toronto via Azores–Bermuda Mid-Latitude Arc',
+        tagline:
+          '5,190 NM single-season spring westbound arc dipping to ~28.5°N around the Azores High before Bermuda, Halifax, and the St. Lawrence Seaway.',
+        isFlagship: false,
+        isCuratedPreset: false,
+        vesselProfileId: 'jeanneau-so-49',
+        originNodeId: 'gibraltar',
+        destinationNodeId: 'toronto',
+        defaultStartDateIso: '2028-04-20',
+        corridorRefs: [
+          { edgeId: 'gibraltar-to-azores-westbound', direction: 'forward', anchorNightsAtDest: 4 },
+          { edgeId: 'azores-to-bermuda-westbound', direction: 'forward', anchorNightsAtDest: 4 },
+          { edgeId: 'bermuda-to-halifax', direction: 'forward', anchorNightsAtDest: 4 },
+          { edgeId: 'halifax-to-cabot-strait', direction: 'forward', anchorNightsAtDest: 1 },
+          { edgeId: 'cabot-to-tadoussac', direction: 'forward', anchorNightsAtDest: 2 },
+          { edgeId: 'tadoussac-to-quebec-city', direction: 'forward', anchorNightsAtDest: 2 },
+          { edgeId: 'quebec-city-to-montreal', direction: 'forward', anchorNightsAtDest: 2 },
+          { edgeId: 'montreal-to-kingston-seaway', direction: 'forward', anchorNightsAtDest: 2 },
+          { edgeId: 'kingston-to-toronto', direction: 'forward', anchorNightsAtDest: 0 },
+        ],
+        layovers: [],
+        bounds: { lonMin: -82.0, lonMax: -3.0, latMin: 26.0, latMax: 52.0 },
+      };
+
+    case 'C3':
+      return {
+        id: 'variant-c3-gibraltar-direct-northern',
+        slug: 'variant-c3-gibraltar-direct-northern',
+        title:
+          'Variant C3: Gibraltar → Toronto Direct Northern Westbound (Hardest Beat)',
+        tagline:
+          '3,976 NM shortest mileage, hardest seamanship: upwind against North Atlantic westerlies, Grand Banks fog, and spring icebergs via Azores → Halifax → Seaway.',
+        isFlagship: false,
+        isCuratedPreset: false,
+        vesselProfileId: 'jeanneau-so-49',
+        originNodeId: 'gibraltar',
+        destinationNodeId: 'toronto',
+        defaultStartDateIso: '2028-05-10',
+        corridorRefs: [
+          { edgeId: 'gibraltar-to-azores-westbound', direction: 'forward', anchorNightsAtDest: 3 },
+          { edgeId: 'azores-to-halifax-direct', direction: 'forward', anchorNightsAtDest: 4 },
+          { edgeId: 'halifax-to-cabot-strait', direction: 'forward', anchorNightsAtDest: 1 },
+          { edgeId: 'cabot-to-tadoussac', direction: 'forward', anchorNightsAtDest: 2 },
+          { edgeId: 'tadoussac-to-quebec-city', direction: 'forward', anchorNightsAtDest: 2 },
+          { edgeId: 'quebec-city-to-montreal', direction: 'forward', anchorNightsAtDest: 2 },
+          { edgeId: 'montreal-to-kingston-seaway', direction: 'forward', anchorNightsAtDest: 2 },
+          { edgeId: 'kingston-to-toronto', direction: 'forward', anchorNightsAtDest: 0 },
+        ],
+        layovers: [],
+        bounds: { lonMin: -82.0, lonMax: -3.0, latMin: 34.0, latMax: 52.0 },
+      };
+
+    case 'B3_CHICAGO':
+      return {
+        id: 'variant-b3-miami-to-chicago-welland',
+        slug: 'variant-b3-miami-to-chicago-welland',
+        title:
+          'Florida (Miami) → Chicago via St. Lawrence Seaway & Welland Canal (Mast-Up)',
+        tagline:
+          '3,406 NM 100% mast-up deep-draft Upper Great Lakes expedition: Gulf Stream → Halifax → 7 MLO locks → Toronto → 8 Welland locks → Lake Michigan.',
+        isFlagship: false,
+        isCuratedPreset: false,
+        vesselProfileId: 'jeanneau-so-49',
+        originNodeId: 'miami',
+        destinationNodeId: 'chicago-monroe',
+        defaultStartDateIso: '2028-05-18',
+        corridorRefs: [
+          { edgeId: 'miami-to-halifax-offshore', direction: 'forward', anchorNightsAtDest: 12 },
+          { edgeId: 'halifax-to-cabot-strait', direction: 'forward', anchorNightsAtDest: 1 },
+          { edgeId: 'cabot-to-tadoussac', direction: 'forward', anchorNightsAtDest: 2 },
+          { edgeId: 'tadoussac-to-quebec-city', direction: 'forward', anchorNightsAtDest: 2 },
+          { edgeId: 'quebec-city-to-montreal', direction: 'forward', anchorNightsAtDest: 2 },
+          { edgeId: 'montreal-to-kingston-seaway', direction: 'forward', anchorNightsAtDest: 2 },
+          { edgeId: 'kingston-to-toronto', direction: 'forward', anchorNightsAtDest: 2 },
+          { edgeId: 'toronto-to-welland', direction: 'forward', anchorNightsAtDest: 1 },
+          { edgeId: 'welland-to-chicago', direction: 'forward', anchorNightsAtDest: 0 },
+        ],
+        layovers: [],
+        bounds: { lonMin: -90.0, lonMax: -57.0, latMin: 24.0, latMax: 52.0 },
+      };
+  }
+}
+
+export type VoyageCLayoverHubId =
+  | 'st-martin'
+  | 'antigua'
+  | 'nassau-bahamas'
+  | 'miami';
+
+const LAYOVER_HUB_HARBORS: Record<VoyageCLayoverHubId, string[]> = {
+  'st-martin': [
+    'St. Martin (Marigot / Simpson Bay)',
+    'Antigua (English Harbour / Falmouth)',
+    'Nassau, Bahamas',
+    'Miami / Ft. Lauderdale',
+  ],
+  antigua: [
+    'Falmouth Harbour Marina',
+    'Nelson\'s Dockyard (English Harbour)',
+    'Jolly Harbour Marina (Dry Storage)',
+  ],
+  'nassau-bahamas': [
+    'Nassau Yacht Haven',
+    'Bay Street Marina / Atlantis',
+    'Exuma Cays (spring cruising)',
+  ],
+  miami: [
+    'Miami Beach Marina (Government Cut)',
+    'Bahia Mar / Port Everglades',
+    'Dinner Key Marina (Coconut Grove)',
+  ],
+};
+
+/**
+ * Dynamically reconfigures Voyage C (Gibraltar -> Toronto) around any of the
+ * 4 recommended winter layover hubs while keeping exact corridor distances contiguous.
+ */
+export function buildGibraltarVariantWithLayoverHub(
+  hubId: VoyageCLayoverHubId,
+  resumeMonthIndex: number = 4,
+  resumeDay: number = 25
+): VoyageScenario {
+  if (hubId === 'st-martin') {
+    return buildScenarioWithAdjustedLayover(
+      VOYAGE_C1_SCENARIO,
+      resumeMonthIndex,
+      resumeDay
+    );
+  }
+
+  const safeMonth = Math.max(0, Math.min(11, Math.round(resumeMonthIndex)));
+  const safeDay = Math.max(1, Math.min(28, Math.round(resumeDay)));
+
+  if (hubId === 'antigua') {
+    return {
+      ...VOYAGE_C1_SCENARIO,
+      id: 'gibraltar-to-toronto-layover-antigua',
+      slug: 'gibraltar-to-toronto-layover-antigua',
+      title:
+        'Gibraltar → Toronto via Trade-Wind Arc & Antigua Winter Layover',
+      tagline:
+        '6,600 NM mast-up multi-season voyage wintering in English/Falmouth Harbour, Antigua before hopping via St. Martin & Bermuda to Halifax and the Seaway.',
+      isCuratedPreset: false,
+      layovers: [
+        {
+          nodeId: 'antigua',
+          reason: 'winter-ice-closure',
+          minStayDays: 120,
+          targetResumeMonthIndex: safeMonth,
+          targetResumeDay: safeDay,
+          recommendedHarbors: LAYOVER_HUB_HARBORS.antigua,
+          note: 'Winter layover in Antigua (Nelson\'s Dockyard / Jolly Harbour) — top Leeward rigging & sail loft hub before resuming north past St. Martin to Bermuda.',
+        },
+      ],
+    };
+  }
+
+  // Nassau (7,345 NM) and Miami (7,345 NM) share the longer Gulf Stream western arc
+  const miamiOrNassauRefs = [
+    { edgeId: 'gibraltar-to-canaries', direction: 'forward' as const, anchorNightsAtDest: 6 },
+    { edgeId: 'canaries-to-st-lucia-trades', direction: 'forward' as const, anchorNightsAtDest: 4 },
+    { edgeId: 'st-lucia-to-antigua', direction: 'forward' as const, anchorNightsAtDest: 4 },
+    { edgeId: 'antigua-to-st-martin', direction: 'forward' as const, anchorNightsAtDest: 4 },
+    { edgeId: 'st-martin-to-nassau', direction: 'forward' as const, anchorNightsAtDest: 3 },
+    { edgeId: 'nassau-to-miami', direction: 'forward' as const, anchorNightsAtDest: 0 },
+    { edgeId: 'miami-to-halifax-offshore', direction: 'forward' as const, anchorNightsAtDest: 6 },
+    { edgeId: 'halifax-to-cabot-strait', direction: 'forward' as const, anchorNightsAtDest: 1 },
+    { edgeId: 'cabot-to-tadoussac', direction: 'forward' as const, anchorNightsAtDest: 2 },
+    { edgeId: 'tadoussac-to-quebec-city', direction: 'forward' as const, anchorNightsAtDest: 2 },
+    { edgeId: 'quebec-city-to-montreal', direction: 'forward' as const, anchorNightsAtDest: 2 },
+    { edgeId: 'montreal-to-kingston-seaway', direction: 'forward' as const, anchorNightsAtDest: 2 },
+    { edgeId: 'kingston-to-toronto', direction: 'forward' as const, anchorNightsAtDest: 0 },
+  ];
+
+  if (hubId === 'nassau-bahamas') {
+    return {
+      ...VOYAGE_C1_SCENARIO,
+      id: 'gibraltar-to-toronto-layover-nassau',
+      slug: 'gibraltar-to-toronto-layover-nassau',
+      title:
+        'Gibraltar → Toronto via Trade-Wind Arc & Nassau Winter Layover',
+      tagline:
+        '7,345 NM mast-up voyage pairing NE trades with a Bahamas winter pause, then Gulf Stream launch from Miami to Halifax and the St. Lawrence Seaway.',
+      isCuratedPreset: false,
+      corridorRefs: miamiOrNassauRefs,
+      layovers: [
+        {
+          nodeId: 'nassau-bahamas',
+          reason: 'winter-ice-closure',
+          minStayDays: 110,
+          targetResumeMonthIndex: safeMonth,
+          targetResumeDay: safeDay,
+          recommendedHarbors: LAYOVER_HUB_HARBORS['nassau-bahamas'],
+          note: 'Winter layover in Nassau with US preclearance flights & short 160 NM spring hop across the Gulf Stream to Miami.',
+        },
+      ],
+      bounds: { lonMin: -83.0, lonMax: -3.0, latMin: 12.0, latMax: 52.0 },
+    };
+  }
+
+  return {
+    ...VOYAGE_C1_SCENARIO,
+    id: 'gibraltar-to-toronto-layover-miami',
+    slug: 'gibraltar-to-toronto-layover-miami',
+    title:
+      'Gibraltar → Toronto via Trade-Wind Arc & South Florida Winter Layover',
+    tagline:
+      '7,345 NM mast-up voyage wintering in Miami / Ft. Lauderdale (easy U.S. refit & crew swaps) before riding the May Gulf Stream north to Halifax and Toronto.',
+    isCuratedPreset: false,
+    corridorRefs: miamiOrNassauRefs,
+    layovers: [
+      {
+        nodeId: 'miami',
+        reason: 'winter-ice-closure',
+        minStayDays: 110,
+        targetResumeMonthIndex: safeMonth,
+        targetResumeDay: safeDay,
+        recommendedHarbors: LAYOVER_HUB_HARBORS.miami,
+        note: 'Winter refit & staging hub in Miami / Port Everglades with unrestricted deep-water launch into the Gulf Stream.',
+      },
+    ],
+    bounds: { lonMin: -83.0, lonMax: -3.0, latMin: 12.0, latMax: 52.0 },
+  };
+}
+
+/**
+ * Adjusts the resume month/day on any scenario that includes a layover block.
+ */
+export function buildScenarioWithAdjustedLayover(
+  scenario: VoyageScenario,
+  resumeMonthIndex: number,
+  resumeDay: number
+): VoyageScenario {
+  if (!scenario.layovers || scenario.layovers.length === 0) {
+    return scenario;
+  }
+  const safeMonth = Math.max(0, Math.min(11, Math.round(resumeMonthIndex)));
+  const safeDay = Math.max(1, Math.min(28, Math.round(resumeDay)));
+  return {
+    ...scenario,
+    layovers: scenario.layovers.map((lv, idx) =>
+      idx === 0
+        ? {
+            ...lv,
+            targetResumeMonthIndex: safeMonth,
+            targetResumeDay: safeDay,
+          }
+        : lv
+    ),
+  };
+}
+

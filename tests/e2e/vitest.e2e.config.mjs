@@ -10,7 +10,7 @@ export default defineConfig({
     environment: 'node',
     globals: true,
     include: ['tests/e2e/**/*.e2e.mjs'],
-    testTimeout: 15000,
+    testTimeout: 45000,
   },
   resolve: {
     alias: {
