@@ -1,0 +1,27 @@
+# Supabase Migrations — Production Ops Ledger (`sur-la-mer`)
+
+**Production Supabase Project:** `izojvprhlhxbmsoncpzl`  
+**Audit Date:** 2026-12-25 (verified read-only against production schema, RLS, constraints, and indexes)
+
+## Applied Migrations Ledger
+
+All repository migrations below are verified **100% applied** in production Supabase (`izojvprhlhxbmsoncpzl`), with all **17** `public.*` tables confirmed to have `rowsecurity = true`:
+
+| Migration File | Scope / Summary | Production Status |
+|---|---|---|
+| `20261220000000_init_sur_la_mer.sql` | Initial core tables, RSVPs, and baseline RLS | Applied |
+| `20261223000000_passages_planner_and_crew_auth.sql` | Passage planner tables, custom anchorages, and crew auth (`crew_accounts`) | Applied |
+| `20261224000000_blue_dot_store.sql` | Blue Dot Store reservations and private contact tables | Applied |
+| `20261224000000_multi_voyage_modeling.sql` | Multi-voyage scenarios (`voyage_scenarios`) and `voyage_id`/`corridor_id` columns on `custom_anchorages` | Applied |
+| `20261225000000_leg_hosts.sql` | Leg hosts and private host contact tables | Applied |
+| `20261225010000_voyage_route_votes.sql` | Alternate route ballot & crew endorsements (`public.voyage_route_votes`; merged on `main` in `8f5763b` / PR #3 after the initial 5-file audit) | Applied |
+
+## Production Guardrails
+
+1. **Preserve `public.voyage_route_votes` untouched:**
+   - Verified present in production with `rowsecurity = true` and live ballot data (`1` row at initial audit time, before `20261225010000_voyage_route_votes.sql` and `src/app/api/voyages/votes/route.ts` were merged onto `main`).
+   - Do **not** drop, truncate, or weaken RLS on `public.voyage_route_votes` or any private contact/auth table (`crew_accounts`, `leg_registration_private_notes`, `rsvp_contacts`, `store_reservation_contacts`, `leg_host_contacts`).
+
+2. **Migration Timestamp Naming Convention:**
+   - **Do NOT retroactively rename** the two applied `20261224000000_*` migrations (`20261224000000_blue_dot_store.sql` and `20261224000000_multi_voyage_modeling.sql`). They were applied via the Supabase Management API and share the `20261224000000` prefix in git history.
+   - Use **strictly unique timestamps `>= 20261226000000`** (`YYYYMMDDHHMMSS_<slug>.sql`) for all future migrations so `supabase db push` and Management API runs remain unambiguous.
