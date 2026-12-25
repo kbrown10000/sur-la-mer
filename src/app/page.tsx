@@ -10,6 +10,7 @@ import ExperienceMatcher from '@/components/home/ExperienceMatcher';
 import DualPitchSection from '@/components/home/DualPitchSection';
 import AlternateRoutesShowcase from '@/components/home/AlternateRoutesShowcase';
 import LiveRosterStrip from '@/components/home/LiveRosterStrip';
+import HomePortFamily from '@/components/home/HomePortFamily';
 import { PASSAGE_LEGS } from '@/components/home/passage-data';
 
 const SPEED_OPTIONS = [1, 2, 3.5];
@@ -107,6 +108,9 @@ export default function HomePage() {
 
       {/* 2. MOVE THE BLUE DOT AROUND THE BLUE DOT — MANIFESTO */}
       <BlueDotManifesto onSailRoute={handleSailFromManifesto} />
+
+      {/* Home Port: The Family */}
+      <HomePortFamily />
 
       {/* 3. FIND YOUR LANE: OFFSHORE SALT VS. HARBOR RENDEZVOUS + EXPERIENCE MATCHER */}
       <section className="bg-[#E3F0F0]/55 border-b border-[#CBE3E6]">
