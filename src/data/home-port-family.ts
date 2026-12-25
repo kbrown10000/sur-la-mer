@@ -13,7 +13,7 @@ export interface HomePortMember {
 
 export const HOME_PORT_PHOTO = {
   src: '/images/family/home-port-family.jpg',
-  alt: 'Kevin, Sharla and their two sons taking a lakeside selfie at golden-hour sunset, pine forest and calm water behind them',
+  alt: 'Kevin, Sharla, Liam and Ashton taking a lakeside selfie at golden-hour sunset, pine forest and calm water behind them',
   caption: 'Golden hour on the lake, July 2026. The whole home-port watch, all present and accounted for.',
 } as const;
 
@@ -33,15 +33,15 @@ export const HOME_PORT_MEMBERS: readonly HomePortMember[] = [
     aboard: 'Rules the galley and the shore-side logistics, spots the best anchorage beach bars, and sets the official sunset-toast schedule.',
   },
   {
-    id: 'older-son',
-    name: null,
+    id: 'liam',
+    name: 'Liam',
     label: 'The Elder Deckhand',
     role: 'Foredeck & Heavy Lifting',
     aboard: 'Hauls the spinnaker, grinds winches on demand, and leads every dinghy-run expedition for provisions.',
   },
   {
-    id: 'younger-son',
-    name: null,
+    id: 'ashton',
+    name: 'Ashton',
     label: 'The Junior Deckhand',
     role: 'Lookout & Line Handler',
     aboard: 'Sharpest eyes on watch, chief line-handler in the Panama locks, and first one off the swim ladder.',

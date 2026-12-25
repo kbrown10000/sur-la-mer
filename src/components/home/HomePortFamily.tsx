@@ -46,8 +46,8 @@ export default function HomePortFamily() {
                 The Crew That Makes It Home
               </h2>
               <p className="text-sm sm:text-base text-[#2D4E5E] max-w-[65ch] leading-relaxed">
-                Every blue-dot mile starts and ends with these three. Sharla and the boys
-                are the reason Sur La Mer has a home port at all, and the reason the
+                Every blue-dot mile starts and ends with these three. Sharla, Liam and
+                Ashton are the reason Sur La Mer has a home port at all, and the reason the
                 skipper always checks the forecast twice. Expect them aboard for the
                 warm-water legs, the canal transit, and every harbor celebration worth
                 flying in for.
