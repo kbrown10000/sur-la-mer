@@ -19,6 +19,7 @@ import {
   getVerdictBadgeClasses,
   VerdictIcon,
 } from '@/components/voyages/VesselCompatibilityRibbon';
+import type { VoyageCLayoverHubId } from '@/data/network/voyage-presets';
 import type {
   SeasonalGateWindow,
   VoyageScenario,
@@ -34,6 +35,9 @@ export interface MultiSeasonTimelineProps {
   onChangeStartDate: (isoDate: string) => void;
   selectedLegIndex?: number | null;
   onSelectLeg?: (legIndex: number) => void;
+  onSelectLayoverHub?: (hubId: VoyageCLayoverHubId) => void;
+  activeLayoverHubId?: string;
+  onAdjustLayoverResume?: (monthIndex: number, day: number) => void;
 }
 
 const MONTH_SHORT = [
@@ -147,6 +151,9 @@ export default function MultiSeasonTimeline({
   onChangeStartDate,
   selectedLegIndex,
   onSelectLeg,
+  onSelectLayoverHub,
+  activeLayoverHubId,
+  onAdjustLayoverResume,
 }: MultiSeasonTimelineProps) {
   // Collect distinct 4-gate seasonal rules active along this scenario
   const seasonalGates = useMemo(() => {
@@ -433,6 +440,80 @@ export default function MultiSeasonTimeline({
                       {h}
                     </span>
                   ))}
+                </div>
+              )}
+
+              {/* Interactive Winter Layover Hub Switcher (Voyage C Gibraltar -> Toronto) */}
+              {idx === 0 &&
+                onSelectLayoverHub &&
+                scenario.originNodeId === 'gibraltar' &&
+                scenario.destinationNodeId === 'toronto' && (
+                  <div className="mt-3 pt-3 border-t border-[#D4D7C5] flex flex-wrap items-center gap-2">
+                    <span className="font-mono text-[10px] font-bold uppercase tracking-[0.12em] text-[#8C6B2C]">
+                      Switch Winter Layover Hub:
+                    </span>
+                    {(
+                      [
+                        { id: 'st-martin', label: 'St. Martin (6,600 NM)' },
+                        { id: 'antigua', label: 'Antigua (6,600 NM)' },
+                        { id: 'nassau-bahamas', label: 'Nassau (7,345 NM)' },
+                        { id: 'miami', label: 'Miami (7,345 NM)' },
+                      ] as const
+                    ).map((hub) => {
+                      const isCurrent = (activeLayoverHubId ?? lv.nodeId) === hub.id;
+                      return (
+                        <button
+                          key={hub.id}
+                          type="button"
+                          onClick={() => onSelectLayoverHub(hub.id)}
+                          aria-pressed={isCurrent}
+                          className={`rounded-full border px-3 py-1 font-mono text-[10px] font-bold uppercase tracking-[0.06em] tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E] cursor-pointer ${
+                            isCurrent
+                              ? 'border-[#09384E] bg-[#09384E] text-[#FAFBF4]'
+                              : 'border-[#B08B4B] bg-[#FAFBF4] text-[#09384E] hover:bg-[#E3F0F0]'
+                          }`}
+                        >
+                          {hub.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+
+              {/* Interactive Resume Window Adjuster */}
+              {idx === 0 && onAdjustLayoverResume && (
+                <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+                  <span className="font-mono text-[10px] font-bold uppercase tracking-[0.12em] text-[#53717F]">
+                    Resume Window:
+                  </span>
+                  {(
+                    [
+                      { monthIndex: 4, day: 15, label: 'May 15' },
+                      { monthIndex: 4, day: 25, label: 'May 25' },
+                      { monthIndex: 5, day: 5, label: 'Jun 5' },
+                      { monthIndex: 5, day: 15, label: 'Jun 15' },
+                    ] as const
+                  ).map((win) => {
+                    const scenarioLv = scenario.layovers[0];
+                    const isCurrent =
+                      scenarioLv?.targetResumeMonthIndex === win.monthIndex &&
+                      scenarioLv?.targetResumeDay === win.day;
+                    return (
+                      <button
+                        key={win.label}
+                        type="button"
+                        onClick={() => onAdjustLayoverResume(win.monthIndex, win.day)}
+                        aria-pressed={isCurrent}
+                        className={`rounded-full border px-2.5 py-0.5 font-mono text-[10px] font-bold tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E] cursor-pointer ${
+                          isCurrent
+                            ? 'border-[#1B576E] bg-[#1B576E] text-[#FAFBF4]'
+                            : 'border-[#D4D7C5] bg-[#FAFBF4] text-[#2D4E5E] hover:bg-[#E3F0F0]'
+                        }`}
+                      >
+                        {win.label}
+                      </button>
+                    );
+                  })}
                 </div>
               )}
             </div>
