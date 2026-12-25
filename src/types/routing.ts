@@ -373,6 +373,7 @@ export interface RouteQuery {
   destinationNodeId: string;
   startDateIso: string;
   mode: RouteOptimizationMode;
+  viaNodeIds?: string[];
   allowMultiSeasonLayovers?: boolean;
   maxCandidates?: number;
 }
@@ -404,4 +405,52 @@ export interface RouteSearchResult {
   candidates: RankedRouteCandidate[];
   rejectedCorridors: RejectedCorridorDiagnostic[];
   diagnostics: string[];
+}
+
+export type RouteVoteTier = 'top_pick' | 'would_join';
+
+export interface RouteEndorsementRecord {
+  id: string;
+  voyageId: string;
+  displayName: string;
+  handle?: string;
+  avatarColor?: string;
+  isSkipper?: boolean;
+  preferenceTier: RouteVoteTier;
+  pitchNote: string;
+  updatedAt: string;
+}
+
+export interface VoyageRouteTally {
+  voyageId: string;
+  topPickCount: number;
+  wouldJoinCount: number;
+  totalBackers: number;
+  legSignupCrewCount: number;
+  legSignupBerths: number;
+  recentEndorsements: RouteEndorsementRecord[];
+}
+
+export interface VoyageVotesResponse {
+  success: boolean;
+  tallies?: Record<string, VoyageRouteTally>;
+  myVotes?: Record<string, RouteVoteTier>;
+  totalUniqueBackers?: number;
+  totalTopPicks?: number;
+  fallback?: boolean;
+  message?: string;
+}
+
+export interface AlternateRouteStory {
+  voyageId: string;
+  shortTitle: string;
+  badgeLabel: string;
+  pitchHeadline: string;
+  whyChoose: string;
+  bestForTags: string[];
+  signatureStops: string[];
+  commitmentLabel: string;
+  seasonSummary: string;
+  heroImage: string;
+  heroImageAlt: string;
 }

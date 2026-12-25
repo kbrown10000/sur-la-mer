@@ -302,9 +302,19 @@ function buildCandidateLabel(
   originNode: NavNode,
   destNode: NavNode,
   arcs: DirectedArc[],
-  timeline: VoyageTimelineResult
+  timeline: VoyageTimelineResult,
+  viaNodeIds: string[] = [],
+  nodes?: ReadonlyMap<string, NavNode>
 ): string {
   const viaHints: string[] = [];
+  if (viaNodeIds.length > 0 && nodes) {
+    for (const vId of viaNodeIds) {
+      const label = nodes.get(vId)?.shortName;
+      if (label && !viaHints.includes(label)) {
+        viaHints.push(label);
+      }
+    }
+  }
   const hasSeaway = arcs.some(
     (a) =>
       a.edge.id.includes('seaway') ||
@@ -319,9 +329,13 @@ function buildCandidateLabel(
     (a) => a.edge.id.includes('trades') || a.edge.id.includes('canaries')
   );
 
-  if (hasTrades) viaHints.push('Trade-Wind Arc');
-  if (hasSeaway) viaHints.push('St. Lawrence Seaway');
-  if (hasErie) viaHints.push('Hudson / Erie–Oswego');
+  if (hasTrades && !viaHints.includes('Trade-Wind Arc')) viaHints.push('Trade-Wind Arc');
+  if (hasSeaway && !viaHints.includes('St. Lawrence Seaway')) {
+    viaHints.push('St. Lawrence Seaway');
+  }
+  if (hasErie && !viaHints.includes('Hudson / Erie–Oswego')) {
+    viaHints.push('Hudson / Erie–Oswego');
+  }
   if (timeline.layovers.length > 0) {
     viaHints.push(`Layover: ${timeline.layovers[0].nodeName}`);
   }
@@ -659,6 +673,24 @@ export function findNavigableRoutes(
   const maxCandidates = Math.max(1, Math.min(10, Math.floor(rawMax)));
   const stage1K = Math.max(8, maxCandidates * 3);
 
+  // Validate and normalize optional must-stop via waypoints
+  const cleanViaNodeIds: string[] = [];
+  const seenVia = new Set<string>();
+  for (const rawVia of query.viaNodeIds ?? []) {
+    const viaId = typeof rawVia === 'string' ? rawVia.trim() : '';
+    if (!viaId || viaId === query.originNodeId || viaId === query.destinationNodeId) {
+      continue;
+    }
+    if (!graph.nodes.has(viaId)) {
+      diagnostics.push(`Unknown via waypoint node '${viaId}'.`);
+      return { candidates: [], rejectedCorridors, diagnostics };
+    }
+    if (!seenVia.has(viaId)) {
+      seenVia.add(viaId);
+      cleanViaNodeIds.push(viaId);
+    }
+  }
+
   // Discover candidate simple paths across complementary Stage-1 objectives
   const discoveredByKey = new Map<string, WeightedPath>();
   const addPaths = (paths: WeightedPath[]) => {
@@ -669,53 +701,149 @@ export function findNavigableRoutes(
     }
   };
 
-  // Objective 1: Shortest distance (finds mast-down shortcuts & direct ocean arcs)
-  addPaths(
-    yenKShortestPaths(
-      query.originNodeId,
-      query.destinationNodeId,
-      adjacency,
-      (arc) => arc.edge.distanceNM,
-      stage1K
-    )
-  );
+  const lowRiskWeightFn = (arc: DirectedArc) => {
+    const hazardPenalty = arc.edge.constraints.hazardTags.reduce(
+      (sum, tag) => sum + (HAZARD_RISK_WEIGHTS[tag] ?? 30),
+      0
+    );
+    const mastPenalty = arc.physicalResult.mastUnstepRequired ? 1800 : 0;
+    const lockPenalty = (arc.edge.constraints.lockCount ?? 0) * 25;
+    const destIsHub = graph.nodes.get(arc.toNodeId)?.isWinterLayoverHub;
+    const hubDiscount = destIsHub ? 0.85 : 1.0;
+    return (
+      (arc.edge.distanceNM * 0.45 + hazardPenalty + mastPenalty + lockPenalty) *
+      hubDiscount
+    );
+  };
 
-  // Objective 2: Mast-up-only shortest (guarantees mast-up corridors appear in compare-all)
-  if (query.mode !== 'mast-up-only') {
+  if (cleanViaNodeIds.length === 0) {
+    // Objective 1: Shortest distance (finds mast-down shortcuts & direct ocean arcs)
     addPaths(
       yenKShortestPaths(
         query.originNodeId,
         query.destinationNodeId,
-        mastUpAdjacency,
+        adjacency,
         (arc) => arc.edge.distanceNM,
-        Math.max(4, maxCandidates * 2)
+        stage1K
       )
     );
-  }
 
-  // Objective 3: Low-risk / winter-layover-friendly (discovers trade-wind & sheltered multi-season arcs)
-  addPaths(
-    yenKShortestPaths(
-      query.originNodeId,
-      query.destinationNodeId,
-      adjacency,
-      (arc) => {
-        const hazardPenalty = arc.edge.constraints.hazardTags.reduce(
-          (sum, tag) => sum + (HAZARD_RISK_WEIGHTS[tag] ?? 30),
-          0
+    // Objective 2: Mast-up-only shortest (guarantees mast-up corridors appear in compare-all)
+    if (query.mode !== 'mast-up-only') {
+      addPaths(
+        yenKShortestPaths(
+          query.originNodeId,
+          query.destinationNodeId,
+          mastUpAdjacency,
+          (arc) => arc.edge.distanceNM,
+          Math.max(4, maxCandidates * 2)
+        )
+      );
+    }
+
+    // Objective 3: Low-risk / winter-layover-friendly (discovers trade-wind & sheltered multi-season arcs)
+    addPaths(
+      yenKShortestPaths(
+        query.originNodeId,
+        query.destinationNodeId,
+        adjacency,
+        lowRiskWeightFn,
+        Math.max(5, maxCandidates * 2)
+      )
+    );
+  } else {
+    const waypoints = [query.originNodeId, ...cleanViaNodeIds, query.destinationNodeId];
+    const segmentPathLists: WeightedPath[][] = [];
+
+    for (let s = 0; s < waypoints.length - 1; s += 1) {
+      const segFrom = waypoints[s];
+      const segTo = waypoints[s + 1];
+      const segByKey = new Map<string, WeightedPath>();
+      const pushSegPaths = (paths: WeightedPath[]) => {
+        for (const p of paths) {
+          if (!segByKey.has(p.key)) {
+            segByKey.set(p.key, p);
+          }
+        }
+      };
+
+      pushSegPaths(
+        yenKShortestPaths(
+          segFrom,
+          segTo,
+          adjacency,
+          (arc) => arc.edge.distanceNM,
+          4
+        )
+      );
+      if (query.mode !== 'mast-up-only') {
+        pushSegPaths(
+          yenKShortestPaths(
+            segFrom,
+            segTo,
+            mastUpAdjacency,
+            (arc) => arc.edge.distanceNM,
+            4
+          )
         );
-        const mastPenalty = arc.physicalResult.mastUnstepRequired ? 1800 : 0;
-        const lockPenalty = (arc.edge.constraints.lockCount ?? 0) * 25;
-        const destIsHub = graph.nodes.get(arc.toNodeId)?.isWinterLayoverHub;
-        const hubDiscount = destIsHub ? 0.85 : 1.0;
-        return (
-          (arc.edge.distanceNM * 0.45 + hazardPenalty + mastPenalty + lockPenalty) *
-          hubDiscount
+      }
+      pushSegPaths(
+        yenKShortestPaths(segFrom, segTo, adjacency, lowRiskWeightFn, 4)
+      );
+
+      const segPaths = Array.from(segByKey.values()).sort((a, b) => a.cost - b.cost);
+      if (segPaths.length === 0) {
+        diagnostics.push(
+          `No physically navigable path connects '${graph.nodes.get(segFrom)?.shortName ?? segFrom}' to '${graph.nodes.get(segTo)?.shortName ?? segTo}' through the requested via waypoints.`
         );
-      },
-      Math.max(5, maxCandidates * 2)
-    )
-  );
+        return { candidates: [], rejectedCorridors, diagnostics };
+      }
+      segmentPathLists.push(segPaths);
+    }
+
+    // Stitch segments sequentially into cycle-free full paths (beam-capped at 18)
+    let beam: WeightedPath[] = segmentPathLists[0];
+    for (let s = 1; s < segmentPathLists.length; s += 1) {
+      const nextBeam: WeightedPath[] = [];
+      const nextByKey = new Set<string>();
+      for (const prefix of beam) {
+        const prefixNodes = new Set<string>(prefix.nodeIds);
+        for (const seg of segmentPathLists[s]) {
+          // Allow shared junction node seg.nodeIds[0], forbid revisiting any earlier node
+          let hasCycle = false;
+          for (let nIdx = 1; nIdx < seg.nodeIds.length; nIdx += 1) {
+            if (prefixNodes.has(seg.nodeIds[nIdx])) {
+              hasCycle = true;
+              break;
+            }
+          }
+          if (hasCycle) continue;
+
+          const totalArcs = [...prefix.arcs, ...seg.arcs];
+          const combinedKey = pathKey(totalArcs);
+          if (nextByKey.has(combinedKey)) continue;
+          nextByKey.add(combinedKey);
+
+          nextBeam.push({
+            key: combinedKey,
+            nodeIds: [...prefix.nodeIds.slice(0, -1), ...seg.nodeIds],
+            arcs: totalArcs,
+            cost: prefix.cost + seg.cost,
+          });
+        }
+      }
+      nextBeam.sort((a, b) => a.cost - b.cost);
+      beam = nextBeam.slice(0, 18);
+      if (beam.length === 0) {
+        diagnostics.push(
+          `Requested via waypoints (${cleanViaNodeIds.join(', ')}) cannot be connected without revisiting a port or corridor.`
+        );
+        return { candidates: [], rejectedCorridors, diagnostics };
+      }
+    }
+
+    addPaths(beam);
+  }
 
   if (discoveredByKey.size === 0) {
     if (rejectedCorridors.length > 0) {
@@ -789,7 +917,14 @@ export function findNavigableRoutes(
       }
     }
 
-    const label = buildCandidateLabel(originNode, destNode, path.arcs, timeline);
+    const label = buildCandidateLabel(
+      originNode,
+      destNode,
+      path.arcs,
+      timeline,
+      cleanViaNodeIds,
+      graph.nodes
+    );
     scenario = {
       ...scenario,
       title: label,

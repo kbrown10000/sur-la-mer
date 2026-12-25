@@ -1,8 +1,14 @@
+import { CORRIDOR_EDGE_MAP } from '@/data/network/corridors';
 import {
   FLAGSHIP_VOYAGE_ID,
   FLAGSHIP_VOYAGE_SCENARIO,
 } from '@/data/network/flagship-adapter';
-import type { VoyageScenario } from '@/types/routing';
+import type {
+  CorridorRef,
+  GeoBounds,
+  LayoverBlock,
+  VoyageScenario,
+} from '@/types/routing';
 
 export const VOYAGE_A2_SCENARIO: VoyageScenario = {
   id: 'sb-to-lake-america-seaway',
@@ -284,6 +290,141 @@ const PRESET_BY_ID: ReadonlyMap<string, VoyageScenario> = new Map(
   CURATED_VOYAGE_PRESETS.map((preset) => [preset.id, preset])
 );
 
+export function getVariantScenarioId(code: VoyageVariantSummary['code']): string {
+  return `variant-${code.toLowerCase()}`;
+}
+
+function computeVariantBounds(corridorIds: string[]): GeoBounds {
+  let lonMin = 180;
+  let lonMax = -180;
+  let latMin = 90;
+  let latMax = -90;
+  let count = 0;
+
+  for (const edgeId of corridorIds) {
+    const edge = CORRIDOR_EDGE_MAP.get(edgeId);
+    if (!edge) continue;
+    for (const [lon, lat] of edge.waypoints) {
+      if (!Number.isFinite(lon) || !Number.isFinite(lat)) continue;
+      lonMin = Math.min(lonMin, lon);
+      lonMax = Math.max(lonMax, lon);
+      latMin = Math.min(latMin, lat);
+      latMax = Math.max(latMax, lat);
+      count += 1;
+    }
+  }
+
+  if (count === 0) {
+    return { lonMin: -125, lonMax: 20, latMin: 5, latMax: 55 };
+  }
+
+  return {
+    lonMin: Math.max(-179, Number((lonMin - 3).toFixed(2))),
+    lonMax: Math.min(179, Number((lonMax + 3).toFixed(2))),
+    latMin: Math.max(-75, Number((latMin - 3).toFixed(2))),
+    latMax: Math.min(75, Number((latMax + 3).toFixed(2))),
+  };
+}
+
+export function buildScenarioFromVariant(
+  variant: VoyageVariantSummary
+): VoyageScenario {
+  const originNodeId =
+    variant.parentFamily === 'A' ? 'santa-barbara' : 'gibraltar';
+  let cursor = originNodeId;
+
+  const corridorRefs: CorridorRef[] = variant.corridorIds.map((edgeId) => {
+    const edge = CORRIDOR_EDGE_MAP.get(edgeId);
+    if (!edge) {
+      throw new Error(
+        `Missing corridor edge '${edgeId}' for variant ${variant.code}`
+      );
+    }
+
+    let direction: 'forward' | 'reverse';
+    if (edge.fromNodeId === cursor) {
+      direction = 'forward';
+      cursor = edge.toNodeId;
+    } else if (edge.toNodeId === cursor) {
+      if (!edge.reversible) {
+        throw new Error(
+          `Corridor edge '${edgeId}' cannot be traversed in reverse for variant ${variant.code}`
+        );
+      }
+      direction = 'reverse';
+      cursor = edge.fromNodeId;
+    } else {
+      throw new Error(
+        `Disconnected corridor '${edgeId}' at cursor '${cursor}' for variant ${variant.code}`
+      );
+    }
+
+    return {
+      edgeId,
+      direction,
+      anchorNightsAtDest: 0,
+    };
+  });
+
+  const id = getVariantScenarioId(variant.code);
+  const defaultStartDateIso =
+    variant.code === 'C2'
+      ? '2028-05-15'
+      : variant.code === 'C3'
+        ? '2028-06-10'
+        : '2027-10-28';
+
+  const layovers: LayoverBlock[] =
+    variant.code === 'A3'
+      ? [
+          {
+            nodeId: 'miami',
+            reason: 'spring-staging',
+            minStayDays: 65,
+            targetResumeMonthIndex: 4, // May
+            targetResumeDay: 12,
+            recommendedHarbors: [
+              'Miami / Coconut Grove',
+              'Ft. Lauderdale / Port Everglades',
+              'Key West',
+              'Bimini / Exuma Cays',
+            ],
+            note: 'Spring Caribbean / South Florida staging block so S/V Sur La Mer rides north in May and enters the Hudson River after the May 15 NYS Canal opening.',
+          },
+        ]
+      : [];
+
+  return {
+    id,
+    slug: id,
+    title: variant.title,
+    tagline: variant.notes,
+    isFlagship: false,
+    isCuratedPreset: false,
+    vesselProfileId: 'jeanneau-so-49',
+    originNodeId,
+    destinationNodeId: cursor,
+    defaultStartDateIso,
+    corridorRefs,
+    layovers,
+    bounds: computeVariantBounds(variant.corridorIds),
+  };
+}
+
+export const ALL_VARIANT_SCENARIOS: readonly VoyageScenario[] =
+  VOYAGE_VARIANT_SUMMARIES.map((variant) => buildScenarioFromVariant(variant));
+
+const VARIANT_SCENARIO_BY_ID: ReadonlyMap<string, VoyageScenario> = new Map(
+  ALL_VARIANT_SCENARIOS.map((scenario) => [scenario.id, scenario])
+);
+
+export function getVariantScenarioById(id: string): VoyageScenario | undefined {
+  if (typeof id !== 'string' || id.length === 0) {
+    return undefined;
+  }
+  return VARIANT_SCENARIO_BY_ID.get(id);
+}
+
 export function getVoyageById(voyageId: string): VoyageScenario | undefined {
   if (typeof voyageId !== 'string' || voyageId.length === 0) {
     return undefined;
@@ -291,14 +432,23 @@ export function getVoyageById(voyageId: string): VoyageScenario | undefined {
   return PRESET_BY_ID.get(voyageId);
 }
 
+export function resolveKnownVoyageById(
+  voyageId: string
+): VoyageScenario | undefined {
+  if (typeof voyageId !== 'string' || voyageId.length === 0) {
+    return undefined;
+  }
+  return PRESET_BY_ID.get(voyageId) ?? VARIANT_SCENARIO_BY_ID.get(voyageId);
+}
+
 /**
- * Returns the canonical leg count for a known curated voyage preset,
+ * Returns the canonical leg count for a known curated voyage preset or variant scenario,
  * defaulting to 11 for the flagship 'sb-to-amalfi-2027' expedition or unknown legacy IDs.
  */
 export function getVoyageLegCount(voyageId: string = FLAGSHIP_VOYAGE_ID): number {
-  const preset = getVoyageById(voyageId);
-  if (preset) {
-    return preset.corridorRefs.length;
+  const known = resolveKnownVoyageById(voyageId);
+  if (known) {
+    return known.corridorRefs.length;
   }
   return FLAGSHIP_VOYAGE_SCENARIO.corridorRefs.length;
 }

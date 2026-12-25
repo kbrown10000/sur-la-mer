@@ -124,6 +124,7 @@ describe('Black-Box: Navigation Architecture & Route Integrity', () => {
       { route: '/api/store/state', file: path.join(SRC_APP_DIR, 'api', 'store', 'state', 'route.ts'), methods: ['GET'] },
       { route: '/api/store/orders', file: path.join(SRC_APP_DIR, 'api', 'store', 'orders', 'route.ts'), methods: ['POST'] },
       { route: '/api/store/votes', file: path.join(SRC_APP_DIR, 'api', 'store', 'votes', 'route.ts'), methods: ['POST'] },
+      { route: '/api/voyages/votes', file: path.join(SRC_APP_DIR, 'api', 'voyages', 'votes', 'route.ts'), methods: ['GET', 'POST'] },
     ];
 
     expectedApiRoutes.forEach(({ route, file, methods }) => {
