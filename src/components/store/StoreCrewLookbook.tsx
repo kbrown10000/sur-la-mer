@@ -76,14 +76,24 @@ const LOOKBOOK_MOMENTS: LookbookMoment[] = [
     heightClass: 'h-[260px] sm:h-[300px]',
   },
   {
+    id: 'sharla-underway',
+    src: '/images/family/sharla-underway.jpg',
+    alt: 'Sharla smiling under the dodger aboard S/V Sur La Mer in her foul-weather jacket and cap, holding the ship pug in a life vest',
+    kicker: 'FIRST MATE & PUG ON WATCH',
+    caption: 'Sharla in foulies under the dodger — PFD buckled, spirits high.',
+    objectPosition: 'center 35%',
+    spanClass: 'md:col-span-4',
+    heightClass: 'h-[260px] sm:h-[300px]',
+  },
+  {
     id: 'cockpit-laughter',
     src: '/images/store/lookbook/cockpit-laughter.jpg',
     alt: 'Crew celebrating with champagne and laughter in the cockpit at dusk aboard S/V Sur La Mer',
     kicker: 'SUNSET CELEBRATION',
     caption: 'No meeting on earth beats an anchorage toast.',
     objectPosition: 'center 25%',
-    spanClass: 'md:col-span-4',
-    heightClass: 'h-[250px] sm:h-[280px]',
+    spanClass: 'md:col-span-3',
+    heightClass: 'h-[260px] sm:h-[300px]',
   },
   {
     id: 'sunset-anchor',
@@ -92,8 +102,8 @@ const LOOKBOOK_MOMENTS: LookbookMoment[] = [
     kicker: 'LIVE YOUR BEST LIFE NOW',
     caption: 'The horizon we are chasing from Santa Barbara to Amalfi.',
     objectPosition: 'center 55%',
-    spanClass: 'md:col-span-8',
-    heightClass: 'h-[250px] sm:h-[280px]',
+    spanClass: 'md:col-span-5',
+    heightClass: 'h-[260px] sm:h-[300px]',
   },
 ];
 

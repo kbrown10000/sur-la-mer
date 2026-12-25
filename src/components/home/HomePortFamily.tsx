@@ -3,6 +3,7 @@ import { Anchor, Compass, Heart, LifeBuoy, ArrowRight } from 'lucide-react';
 import {
   HOME_PORT_MEMBERS,
   HOME_PORT_PHOTO,
+  SHARLA_UNDERWAY_PHOTO,
   displayName,
 } from '@/data/home-port-family';
 
@@ -17,21 +18,38 @@ export default function HomePortFamily() {
     >
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14 sm:py-20">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-start">
-          {/* Photo */}
-          <figure className="lg:col-span-5 w-full min-w-0">
-            <div className="relative w-full overflow-hidden rounded-2xl border border-[#D4D7C5] bg-[#E8EBD8] shadow-sm">
-              <img
-                src={HOME_PORT_PHOTO.src}
-                alt={HOME_PORT_PHOTO.alt}
-                width={1200}
-                height={1600}
-                className="block w-full h-[420px] sm:h-[520px] object-cover object-[center_35%]"
-              />
-            </div>
-            <figcaption className="mt-3 font-serif italic text-sm text-[#53717F]">
-              {HOME_PORT_PHOTO.caption}
-            </figcaption>
-          </figure>
+          {/* Photos */}
+          <div className="lg:col-span-5 w-full min-w-0 space-y-6">
+            <figure className="w-full min-w-0">
+              <div className="relative w-full overflow-hidden rounded-2xl border border-[#D4D7C5] bg-[#E8EBD8] shadow-sm">
+                <img
+                  src={HOME_PORT_PHOTO.src}
+                  alt={HOME_PORT_PHOTO.alt}
+                  width={1200}
+                  height={1600}
+                  className="block w-full h-[340px] sm:h-[390px] object-cover object-[center_30%]"
+                />
+              </div>
+              <figcaption className="mt-2.5 font-serif italic text-sm text-[#53717F]">
+                {HOME_PORT_PHOTO.caption}
+              </figcaption>
+            </figure>
+
+            <figure className="w-full min-w-0">
+              <div className="relative w-full overflow-hidden rounded-2xl border border-[#D4D7C5] bg-[#E8EBD8] shadow-sm">
+                <img
+                  src={SHARLA_UNDERWAY_PHOTO.src}
+                  alt={SHARLA_UNDERWAY_PHOTO.alt}
+                  width={1200}
+                  height={1600}
+                  className="block w-full h-[280px] sm:h-[310px] object-cover object-[center_35%]"
+                />
+              </div>
+              <figcaption className="mt-2.5 font-serif italic text-sm text-[#53717F]">
+                {SHARLA_UNDERWAY_PHOTO.caption}
+              </figcaption>
+            </figure>
+          </div>
 
           {/* Story */}
           <div className="lg:col-span-7 min-w-0 space-y-8">

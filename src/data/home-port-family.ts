@@ -17,6 +17,12 @@ export const HOME_PORT_PHOTO = {
   caption: 'Golden hour on the lake, July 2026. The whole home-port watch, all present and accounted for.',
 } as const;
 
+export const SHARLA_UNDERWAY_PHOTO = {
+  src: '/images/family/sharla-underway.jpg',
+  alt: 'Sharla smiling under the dodger aboard S/V Sur La Mer in her foul-weather jacket and cap, holding the ship pug in a life vest',
+  caption: 'Sharla & the ship’s pug on cockpit watch aboard S/V Sur La Mer — foulies zipped, PFD buckled.',
+} as const;
+
 export const HOME_PORT_MEMBERS: readonly HomePortMember[] = [
   {
     id: 'kevin',
