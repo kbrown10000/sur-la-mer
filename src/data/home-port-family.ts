@@ -19,8 +19,8 @@ export const HOME_PORT_PHOTO = {
 
 export const SHARLA_UNDERWAY_PHOTO = {
   src: '/images/family/sharla-underway.jpg',
-  alt: 'Sharla smiling under the dodger aboard S/V Sur La Mer in her foul-weather jacket and cap, holding the ship pug in a life vest',
-  caption: 'Sharla & the ship’s pug on cockpit watch aboard S/V Sur La Mer — foulies zipped, PFD buckled.',
+  alt: 'Sharla smiling under the dodger aboard S/V Sur La Mer in her foul-weather jacket and cap, holding Lewy the pug in a life vest',
+  caption: 'Sharla & Lewy on cockpit watch aboard S/V Sur La Mer — foulies zipped, PFD buckled.',
 } as const;
 
 export const HOME_PORT_MEMBERS: readonly HomePortMember[] = [

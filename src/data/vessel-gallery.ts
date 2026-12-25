@@ -50,7 +50,7 @@ export const VESSEL_GALLERY_PHOTOS: VesselPhoto[] = [
   {
     id: 'turquoise-cove-bluff',
     src: '/images/vessel/turquoise-cove-bluff.jpg',
-    alt: 'S/V Sur La Mer anchored in crystal-clear turquoise water over kelp beds beneath dramatic cliffs, viewed from a wildflower bluff with a young crew member and pug looking down at the boat',
+    alt: 'S/V Sur La Mer anchored in crystal-clear turquoise water over kelp beds beneath dramatic cliffs, viewed from a wildflower bluff with a young crew member and Lewy the pug looking down at the boat',
     kicker: 'ANCHORED IN TURQUOISE · CHANNEL ISLANDS',
     title: 'Emerald Kelp & Crystal Water',
     caption:
