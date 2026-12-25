@@ -314,6 +314,10 @@ describe('Voyage Chart Overlays (Phase 1)', () => {
 
       for (let m = 1; m <= 12; m++) {
         const brief = getMonthClimatologyBrief(m, VOYAGE_B1_SCENARIO, 2028);
+        const hazards = buildSeasonalHazardsGeoJSON(m);
+        expect(brief.activeHazardsCount).toBe(
+          hazards.features.filter((f) => f.properties.isDangerous).length
+        );
         expect(RAW_EMOJI_REGEX.test(brief.ariaValueText)).toBe(false);
         expect(brief.summaryBadges.length).toBeGreaterThanOrEqual(3);
         for (const badge of brief.summaryBadges) {
@@ -322,6 +326,131 @@ describe('Voyage Chart Overlays (Phase 1)', () => {
           expect(RAW_EMOJI_REGEX.test(badge.detail)).toBe(false);
         }
       }
+    });
+  });
+
+  describe('Phase 1 hardening regressions', () => {
+    it('clamps out-of-range numeric years in resolveOverlayYear to 2027 fallback and keeps Feb Seaway BLOCKED', () => {
+      expect(resolveOverlayYear(1e9)).toBe(2027);
+      expect(resolveOverlayYear(-1e9)).toBe(2027);
+      expect(resolveOverlayYear(1899)).toBe(2027);
+      expect(resolveOverlayYear(2201)).toBe(2027);
+      expect(resolveOverlayYear(2028)).toBe(2028);
+
+      const seawayEdge = CORRIDOR_EDGE_MAP.get('montreal-to-kingston-seaway')!;
+      for (const extremeYear of [1e9, -1e9]) {
+        const febGates = buildSeasonalGateCorridorsGeoJSON(
+          [seawayEdge],
+          2,
+          extremeYear
+        );
+        const febSeaway = febGates.features.find(
+          (f) => f.properties.edgeId === 'montreal-to-kingston-seaway'
+        );
+        expect(febSeaway?.properties.year).toBe(2027);
+        expect(febSeaway?.properties.verdict).toBe('BLOCKED');
+      }
+    });
+
+    it('skips non-finite custom hazard zones cleanly with zero NaN coords and enforces exact 0.35 boundary consistency', () => {
+      const customZones = [
+        {
+          name: 'Invalid NaN Lon Zone',
+          lon: Number.NaN,
+          lat: 35,
+          radiusLon: 4,
+          label: 'Invalid NaN Lon Zone',
+          basin: 'atlantic' as const,
+        },
+        {
+          name: 'Invalid Inf Lat Zone',
+          lon: -70,
+          lat: Number.POSITIVE_INFINITY,
+          radiusLon: 4,
+          label: 'Invalid Inf Lat Zone',
+          basin: 'atlantic' as const,
+        },
+        {
+          name: 'Invalid Zero Radius Zone',
+          lon: -70,
+          lat: 35,
+          radiusLon: 0,
+          label: 'Invalid Zero Radius Zone',
+          basin: 'atlantic' as const,
+        },
+        {
+          name: 'Valid Custom Zone',
+          lon: -70,
+          lat: 35,
+          radiusLon: 4,
+          label: 'Valid Custom Zone',
+          basin: 'atlantic' as const,
+        },
+      ];
+
+      const fc = buildSeasonalHazardsGeoJSON(9, customZones);
+      expect(fc.features).toHaveLength(1);
+      expect(fc.features[0].properties.cleanLabel).toBe('Valid Custom Zone');
+      for (const [lon, lat] of fc.features[0].geometry.coordinates[0]) {
+        expect(Number.isFinite(lon)).toBe(true);
+        expect(Number.isFinite(lat)).toBe(true);
+      }
+
+      // Exact 0.35 boundary must classify as moderate (non-clear) consistently
+      const atBoundary = getHazardStatusLabel('atlantic', 0.35, 9);
+      expect(atBoundary.severity).toBe('moderate');
+      expect(atBoundary.severity !== 'clear').toBe(true);
+
+      const belowBoundary = getHazardStatusLabel('atlantic', 0.3499, 9);
+      expect(belowBoundary.severity).toBe('clear');
+
+      for (let m = 1; m <= 12; m++) {
+        const allZones = buildSeasonalHazardsGeoJSON(m);
+        for (const feat of allZones.features) {
+          expect(feat.properties.isDangerous).toBe(
+            feat.properties.severity !== 'clear'
+          );
+        }
+      }
+    });
+
+    it('labels us_east_coast Aug-Oct hurricane peak accurately while keeping Winter Gale Belt for winter and 2-arg callers', () => {
+      const sepEastCoast = getHazardStatusLabel('us_east_coast', 0.86, 9);
+      expect(sepEastCoast).toEqual({
+        severity: 'high',
+        category: 'hurricane',
+        statusLabel: 'Hurricane & Coastal Storm Belt',
+      });
+
+      const janEastCoast = getHazardStatusLabel('us_east_coast', 0.86, 1);
+      expect(janEastCoast).toEqual({
+        severity: 'high',
+        category: 'gale',
+        statusLabel: 'Winter Gale Belt',
+      });
+
+      // Backward-compatible 2-arg signature
+      const legacyTwoArg = getHazardStatusLabel('us_east_coast', 0.86);
+      expect(legacyTwoArg).toEqual({
+        severity: 'high',
+        category: 'gale',
+        statusLabel: 'Winter Gale Belt',
+      });
+
+      // Verify buildSeasonalHazardsGeoJSON propagates monthNum to us_east_coast polygon
+      const sepPolygon = buildSeasonalHazardsGeoJSON(9).features.find(
+        (f) => f.properties.basin === 'us_east_coast'
+      );
+      expect(sepPolygon?.properties.category).toBe('hurricane');
+      expect(sepPolygon?.properties.statusLabel).toBe(
+        'Hurricane & Coastal Storm Belt'
+      );
+
+      const janPolygon = buildSeasonalHazardsGeoJSON(1).features.find(
+        (f) => f.properties.basin === 'us_east_coast'
+      );
+      expect(janPolygon?.properties.category).toBe('gale');
+      expect(janPolygon?.properties.statusLabel).toBe('Winter Gale Belt');
     });
   });
 });

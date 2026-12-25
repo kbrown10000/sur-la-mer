@@ -467,13 +467,11 @@ export default function VoyageCorridorMap({
   const isPreviewingOverride =
     previewMonth !== null && previewMonth !== routeDerivedMonth;
 
-  // Clear preview override when user picks a different leg so chart tracks selected leg's season
+  // Clear preview override whenever scenario, departure date, or selected leg changes so chart stays synced
   useEffect(() => {
-    if (selectedLegIndex !== null && selectedLegIndex !== undefined) {
-      setPreviewMonth(null);
-      setIsPlaying(false);
-    }
-  }, [selectedLegIndex]);
+    setPreviewMonth(null);
+    setIsPlaying(false);
+  }, [activeScenario.id, startDateIso, selectedLegIndex]);
 
   // Month animation timer (strictly halted when prefersReducedMotion is enabled)
   useEffect(() => {
@@ -589,6 +587,7 @@ export default function VoyageCorridorMap({
     const container = containerRef.current;
     if (!container) return;
 
+    let cancelled = false;
     let map: maplibregl.Map;
     setMapLoaded(false);
     setMapInstance(null);
@@ -651,6 +650,7 @@ export default function VoyageCorridorMap({
     });
 
     map.on('load', () => {
+      if (cancelled) return;
       try {
         // ── Overlay Sources & Layers (strictly BELOW route tracks & port markers) ──
         map.addSource(HAZARDS_SOURCE_ID, {
@@ -1124,14 +1124,17 @@ export default function VoyageCorridorMap({
           { padding: 48, duration: 0, maxZoom: 7.5 }
         );
 
+        if (cancelled) return;
         setMapInstance(map);
         setMapLoaded(true);
       } catch {
+        if (cancelled) return;
         setWebglAvailable(false);
       }
     });
 
     return () => {
+      cancelled = true;
       setMapLoaded(false);
       setMapInstance(null);
       popupRef.current?.remove();
@@ -1498,7 +1501,7 @@ export default function VoyageCorridorMap({
             />
             <WindOverlayCanvas
               map={mapLoaded ? mapInstance : null}
-              visible={showWind && mapLoaded}
+              visible={showWind && mapLoaded && !prefersReducedMotion}
               monthNum={effectiveMonth}
               bounds={bounds}
               strokeColor={windStreamlineColor}
@@ -1836,6 +1839,7 @@ export default function VoyageCorridorMap({
 
       {/* Integrated 12-Month Pelagic Climatology Scrubber Bar */}
       <div
+        role="region"
         aria-label="Seasonal climatology month scrubber"
         className="border-t border-[#1B576E] bg-[#09384E] px-4 sm:px-5 py-3.5 text-[#FAFBF4] space-y-3"
       >

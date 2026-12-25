@@ -192,10 +192,17 @@ export function bearingToCompassLabel(bearingDeg: number): string {
  */
 export function resolveOverlayYear(yearOrStartDateIso?: number | string): number {
   if (typeof yearOrStartDateIso === 'number' && Number.isFinite(yearOrStartDateIso)) {
-    return Math.trunc(yearOrStartDateIso);
+    const truncated = Math.trunc(yearOrStartDateIso);
+    if (truncated >= 1900 && truncated <= 2200) {
+      return truncated;
+    }
+    return 2027;
   }
   if (typeof yearOrStartDateIso === 'string' && yearOrStartDateIso.trim().length > 0) {
-    return parseUtcIsoDate(yearOrStartDateIso).getUTCFullYear();
+    const parsedYear = parseUtcIsoDate(yearOrStartDateIso).getUTCFullYear();
+    if (Number.isFinite(parsedYear) && parsedYear >= 1900 && parsedYear <= 2200) {
+      return parsedYear;
+    }
   }
   return 2027;
 }
@@ -471,33 +478,45 @@ export function buildSeasonalHazardsGeoJSON(
   zones: StormZoneDefinition[] = MULTI_BASIN_HAZARD_ZONES
 ): FeatureCollection<Polygon, SeasonalHazardFeatureProperties> {
   const m = normalizeMonthInt(monthNum);
+  const features: Feature<Polygon, SeasonalHazardFeatureProperties>[] = [];
+
+  for (const zone of zones) {
+    if (
+      !Number.isFinite(zone.lon) ||
+      !Number.isFinite(zone.lat) ||
+      !Number.isFinite(zone.radiusLon) ||
+      zone.radiusLon <= 0
+    ) {
+      continue;
+    }
+
+    const heat = getBasinHazardHeat(m, zone.basin);
+    const status = getHazardStatusLabel(zone.basin, heat, m);
+    const cleanLabel = stripEmojiPrefix(zone.label || zone.name);
+    const cleanName = stripEmojiPrefix(zone.name);
+
+    features.push({
+      type: 'Feature',
+      properties: {
+        name: cleanName,
+        cleanLabel,
+        basin: zone.basin,
+        category: status.category,
+        severity: status.severity,
+        heat: Number(heat.toFixed(3)),
+        statusLabel: status.statusLabel,
+        isDangerous: status.severity !== 'clear',
+      },
+      geometry: {
+        type: 'Polygon',
+        coordinates: [createHazardEllipseRing(zone.lon, zone.lat, zone.radiusLon)],
+      },
+    });
+  }
 
   return {
     type: 'FeatureCollection',
-    features: zones.map((zone) => {
-      const heat = getBasinHazardHeat(m, zone.basin);
-      const status = getHazardStatusLabel(zone.basin, heat);
-      const cleanLabel = stripEmojiPrefix(zone.label || zone.name);
-      const cleanName = stripEmojiPrefix(zone.name);
-
-      return {
-        type: 'Feature',
-        properties: {
-          name: cleanName,
-          cleanLabel,
-          basin: zone.basin,
-          category: status.category,
-          severity: status.severity,
-          heat: Number(heat.toFixed(3)),
-          statusLabel: status.statusLabel,
-          isDangerous: heat > 0.35,
-        },
-        geometry: {
-          type: 'Polygon',
-          coordinates: [createHazardEllipseRing(zone.lon, zone.lat, zone.radiusLon)],
-        },
-      };
-    }),
+    features,
   };
 }
 
@@ -661,7 +680,8 @@ export function getMonthClimatologyBrief(
 
   const activeHazardsCount = MULTI_BASIN_HAZARD_ZONES.reduce((acc, zone) => {
     const heat = getBasinHazardHeat(m, zone.basin);
-    return acc + (heat > 0.35 ? 1 : 0);
+    const status = getHazardStatusLabel(zone.basin, heat, m);
+    return acc + (status.severity !== 'clear' ? 1 : 0);
   }, 0);
 
   const summaryBadges: ClimatologySummaryBadge[] = [

@@ -343,10 +343,22 @@ export interface HazardStatusInfo {
  * Classifies a basin's seasonal hazard heat index into an emoji-free severity tier,
  * tactical category, and accurate basin-specific operational status label.
  */
-export function getHazardStatusLabel(basin: string, heat: number): HazardStatusInfo {
+export function getHazardStatusLabel(
+  basin: string,
+  heat: number,
+  monthNum?: number
+): HazardStatusInfo {
   const safeHeat = Number.isFinite(heat) ? Math.max(0, Math.min(1, heat)) : 0;
   const severity: HazardStatusInfo['severity'] =
     safeHeat >= 0.65 ? 'high' : safeHeat >= 0.35 ? 'moderate' : 'clear';
+
+  const isUsEastCoastHurricanePeak =
+    basin === 'us_east_coast' &&
+    severity === 'high' &&
+    monthNum !== undefined &&
+    Number.isFinite(monthNum) &&
+    monthNum >= 8 &&
+    monthNum <= 10;
 
   let category: HazardStatusInfo['category'];
   switch (basin) {
@@ -358,6 +370,8 @@ export function getHazardStatusLabel(basin: string, heat: number): HazardStatusI
       category = 'ice';
       break;
     case 'us_east_coast':
+      category = isUsEastCoastHurricanePeak ? 'hurricane' : 'gale';
+      break;
     case 'great_lakes':
     case 'mediterranean':
       category = 'gale';
@@ -376,6 +390,14 @@ export function getHazardStatusLabel(basin: string, heat: number): HazardStatusI
       severity,
       category,
       statusLabel: 'Seasonal Clear Window',
+    };
+  }
+
+  if (isUsEastCoastHurricanePeak) {
+    return {
+      severity: 'high',
+      category: 'hurricane',
+      statusLabel: 'Hurricane & Coastal Storm Belt',
     };
   }
 
