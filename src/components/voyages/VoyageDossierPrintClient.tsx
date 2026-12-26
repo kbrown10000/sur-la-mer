@@ -33,6 +33,10 @@ import {
 import VoyageRouteSchematicSvg from '@/components/voyages/VoyageRouteSchematicSvg';
 import { CORRIDOR_EDGE_MAP } from '@/data/network/corridors';
 import { NAV_NODE_MAP } from '@/data/network/nodes';
+import {
+  extractBottomLabel,
+  type AnchorageFitVerdict,
+} from '@/lib/anchorage-suitability';
 import { computeVoyageTimeline } from '@/lib/layover-engine';
 import {
   generateMultiLegFloatPlanText,
@@ -46,6 +50,7 @@ import {
   loadVoyageDossierDraft,
   mapVesselIdToQueryParam,
 } from '@/lib/voyage-dossier';
+import type { AnchorageProfile } from '@/types/anchorage-profile';
 import type { PlannerAnchorage } from '@/types/planner';
 import type {
   CorridorRef,
@@ -95,6 +100,42 @@ function formatMoney(amount: number, currency: string): string {
 
 function formatIsoDay(iso: string): string {
   return iso.slice(0, 10);
+}
+
+function getPrintableAnchorageFitClasses(verdict?: AnchorageFitVerdict): string {
+  switch (verdict) {
+    case 'GOOD_FIT':
+      return 'border-[#1B7A5E]/40 bg-[#1B7A5E]/10 text-[#145F49]';
+    case 'CAUTION_TIDE_OR_SCOPE':
+      return 'border-[#8C6B2C]/45 bg-[#C39F58]/20 text-[#6E521F]';
+    case 'MOORING_OR_STERN_TIE':
+      return 'border-[#1B576E]/40 bg-[#E3F0F0] text-[#09384E]';
+    case 'OUTER_ONLY_OR_DINGHY':
+      return 'border-[#D84F29]/45 bg-[#D84F29]/10 text-[#BD3F1D]';
+    case 'NO_GO_DRAFT_OR_BRIDGE':
+      return 'border-[#9A3115] bg-[#BD3F1D] text-[#FAFBF4]';
+    default:
+      return 'border-[#D4D7C5] bg-[#FAFBF4] text-[#2D4E5E]';
+  }
+}
+
+function formatPrintableProfileLabel(profile?: AnchorageProfile): string | null {
+  switch (profile) {
+    case 'wild-cove':
+      return 'Wild Cove';
+    case 'village-anchorage':
+      return 'Village Anchorage';
+    case 'mooring-field':
+      return 'Mooring Field';
+    case 'small-harbor':
+      return 'Small Harbor';
+    case 'marina-hub':
+      return 'Marina Hub';
+    case 'offshore-waypoint':
+      return 'Offshore Waypoint';
+    default:
+      return null;
+  }
 }
 
 export interface RemoteSavedScenarioPayload {
@@ -1282,43 +1323,23 @@ export default function VoyageDossierPrintClient({
             </table>
           </div>
 
-          {/* Normalized Port Reference Sheets */}
+          {/* Normalized Port, Marina & Anchorage Reference Sheets */}
           {showPortDossiers && dossier.weatherAndProvisioning.portDossiers.length > 0 && (
             <div className="space-y-3 pt-3 border-t border-[#D4D7C5]">
               <h3 className="font-mono text-[11px] font-bold uppercase tracking-[0.14em] text-[#8C6B2C]">
-                NORMALIZED PORT &amp; MARINA REFERENCE SHEETS ({dossier.weatherAndProvisioning.portDossiers.length} PORTS)
+                NORMALIZED PORT, MARINA &amp; ANCHORAGE REFERENCE SHEETS ({dossier.weatherAndProvisioning.portDossiers.length} PORTS)
               </h3>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
-                {dossier.weatherAndProvisioning.portDossiers.map((pd) => (
-                  <div
-                    key={pd.nodeId}
-                    className="rounded-xl border border-[#D4D7C5] bg-[#F2F4E7]/65 p-4 space-y-2 print-avoid-break"
-                  >
-                    <div className="flex items-start justify-between gap-2 pb-2 border-b border-[#D4D7C5]">
-                      <div className="min-w-0">
-                        <div className="font-mono text-[10px] font-bold uppercase text-[#8C6B2C] tabular-nums">
-                          {pd.formattedCoords} &bull; {pd.customsZone}
-                        </div>
-                        <h4 className="font-bold text-sm text-[#09384E] leading-snug">
-                          {pd.name}
-                        </h4>
-                      </div>
-                      {pd.airport && (
-                        <span className="shrink-0 rounded-md border border-[#1B576E]/30 bg-[#E3F0F0] px-2 py-0.5 font-mono text-[10px] font-bold text-[#09384E] tabular-nums">
-                          {pd.airport.iataCode}
-                        </span>
-                      )}
-                    </div>
-                    <p className="text-[11px] text-[#2D4E5E] leading-relaxed">
-                      <strong>VHF:</strong> {pd.vhfWorking} &bull; <strong>Chart:</strong> {pd.chartRef}
-                    </p>
-                    <p className="text-[11px] text-[#2D4E5E] leading-relaxed">
-                      {pd.tidalOrWaterNote}
-                    </p>
-                    {pd.marinas.length > 0 && (
+                {dossier.weatherAndProvisioning.portDossiers.map((pd) => {
+                  const isAnchorageFirst = pd.primaryBerthingMode === 'anchorage-first';
+
+                  const marinasBlock =
+                    pd.marinas.length > 0 ? (
                       <div className="text-[11px] text-[#09384E]">
                         <span className="font-mono text-[10px] font-bold uppercase text-[#53717F]">
-                          Top Marinas:{' '}
+                          {isAnchorageFirst
+                            ? 'Nearby Quays, Moorings & Service Harbors: '
+                            : 'Top Marinas: '}
                         </span>
                         {pd.marinas
                           .slice(0, 2)
@@ -1328,14 +1349,152 @@ export default function VoyageDossierPrintClient({
                           )
                           .join(' | ')}
                       </div>
-                    )}
-                    {pd.airport && (
-                      <div className="text-[11px] text-[#1B576E]">
-                        <strong>Crew Swap:</strong> {pd.airport.airportName} ({pd.airport.transferDuration})
+                    ) : null;
+
+                  const anchoragesBlock =
+                    pd.anchorages.length > 0 ? (
+                      <div className="space-y-1.5 pt-1">
+                        <div className="flex items-center gap-1.5 font-mono text-[10px] font-bold uppercase tracking-[0.12em] text-[#6E521F]">
+                          <Anchor className="h-3 w-3 text-[#1B576E] shrink-0" aria-hidden="true" />
+                          <span>
+                            Curated Anchorages ({pd.anchorages.length})
+                          </span>
+                        </div>
+                        <div className="space-y-1.5">
+                          {pd.anchorages.map((anch, idx) => {
+                            const bottomLabel = extractBottomLabel(
+                              anch.holding,
+                              anch.bottomType
+                            );
+                            const profileLabel = formatPrintableProfileLabel(
+                              anch.anchorageProfile
+                            );
+                            const tipText = anch.skipperTip || anch.note;
+                            const hasDepth =
+                              typeof anch.depthFt === 'number' &&
+                              Number.isFinite(anch.depthFt);
+                            const hasControlling =
+                              typeof anch.controllingDepthMlwFt === 'number' &&
+                              Number.isFinite(anch.controllingDepthMlwFt);
+                            const hasMhw =
+                              typeof anch.highWaterDepthFt === 'number' &&
+                              Number.isFinite(anch.highWaterDepthFt) &&
+                              typeof anch.tidalRangeFt === 'number' &&
+                              Number.isFinite(anch.tidalRangeFt) &&
+                              anch.tidalRangeFt > 0;
+
+                            return (
+                              <div
+                                key={`${pd.nodeId}-anch-${idx}-${anch.name}`}
+                                className="rounded-lg border border-[#D4D7C5] bg-[#FAFBF4] p-2.5 space-y-1 print-avoid-break"
+                              >
+                                <div className="flex flex-wrap items-start justify-between gap-1.5">
+                                  <div className="min-w-0">
+                                    <span className="font-semibold text-[11px] text-[#09384E] break-words">
+                                      {anch.name}
+                                    </span>
+                                    {profileLabel && (
+                                      <span className="ml-1.5 font-mono text-[9px] font-bold uppercase tracking-[0.1em] text-[#53717F]">
+                                        &middot; {profileLabel}
+                                      </span>
+                                    )}
+                                  </div>
+                                  {anch.fitVerdictLabel && (
+                                    <span
+                                      className={`shrink-0 rounded-md border px-1.5 py-0.5 font-mono text-[9px] font-bold uppercase tracking-[0.08em] ${getPrintableAnchorageFitClasses(
+                                        anch.fitVerdict
+                                      )}`}
+                                    >
+                                      {anch.fitVerdictLabel}
+                                    </span>
+                                  )}
+                                </div>
+
+                                <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 font-mono text-[10px] text-[#2D4E5E] tabular-nums">
+                                  {hasDepth && <span>Depth {anch.depthFt} ft</span>}
+                                  {hasControlling && (
+                                    <span>MLW {anch.controllingDepthMlwFt} ft</span>
+                                  )}
+                                  {hasMhw && (
+                                    <span>MHW {anch.highWaterDepthFt!.toFixed(1)} ft</span>
+                                  )}
+                                  <span>Bottom: {bottomLabel}</span>
+                                  {anch.vhfChannel && (
+                                    <span>
+                                      {/^vhf\b/i.test(anch.vhfChannel.trim())
+                                        ? anch.vhfChannel.trim()
+                                        : `VHF ${anch.vhfChannel.trim()}`}
+                                    </span>
+                                  )}
+                                </div>
+
+                                {anch.dinghyAndLanding && (
+                                  <p className="text-[10px] text-[#2D4E5E] leading-snug">
+                                    <strong className="text-[#09384E]">Dinghy:</strong>{' '}
+                                    {anch.dinghyAndLanding}
+                                  </p>
+                                )}
+
+                                {tipText && (
+                                  <p className="text-[10px] text-[#2D4E5E] leading-snug">
+                                    <strong className="text-[#09384E]">Skipper Tip:</strong>{' '}
+                                    {tipText}
+                                  </p>
+                                )}
+                              </div>
+                            );
+                          })}
+                        </div>
                       </div>
-                    )}
-                  </div>
-                ))}
+                    ) : null;
+
+                  return (
+                    <div
+                      key={pd.nodeId}
+                      data-port-card={pd.nodeId}
+                      className="rounded-xl border border-[#D4D7C5] bg-[#F2F4E7]/65 p-4 space-y-2 print-avoid-break"
+                    >
+                      <div className="flex items-start justify-between gap-2 pb-2 border-b border-[#D4D7C5]">
+                        <div className="min-w-0">
+                          <div className="font-mono text-[10px] font-bold uppercase text-[#8C6B2C] tabular-nums">
+                            {pd.formattedCoords} &bull; {pd.customsZone}
+                            {isAnchorageFirst ? ' · ANCHORAGE-FIRST HUB' : ''}
+                          </div>
+                          <h4 className="font-bold text-sm text-[#09384E] leading-snug break-words">
+                            {pd.name}
+                          </h4>
+                        </div>
+                        {pd.airport && (
+                          <span className="shrink-0 rounded-md border border-[#1B576E]/30 bg-[#E3F0F0] px-2 py-0.5 font-mono text-[10px] font-bold text-[#09384E] tabular-nums">
+                            {pd.airport.iataCode}
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-[11px] text-[#2D4E5E] leading-relaxed">
+                        <strong>VHF:</strong> {pd.vhfWorking} &bull; <strong>Chart:</strong> {pd.chartRef}
+                      </p>
+                      <p className="text-[11px] text-[#2D4E5E] leading-relaxed">
+                        {pd.tidalOrWaterNote}
+                      </p>
+                      {isAnchorageFirst ? (
+                        <>
+                          {anchoragesBlock}
+                          {marinasBlock}
+                        </>
+                      ) : (
+                        <>
+                          {marinasBlock}
+                          {anchoragesBlock}
+                        </>
+                      )}
+                      {pd.airport && (
+                        <div className="text-[11px] text-[#1B576E]">
+                          <strong>Crew Swap:</strong> {pd.airport.airportName} ({pd.airport.transferDuration})
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
               </div>
             </div>
           )}
