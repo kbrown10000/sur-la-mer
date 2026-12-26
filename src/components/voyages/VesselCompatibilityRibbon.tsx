@@ -249,7 +249,7 @@ export default function VesselCompatibilityRibbon({
     >
       {/* Top Row: Kicker + Vessel Profile Toggle + Overall Verdict */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-4 border-b border-[#D4D7C5]">
-        <div>
+        <div className="min-w-0">
           <p className="font-mono text-[11px] font-bold uppercase tracking-[0.18em] text-[#8C6B2C]">
             VESSEL PHYSICAL &amp; RIG COMPATIBILITY ENVELOPE
           </p>
@@ -281,7 +281,7 @@ export default function VesselCompatibilityRibbon({
             type="button"
             aria-pressed={isSurLaMer}
             onClick={() => onSelectVesselKey('sur-la-mer')}
-            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 font-mono text-[11px] font-bold uppercase tracking-[0.08em] transition-colors cursor-pointer ${
+            className={`inline-flex min-h-[44px] sm:min-h-[38px] items-center gap-1.5 rounded-lg px-3 py-1.5 font-mono text-[11px] font-bold uppercase tracking-[0.08em] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E] cursor-pointer ${
               isSurLaMer
                 ? 'bg-[#09384E] text-[#FAFBF4]'
                 : 'text-[#2D4E5E] hover:bg-[#E3F0F0]'
@@ -294,7 +294,7 @@ export default function VesselCompatibilityRibbon({
             type="button"
             aria-pressed={!isSurLaMer}
             onClick={() => onSelectVesselKey('shoal-cruiser')}
-            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 font-mono text-[11px] font-bold uppercase tracking-[0.08em] transition-colors cursor-pointer ${
+            className={`inline-flex min-h-[44px] sm:min-h-[38px] items-center gap-1.5 rounded-lg px-3 py-1.5 font-mono text-[11px] font-bold uppercase tracking-[0.08em] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E] cursor-pointer ${
               !isSurLaMer
                 ? 'bg-[#1B576E] text-[#FAFBF4]'
                 : 'text-[#2D4E5E] hover:bg-[#E3F0F0]'

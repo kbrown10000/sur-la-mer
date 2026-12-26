@@ -4,7 +4,7 @@ import { ArrowRight, Compass, Radio } from 'lucide-react';
 
 export default function Footer() {
   return (
-    <footer className="relative bg-[#09384E] text-[#EDF1ED]">
+    <footer className="relative bg-[#09384E] text-[#EDF1ED] print:hidden">
       {/* Top Brass Latitude Hairline */}
       <div className="h-1.5 w-full bg-gradient-to-r from-[#8C6B2C] via-[#C39F58] to-[#8C6B2C]" />
 

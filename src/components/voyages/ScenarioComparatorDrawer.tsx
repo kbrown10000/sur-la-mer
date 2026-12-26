@@ -12,6 +12,7 @@ import {
   Download,
   FileText,
   Globe,
+  Printer,
   Scale,
   ShieldAlert,
   ShieldCheck,
@@ -32,6 +33,11 @@ import {
   getVoyageGpxFilename,
 } from '@/lib/nautical-gpx';
 import type { VoyageRegulatoryLedger } from '@/lib/regulatory-ledger';
+import {
+  buildVoyageDossierUrl,
+  mapVesselIdToQueryParam,
+  saveVoyageDossierDraft,
+} from '@/lib/voyage-dossier';
 import {
   getVerdictBadgeClasses,
   VerdictIcon,
@@ -62,6 +68,7 @@ export interface ScenarioComparatorDrawerProps {
   onVote?: (voyageId: string, tier: RouteVoteTier) => Promise<void>;
   onRemoveVote?: (voyageId: string) => Promise<void>;
   customAnchorages?: PlannerAnchorage[];
+  onOpenDossier?: () => void;
 }
 
 function computePeakHazardRiskPct(timeline: VoyageTimelineResult): number {
@@ -128,6 +135,7 @@ export default function ScenarioComparatorDrawer({
   onVote,
   onRemoveVote,
   customAnchorages,
+  onOpenDossier,
 }: ScenarioComparatorDrawerProps) {
   const [copyStatus, setCopyStatus] = useState<'idle' | 'copied' | 'error'>('idle');
 
@@ -153,6 +161,24 @@ export default function ScenarioComparatorDrawer({
     }
     return [];
   }, [activeScenario]);
+
+  const dossierFallbackHref = useMemo(() => {
+    const isCustomUnsaved =
+      activeScenario.id.endsWith('-custom') ||
+      (!activeScenario.isCuratedPreset &&
+        !resolveKnownVoyageById(activeScenario.id) &&
+        !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+          activeScenario.id
+        ));
+    return buildVoyageDossierUrl({
+      scenarioIdOrSlug: isCustomUnsaved ? undefined : activeScenario.id,
+      origin: activeScenario.originNodeId,
+      dest: activeScenario.destinationNodeId,
+      startDateIso: activeTimeline.startDateIso.slice(0, 10),
+      vesselId: vessel.id,
+      variant: activeVariantCode ?? undefined,
+    });
+  }, [activeScenario, activeTimeline.startDateIso, vessel.id, activeVariantCode]);
 
   const handleCopyShareUrl = async () => {
     const targetUrl =
@@ -201,6 +227,44 @@ export default function ScenarioComparatorDrawer({
     triggerClientBlobDownload(text, txtName, 'text/plain;charset=utf-8');
   };
 
+  const handleLaunchDossier = () => {
+    if (onOpenDossier) {
+      onOpenDossier();
+      return;
+    }
+    const isCustomUnsaved =
+      activeScenario.id.endsWith('-custom') ||
+      activeScenario.corridorRefs.some(
+        (r) =>
+          (r.anchorNightsAtDest ?? 0) > 0 ||
+          (r.selectedAnchorageIds?.length ?? 0) > 0 ||
+          Object.keys(r.intermediateNightsByStop ?? {}).length > 0
+      );
+    const draftKey = isCustomUnsaved
+      ? saveVoyageDossierDraft({
+          scenario: activeScenario,
+          startDateIso: activeTimeline.startDateIso.slice(0, 10),
+          vesselKey: mapVesselIdToQueryParam(vessel.id),
+          customAnchorages,
+          createdAtIso: new Date().toISOString(),
+        })
+      : null;
+    const url = buildVoyageDossierUrl({
+      scenarioIdOrSlug: activeScenario.id.endsWith('-custom')
+        ? undefined
+        : activeScenario.id,
+      origin: activeScenario.originNodeId,
+      dest: activeScenario.destinationNodeId,
+      startDateIso: activeTimeline.startDateIso.slice(0, 10),
+      vesselId: vessel.id,
+      variant: activeVariantCode ?? undefined,
+      draftKey,
+    });
+    if (typeof window !== 'undefined') {
+      window.location.assign(url);
+    }
+  };
+
   const currencySummaries = Object.values(activeLedger.totalsByCurrency).filter(
     (s): s is NonNullable<typeof s> => Boolean(s)
   );
@@ -213,7 +277,7 @@ export default function ScenarioComparatorDrawer({
       {/* Export & Action Bar */}
       <div className="rounded-2xl border border-[#1B576E] bg-[#09384E] p-5 sm:p-6 text-[#FAFBF4]">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-          <div>
+          <div className="min-w-0">
             <p className="font-mono text-[11px] font-bold uppercase tracking-[0.18em] text-[#C39F58]">
               CHARTPLOTTER EXPORT &amp; FLOAT PLAN DOSSIER
             </p>
@@ -233,15 +297,33 @@ export default function ScenarioComparatorDrawer({
             <button
               type="button"
               onClick={handleDownloadGpx}
-              className="inline-flex items-center gap-2 rounded-full bg-[#D84F29] hover:bg-[#BD3F1D] px-5 py-2.5 font-mono text-xs font-bold uppercase tracking-[0.12em] text-white transition-colors shadow-sm cursor-pointer"
+              className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-[#D84F29] hover:bg-[#BD3F1D] px-5 py-2.5 font-mono text-xs font-bold uppercase tracking-[0.12em] text-white transition-colors shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FAFBF4] cursor-pointer"
             >
               <Download className="h-4 w-4" aria-hidden="true" />
               <span>Download Multi-Leg GPX 1.1</span>
             </button>
+            {onOpenDossier ? (
+              <button
+                type="button"
+                onClick={handleLaunchDossier}
+                className="inline-flex min-h-[44px] items-center gap-2 rounded-full border border-[#C39F58]/80 bg-[#FAFBF4]/15 hover:bg-[#FAFBF4]/25 px-4 py-2.5 font-mono text-xs font-bold uppercase tracking-[0.1em] text-[#FAFBF4] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C39F58] cursor-pointer"
+              >
+                <Printer className="h-4 w-4 text-[#C39F58]" aria-hidden="true" />
+                <span>Open Printable Dossier</span>
+              </button>
+            ) : (
+              <Link
+                href={dossierFallbackHref}
+                className="inline-flex min-h-[44px] items-center gap-2 rounded-full border border-[#C39F58]/80 bg-[#FAFBF4]/15 hover:bg-[#FAFBF4]/25 px-4 py-2.5 font-mono text-xs font-bold uppercase tracking-[0.1em] text-[#FAFBF4] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C39F58]"
+              >
+                <Printer className="h-4 w-4 text-[#C39F58]" aria-hidden="true" />
+                <span>Open Printable Dossier</span>
+              </Link>
+            )}
             <button
               type="button"
               onClick={handleDownloadFloatPlan}
-              className="inline-flex items-center gap-2 rounded-full border border-[#C39F58]/60 bg-[#FAFBF4]/10 hover:bg-[#FAFBF4]/20 px-4 py-2.5 font-mono text-xs font-bold uppercase tracking-[0.1em] text-[#FAFBF4] transition-colors cursor-pointer"
+              className="inline-flex min-h-[44px] items-center gap-2 rounded-full border border-[#C39F58]/60 bg-[#FAFBF4]/10 hover:bg-[#FAFBF4]/20 px-4 py-2.5 font-mono text-xs font-bold uppercase tracking-[0.1em] text-[#FAFBF4] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C39F58] cursor-pointer"
             >
               <FileText className="h-4 w-4 text-[#C39F58]" aria-hidden="true" />
               <span>Float Plan (.txt)</span>
@@ -249,7 +331,7 @@ export default function ScenarioComparatorDrawer({
             {isJoinableScenario && (
               <Link
                 href={`/join?voyage=${encodeURIComponent(activeScenario.id)}`}
-                className="inline-flex items-center gap-2 rounded-full border border-[#C39F58]/60 bg-[#FAFBF4]/10 hover:bg-[#FAFBF4]/20 px-4 py-2.5 font-mono text-xs font-bold uppercase tracking-[0.1em] text-[#FAFBF4] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C39F58]"
+                className="inline-flex min-h-[44px] items-center gap-2 rounded-full border border-[#C39F58]/60 bg-[#FAFBF4]/10 hover:bg-[#FAFBF4]/20 px-4 py-2.5 font-mono text-xs font-bold uppercase tracking-[0.1em] text-[#FAFBF4] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C39F58]"
               >
                 <Anchor className="h-4 w-4 text-[#C39F58]" aria-hidden="true" />
                 <span>Claim Legs</span>
@@ -258,7 +340,7 @@ export default function ScenarioComparatorDrawer({
             <button
               type="button"
               onClick={handleCopyShareUrl}
-              className="inline-flex items-center gap-2 rounded-full border border-[#CBE3E6]/40 bg-[#062535] hover:bg-[#1B576E] px-4 py-2.5 font-mono text-xs font-bold uppercase tracking-[0.1em] text-[#FAFBF4] transition-colors cursor-pointer"
+              className="inline-flex min-h-[44px] items-center gap-2 rounded-full border border-[#CBE3E6]/40 bg-[#062535] hover:bg-[#1B576E] px-4 py-2.5 font-mono text-xs font-bold uppercase tracking-[0.1em] text-[#FAFBF4] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C39F58] cursor-pointer"
             >
               {copyStatus === 'copied' ? (
                 <>
@@ -561,14 +643,14 @@ export default function ScenarioComparatorDrawer({
               </div>
 
               {/* Currency & USD Totals Summary */}
-              <div className="mt-4 rounded-xl border border-[#1B576E]/30 bg-[#E3F0F0]/70 p-4 space-y-2">
+              <div className="mt-4 rounded-xl border border-[#1B576E]/30 bg-[#E3F0F0]/70 p-4 space-y-2 min-w-0">
                 {currencySummaries.map((cs) => (
                   <div
                     key={cs.currency}
-                    className="flex flex-wrap items-center justify-between gap-2 font-mono text-xs text-[#09384E] tabular-nums"
+                    className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 sm:gap-2 font-mono text-xs text-[#09384E] tabular-nums min-w-0"
                   >
-                    <span className="font-bold">{cs.currency} Subtotal</span>
-                    <span>
+                    <span className="font-bold shrink-0">{cs.currency} Subtotal</span>
+                    <span className="break-words sm:text-right">
                       Upfront {formatMoney(cs.upfrontCash, cs.currency)} &minus; Deposit{' '}
                       {formatMoney(cs.refundableDeposits, cs.currency)} + Fee{' '}
                       {formatMoney(cs.refundProcessingFees, cs.currency)} ={' '}
@@ -576,9 +658,9 @@ export default function ScenarioComparatorDrawer({
                     </span>
                   </div>
                 ))}
-                <div className="pt-2 border-t border-[#1B576E]/25 flex flex-wrap items-center justify-between gap-2 font-mono text-xs font-bold text-[#09384E] tabular-nums">
-                  <span>Estimated Total (USD Normalized)</span>
-                  <span>
+                <div className="pt-2 border-t border-[#1B576E]/25 flex flex-col sm:flex-row sm:items-center justify-between gap-1 sm:gap-2 font-mono text-xs font-bold text-[#09384E] tabular-nums min-w-0">
+                  <span className="shrink-0">Estimated Total (USD Normalized)</span>
+                  <span className="break-words sm:text-right">
                     Upfront {formatMoney(activeLedger.estimatedUsdSummary.upfrontCashUsd, 'USD')} &bull; Net{' '}
                     {formatMoney(activeLedger.estimatedUsdSummary.netCostUsd, 'USD')}
                   </span>

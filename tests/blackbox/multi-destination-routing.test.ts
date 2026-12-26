@@ -36,14 +36,18 @@ import { SHOAL_CRUISER_ENVELOPE } from '@/components/voyages/VesselCompatibility
 const rootDir = process.cwd();
 const VOYAGES_COMPONENT_FILES = [
   'src/app/voyages/page.tsx',
+  'src/app/voyages/dossier/page.tsx',
   'src/components/voyages/AlternateRouteBallot.tsx',
+  'src/components/voyages/CrewScenarioLibraryCard.tsx',
   'src/components/home/AlternateRoutesShowcase.tsx',
   'src/components/voyages/VesselCompatibilityRibbon.tsx',
   'src/components/voyages/MultiSeasonTimeline.tsx',
   'src/components/voyages/ScenarioComparatorDrawer.tsx',
   'src/components/voyages/StopCustomizerPanel.tsx',
   'src/components/voyages/VoyageCorridorMap.tsx',
+  'src/components/voyages/VoyageDossierPrintClient.tsx',
   'src/components/voyages/VoyageModelerClient.tsx',
+  'src/components/voyages/VoyageRouteSchematicSvg.tsx',
 ];
 
 describe('Black-Box: Multi-Destination Route Modeling (Voyages A, B, C & Flagship Parity)', () => {

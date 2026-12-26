@@ -268,6 +268,101 @@ def main() -> int:
         except Exception as exc:
             report["failures"].append(f"Failed checking /voyages: {exc}")
 
+        # 2d. `/voyages/dossier?scenario=fl-to-toronto-seaway` (desktop, print media & 375px mobile)
+        try:
+            dossier_url = f"{base_url}/voyages/dossier?scenario=fl-to-toronto-seaway"
+            resp = page.goto(dossier_url, wait_until="domcontentloaded", timeout=30000)
+            page.wait_for_timeout(800)
+            status = resp.status if resp else 0
+            report["checks"]["voyagesDossier"] = {"status": status}
+            if status != 200:
+                report["failures"].append(f"/voyages/dossier returned HTTP {status}")
+            assert_single_main("voyagesDossier")
+
+            # Verify vector SVG rendered cleanly without NaN
+            svg_locator = page.locator('svg[role="img"]')
+            svg_count = svg_locator.count()
+            svg_html = svg_locator.first.inner_html() if svg_count > 0 else ""
+            has_nan = "NaN" in svg_html or "Infinity" in svg_html
+            body_text = page.locator("body").inner_text()
+            raw_emoji_match = re.search(r"[\U0001F300-\U0001FAFF\u2600-\u26FF\u2700-\u27BF]", body_text)
+            desktop_overflow = page.evaluate(
+                "() => Math.max(0, document.documentElement.scrollWidth - window.innerWidth)"
+            )
+            sections_present = all(
+                f"SECTION 0{n}" in body_text for n in range(1, 7)
+            )
+            report["checks"]["voyagesDossier"].update(
+                {
+                    "svgCount": svg_count,
+                    "svgHasNaN": has_nan,
+                    "sectionsPresent": sections_present,
+                    "hasRawEmoji": bool(raw_emoji_match),
+                    "desktopOverflowPx": desktop_overflow,
+                }
+            )
+            if svg_count < 1 or has_nan:
+                report["failures"].append(
+                    f"/voyages/dossier vector SVG invalid: svgCount={svg_count}, hasNaN={has_nan}"
+                )
+            if not sections_present:
+                report["failures"].append("/voyages/dossier missing one or more of Sections 01-06")
+            if raw_emoji_match:
+                report["failures"].append("/voyages/dossier contains raw Unicode emoji")
+            if desktop_overflow > 0:
+                report["failures"].append(
+                    f"/voyages/dossier desktop horizontal overflow: {desktop_overflow}px"
+                )
+
+            # Verify print media hides Navbar, Footer, and screen-only toolbar
+            page.emulate_media(media="print")
+            page.wait_for_timeout(200)
+            print_chrome = page.evaluate(
+                """() => {
+                    const header = document.querySelector('header');
+                    const footer = document.querySelector('footer');
+                    const printBtn = Array.from(document.querySelectorAll('button')).find(
+                        (b) => b.textContent && b.textContent.includes('Print / Save PDF')
+                    );
+                    return {
+                        headerHidden: !header || getComputedStyle(header).display === 'none',
+                        footerHidden: !footer || getComputedStyle(footer).display === 'none',
+                        toolbarHidden: !printBtn || getComputedStyle(printBtn.closest('.print\\\\:hidden') || printBtn).display === 'none',
+                    };
+                }"""
+            )
+            report["checks"]["voyagesDossier"]["printMedia"] = print_chrome
+            if not (print_chrome["headerHidden"] and print_chrome["footerHidden"] and print_chrome["toolbarHidden"]):
+                report["failures"].append(
+                    f"/voyages/dossier print media chrome still visible: {print_chrome}"
+                )
+            page.emulate_media(media="screen")
+
+            # Verify 375x812 mobile layout has 0px horizontal overflow on both /voyages/dossier and /voyages
+            page.set_viewport_size({"width": 375, "height": 812})
+            page.wait_for_timeout(300)
+            dossier_mobile_overflow = page.evaluate(
+                "() => Math.max(0, document.documentElement.scrollWidth - window.innerWidth)"
+            )
+            report["checks"]["voyagesDossier"]["mobile375OverflowPx"] = dossier_mobile_overflow
+            if dossier_mobile_overflow > 0:
+                report["failures"].append(
+                    f"/voyages/dossier 375px mobile horizontal overflow: {dossier_mobile_overflow}px"
+                )
+
+            page.goto(f"{base_url}/voyages", wait_until="domcontentloaded", timeout=30000)
+            page.wait_for_timeout(800)
+            voyages_mobile_overflow = page.evaluate(
+                "() => Math.max(0, document.documentElement.scrollWidth - window.innerWidth)"
+            )
+            report["checks"]["voyages"]["mobile375OverflowPx"] = voyages_mobile_overflow
+            if voyages_mobile_overflow > 0:
+                report["failures"].append(
+                    f"/voyages 375px mobile horizontal overflow: {voyages_mobile_overflow}px"
+                )
+        except Exception as exc:
+            report["failures"].append(f"Failed checking /voyages/dossier & mobile polish: {exc}")
+
         browser.close()
 
     if report["consoleErrors"]:
