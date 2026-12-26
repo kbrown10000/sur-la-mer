@@ -1,8 +1,10 @@
+import type { AnchorageVesselFitMetadata } from '@/types/anchorage-profile';
+
 export type PlannerAnchorageTier = 'featured' | 'light' | 'custom';
 
 export type PlannerAnchorageKind = 'anchorage' | 'harbor' | 'waypoint';
 
-export interface PlannerAnchorage {
+export interface PlannerAnchorage extends AnchorageVesselFitMetadata {
   id: string;
   voyageId?: string;
   corridorId?: string | null;

@@ -1,14 +1,18 @@
 'use client';
 
 import React, { useEffect, useMemo, useState } from 'react';
+import Image from 'next/image';
 import {
   AlertTriangle,
   Anchor,
   Check,
   ChevronDown,
   ChevronUp,
+  Compass,
   Crosshair,
+  Eye,
   Fuel,
+  Globe,
   Lock,
   MapPin,
   Minus,
@@ -20,8 +24,13 @@ import {
   Utensils,
 } from 'lucide-react';
 import { useCrew } from '@/components/crew/CrewProvider';
+import SurLaMerFitBadge from '@/components/shared/SurLaMerFitBadge';
 import { CORRIDOR_EDGE_MAP } from '@/data/network/corridors';
 import { NAV_NODE_MAP } from '@/data/network/nodes';
+import {
+  extractBottomLabel,
+  inferAnchorageProfile,
+} from '@/lib/anchorage-suitability';
 import { formatDDM } from '@/lib/nautical-gpx';
 import {
   computeCrewChangeWindows,
@@ -32,6 +41,7 @@ import {
   getCorridorAnchorageCatalog,
   type CorridorAnchorageCatalogItem,
 } from '@/lib/voyage-customizer';
+import type { AnchorageProfile } from '@/types/anchorage-profile';
 import type { PlannerAnchorage } from '@/types/planner';
 import type {
   CorridorRef,
@@ -39,6 +49,15 @@ import type {
   VoyageTimelineResult,
 } from '@/types/routing';
 import type { VesselEnvelope } from '@/types/yacht';
+
+const PROFILE_LABELS: Record<AnchorageProfile, string> = {
+  'wild-cove': 'Wild Cove',
+  'village-anchorage': 'Village Anchorage',
+  'mooring-field': 'Mooring Field',
+  'small-harbor': 'Small Harbor',
+  'marina-hub': 'Marina Hub',
+  'offshore-waypoint': 'Offshore Waypoint',
+};
 
 export interface StopCustomizerPanelProps {
   scenario: VoyageScenario;
@@ -55,6 +74,7 @@ export interface StopCustomizerPanelProps {
   onClearPickedCoords: () => void;
   selectedLegIndex?: number | null;
   onSelectLeg?: (legIndex: number) => void;
+  onInspectStop?: (stop: CorridorAnchorageCatalogItem) => void;
 }
 
 const MONTH_SHORT = [
@@ -94,6 +114,7 @@ export default function StopCustomizerPanel({
   onClearPickedCoords,
   selectedLegIndex,
   onSelectLeg,
+  onInspectStop,
 }: StopCustomizerPanelProps) {
   const { crew, openAuthModal } = useCrew();
 
@@ -1013,6 +1034,22 @@ export default function StopCustomizerPanel({
                           stop.source === 'custom-pin' &&
                           crew &&
                           (crew.isSkipper || crew.id === stop.createdByCrewId);
+                        const profile = inferAnchorageProfile(stop);
+                        const isOffshoreWaypoint =
+                          profile === 'offshore-waypoint';
+                        const hasVerifiedPhoto = Boolean(
+                          typeof stop.imageUrl === 'string' &&
+                            stop.imageUrl.startsWith('/images/') &&
+                            !stop.imageUrl.includes('..') &&
+                            !stop.imageUrl.includes('\\') &&
+                            stop.photoFallback !== '3D_COVE_FALLBACK'
+                        );
+                        const displayDepthFt =
+                          stop.controllingDepthMlwFt ?? stop.depthFt;
+                        const bottomLabel = extractBottomLabel(
+                          stop.holding,
+                          stop.bottomType
+                        );
 
                         return (
                           <div
@@ -1023,14 +1060,69 @@ export default function StopCustomizerPanel({
                                 : 'border-[#D4D7C5] bg-[#FAFBF4]/75'
                             }`}
                           >
-                            <div className="flex items-start justify-between gap-2">
-                              <div className="min-w-0 flex-1">
+                            <div className="flex items-start gap-3">
+                              {/* Crisp aspect-[16/10] Thumbnail or 3D Cove Fallback Badge */}
+                              {hasVerifiedPhoto && stop.imageUrl ? (
+                                onInspectStop ? (
+                                  <button
+                                    type="button"
+                                    onClick={() => onInspectStop(stop)}
+                                    aria-label={`Inspect photograph and details for ${stop.name}`}
+                                    className="group relative h-14 w-20 shrink-0 aspect-[16/10] overflow-hidden rounded-lg border border-[#D4D7C5] bg-[#09384E] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E] focus-visible:ring-offset-2"
+                                  >
+                                    <Image
+                                      src={stop.imageUrl}
+                                      alt={stop.imageAlt || stop.name}
+                                      fill
+                                      sizes="80px"
+                                      unoptimized
+                                      className="object-cover transition-transform duration-200 group-hover:scale-105"
+                                    />
+                                  </button>
+                                ) : (
+                                  <div className="relative h-14 w-20 shrink-0 aspect-[16/10] overflow-hidden rounded-lg border border-[#D4D7C5] bg-[#09384E]">
+                                    <Image
+                                      src={stop.imageUrl}
+                                      alt={stop.imageAlt || stop.name}
+                                      fill
+                                      sizes="80px"
+                                      unoptimized
+                                      className="object-cover"
+                                    />
+                                  </div>
+                                )
+                              ) : isOffshoreWaypoint ? (
+                                <div
+                                  className="flex h-14 w-20 shrink-0 aspect-[16/10] flex-col items-center justify-center gap-0.5 rounded-lg border border-[#D4D7C5] bg-[#F2F4E7] text-center"
+                                  aria-hidden="true"
+                                >
+                                  <Compass className="h-3.5 w-3.5 text-[#53717F]" />
+                                  <span className="font-mono text-[8px] font-bold uppercase tracking-wider text-[#53717F]">
+                                    Waypoint
+                                  </span>
+                                </div>
+                              ) : (
+                                <div
+                                  className="flex h-14 w-20 shrink-0 aspect-[16/10] flex-col items-center justify-center gap-0.5 rounded-lg border border-[#C39F58]/60 bg-[#E3F0F0] chart-grid-bg text-center"
+                                  aria-hidden="true"
+                                >
+                                  <Globe className="h-3.5 w-3.5 text-[#1B576E]" />
+                                  <span className="font-mono text-[8px] font-bold uppercase tracking-wider text-[#09384E]">
+                                    3D Cove
+                                  </span>
+                                </div>
+                              )}
+
+                              <div className="min-w-0 flex-1 space-y-1">
                                 <div className="flex flex-wrap items-center gap-1.5">
                                   <span className="font-bold text-xs text-[#09384E]">
                                     {stop.name}
                                   </span>
+                                  <span className="rounded border border-[#D4D7C5] bg-[#F2F4E7] px-1.5 py-0.5 font-mono text-[9px] font-bold uppercase text-[#53717F]">
+                                    {PROFILE_LABELS[profile]}
+                                  </span>
                                   {stop.isFuelStop && (
-                                    <span className="rounded border border-[#8C6B2C]/40 bg-[#F2F4E7] px-1.5 py-0.5 font-mono text-[9px] font-bold uppercase text-[#8C6B2C]">
+                                    <span className="rounded border border-[#8C6B2C]/40 bg-[#F2F4E7] px-1.5 py-0.5 font-mono text-[9px] font-bold uppercase text-[#6E521F]">
                                       Fuel Stop
                                     </span>
                                   )}
@@ -1040,40 +1132,65 @@ export default function StopCustomizerPanel({
                                     </span>
                                   )}
                                 </div>
-                                <div className="mt-0.5 font-mono text-[10px] text-[#53717F] tabular-nums">
+
+                                {!isOffshoreWaypoint && (
+                                  <SurLaMerFitBadge input={stop} compact />
+                                )}
+
+                                <div className="font-mono text-[10px] text-[#53717F] tabular-nums">
                                   {formatDDM(stop.lat, stop.lon)}
-                                  {stop.depthFt ? ` • ${stop.depthFt} ft` : ''}
-                                  {stop.shelter ? ` • ${stop.shelter}` : ''}
+                                  {displayDepthFt !== undefined
+                                    ? ` · ${displayDepthFt} ft`
+                                    : ''}
+                                  {!isOffshoreWaypoint
+                                    ? ` · ${bottomLabel}`
+                                    : ''}
+                                  {stop.shelter ? ` · ${stop.shelter}` : ''}
                                 </div>
-                                {stop.note && (
-                                  <p className="mt-1 text-[11px] text-[#2D4E5E] leading-snug">
-                                    {stop.note}
+
+                                {(stop.note || stop.skipperTip) && (
+                                  <p className="text-[11px] text-[#2D4E5E] leading-snug line-clamp-2">
+                                    {stop.note || stop.skipperTip}
                                   </p>
                                 )}
                               </div>
 
-                              <button
-                                type="button"
-                                aria-pressed={isSelected}
-                                aria-label={`${isSelected ? 'Remove' : 'Add'} ${stop.name} on ${edge.name}`}
-                                onClick={() =>
-                                  handleToggleIntermediateStop(
-                                    leg.legIndex,
-                                    ref,
-                                    stop
-                                  )
-                                }
-                                className={`inline-flex min-h-[44px] sm:min-h-[34px] items-center gap-1 rounded-full border px-3 py-1 font-mono text-[10px] font-bold uppercase tracking-[0.06em] shrink-0 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E] ${
-                                  isSelected
-                                    ? 'border-[#1B7A5E] bg-[#1B7A5E] text-white'
-                                    : 'border-[#D4D7C5] bg-[#F2F4E7] text-[#09384E] hover:bg-[#E3F0F0]'
-                                }`}
-                              >
-                                {isSelected && (
-                                  <Check className="h-3 w-3" aria-hidden="true" />
+                              <div className="flex flex-col items-end gap-1.5 shrink-0">
+                                <button
+                                  type="button"
+                                  aria-pressed={isSelected}
+                                  aria-label={`${isSelected ? 'Remove' : 'Add'} ${stop.name} on ${edge.name}`}
+                                  onClick={() =>
+                                    handleToggleIntermediateStop(
+                                      leg.legIndex,
+                                      ref,
+                                      stop
+                                    )
+                                  }
+                                  className={`inline-flex min-h-[44px] sm:min-h-[34px] items-center gap-1 rounded-full border px-3 py-1 font-mono text-[10px] font-bold uppercase tracking-[0.06em] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E] ${
+                                    isSelected
+                                      ? 'border-[#1B7A5E] bg-[#1B7A5E] text-white'
+                                      : 'border-[#D4D7C5] bg-[#F2F4E7] text-[#09384E] hover:bg-[#E3F0F0]'
+                                  }`}
+                                >
+                                  {isSelected && (
+                                    <Check className="h-3 w-3" aria-hidden="true" />
+                                  )}
+                                  <span>{isSelected ? 'Added' : 'Include'}</span>
+                                </button>
+
+                                {onInspectStop && (
+                                  <button
+                                    type="button"
+                                    aria-label={`Inspect ${stop.name} anchorage details`}
+                                    onClick={() => onInspectStop(stop)}
+                                    className="inline-flex min-h-[44px] sm:min-h-[32px] items-center gap-1 rounded-full border border-[#D4D7C5] bg-[#FAFBF4] hover:border-[#1B576E] hover:bg-[#E3F0F0] px-2.5 py-1 font-mono text-[10px] font-bold uppercase tracking-[0.06em] text-[#1B576E] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E]"
+                                  >
+                                    <Eye className="h-3 w-3" aria-hidden="true" />
+                                    <span>Inspect</span>
+                                  </button>
                                 )}
-                                <span>{isSelected ? 'Added' : 'Include'}</span>
-                              </button>
+                              </div>
                             </div>
 
                             {/* Intermediate Stop Nights + Two-Step Inline Delete */}

@@ -9,6 +9,10 @@ import { getNetworkPortDossier } from '@/data/network/port-dossiers';
 import { getPilotageDossier } from '@/data/port-pilotage';
 import { CANONICAL_PORTS } from '@/data/ports';
 import { SUR_LA_MER_ENVELOPE } from '@/data/yacht-specs';
+import {
+  evaluateAnchorageSuitability,
+  type AnchorageFitVerdict,
+} from '@/lib/anchorage-suitability';
 import { toAntimeridianSafeGeometry } from '@/lib/globe-geojson';
 import {
   formatDDM,
@@ -29,6 +33,10 @@ import {
   type FuelLegStatus,
   type LockDeadlineStatus,
 } from '@/lib/voyage-customizer';
+import type {
+  AnchorageProfile,
+  BottomType,
+} from '@/types/anchorage-profile';
 import {
   computeVoyageBudget,
   sanitizeVoyageBudgetOptions,
@@ -102,10 +110,21 @@ export interface PrintablePortAnchorage {
   holding?: string;
   shelter?: string;
   note?: string;
+  anchorageProfile?: AnchorageProfile;
+  bottomType?: BottomType;
+  fitVerdict?: AnchorageFitVerdict;
+  fitVerdictLabel?: string;
+  skipperTip?: string;
+  vhfChannel?: string;
+  dinghyAndLanding?: string;
+  controllingDepthMlwFt?: number;
+  tidalRangeFt?: number;
+  highWaterDepthFt?: number | null;
 }
 
 export interface PrintablePortDossierEntry {
   nodeId: string;
+  primaryBerthingMode?: 'marina-hub' | 'anchorage-first' | 'canal-lock';
   name: string;
   shortName: string;
   country: string;
@@ -760,7 +779,8 @@ export function loadVoyageDossierDraft(draftKey: string): VoyageDossierDraftPayl
  */
 export function normalizePrintablePortDossier(
   nodeId: string,
-  layoverNodeIds: ReadonlySet<string> = new Set()
+  layoverNodeIds: ReadonlySet<string> = new Set(),
+  vessel: VesselEnvelope = SUR_LA_MER_ENVELOPE
 ): PrintablePortDossierEntry | null {
   const node = NAV_NODE_MAP.get(nodeId);
   if (!node) return null;
@@ -777,6 +797,7 @@ export function normalizePrintablePortDossier(
   if (networkDossier) {
     return {
       nodeId: node.id,
+      primaryBerthingMode: networkDossier.primaryBerthingMode,
       name: node.name,
       shortName: node.shortName,
       country: node.country,
@@ -808,15 +829,30 @@ export function normalizePrintablePortDossier(
         haulOutNote: m.haulOutOrCrane,
         skipperTip: m.skipperTip,
       })),
-      anchorages: networkDossier.anchorages.map((a) => ({
-        name: a.name,
-        lat: a.lat,
-        lon: a.lon,
-        depthFt: a.depthFt,
-        holding: a.holding,
-        shelter: a.shelter,
-        note: a.note,
-      })),
+      anchorages: networkDossier.anchorages.map((a) => {
+        const evalResult = evaluateAnchorageSuitability(a, vessel);
+        return {
+          name: stripUnicodeEmojis(a.name),
+          lat: a.lat,
+          lon: a.lon,
+          depthFt: a.depthFt,
+          holding: a.holding ? stripUnicodeEmojis(a.holding) : undefined,
+          shelter: a.shelter ? stripUnicodeEmojis(a.shelter) : undefined,
+          note: a.note ? stripUnicodeEmojis(a.note) : undefined,
+          anchorageProfile: a.anchorageProfile,
+          bottomType: a.bottomType,
+          fitVerdict: evalResult.verdict,
+          fitVerdictLabel: evalResult.label,
+          skipperTip: a.skipperTip ? stripUnicodeEmojis(a.skipperTip) : undefined,
+          vhfChannel: a.vhfChannel ? stripUnicodeEmojis(a.vhfChannel) : undefined,
+          dinghyAndLanding: a.dinghyAndLanding
+            ? stripUnicodeEmojis(a.dinghyAndLanding)
+            : undefined,
+          controllingDepthMlwFt: a.controllingDepthMlwFt,
+          tidalRangeFt: a.tidalRangeFt,
+          highWaterDepthFt: evalResult.highWaterDepthFt,
+        };
+      }),
       airport: {
         iataCode: networkDossier.airport.iataCode,
         airportName: networkDossier.airport.airportName,
@@ -865,15 +901,27 @@ export function normalizePrintablePortDossier(
 
     const anchoragesList: PrintablePortAnchorage[] = (flagshipPort.anchorages ?? [])
       .slice(0, 3)
-      .map((a) => ({
-        name: a.name,
-        lat: Number.isFinite(a.lat) ? a.lat : node.lat,
-        lon: Number.isFinite(a.lon) ? a.lon : node.lon,
-        depthFt: a.depthFt,
-        holding: a.holding,
-        shelter: a.shelterQuality,
-        note: a.cruiserLore,
-      }));
+      .map((a) => {
+        const evalResult = evaluateAnchorageSuitability(a, vessel);
+        return {
+          name: stripUnicodeEmojis(a.name),
+          lat: Number.isFinite(a.lat) ? a.lat : node.lat,
+          lon: Number.isFinite(a.lon) ? a.lon : node.lon,
+          depthFt: a.depthFt,
+          holding: a.holding ? stripUnicodeEmojis(a.holding) : undefined,
+          shelter: a.shelterQuality ? stripUnicodeEmojis(a.shelterQuality) : undefined,
+          note: a.cruiserLore ? stripUnicodeEmojis(a.cruiserLore) : undefined,
+          anchorageProfile: a.anchorageProfile,
+          bottomType: a.bottomType,
+          fitVerdict: evalResult.verdict,
+          fitVerdictLabel: evalResult.label,
+          vhfChannel: a.vhfChannel ? stripUnicodeEmojis(a.vhfChannel) : undefined,
+          dinghyAndLanding: a.dinghyTip ? stripUnicodeEmojis(a.dinghyTip) : undefined,
+          controllingDepthMlwFt: a.controllingDepthMlwFt,
+          tidalRangeFt: a.tidalRangeFt,
+          highWaterDepthFt: evalResult.highWaterDepthFt,
+        };
+      });
 
     const approachHazards =
       primaryApproach?.hazards?.slice(0, 4).map((h) => `${h.title}: ${h.detail}`) ?? [];
@@ -1588,7 +1636,7 @@ export function buildVoyageDossierData(
 
   // Normalized port dossiers along route
   const portDossiers: PrintablePortDossierEntry[] = orderedNodeIds
-    .map((id) => normalizePrintablePortDossier(id, layoverNodeIds))
+    .map((id) => normalizePrintablePortDossier(id, layoverNodeIds, vessel))
     .filter((entry): entry is PrintablePortDossierEntry => entry !== null);
 
   // Port clearance flags

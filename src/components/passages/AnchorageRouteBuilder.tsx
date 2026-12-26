@@ -28,7 +28,6 @@ import {
 } from 'lucide-react';
 import { useCrew } from '@/components/crew/CrewProvider';
 import ChartSelect from '@/components/shared/ChartSelect';
-import { COASTAL_LEG_GUIDE_MAP } from '@/data/coastal-legs';
 import {
   generateCustomPassageGpx,
   getCustomPassageGpxFilename,
@@ -52,7 +51,6 @@ import type {
   RoutePresetId,
   SavedPassagePlan,
 } from '@/types/planner';
-import type { CoastalLegGuide } from '@/types/ports';
 import AnchorageInspectorDrawer from './AnchorageInspectorDrawer';
 import type { LegMapFilter } from './LegRouteMap';
 
@@ -323,11 +321,14 @@ export default function AnchorageRouteBuilder({
   );
 
   const canView3DCoveForInspected = useMemo(() => {
-    if (!inspectedStop) return false;
-    const guideId = `leg-${passage.legNumber}` as CoastalLegGuide['id'];
-    const guide = COASTAL_LEG_GUIDE_MAP[guideId];
-    return Boolean(guide?.stops.some((s) => s.id === inspectedStop.id));
-  }, [inspectedStop, passage.legNumber]);
+    return Boolean(
+      inspectedStop &&
+        inspectedStop.kind !== 'waypoint' &&
+        inspectedStop.anchorageProfile !== 'offshore-waypoint' &&
+        Number.isFinite(inspectedStop.lat) &&
+        Number.isFinite(inspectedStop.lon)
+    );
+  }, [inspectedStop]);
 
   // Update Point A / Point B cleanly, handling inverted selections
   const updateEndpoints = useCallback(
@@ -1253,7 +1254,7 @@ export default function AnchorageRouteBuilder({
                   <div className="space-y-0.5 min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="inline-flex items-center gap-1 font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-[#BE185D]">
-                        <Heart className="w-3 h-3 fill-current" aria-hidden="true" />
+                        <Heart className="w-3 h-3 fill-current shrink-0" aria-hidden="true" />
                         <span>Special Family Stop &middot; {fam.milepostNM} NM</span>
                       </span>
                       <span className="font-mono text-[9px] font-bold uppercase px-2 py-0.5 rounded-full bg-[#E3F0F0] text-[#1B576E]">
@@ -1436,7 +1437,7 @@ export default function AnchorageRouteBuilder({
                                 {stop.shortName}
                               </span>
                               <span
-                                className={`inline-flex items-center gap-0.5 font-mono text-[9px] font-bold uppercase px-1.5 py-0.5 rounded ${
+                                className={`inline-flex items-center gap-1 font-mono text-[9px] font-bold uppercase px-1.5 py-0.5 rounded ${
                                   stop.isFamilyDestination
                                     ? 'bg-[#BE185D] text-[#FAFBF4]'
                                     : stop.tier === 'featured'
@@ -1450,7 +1451,7 @@ export default function AnchorageRouteBuilder({
                               >
                                 {stop.isFamilyDestination ? (
                                   <>
-                                    <Heart className="w-2.5 h-2.5 fill-current" aria-hidden="true" />
+                                    <Heart className="w-2.5 h-2.5 fill-current shrink-0" aria-hidden="true" />
                                     <span>Family</span>
                                   </>
                                 ) : stop.tier === 'featured' ? (

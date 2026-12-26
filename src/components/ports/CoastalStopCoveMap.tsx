@@ -14,24 +14,49 @@ import {
   buildCoastalLegGeoJSON,
   type ResolvedCoastalStop,
 } from '@/lib/globe-geojson';
-import { Check, Mountain, Eye, RotateCcw, Globe } from 'lucide-react';
+import { Check, Mountain, Eye, RotateCcw, Globe, Crosshair } from 'lucide-react';
 
-export interface CoastalStopCoveMapProps {
-  leg: CoastalLegGuide;
-  activeStopId: string;
-  onSelectStop: (stopId: string) => void;
+export interface SingleCoveTarget {
+  id: string;
+  name: string;
+  lat: number;
+  lon: number;
+  formattedCoords: string;
+  depthFt?: number;
+  subtitle?: string;
 }
 
+export type CoastalStopCoveMapProps =
+  | {
+      leg: CoastalLegGuide;
+      activeStopId: string;
+      onSelectStop: (stopId: string) => void;
+      singleTarget?: undefined;
+    }
+  | {
+      singleTarget: SingleCoveTarget;
+      leg?: undefined;
+      activeStopId?: undefined;
+      onSelectStop?: undefined;
+    };
+
+const EMPTY_TRACK_GEOJSON = {
+  type: 'FeatureCollection' as const,
+  features: [],
+};
+
 /**
- * Interactive 3D Satellite & Terrain cove viewer embedded inside the
- * Multi-Leg Coastal Pilot (LegAnchoragesShowcase). Supports all stops
- * across Legs 1–4+ with live coastal passage track and clickable stop pins.
+ * Interactive 3D Satellite & Terrain cove viewer supporting BOTH:
+ * 1) Multi-stop CoastalLegGuide mode (used in LegAnchoragesShowcase & Featured stops), and
+ * 2) Universal `singleTarget` mode for any Light, Corridor, Network, or Crew Custom stop.
  */
-export default function CoastalStopCoveMap({
-  leg,
-  activeStopId,
-  onSelectStop,
-}: CoastalStopCoveMapProps) {
+export default function CoastalStopCoveMap(props: CoastalStopCoveMapProps) {
+  const leg = props.leg;
+  const activeStopId = props.activeStopId ?? '';
+  const onSelectStop = props.onSelectStop;
+  const singleTarget = props.singleTarget;
+  const isSingleTargetMode = Boolean(singleTarget);
+
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
   const markersRef = useRef<
@@ -45,30 +70,61 @@ export default function CoastalStopCoveMap({
 
   const onSelectRef = useRef(onSelectStop);
   onSelectRef.current = onSelectStop;
+  const isTiltedRef = useRef(isTilted);
+  isTiltedRef.current = isTilted;
 
-  const legGeo = useMemo(() => buildCoastalLegGeoJSON(leg), [leg]);
+  const legGeo = useMemo(
+    () => (leg ? buildCoastalLegGeoJSON(leg) : null),
+    [leg]
+  );
 
   const activeStop: ResolvedCoastalStop | undefined = useMemo(() => {
+    if (!legGeo) return undefined;
     return (
       legGeo.stops.find((s) => s.id === activeStopId) || legGeo.stops[0]
     );
-  }, [legGeo.stops, activeStopId]);
+  }, [legGeo, activeStopId]);
 
-  const prevStopIdRef = useRef<string>(activeStopId);
-  const prevLegIdRef = useRef<string>(leg.id);
+  const activeStopRef = useRef<ResolvedCoastalStop | undefined>(activeStop);
+  activeStopRef.current = activeStop;
 
-  const flyToStop = useCallback((stop: ResolvedCoastalStop, tilted = true) => {
-    const map = mapRef.current;
-    if (!map) return;
-    map.flyTo({
-      center: [stop.lon, stop.lat],
-      zoom: 12.8,
-      pitch: tilted ? 56 : 0,
-      bearing: tilted ? -20 : 0,
-      duration: 1500,
-      essential: true,
-    });
-  }, []);
+  const singleTargetId = singleTarget?.id;
+  const singleTargetName = singleTarget?.name;
+  const singleTargetLat = singleTarget?.lat;
+  const singleTargetLon = singleTarget?.lon;
+  const singleTargetDepthFt = singleTarget?.depthFt;
+
+  const initialCenter = useMemo<[number, number] | null>(() => {
+    if (singleTargetLon !== undefined && singleTargetLat !== undefined) {
+      return [singleTargetLon, singleTargetLat];
+    }
+    if (activeStop) return [activeStop.lon, activeStop.lat];
+    return null;
+  }, [singleTargetLon, singleTargetLat, activeStop]);
+
+  const targetName = singleTarget?.name ?? activeStop?.name ?? leg?.heading ?? 'Anchorage';
+  const targetCoords =
+    singleTarget?.formattedCoords ?? activeStop?.formattedCoords ?? '';
+  const targetDepthFt = singleTarget?.depthFt ?? activeStop?.depthFt;
+
+  const prevStopIdRef = useRef<string>(singleTarget?.id ?? activeStopId);
+  const prevLegIdRef = useRef<string>(leg?.id ?? 'single-target');
+
+  const flyToCoords = useCallback(
+    (lon: number, lat: number, tilted = true, zoom = 12.8) => {
+      const map = mapRef.current;
+      if (!map) return;
+      map.flyTo({
+        center: [lon, lat],
+        zoom,
+        pitch: tilted ? 56 : 0,
+        bearing: tilted ? -20 : 0,
+        duration: 1500,
+        essential: true,
+      });
+    },
+    []
+  );
 
   // Mount MapLibre GL JS once
   useEffect(() => {
@@ -77,7 +133,7 @@ export default function CoastalStopCoveMap({
       return;
     }
     const container = containerRef.current;
-    if (!container || !activeStop) return;
+    if (!container || !initialCenter) return;
 
     let map: maplibregl.Map;
     try {
@@ -91,13 +147,14 @@ export default function CoastalStopCoveMap({
           showReferenceLabels: true,
           transparentSpace: false,
         }),
-        center: [activeStop.lon, activeStop.lat],
-        zoom: 12.6,
+        center: initialCenter,
+        zoom: isSingleTargetMode ? 13.2 : 12.6,
         minZoom: 4.5,
         maxZoom: 17,
         pitch: 56,
         maxPitch: 75,
         bearing: -20,
+        cooperativeGestures: true,
         attributionControl: false,
       });
     } catch {
@@ -114,7 +171,7 @@ export default function CoastalStopCoveMap({
     map.on('load', () => {
       map.addSource('coastal-leg-track', {
         type: 'geojson',
-        data: legGeo.track,
+        data: legGeo ? legGeo.track : EMPTY_TRACK_GEOJSON,
       });
 
       map.addLayer({
@@ -126,7 +183,7 @@ export default function CoastalStopCoveMap({
           'line-color': '#E5CC8F',
           'line-width': 6,
           'line-blur': 4,
-          'line-opacity': 0.25,
+          'line-opacity': 0.3,
         },
       });
 
@@ -136,7 +193,7 @@ export default function CoastalStopCoveMap({
         source: 'coastal-leg-track',
         layout: { 'line-cap': 'round', 'line-join': 'round' },
         paint: {
-          'line-color': '#F07148',
+          'line-color': '#D84F29',
           'line-width': 2.6,
           'line-dasharray': [3, 2.2],
           'line-opacity': 0.92,
@@ -156,7 +213,7 @@ export default function CoastalStopCoveMap({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Rebuild coastal leg track + clickable numbered markers whenever leg changes
+  // Rebuild track + markers for either leg mode or singleTarget mode
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !isLoaded) return;
@@ -164,10 +221,71 @@ export default function CoastalStopCoveMap({
     const trackSrc = map.getSource('coastal-leg-track') as
       | maplibregl.GeoJSONSource
       | undefined;
-    trackSrc?.setData(legGeo.track);
 
     markersRef.current.forEach(({ marker }) => marker.remove());
     markersRef.current = [];
+
+    if (
+      singleTargetId !== undefined &&
+      singleTargetName !== undefined &&
+      singleTargetLat !== undefined &&
+      singleTargetLon !== undefined
+    ) {
+      trackSrc?.setData(EMPTY_TRACK_GEOJSON);
+
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className =
+        'group relative flex items-center gap-1.5 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C39F58] focus-visible:ring-offset-2 focus-visible:ring-offset-[#09384E]';
+      btn.style.cursor = 'pointer';
+      btn.setAttribute(
+        'aria-label',
+        `Re-center 3D satellite cove on ${singleTargetName}`
+      );
+
+      const dot = document.createElement('span');
+      dot.setAttribute('data-badge', '');
+      dot.className =
+        'flex h-6 w-6 items-center justify-center rounded-full border-2 border-[#FAFBF4] bg-[#D84F29] font-mono text-[10px] font-bold text-[#FAFBF4] shadow-md';
+      dot.textContent = '●';
+
+      const label = document.createElement('span');
+      label.setAttribute('data-name', '');
+      label.className =
+        'whitespace-nowrap rounded-md border border-[#C39F58]/80 bg-[#09384E]/90 px-2.5 py-0.5 text-[11px] font-bold text-[#FAFBF4] shadow-md backdrop-blur-sm';
+      label.textContent =
+        singleTargetDepthFt != null
+          ? `${singleTargetName} · ${singleTargetDepthFt} ft`
+          : singleTargetName;
+
+      btn.appendChild(dot);
+      btn.appendChild(label);
+
+      btn.addEventListener('click', (evt) => {
+        evt.stopPropagation();
+        flyToCoords(singleTargetLon, singleTargetLat, isTiltedRef.current, 13.4);
+      });
+
+      const marker = new maplibregl.Marker({
+        element: btn,
+        anchor: 'left',
+        opacityWhenCovered: '0.45',
+      })
+        .setLngLat([singleTargetLon, singleTargetLat])
+        .addTo(map);
+
+      markersRef.current = [{ id: singleTargetId, marker, el: btn }];
+
+      if (prevStopIdRef.current !== singleTargetId) {
+        prevStopIdRef.current = singleTargetId;
+        flyToCoords(singleTargetLon, singleTargetLat, isTiltedRef.current, 13.2);
+      }
+      return;
+    }
+
+    if (!leg || !legGeo) return;
+
+    trackSrc?.setData(legGeo.track);
 
     const created: {
       id: string;
@@ -178,22 +296,29 @@ export default function CoastalStopCoveMap({
     legGeo.stops.forEach((stop) => {
       const btn = document.createElement('button');
       btn.type = 'button';
-      btn.className = 'group relative flex items-center gap-1.5 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C39F58]';
+      btn.className =
+        'group relative flex items-center gap-1.5 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C39F58] focus-visible:ring-offset-2 focus-visible:ring-offset-[#09384E]';
       btn.style.cursor = 'pointer';
       btn.setAttribute('aria-label', `Fly 3D satellite map to ${stop.name}`);
 
-      btn.innerHTML = `
-        <span data-badge class="flex h-6 w-6 items-center justify-center rounded-full border-2 border-[#FAFBF4] bg-[#09384E] font-mono text-[10px] font-bold text-[#E5CC8F] shadow-md transition-transform group-hover:scale-110">
-          ${stop.order}
-        </span>
-        <span data-name class="whitespace-nowrap rounded-md border border-[#C39F58]/60 bg-[#09384E]/90 px-2 py-0.5 text-[11px] font-bold text-[#FAFBF4] shadow-md backdrop-blur-sm">
-          ${stop.shortName}
-        </span>
-      `;
+      const badge = document.createElement('span');
+      badge.setAttribute('data-badge', '');
+      badge.className =
+        'flex h-6 w-6 items-center justify-center rounded-full border-2 border-[#FAFBF4] bg-[#09384E] font-mono text-[10px] font-bold text-[#E5CC8F] shadow-md transition-transform group-hover:scale-110';
+      badge.textContent = stop.order;
+
+      const nameEl = document.createElement('span');
+      nameEl.setAttribute('data-name', '');
+      nameEl.className =
+        'whitespace-nowrap rounded-md border border-[#C39F58]/60 bg-[#09384E]/90 px-2 py-0.5 text-[11px] font-bold text-[#FAFBF4] shadow-md backdrop-blur-sm';
+      nameEl.textContent = stop.shortName;
+
+      btn.appendChild(badge);
+      btn.appendChild(nameEl);
 
       btn.addEventListener('click', (evt) => {
         evt.stopPropagation();
-        onSelectRef.current(stop.id);
+        onSelectRef.current?.(stop.id);
       });
 
       const marker = new maplibregl.Marker({
@@ -209,15 +334,27 @@ export default function CoastalStopCoveMap({
 
     markersRef.current = created;
 
-    if (prevLegIdRef.current !== leg.id && activeStop) {
+    const initialLegStop = activeStopRef.current ?? legGeo.stops[0];
+    if (prevLegIdRef.current !== leg.id && initialLegStop) {
       prevLegIdRef.current = leg.id;
-      prevStopIdRef.current = activeStop.id;
-      flyToStop(activeStop, isTilted);
+      prevStopIdRef.current = initialLegStop.id;
+      flyToCoords(initialLegStop.lon, initialLegStop.lat, isTiltedRef.current);
     }
-  }, [leg.id, legGeo, isLoaded, activeStop, isTilted, flyToStop]);
+  }, [
+    leg,
+    legGeo,
+    singleTargetId,
+    singleTargetName,
+    singleTargetLat,
+    singleTargetLon,
+    singleTargetDepthFt,
+    isLoaded,
+    flyToCoords,
+  ]);
 
-  // Highlight active stop marker & fly camera on stop selection change
+  // Highlight active stop marker & fly camera on stop selection change (leg mode)
   useEffect(() => {
+    if (isSingleTargetMode || !legGeo) return;
     markersRef.current.forEach(({ id, el }) => {
       const isSelected = id === activeStopId;
       const badge = el.querySelector<HTMLElement>('[data-badge]');
@@ -237,9 +374,9 @@ export default function CoastalStopCoveMap({
 
     if (isLoaded && activeStop && prevStopIdRef.current !== activeStopId) {
       prevStopIdRef.current = activeStopId;
-      flyToStop(activeStop, isTilted);
+      flyToCoords(activeStop.lon, activeStop.lat, isTiltedRef.current);
     }
-  }, [activeStopId, activeStop, isLoaded, isTilted, flyToStop]);
+  }, [isSingleTargetMode, legGeo, activeStopId, activeStop, isLoaded, flyToCoords]);
 
   // Sync 3D terrain toggle
   useEffect(() => {
@@ -254,6 +391,7 @@ export default function CoastalStopCoveMap({
 
   const handleTogglePitch = () => {
     const nextTilted = !isTilted;
+    isTiltedRef.current = nextTilted;
     setIsTilted(nextTilted);
     mapRef.current?.easeTo({
       pitch: nextTilted ? 56 : 0,
@@ -262,9 +400,14 @@ export default function CoastalStopCoveMap({
     });
   };
 
-  const handleFitWholeLeg = () => {
+  const handleResetView = () => {
     const map = mapRef.current;
-    if (!map || legGeo.stops.length === 0) return;
+    if (!map) return;
+    if (singleTarget) {
+      flyToCoords(singleTarget.lon, singleTarget.lat, isTilted, 13.2);
+      return;
+    }
+    if (!legGeo || legGeo.stops.length === 0) return;
     const bounds = new maplibregl.LngLatBounds();
     legGeo.stops.forEach((s) => bounds.extend([s.lon, s.lat]));
     map.fitBounds(bounds, {
@@ -277,8 +420,46 @@ export default function CoastalStopCoveMap({
 
   if (!webglSupported) {
     return (
-      <div className="flex h-full w-full items-center justify-center bg-[#E3F0F0] p-6 text-center text-xs font-mono text-[#09384E]">
-        WebGL2 is unavailable in this browser — switch to Photo view to explore this cove.
+      <div className="flex h-full w-full flex-col items-center justify-center gap-3 bg-[#E3F0F0] chart-grid-bg p-6 text-center">
+        <svg
+          viewBox="0 0 80 80"
+          className="h-14 w-14 text-[#1B576E]"
+          role="img"
+          aria-label="Schematic cove compass fallback"
+        >
+          <circle
+            cx="40"
+            cy="40"
+            r="32"
+            fill="#FAFBF4"
+            stroke="#C39F58"
+            strokeWidth="1.5"
+          />
+          <circle
+            cx="40"
+            cy="40"
+            r="22"
+            fill="none"
+            stroke="#1B576E"
+            strokeOpacity="0.3"
+            strokeDasharray="3 3"
+          />
+          <line x1="40" y1="8" x2="40" y2="72" stroke="#1B576E" strokeOpacity="0.3" />
+          <line x1="8" y1="40" x2="72" y2="40" stroke="#1B576E" strokeOpacity="0.3" />
+          <circle cx="40" cy="40" r="5" fill="#D84F29" stroke="#FAFBF4" strokeWidth="2" />
+        </svg>
+        <div className="space-y-1 max-w-sm">
+          <p className="font-serif text-base font-bold text-[#09384E]">{targetName}</p>
+          {targetCoords && (
+            <p className="font-mono text-[11px] font-semibold text-[#1B576E] tabular-nums">
+              {targetCoords}
+              {targetDepthFt != null ? ` · ${targetDepthFt} ft` : ''}
+            </p>
+          )}
+          <p className="font-mono text-[10px] text-[#53717F]">
+            WebGL2 is unavailable in this browser — schematic position shown.
+          </p>
+        </div>
       </div>
     );
   }
@@ -288,24 +469,40 @@ export default function CoastalStopCoveMap({
       <div
         ref={containerRef}
         className="h-full w-full"
-        aria-label={`3D satellite cove map for ${activeStop?.name || leg.heading}`}
+        aria-label={`3D satellite cove map for ${targetName}`}
       />
+
+      {/* Top-Left Cove Telemetry Pill in singleTarget mode */}
+      {singleTarget && (
+        <div className="pointer-events-none absolute top-2.5 left-2.5 z-20 max-w-[75%] rounded-xl border border-[#C39F58]/70 bg-[#09384E]/90 px-3 py-1.5 backdrop-blur-sm shadow-sm">
+          <p className="font-mono text-[9px] font-bold uppercase tracking-[0.14em] text-[#C39F58]">
+            3D Satellite Cove View &middot; Esri + Terrarium
+          </p>
+          <p className="font-serif text-xs sm:text-sm font-bold text-[#FAFBF4] truncate">
+            {singleTarget.name}
+          </p>
+          <p className="font-mono text-[10px] text-[#CBE3E6] tabular-nums truncate">
+            {singleTarget.formattedCoords}
+            {singleTarget.depthFt != null ? ` · ${singleTarget.depthFt} ft` : ''}
+          </p>
+        </div>
+      )}
 
       {!isLoaded && (
         <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center bg-[#E3F0F0]/75">
           <div className="flex items-center gap-2 rounded-full border border-[#B08B4B] bg-[#09384E] px-3.5 py-1.5 font-mono text-[11px] text-[#FAFBF4] shadow">
-            <Globe className="h-3.5 w-3.5 animate-spin text-[#E5CC8F]" />
+            <Globe className="h-3.5 w-3.5 animate-spin text-[#E5CC8F]" aria-hidden="true" />
             <span>Loading 3D Cove&hellip;</span>
           </div>
         </div>
       )}
 
-      {/* Bottom-Right Compact 3D Terrain / Tilt / Full Leg Controls */}
+      {/* Bottom-Right Compact 3D Terrain / Tilt / Reset Controls */}
       <div className="absolute bottom-2.5 right-2.5 z-20 flex flex-wrap items-center justify-end gap-1.5">
         <button
           type="button"
           onClick={() => setTerrainEnabled((v) => !v)}
-          className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 font-mono text-[10px] font-bold uppercase tracking-wider backdrop-blur-sm transition-colors ${
+          className={`inline-flex min-h-[44px] sm:min-h-[36px] items-center gap-1 rounded-full border px-3 py-1.5 font-mono text-[10px] font-bold uppercase tracking-wider backdrop-blur-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C39F58] cursor-pointer ${
             terrainEnabled
               ? 'border-[#E5CC8F] bg-[#C39F58] text-[#09384E] font-bold shadow-sm'
               : 'border-[#367684] bg-[#09384E]/80 text-[#CBE3E6] hover:border-[#C39F58] hover:text-[#FAFBF4]'
@@ -319,19 +516,34 @@ export default function CoastalStopCoveMap({
         <button
           type="button"
           onClick={handleTogglePitch}
-          className="inline-flex items-center gap-1 rounded-full border border-[#C39F58]/70 bg-[#09384E]/90 px-2.5 py-1 font-mono text-[10px] font-bold uppercase tracking-wider text-[#FAFBF4] backdrop-blur-sm hover:bg-[#09384E]"
+          className="inline-flex min-h-[44px] sm:min-h-[36px] items-center gap-1 rounded-full border border-[#C39F58]/70 bg-[#09384E]/90 px-3 py-1.5 font-mono text-[10px] font-bold uppercase tracking-wider text-[#FAFBF4] backdrop-blur-sm hover:bg-[#09384E] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C39F58] transition-colors cursor-pointer"
         >
-          <Eye className="h-3 w-3 text-[#E5CC8F]" />
+          <Eye className="h-3 w-3 text-[#E5CC8F]" aria-hidden="true" />
           <span>{isTilted ? 'Top-Down' : '3D Tilt'}</span>
         </button>
         <button
           type="button"
-          onClick={handleFitWholeLeg}
-          className="inline-flex items-center gap-1 rounded-full border border-[#C39F58]/70 bg-[#09384E]/90 px-2.5 py-1 font-mono text-[10px] font-bold uppercase tracking-wider text-[#FAFBF4] backdrop-blur-sm hover:bg-[#09384E]"
-          title={`Frame all ${leg.stops.length} anchorages on Leg ${leg.legNumber}`}
+          onClick={handleResetView}
+          className="inline-flex min-h-[44px] sm:min-h-[36px] items-center gap-1 rounded-full border border-[#C39F58]/70 bg-[#09384E]/90 px-3 py-1.5 font-mono text-[10px] font-bold uppercase tracking-wider text-[#FAFBF4] backdrop-blur-sm hover:bg-[#09384E] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C39F58] transition-colors cursor-pointer"
+          title={
+            singleTarget
+              ? `Re-center 3D satellite view on ${singleTarget.name}`
+              : leg
+                ? `Frame all ${leg.stops.length} anchorages on Leg ${leg.legNumber}`
+                : 'Reset 3D view'
+          }
         >
-          <RotateCcw className="h-3 w-3" />
-          <span>Full Leg</span>
+          {singleTarget ? (
+            <>
+              <Crosshair className="h-3 w-3 text-[#C39F58]" aria-hidden="true" />
+              <span>Re-center</span>
+            </>
+          ) : (
+            <>
+              <RotateCcw className="h-3 w-3" aria-hidden="true" />
+              <span>Full Leg</span>
+            </>
+          )}
         </button>
       </div>
     </div>

@@ -20,6 +20,7 @@ import {
   VOYAGE_B1_SCENARIO,
   VOYAGE_B2_SCENARIO,
   VOYAGE_C1_SCENARIO,
+  VOYAGE_GREENLAND_SCENARIO,
 } from '@/data/network/voyage-presets';
 import { SUR_LA_MER_ENVELOPE } from '@/data/yacht-specs';
 import { computeVoyageTimeline } from '@/lib/layover-engine';
@@ -923,5 +924,117 @@ describe('Voyage Printable Passage Dossier Compiler & Vector Schematic', () => {
         writable: true,
       });
     }
+  });
+
+  it('renders curated anchorages, vessel-fit summaries, bottom labels, and anchorage-first ordering in Section 5', () => {
+    const timeline = computeVoyageTimeline(
+      VOYAGE_GREENLAND_SCENARIO,
+      CORRIDOR_EDGE_MAP,
+      NAV_NODE_MAP,
+      SUR_LA_MER_ENVELOPE,
+      VOYAGE_GREENLAND_SCENARIO.defaultStartDateIso
+    );
+    const dossier = buildVoyageDossierData(
+      VOYAGE_GREENLAND_SCENARIO,
+      timeline,
+      SUR_LA_MER_ENVELOPE
+    );
+
+    const barHarbor = dossier.weatherAndProvisioning.portDossiers.find(
+      (p) => p.nodeId === 'bar-harbor-maine'
+    );
+    const qaqortoq = dossier.weatherAndProvisioning.portDossiers.find(
+      (p) => p.nodeId === 'qaqortoq-greenland'
+    );
+    const nuuk = dossier.weatherAndProvisioning.portDossiers.find(
+      (p) => p.nodeId === 'nuuk-greenland'
+    );
+
+    expect(barHarbor?.primaryBerthingMode).toBe('anchorage-first');
+    expect(qaqortoq?.primaryBerthingMode).toBe('anchorage-first');
+    expect(nuuk?.primaryBerthingMode).toBe('anchorage-first');
+    expect(barHarbor?.anchorages.length).toBeGreaterThanOrEqual(2);
+    expect(qaqortoq?.anchorages.length).toBeGreaterThanOrEqual(2);
+    expect(nuuk?.anchorages.length).toBeGreaterThanOrEqual(2);
+
+    for (const hub of [barHarbor!, qaqortoq!, nuuk!]) {
+      for (const anch of hub.anchorages) {
+        expect(anch.fitVerdictLabel).toBeTruthy();
+        expect(anch.anchorageProfile).toBeTruthy();
+        expect(anch.skipperTip).toBeTruthy();
+      }
+    }
+
+    // Flagship port normalization also enriches anchorages with live vessel-fit verdict labels
+    const flagshipAmalfi = normalizePrintablePortDossier('amalfi-italy');
+    expect(flagshipAmalfi?.anchorages.length).toBeGreaterThan(0);
+    for (const anch of flagshipAmalfi!.anchorages) {
+      expect(anch.fitVerdictLabel).toBeTruthy();
+    }
+
+    // SSR render of printable dossier for Greenland scenario (includes 3 anchorage-first hubs + 2 marina hubs)
+    const html = renderToStaticMarkup(
+      React.createElement(VoyageDossierPrintClient, {
+        initialScenario: VOYAGE_GREENLAND_SCENARIO,
+        initialStartDateIso: VOYAGE_GREENLAND_SCENARIO.defaultStartDateIso,
+        initialVesselKey: 'sur-la-mer',
+      })
+    );
+
+    const decodedHtml = html
+      .replace(/&amp;/g, '&')
+      .replace(/&#x27;/g, "'")
+      .replace(/&quot;/g, '"');
+
+    // Heading updated to include Anchorages
+    expect(decodedHtml).toContain('NORMALIZED PORT, MARINA & ANCHORAGE REFERENCE SHEETS');
+
+    // Every port anchorage name, depth, fit verdict label, and skipper tip renders in Section 5
+    for (const pd of dossier.weatherAndProvisioning.portDossiers) {
+      for (const anch of pd.anchorages) {
+        expect(decodedHtml).toContain(anch.name);
+        if (typeof anch.depthFt === 'number') {
+          expect(decodedHtml).toContain(`${anch.depthFt} ft`);
+        }
+        expect(decodedHtml).toContain(anch.fitVerdictLabel!);
+        if (anch.skipperTip) {
+          expect(decodedHtml).toContain(anch.skipperTip.slice(0, 28));
+        }
+      }
+    }
+
+    // Strict printable invariants: 0 <main>, 0 NaN, 0 undefined, 0 raw emojis, 0 border-l-4, 0 duplicate VHF
+    expect(html).not.toContain('VHF VHF');
+
+    // Anchorage-first hubs (Bar Harbor, Qaqortoq, Nuuk) render Curated Anchorages ABOVE Nearby Quays, Moorings & Service Harbors
+    for (const hub of [barHarbor!, qaqortoq!, nuuk!]) {
+      const cardMarker = `data-port-card="${hub.nodeId}"`;
+      const cardStart = html.indexOf(cardMarker);
+      expect(cardStart, `Missing port card marker for ${hub.nodeId}`).toBeGreaterThan(-1);
+      const nextCardIdx = html.indexOf('data-port-card="', cardStart + cardMarker.length);
+      const cardHtml = nextCardIdx > -1 ? html.slice(cardStart, nextCardIdx) : html.slice(cardStart);
+
+      const anchIdx = cardHtml.indexOf('Curated Anchorages');
+      const marinaIdx = cardHtml.indexOf('Nearby Quays, Moorings &amp; Service Harbors');
+      expect(anchIdx, `${hub.nodeId} missing Curated Anchorages`).toBeGreaterThan(-1);
+      expect(marinaIdx, `${hub.nodeId} missing relabeled marinas block`).toBeGreaterThan(-1);
+      expect(anchIdx, `${hub.nodeId} should render anchorages above marinas`).toBeLessThan(marinaIdx);
+    }
+
+    // Marina-hub port (Halifax) keeps Top Marinas above Curated Anchorages
+    const halifaxMarker = 'data-port-card="halifax"';
+    const halifaxStart = html.indexOf(halifaxMarker);
+    expect(halifaxStart).toBeGreaterThan(-1);
+    const halifaxNext = html.indexOf('data-port-card="', halifaxStart + halifaxMarker.length);
+    const halifaxHtml = halifaxNext > -1 ? html.slice(halifaxStart, halifaxNext) : html.slice(halifaxStart);
+    expect(halifaxHtml.indexOf('Top Marinas')).toBeGreaterThan(-1);
+    expect(halifaxHtml.indexOf('Curated Anchorages')).toBeGreaterThan(halifaxHtml.indexOf('Top Marinas'));
+
+    // Strict printable invariants: 0 <main>, 0 NaN, 0 undefined, 0 raw emojis, 0 border-l-4
+    expect(html).not.toMatch(/<main\b/i);
+    expect(html).not.toContain('NaN');
+    expect(html).not.toContain('undefined');
+    expect(html).not.toContain('border-l-4');
+    expect(RAW_EMOJI_REGEX.test(html)).toBe(false);
   });
 });
