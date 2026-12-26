@@ -54,6 +54,10 @@ function round1(value: number): number {
   return Number(value.toFixed(1));
 }
 
+function toFiniteNumber(value?: unknown): number | undefined {
+  return typeof value === 'number' && Number.isFinite(value) ? value : undefined;
+}
+
 function hasMooringAlternative(policy?: AnchorageVesselFitMetadata['mooringPolicy']): boolean {
   return (
     policy === 'mooring-only' ||
@@ -72,16 +76,25 @@ export function evaluateAnchorageSuitability(
   envelope: VesselEnvelope = SUR_LA_MER_ENVELOPE,
   chainLengthMeters: number = JEANNEAU_49_SPECS.chainLengthMeters
 ): AnchorageSuitabilityVerdict {
-  const draftFt = envelope.draftFt;
+  const draftFt = toFiniteNumber(envelope.draftFt) ?? SUR_LA_MER_ENVELOPE.draftFt;
   const effectiveDraftFloorFt = round2(
     input.isFreshwaterOrTurbid
       ? draftFt + FRESHWATER_DRAFT_MARGIN_FT
       : draftFt + COASTAL_DRAFT_MARGIN_FT
   );
-  const loaFt = envelope.loaFt;
-  const beamFt = envelope.beamFt;
-  const operationalAirDraftFt = envelope.operationalAirDraftFt;
-  const chainCapacityFt = round2(chainLengthMeters * METERS_TO_FEET);
+  const loaFt = toFiniteNumber(envelope.loaFt) ?? SUR_LA_MER_ENVELOPE.loaFt;
+  const beamFt = toFiniteNumber(envelope.beamFt) ?? SUR_LA_MER_ENVELOPE.beamFt;
+  const operationalAirDraftFt =
+    toFiniteNumber(envelope.operationalAirDraftFt) ??
+    SUR_LA_MER_ENVELOPE.operationalAirDraftFt;
+  const freshWaterCapacityLiters =
+    toFiniteNumber(envelope.freshWaterCapacityLiters) ??
+    SUR_LA_MER_ENVELOPE.freshWaterCapacityLiters;
+  const safeChainLengthMeters = Math.max(
+    0,
+    toFiniteNumber(chainLengthMeters) ?? JEANNEAU_49_SPECS.chainLengthMeters
+  );
+  const chainCapacityFt = round2(safeChainLengthMeters * METERS_TO_FEET);
 
   const requiresMooringOrSternTie =
     input.mooringPolicy === 'mooring-only' ||
@@ -115,11 +128,18 @@ export function evaluateAnchorageSuitability(
     };
   }
 
+  const controllingDepthMlwFt = toFiniteNumber(input.controllingDepthMlwFt);
+  const depthFt = toFiniteNumber(input.depthFt);
   const checkDepthMlwFt =
-    input.controllingDepthMlwFt !== undefined
-      ? input.controllingDepthMlwFt
-      : input.depthFt;
-  const tidalRangeFt = input.tidalRangeFt ?? 0;
+    controllingDepthMlwFt !== undefined ? controllingDepthMlwFt : depthFt;
+  const tidalRangeFt = Math.max(0, toFiniteNumber(input.tidalRangeFt) ?? 0);
+  const checkDepthMhwFt =
+    checkDepthMlwFt !== undefined ? round2(checkDepthMlwFt + tidalRangeFt) : undefined;
+  const minEntranceWidthFt = round2(beamFt + BEAM_CLEARANCE_MARGIN_FT);
+
+  const airDraftLimitFt = toFiniteNumber(input.airDraftLimitFt);
+  const entranceWidthFt = toFiniteNumber(input.entranceWidthFt);
+  const maxLoaFt = toFiniteNumber(input.maxLoaFt);
 
   const keelMarginMlwFt =
     checkDepthMlwFt !== undefined ? round2(checkDepthMlwFt - draftFt) : null;
@@ -131,17 +151,25 @@ export function evaluateAnchorageSuitability(
   // Refinement 1: Mooring-only and wait-wall-only do not deploy bow chain rode
   const isChainNulled =
     input.mooringPolicy === 'mooring-only' || input.mooringPolicy === 'wait-wall-only';
-  const maxAnchorDepth = input.anchoringDepthRangeFt?.[1] ?? input.depthFt;
+  const finiteRangeDepths = Array.isArray(input.anchoringDepthRangeFt)
+    ? input.anchoringDepthRangeFt
+        .map((d) => toFiniteNumber(d))
+        .filter((d): d is number => d !== undefined)
+    : [];
+  const maxAnchorDepth =
+    finiteRangeDepths.length > 0 ? Math.max(...finiteRangeDepths) : depthFt;
   const highWaterDepthFt =
     maxAnchorDepth !== undefined ? round2(maxAnchorDepth + tidalRangeFt) : null;
+  const effectiveChainWaterDepthFt =
+    highWaterDepthFt !== null ? Math.max(0, highWaterDepthFt) : null;
 
   const requiredChain5to1Ft =
-    !isChainNulled && highWaterDepthFt !== null
-      ? round2((highWaterDepthFt + BOW_ROLLER_FREEBOARD_FT) * 5)
+    !isChainNulled && effectiveChainWaterDepthFt !== null
+      ? round2((effectiveChainWaterDepthFt + BOW_ROLLER_FREEBOARD_FT) * 5)
       : null;
   const requiredChain7to1Ft =
-    !isChainNulled && highWaterDepthFt !== null
-      ? round2((highWaterDepthFt + BOW_ROLLER_FREEBOARD_FT) * 7)
+    !isChainNulled && effectiveChainWaterDepthFt !== null
+      ? round2((effectiveChainWaterDepthFt + BOW_ROLLER_FREEBOARD_FT) * 7)
       : null;
   const chainScopePctOf80m =
     requiredChain5to1Ft !== null && chainCapacityFt > 0
@@ -154,24 +182,23 @@ export function evaluateAnchorageSuitability(
   const isInnerBasinNoGo =
     input.innerBasinNoGo === true || input.mooringPolicy === 'outer-anchor-only';
 
-  // Refinement 2: Use checkDepthMlwFt (controllingDepthMlwFt ?? depthFt) in Rules 3a & 4a
+  // Refinement 2: Use checkDepthMlwFt (controllingDepthMlwFt ?? depthFt) & rounded MHW in Rules 3a & 4a
   const isPermanentlySubDraft =
-    checkDepthMlwFt !== undefined &&
-    checkDepthMlwFt + tidalRangeFt < effectiveDraftFloorFt;
+    checkDepthMhwFt !== undefined && checkDepthMhwFt < effectiveDraftFloorFt;
 
   const isTidalGateSubDraft =
     checkDepthMlwFt !== undefined &&
+    checkDepthMhwFt !== undefined &&
     checkDepthMlwFt < effectiveDraftFloorFt &&
-    checkDepthMlwFt + tidalRangeFt >= effectiveDraftFloorFt;
+    checkDepthMhwFt >= effectiveDraftFloorFt;
 
   const isAirDraftBlocked =
-    input.airDraftLimitFt !== undefined && input.airDraftLimitFt < operationalAirDraftFt;
+    airDraftLimitFt !== undefined && airDraftLimitFt < operationalAirDraftFt;
   const isEntranceTooNarrow =
-    input.entranceWidthFt !== undefined &&
-    input.entranceWidthFt < beamFt + BEAM_CLEARANCE_MARGIN_FT;
+    entranceWidthFt !== undefined && entranceWidthFt < minEntranceWidthFt;
   const isLoaBlockedWithoutMooring =
-    input.maxLoaFt !== undefined &&
-    input.maxLoaFt < loaFt &&
+    maxLoaFt !== undefined &&
+    maxLoaFt < loaFt &&
     !hasMooringAlternative(input.mooringPolicy);
 
   const hasAlternateBypass = input.hasAlternateUnobstructedApproach === true;
@@ -212,19 +239,17 @@ export function evaluateAnchorageSuitability(
     );
   }
 
-  if (isPermanentlySubDraft && checkDepthMlwFt !== undefined) {
-    const mhwDepth = round2(checkDepthMlwFt + tidalRangeFt);
+  if (isPermanentlySubDraft && checkDepthMlwFt !== undefined && checkDepthMhwFt !== undefined) {
     advisories.push(
-      `Controlling depth ${checkDepthMlwFt} ft MLW (${mhwDepth} ft MHW) falls below S/V Sur La Mer's ${effectiveDraftFloorFt} ft ${input.isFreshwaterOrTurbid ? 'freshwater' : 'coastal'} draft floor.`
+      `Controlling depth ${checkDepthMlwFt} ft MLW (${checkDepthMhwFt} ft MHW) falls below S/V Sur La Mer's ${effectiveDraftFloorFt} ft ${input.isFreshwaterOrTurbid ? 'freshwater' : 'coastal'} draft floor.`
     );
-  } else if (isTidalGateSubDraft && checkDepthMlwFt !== undefined) {
-    const mhwDepth = round2(checkDepthMlwFt + tidalRangeFt);
+  } else if (isTidalGateSubDraft && checkDepthMlwFt !== undefined && checkDepthMhwFt !== undefined) {
     advisories.push(
-      `Tidal gate: ${checkDepthMlwFt} ft MLW clears ${effectiveDraftFloorFt} ft floor only near high water (${mhwDepth} ft MHW) in calm conditions.`
+      `Tidal gate: ${checkDepthMlwFt} ft MLW clears ${effectiveDraftFloorFt} ft floor only near high water (${checkDepthMhwFt} ft MHW) in calm conditions.`
     );
   } else if (isTightComfortDepth && checkDepthMlwFt !== undefined) {
     advisories.push(
-      `Tight depth (${checkDepthMlwFt} ft MLW; ${keelMarginMlwFt} ft under 7.08 ft keel) — monitor tide and surge closely.`
+      `Tight depth (${checkDepthMlwFt} ft MLW; ${keelMarginMlwFt} ft under ${draftFt} ft keel) — monitor tide and surge closely.`
     );
   }
 
@@ -234,21 +259,21 @@ export function evaluateAnchorageSuitability(
     );
   }
 
-  if (isUnbypassedAirDraftNoGo && input.airDraftLimitFt !== undefined) {
+  if (isUnbypassedAirDraftNoGo && airDraftLimitFt !== undefined) {
     advisories.push(
-      `Overhead clearance ${input.airDraftLimitFt} ft blocks S/V Sur La Mer's ${operationalAirDraftFt} ft operational mast height.`
+      `Overhead clearance ${airDraftLimitFt} ft blocks S/V Sur La Mer's ${operationalAirDraftFt} ft operational mast height.`
     );
   }
 
-  if (isUnbypassedWidthNoGo && input.entranceWidthFt !== undefined) {
+  if (isUnbypassedWidthNoGo && entranceWidthFt !== undefined) {
     advisories.push(
-      `Entrance width ${input.entranceWidthFt} ft is narrower than S/V Sur La Mer's ${(beamFt + BEAM_CLEARANCE_MARGIN_FT).toFixed(1)} ft minimum beam clearance.`
+      `Entrance width ${entranceWidthFt} ft is narrower than S/V Sur La Mer's ${minEntranceWidthFt} ft minimum beam clearance.`
     );
   }
 
-  if (isUnbypassedLoaNoGo && input.maxLoaFt !== undefined) {
+  if (isUnbypassedLoaNoGo && maxLoaFt !== undefined) {
     advisories.push(
-      `Basin LOA limit (${input.maxLoaFt} ft) is shorter than S/V Sur La Mer (${loaFt} ft).`
+      `Basin LOA limit (${maxLoaFt} ft) is shorter than S/V Sur La Mer (${loaFt} ft).`
     );
   }
 
@@ -262,11 +287,11 @@ export function evaluateAnchorageSuitability(
   if (isChainScopeCaution && requiredChain5to1Ft !== null && highWaterDepthFt !== null) {
     if (requiredChain5to1Ft > chainCapacityFt) {
       advisories.push(
-        `5:1 scope at ${highWaterDepthFt} ft MHW requires ${requiredChain5to1Ft} ft of chain — exceeds 80 m (${chainCapacityFt} ft) primary chain capacity.`
+        `5:1 scope at ${highWaterDepthFt} ft MHW requires ${requiredChain5to1Ft} ft of chain — exceeds ${safeChainLengthMeters} m (${chainCapacityFt} ft) primary chain capacity.`
       );
     } else {
       advisories.push(
-        `5:1 scope at ${highWaterDepthFt} ft MHW uses ${requiredChain5to1Ft} ft (${chainScopePctOf80m}% of 80 m chain; 7:1 storm scope ${requiredChain7to1Ft} ft exceeds chain length).`
+        `5:1 scope at ${highWaterDepthFt} ft MHW uses ${requiredChain5to1Ft} ft (${chainScopePctOf80m}% of ${safeChainLengthMeters} m chain; 7:1 storm scope ${requiredChain7to1Ft} ft exceeds chain length).`
       );
     }
   }
@@ -288,22 +313,26 @@ export function evaluateAnchorageSuitability(
   if (requiresMooringOrSternTie) {
     const policyText: Record<string, string> = {
       'mooring-only': 'Mandatory mooring field — free anchoring prohibited or impractical.',
-      'mooring-preferred': 'Mooring field preferred; check local fees and LOA tier for 49\'1".',
+      'mooring-preferred': `Mooring field preferred; check local fees and LOA tier for ${loaFt} ft LOA.`,
       'stern-tie-required': 'Stern-tie to shore required alongside bow anchor to hold swing room.',
       'wait-wall-only': 'Canal / lock wait-wall staging — fenders and long lines required.',
     };
     const msg = policyText[input.mooringPolicy ?? ''];
     if (msg) advisories.push(msg);
-    if (input.maxLoaFt !== undefined && input.maxLoaFt < loaFt) {
+    if (
+      hasMooringAlternative(input.mooringPolicy) &&
+      maxLoaFt !== undefined &&
+      maxLoaFt < loaFt
+    ) {
       advisories.push(
-        `Standard buoy/quay LOA cap (${input.maxLoaFt} ft) requires yacht-rated overnight mooring for ${loaFt} ft LOA.`
+        `Standard buoy/quay LOA cap (${maxLoaFt} ft) requires yacht-rated overnight mooring for ${loaFt} ft LOA.`
       );
     }
   }
 
   if (!watermakerAllowed) {
     advisories.push(
-      `RO Watermaker Disabled — top off 700 L tanks at dock (${input.isFreshwaterOrTurbid ? `freshwater/turbid basin; ${effectiveDraftFloorFt} ft FW draft floor` : 'port/water quality lockout'}).`
+      `RO Watermaker Disabled — top off ${freshWaterCapacityLiters} L tanks at dock (${input.isFreshwaterOrTurbid ? `freshwater/turbid basin; ${effectiveDraftFloorFt} ft FW draft floor` : 'port/water quality lockout'}).`
     );
   }
 
@@ -342,7 +371,7 @@ export function evaluateAnchorageSuitability(
     tone = 'brass';
   } else if (
     requiresMooringOrSternTie ||
-    (input.maxLoaFt !== undefined && input.maxLoaFt < loaFt)
+    (maxLoaFt !== undefined && maxLoaFt < loaFt)
   ) {
     // Rule 5
     verdict = 'MOORING_OR_STERN_TIE';
@@ -403,6 +432,119 @@ const BOTTOM_TYPE_LABELS: Record<BottomType, string> = {
   'slips-or-wall': 'Slips / Wall',
 };
 
+function normalizeSeabedClause(raw: string): string {
+  let s = raw.toLowerCase();
+
+  // Strip cautionary / navigation parentheticals so avoidance notes do not override the seabed
+  s = s.replace(
+    /\(\s*(?:stay|anchor|strictly|avoid|respect|watch|clear|outside|or|plus|no anchoring|pre-book|enter|account|concession|moorings preferred|patchy|set |use |float |requires |day anchorage|strict |water drops|good holding|only in|50 overnight|draft|14 nm)[^)]*\)/g,
+    ' '
+  );
+
+  // Strip non-seabed idioms, proper place names, and non-mooring navigation marks
+  s = s.replace(/\brock-solid\b/g, ' ');
+  s = s.replace(/\brock-cut\b/g, ' ');
+  s = s.replace(/\brock\s+sound\b/g, ' ');
+  s = s.replace(/\bstone\s+(?:island|breakwater)\b/g, ' ');
+  s = s.replace(/\bswim\s+(?:buoys?|lines?|zone)\b/g, ' ');
+  s = s.replace(/\bbuoyed\s+(?:fairway|channel)\b/g, ' ');
+  s = s.replace(/\b(?:moat|fortress|bastion)\s+walls?\b/g, ' ');
+
+  // Strip spatial landmark references ("outside marina entrance", "inside barrier reef", etc.)
+  s = s.replace(
+    /\boutside\s+(?:the\s+)?(?:[a-z0-9'’-]+\s+){0,4}?(?:wall|marina(?:\s+entrance)?|reef(?:\s+(?:shelf|edge|cut))?|kelp\s+fringe|coral(?:\s+swim\s+zone)?|posidonia(?:\s+seagrass)?|breakwater|jetties|jetty|entrance|channel|sandbar)\b/g,
+    ' '
+  );
+  s = s.replace(/\bbehind\s+(?:the\s+)?(?:[a-z0-9'’-]+\s+){0,3}?(?:reef|breakwater)\b/g, ' ');
+  s = s.replace(/\binside\s+(?:the\s+)?(?:[a-z0-9'’-]+\s+){0,4}?(?:barrier\s+reef|reef)\b/g, ' ');
+  s = s.replace(/\binside\s+marina\s+[a-z0-9'’-]+(?:\s+[a-z0-9'’-]+){0,2}\b/g, ' ');
+  s = s.replace(
+    /\b(?:east|west|north|south)\s+of\s+(?:the\s+)?(?:[a-z0-9'’-]+\s+){0,5}?(?:marina(?:\s+breakwater)?|breakwater|pier)\b/g,
+    ' '
+  );
+  s = s.replace(
+    /\b(?:beneath|under)\s+(?:the\s+)?(?:[a-z0-9'’-]+\s+){0,5}?(?:marina\s+breakwater|breakwater|cliffs?)\b/g,
+    ' '
+  );
+  s = s.replace(/\bnear\s+(?:the\s+)?(?:[a-z0-9'’-]+\s+){0,5}?pier\b/g, ' ');
+  s = s.replace(/\boff\s+marina\s+[a-z0-9'’-]+\b/g, ' ');
+  s = s.replace(/\bbaia\s+di\s+marina\s+[a-z0-9'’-]+\b/g, ' ');
+  s = s.replace(/\bclear\s+of\s+[^,;.)]*?(?:reef|coral|fairway)\b/g, ' ');
+  s = s.replace(/\b(?:avoid|respect)\s+[^,;.)]*?(?:posidonia|seagrass|coral|reef)\b/g, ' ');
+  s = s.replace(/\bframed\s+by\s+[^,;.)]*?(?:limestone|cliffs?)\b/g, ' ');
+
+  return s;
+}
+
+function classifySeabedClause(normalized: string): string | null {
+  const hasMooring =
+    /\bmoorings?\b|\beco-?buoys?\b|\bpark\s+buoys?\b|\bsteel\s+buoys?\b|\bbuoys?\s+only\b|\bballs?\b/.test(
+      normalized
+    );
+  const hasSlipsOrWall =
+    /\bslips?\b|\bdocks?\b|\bmarinas?\b|\bseawalls?\b|\bwall\b|\bquays?\b|\bwharf\b|\bwharves\b|\bberths?\b|\bmoorage\b|\bponton|\bpontoons?\b|\btie-?up\b/.test(
+      normalized
+    );
+  const hasCoral = /\bcoral\b/.test(normalized);
+  const hasReef = /\breef\b/.test(normalized);
+  const hasSand = /\bsand(?:y)?\b/.test(normalized);
+  const hasMud = /\bmud(?:dy)?\b|\bsilt\b/.test(normalized);
+  const hasClay = /\bclay\b/.test(normalized);
+  const hasMarl = /\bmarl\b/.test(normalized);
+  const hasRock = /\brock(?:y)?\b|\bboulders?\b|\blimestone\s+shelf\b/.test(normalized);
+  const hasKelp = /\bkelp\b/.test(normalized);
+  const hasGravel = /\bgravel\b|\bshingle\b|\bpebble\b|\bstone\b/.test(normalized);
+  const hasWeed = /\bweed\b|\bseagrass\b|\bgrass(?:y)?\b|\bposidonia\b/.test(normalized);
+
+  if (hasMooring) {
+    return 'Mooring';
+  }
+  if (hasSlipsOrWall) {
+    return 'Slips / Wall';
+  }
+  if (hasCoral && hasSand) {
+    return 'Coral Sand';
+  }
+  if (hasMud && hasClay) {
+    return 'Mud / Clay';
+  }
+  if (hasSand && hasMud) {
+    return 'Sand / Mud';
+  }
+  if (hasSand && hasMarl) {
+    return 'Sand / Marl';
+  }
+  if (hasSand && hasRock && !hasKelp) {
+    return 'Sand / Rock';
+  }
+  if (hasRock || hasKelp) {
+    return 'Rock / Kelp';
+  }
+  if (hasSand) {
+    return 'Sand';
+  }
+  if (hasCoral || hasReef) {
+    return 'Coral / Reef';
+  }
+  if (hasClay) {
+    return 'Clay';
+  }
+  if (hasMud || hasMarl) {
+    return 'Mud';
+  }
+  if (hasGravel) {
+    return 'Gravel';
+  }
+  if (hasWeed) {
+    return 'Weed / Grass';
+  }
+  if (/\b(?:harbor|breakwater|full-service)\s+(?:basin|harbor)\b|\bbreakwater\s+harbor\b/.test(normalized)) {
+    return 'Slips / Wall';
+  }
+
+  return null;
+}
+
 /**
  * Extract a crisp seabed material label from structured `bottomType` or free-text `holding`
  * without ever emitting adjectives like "Good", "Clean", or "Temporary".
@@ -418,47 +560,13 @@ export function extractBottomLabel(
     return 'Mixed / Chart';
   }
 
-  const lower = holding.toLowerCase();
-
-  if (/\bmooring|\bbuoy|\bballs?\b/.test(lower)) {
-    return 'Mooring';
-  }
-  if (/\bslips?\b|\bdocks?\b|\bmarina\b|\bwall\b|\bquay\b|\bponton|\bpontoon/.test(lower)) {
-    return 'Slips / Wall';
-  }
-  if (/\bcoral\b/.test(lower) && /\bsand\b/.test(lower)) {
-    return 'Coral Sand';
-  }
-  if (/\bmud\b/.test(lower) && /\bclay\b/.test(lower)) {
-    return 'Mud / Clay';
-  }
-  if (/\bsand\b/.test(lower) && /\bmud\b/.test(lower)) {
-    return 'Sand / Mud';
-  }
-  if (/\bmarl\b/.test(lower) && /\bsand\b/.test(lower)) {
-    return 'Sand / Marl';
-  }
-  if (/\brock\b|\bkelp\b/.test(lower)) {
-    return 'Rock / Kelp';
-  }
-  if (/\bcoral\b|\breef\b/.test(lower)) {
-    return 'Coral / Reef';
-  }
-  if (/\bclay\b/.test(lower)) {
-    return 'Clay';
-  }
-  if (/\bmud\b|\bsilt\b|\bmarl\b/.test(lower)) {
-    return 'Mud';
-  }
-  if (/\bsand\b/.test(lower)) {
-    return 'Sand';
-  }
-  if (/\bgravel\b|\bshingle\b|\bpebble\b|\bstone\b/.test(lower)) {
-    return 'Gravel';
-  }
-  if (/\bweed\b|\bgrass\b|\bposidonia\b/.test(lower)) {
-    return 'Grass / Sand';
+  // Evaluate the primary clause before secondary alternatives ("..., or slips at ...")
+  const primaryClause = holding.split(/(?:\s*,\s*or\s+|\s+or\s+|\s*;\s*)/i)[0];
+  const primaryLabel = classifySeabedClause(normalizeSeabedClause(primaryClause));
+  if (primaryLabel) {
+    return primaryLabel;
   }
 
-  return 'Mixed / Chart';
+  const fullLabel = classifySeabedClause(normalizeSeabedClause(holding));
+  return fullLabel ?? 'Mixed / Chart';
 }

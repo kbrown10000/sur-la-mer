@@ -1,11 +1,31 @@
 import { describe, it, expect } from 'vitest';
 import { LEG_LIGHT_ANCHORAGES } from '@/data/leg-light-anchorages';
 import { getNetworkPortDossier } from '@/data/network/port-dossiers';
+import { SUR_LA_MER_ENVELOPE } from '@/data/yacht-specs';
 import {
   evaluateAnchorageSuitability,
   inferAnchorageProfile,
   extractBottomLabel,
+  type AnchorageSuitabilityVerdict,
 } from '@/lib/anchorage-suitability';
+
+function expectAllNumericFieldsFinite(res: AnchorageSuitabilityVerdict) {
+  const numericFields = [
+    res.effectiveDraftFloorFt,
+    res.keelMarginMlwFt,
+    res.effectiveFloorMarginFt,
+    res.highWaterDepthFt,
+    res.requiredChain5to1Ft,
+    res.requiredChain7to1Ft,
+    res.chainCapacityFt,
+    res.chainScopePctOf80m,
+  ];
+  for (const val of numericFields) {
+    if (val !== null) {
+      expect(Number.isFinite(val), `Expected finite metric, got ${String(val)}`).toBe(true);
+    }
+  }
+}
 
 describe('S/V Sur La Mer Anchorage Vessel-Fit Engine (evaluateAnchorageSuitability)', () => {
   it('Rule 1: classifies offshore waypoints as OFFSHORE_WAYPOINT with null anchoring metrics', () => {
@@ -314,6 +334,267 @@ describe('S/V Sur La Mer Anchorage Vessel-Fit Engine (evaluateAnchorageSuitabili
     expect(inferAnchorageProfile({ anchorageProfile: 'mooring-field' })).toBe('mooring-field');
     expect(inferAnchorageProfile({ kind: 'harbor' })).toBe('small-harbor');
     expect(inferAnchorageProfile({ kind: 'anchorage' })).toBe('wild-cove');
+  });
+
+  it('extractBottomLabel handles real production holding prose without landmark/adjective false positives', () => {
+    // Empty / whitespace / undefined fallback
+    expect(extractBottomLabel()).toBe('Mixed / Chart');
+    expect(extractBottomLabel('')).toBe('Mixed / Chart');
+    expect(extractBottomLabel('   ')).toBe('Mixed / Chart');
+
+    // Hyphenated "rock-solid" holding adjective must NOT classify as Rock / Kelp
+    expect(
+      extractBottomLabel(
+        'Fine sand with rock-solid holding off Playa La Ropa and the sheltered edge of Playa Las Gatas'
+      )
+    ).toBe('Sand');
+    expect(
+      extractBottomLabel(
+        'Sticky mud and firm sand across a wide circular basin with rock-solid holding'
+      )
+    ).toBe('Sand / Mud');
+
+    // Historic fort/moat wall & outside-marina landmarks must NOT classify as Slips / Wall
+    expect(
+      extractBottomLabel(
+        'Firm white coral sand inside the designated anchorage outside the brick moat wall'
+      )
+    ).toBe('Coral Sand');
+    expect(extractBottomLabel('Sand with good holding outside marina entrance')).toBe('Sand');
+
+    // Non-mooring swim buoys & buoyed fairways must NOT classify as Mooring
+    expect(extractBottomLabel('Sand & rock outside swim buoys')).toBe('Sand / Rock');
+    expect(
+      extractBottomLabel(
+        'Firm sand and pebble inside the wide circular bay (anchor clear of central buoyed fairway) or berths at Marina Tramontana'
+      )
+    ).toBe('Sand');
+
+    // All 7 sand inside/outside/behind reef stops must classify as Sand (never Coral / Reef)
+    const sandNearReefStops = [
+      'Sand with emerald clarity inside barrier reef',
+      'Bright powdery white sand in 8–10 ft just outside the 3-ft sandbar (stay clear of reef heads!)',
+      'White sand behind Horseshoe Reef',
+      'White sand (outside reef cut for 7ft draft)',
+      'Sand inside reef',
+      'Sand patches outside reef',
+      'Sand outside reef shelf',
+    ];
+    for (const holding of sandNearReefStops) {
+      expect(extractBottomLabel(holding), `Expected "${holding}" -> Sand`).toBe('Sand');
+    }
+
+    // Actual seawall / wharf tie-ups must classify as Slips / Wall (never Mixed / Chart)
+    expect(extractBottomLabel('Concrete seawall (tie-up)')).toBe('Slips / Wall');
+    expect(extractBottomLabel('Concrete seawall')).toBe('Slips / Wall');
+    expect(extractBottomLabel('Tie-up wharf')).toBe('Slips / Wall');
+
+    // Compound & adjective forms
+    expect(extractBottomLabel('Pure seagrass meadow')).toBe('Weed / Grass');
+    expect(extractBottomLabel('Sandy mud bottom')).toBe('Sand / Mud');
+    expect(extractBottomLabel('Muddy sand bottom')).toBe('Sand / Mud');
+
+    // Proper place name "Rock Sound" must NOT trigger Rock / Kelp
+    expect(
+      extractBottomLabel(
+        'Thick sticky sand-and-marl basin inside vast shallow Rock Sound behind Poison Point'
+      )
+    ).toBe('Sand / Marl');
+  });
+
+  it('sanitizes NaN, Infinity, and null runtime inputs without bypassing safety rules or leaking NaN', () => {
+    const nanControlShadow = evaluateAnchorageSuitability({
+      depthFt: 5.0,
+      controllingDepthMlwFt: Number.NaN,
+    });
+    expect(nanControlShadow.verdict).toBe('NO_GO_DRAFT_OR_BRIDGE');
+    expectAllNumericFieldsFinite(nanControlShadow);
+
+    const nanTide = evaluateAnchorageSuitability({
+      controllingDepthMlwFt: 5.0,
+      tidalRangeFt: Number.NaN,
+    });
+    expect(nanTide.verdict).toBe('NO_GO_DRAFT_OR_BRIDGE');
+    expectAllNumericFieldsFinite(nanTide);
+
+    const nanDepthOnly = evaluateAnchorageSuitability({
+      depthFt: Number.NaN,
+    });
+    expect(nanDepthOnly.verdict).toBe('GOOD_FIT');
+    expect(nanDepthOnly.keelMarginMlwFt).toBeNull();
+    expect(nanDepthOnly.highWaterDepthFt).toBeNull();
+    expect(nanDepthOnly.requiredChain5to1Ft).toBeNull();
+    expectAllNumericFieldsFinite(nanDepthOnly);
+
+    const nullControl = evaluateAnchorageSuitability({
+      controllingDepthMlwFt: null as unknown as number,
+      depthFt: 20,
+    });
+    expect(nullControl.verdict).toBe('GOOD_FIT');
+    expectAllNumericFieldsFinite(nullControl);
+
+    const nanRangeEntry = evaluateAnchorageSuitability({
+      depthFt: 20,
+      anchoringDepthRangeFt: [10, Number.NaN],
+    });
+    expect(nanRangeEntry.verdict).toBe('GOOD_FIT');
+    expect(nanRangeEntry.highWaterDepthFt).toBe(10);
+    expectAllNumericFieldsFinite(nanRangeEntry);
+
+    const nanChain = evaluateAnchorageSuitability(
+      { depthFt: 20 },
+      SUR_LA_MER_ENVELOPE,
+      Number.NaN
+    );
+    expect(nanChain.verdict).toBe('GOOD_FIT');
+    expect(nanChain.chainCapacityFt).toBeCloseTo(262.47, 2);
+    expectAllNumericFieldsFinite(nanChain);
+
+    const infInputs = evaluateAnchorageSuitability({
+      depthFt: 20,
+      airDraftLimitFt: Number.POSITIVE_INFINITY,
+      entranceWidthFt: Number.NaN,
+      maxLoaFt: Number.NEGATIVE_INFINITY,
+    });
+    expect(infInputs.verdict).toBe('GOOD_FIT');
+    expectAllNumericFieldsFinite(infInputs);
+  });
+
+  it('rounds IEEE 754 exact-sum tidal MHW and beam clearance boundaries consistently', () => {
+    // 7.27 + 0.31 = 7.579999999999999 in raw IEEE 754 -> must round to 7.58 (CAUTION_TIDE_OR_SCOPE)
+    const coastalExact = evaluateAnchorageSuitability({
+      controllingDepthMlwFt: 7.27,
+      tidalRangeFt: 0.31,
+    });
+    expect(coastalExact.verdict).toBe('CAUTION_TIDE_OR_SCOPE');
+
+    const coastalExactAlt = evaluateAnchorageSuitability({
+      controllingDepthMlwFt: 6.18,
+      tidalRangeFt: 1.4,
+    });
+    expect(coastalExactAlt.verdict).toBe('CAUTION_TIDE_OR_SCOPE');
+
+    // 7.52 + 0.31 = 7.829999999999999 in raw IEEE 754 -> must round to 7.83 (CAUTION_TIDE_OR_SCOPE)
+    const freshwaterExact = evaluateAnchorageSuitability({
+      controllingDepthMlwFt: 7.52,
+      tidalRangeFt: 0.31,
+      isFreshwaterOrTurbid: true,
+    });
+    expect(freshwaterExact.verdict).toBe('CAUTION_TIDE_OR_SCOPE');
+
+    // 13.06 + 3.0 = 16.060000000000002 in raw IEEE 754 -> must round to 16.06 (GOOD_FIT)
+    const customBeamEnvelope = { ...SUR_LA_MER_ENVELOPE, beamFt: 13.06 };
+    const exactEntrance = evaluateAnchorageSuitability(
+      { depthFt: 20, entranceWidthFt: 16.06 },
+      customBeamEnvelope
+    );
+    expect(exactEntrance.verdict).toBe('GOOD_FIT');
+  });
+
+  it('clamps negative depths & chain lengths and handles inverted anchoringDepthRangeFt tuples', () => {
+    const dryingShoal = evaluateAnchorageSuitability({ depthFt: -10 });
+    expect(dryingShoal.verdict).toBe('NO_GO_DRAFT_OR_BRIDGE');
+    expect(dryingShoal.requiredChain5to1Ft).toBeGreaterThanOrEqual(0);
+    expect(dryingShoal.requiredChain7to1Ft).toBeGreaterThanOrEqual(0);
+    expect(dryingShoal.chainScopePctOf80m).toBeGreaterThanOrEqual(0);
+    expectAllNumericFieldsFinite(dryingShoal);
+
+    const negativeChain = evaluateAnchorageSuitability({ depthFt: 20 }, SUR_LA_MER_ENVELOPE, -50);
+    expect(negativeChain.chainCapacityFt).toBe(0);
+    expect(negativeChain.chainScopePctOf80m).toBeNull();
+    expect(negativeChain.verdict).toBe('CAUTION_TIDE_OR_SCOPE');
+    expectAllNumericFieldsFinite(negativeChain);
+
+    const zeroChain = evaluateAnchorageSuitability({ depthFt: 20 }, SUR_LA_MER_ENVELOPE, 0);
+    expect(zeroChain.chainCapacityFt).toBe(0);
+    expect(zeroChain.chainScopePctOf80m).toBeNull();
+    expectAllNumericFieldsFinite(zeroChain);
+
+    const invertedRange = evaluateAnchorageSuitability({
+      depthFt: 20,
+      anchoringDepthRangeFt: [60, 15],
+    });
+    expect(invertedRange.highWaterDepthFt).toBe(60);
+    expect(invertedRange.requiredChain5to1Ft).toBe(325);
+    expect(invertedRange.verdict).toBe('CAUTION_TIDE_OR_SCOPE');
+  });
+
+  it('keeps advisories consistent on wait-wall-only LOA violations and interpolates custom vessel specs dynamically', () => {
+    // wait-wall-only + maxLoaFt < loaFt -> Rule 3d NO_GO without contradictory yacht-mooring advisory
+    const shortWaitWall = evaluateAnchorageSuitability({
+      depthFt: 14,
+      mooringPolicy: 'wait-wall-only',
+      maxLoaFt: 40,
+    });
+    expect(shortWaitWall.verdict).toBe('NO_GO_DRAFT_OR_BRIDGE');
+    expect(shortWaitWall.advisories.some((a) => /basin loa limit/i.test(a))).toBe(true);
+    expect(
+      shortWaitWall.advisories.some((a) => /yacht-rated overnight mooring/i.test(a))
+    ).toBe(false);
+
+    // Custom vessel envelope & chain length -> zero hardcoded Sur La Mer literals in advisories
+    const smallBoat = {
+      ...SUR_LA_MER_ENVELOPE,
+      draftFt: 5.0,
+      loaFt: 36.0,
+      freshWaterCapacityLiters: 420,
+    };
+
+    const tightCustom = evaluateAnchorageSuitability({ depthFt: 8.5 }, smallBoat, 50);
+    expect(tightCustom.advisories.some((a) => a.includes('under 5 ft keel'))).toBe(true);
+    expect(tightCustom.advisories.some((a) => a.includes('7.08 ft'))).toBe(false);
+
+    const chainCustom = evaluateAnchorageSuitability({ depthFt: 30 }, smallBoat, 50);
+    expect(chainCustom.advisories.some((a) => a.includes('50 m'))).toBe(true);
+    expect(chainCustom.advisories.some((a) => a.includes('80 m'))).toBe(false);
+
+    const mooringPreferredCustom = evaluateAnchorageSuitability(
+      { depthFt: 20, mooringPolicy: 'mooring-preferred', watermakerSafe: false },
+      smallBoat,
+      50
+    );
+    expect(mooringPreferredCustom.advisories.some((a) => a.includes('36 ft'))).toBe(true);
+    expect(mooringPreferredCustom.advisories.some((a) => a.includes("49'1\""))).toBe(false);
+    expect(mooringPreferredCustom.advisories.some((a) => a.includes('420 L'))).toBe(true);
+    expect(mooringPreferredCustom.advisories.some((a) => a.includes('700 L'))).toBe(false);
+  });
+
+  it('covers outer-anchor-only, approachDifficulty, surf-beach, and standalone watermakerSafe branches', () => {
+    // Rule 2 via mooringPolicy: 'outer-anchor-only' (without innerBasinNoGo: true)
+    const outerOnly = evaluateAnchorageSuitability({
+      depthFt: 22,
+      mooringPolicy: 'outer-anchor-only',
+    });
+    expect(outerOnly.verdict).toBe('OUTER_ONLY_OR_DINGHY');
+    expect(outerOnly.tone).toBe('coral');
+
+    // Rule 4f via approachDifficulty
+    for (const difficulty of ['Tidal Gate', 'Slack-Water Pass', 'Pilotage Required'] as const) {
+      const tactical = evaluateAnchorageSuitability({
+        depthFt: 20,
+        approachDifficulty: difficulty,
+      });
+      expect(tactical.verdict).toBe('CAUTION_TIDE_OR_SCOPE');
+      expect(tactical.advisories.some((a) => a.includes(difficulty))).toBe(true);
+    }
+
+    // Rule 4g via dinghyLandingType: 'surf-beach'
+    const surfBeach = evaluateAnchorageSuitability({
+      depthFt: 20,
+      dinghyLandingType: 'surf-beach',
+    });
+    expect(surfBeach.verdict).toBe('CAUTION_TIDE_OR_SCOPE');
+    expect(surfBeach.advisories.some((a) => /surf-beach/i.test(a))).toBe(true);
+
+    // Standalone watermakerSafe: false preserves 7.58 ft coastal draft floor while locking out RO
+    const harborLockout = evaluateAnchorageSuitability({
+      depthFt: 20,
+      watermakerSafe: false,
+    });
+    expect(harborLockout.verdict).toBe('GOOD_FIT');
+    expect(harborLockout.effectiveDraftFloorFt).toBeCloseTo(7.58, 2);
+    expect(harborLockout.watermakerAllowed).toBe(false);
+    expect(harborLockout.advisories.some((a) => /port\/water quality lockout/i.test(a))).toBe(true);
   });
 });
 
