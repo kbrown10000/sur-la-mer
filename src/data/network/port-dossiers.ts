@@ -64,6 +64,7 @@ export const NETWORK_PORT_DOSSIERS: readonly NetworkPortDossier[] = [
   // ── GREAT LAKES & ST. LAWRENCE SEAWAY (9) ──────────────────────────────────
   {
     nodeId: 'toronto',
+    primaryBerthingMode: 'marina-hub',
     regionLabel: 'Lake Ontario (NOAA: Lake America) · Ontario',
     tagline: 'Deep-draft skyline destination at the western reach of the St. Lawrence Seaway',
     overview:
@@ -116,6 +117,7 @@ export const NETWORK_PORT_DOSSIERS: readonly NetworkPortDossier[] = [
     ],
     anchorages: [
       {
+        id: 'toronto-hanlans-point',
         name: 'Hanlan\'s Point / Island Lagoon Perimeter',
         lat: 43.6215,
         lon: -79.394,
@@ -123,8 +125,42 @@ export const NETWORK_PORT_DOSSIERS: readonly NetworkPortDossier[] = [
         holding: 'Mud / weed',
         shelter: 'Fair (NW–NE fetch inside harbour)',
         note: 'Verify no-anchoring zones around Billy Bishop Airport flight path and ferry lanes.',
+        vhfChannel: 'VHF 14 / 68',
+        recommendedStay: '1–2 nights',
+        anchorageProfile: 'wild-cove',
+        maritimeCharacter: 'freshwater',
+        bottomType: 'mud',
+        anchoringDepthRangeFt: [10, 14],
+        isFreshwaterOrTurbid: true,
+        watermakerSafe: false,
+        mooringPolicy: 'anchor-free',
+        protectedFrom: 'W and S winds behind the Toronto Islands park perimeter',
+        exposedTo: 'NW–NE Inner Harbour wind chop and heavy commuter ferry wash',
+        swingRoom: 'moderate',
+        swingRoomNote: 'Stay on the outer 10–14 ft contour; inner Blockhouse Bay lagoons shoal rapidly for 7.83 ft freshwater draft.',
+        approachDifficulty: 'Daylight Only',
+        dinghyLandingType: 'calm-dock',
+        dinghyAndLanding:
+          'Public Toronto Island park walls and reciprocal RCYC launch; reach downtown groceries via Toronto Island ferry.',
+        shoreServices: {
+          water: false,
+          fuel: false,
+          groceries: 'Downtown via Island ferry (no stores at Hanlan\'s Point)',
+          trash: true,
+          cellSignal: 'strong',
+          summary: 'Park shoreline with zero dockside yacht services; fill 700 L water tanks at downtown marinas.',
+        },
+        permitOrRestriction:
+          'Strict Billy Bishop Island Airport (YTZ) Marine Exclusion Zone off Western Gap; report to CBSA (1-888-226-7277) if arriving from the U.S.',
+        imageUrl: '/images/anchorages/network/toronto-hanlans-point.jpg',
+        imageAlt:
+          'Sailboats and wooded shoreline along the Toronto Islands lagoon near Hanlan\'s Point',
+        imageCredit: 'Rudolf Cohilj from Düsseldorf, Germany / Wikimedia Commons (CC BY-SA 2.0)',
+        skipperTip:
+          'Enter via the wide Eastern Gap, stay clear of the YTZ exclusion zone, never cut inside shallow Blockhouse Bay lagoons with 7.83 ft freshwater draft, and reset the Rocna if thick weed fouls the fluke.',
       },
       {
+        id: 'toronto-hto-park-west',
         name: 'HTO Park West / Slip #222 Staging Wall',
         lat: 43.6378,
         lon: -79.3892,
@@ -132,6 +168,39 @@ export const NETWORK_PORT_DOSSIERS: readonly NetworkPortDossier[] = [
         holding: 'Concrete seawall (tie-up)',
         shelter: 'Good except sustained SW chop',
         note: 'Check city permit and shore-power amp rating; prime downtown walk-off location.',
+        vhfChannel: 'VHF 73 / 14',
+        recommendedStay: '1–3 nights',
+        anchorageProfile: 'small-harbor',
+        maritimeCharacter: 'freshwater',
+        bottomType: 'slips-or-wall',
+        anchoringDepthRangeFt: [12, 14],
+        isFreshwaterOrTurbid: true,
+        watermakerSafe: false,
+        mooringPolicy: 'wait-wall-only',
+        protectedFrom: 'N, E, and W winds along the downtown Harbourfront concrete quay',
+        exposedTo: 'Sustained SW harbour chop and constant water-taxi / tour-boat wake',
+        swingRoom: 'tight',
+        swingRoomNote: 'Side-tie concrete wall with no swing; rig heavy fender boards and long spring lines.',
+        approachDifficulty: 'Daylight Only',
+        dinghyLandingType: 'calm-dock',
+        dinghyAndLanding:
+          'Direct walk-off step onto Queens Quay West beside Harbourfront Centre, Loblaws, St. Lawrence Market, and UP Express train to YYZ.',
+        shoreServices: {
+          water: true,
+          fuel: 'Nearby Outer Harbour / RCYC',
+          groceries: 'Loblaws Queens Quay & St. Lawrence Market walking distance',
+          trash: true,
+          cellSignal: 'strong',
+          summary: 'Downtown walk-off concrete seawall with city transient permits; confirm shore-power pedestal availability ahead.',
+        },
+        permitOrRestriction:
+          'PortsToronto VHF 73/14 harbour regulations apply; obtain City of Toronto / Marina Quay West transient permit prior to tie-up.',
+        imageUrl: '/images/anchorages/network/toronto-hto-park-west.jpg',
+        imageAlt:
+          'Toronto Harbourfront seawall and Queens Quay West skyline overlooking Inner Harbour',
+        imageCredit: 'DXR / Wikimedia Commons (CC BY-SA 4.0)',
+        skipperTip:
+          'Verify 30A/50A shore-power pedestal operational status before tying up, rig heavy fender boards against concrete and tour-boat wash, and top off S/V Sur La Mer\'s 700 L water tanks dockside.',
       },
     ],
     airport: {
@@ -151,6 +220,7 @@ export const NETWORK_PORT_DOSSIERS: readonly NetworkPortDossier[] = [
   },
   {
     nodeId: 'kingston',
+    primaryBerthingMode: 'marina-hub',
     regionLabel: 'Eastern Lake Ontario · Thousand Islands, ON',
     tagline: 'Freshwater celebration port at the exit of the 7 MLO Seaway locks',
     overview:
@@ -192,6 +262,7 @@ export const NETWORK_PORT_DOSSIERS: readonly NetworkPortDossier[] = [
     ],
     anchorages: [
       {
+        id: 'kingston-cedar-island-cove',
         name: 'Cedar Island Cove',
         lat: 44.2248,
         lon: -76.4535,
@@ -199,8 +270,42 @@ export const NETWORK_PORT_DOSSIERS: readonly NetworkPortDossier[] = [
         holding: 'Mud / clay',
         shelter: 'Good from N–W; open S–SE',
         note: 'Parks Canada mooring balls and swing room beneath historic Fort Henry.',
+        vhfChannel: 'VHF 16 / 68',
+        recommendedStay: '1–2 nights',
+        anchorageProfile: 'mooring-field',
+        maritimeCharacter: 'freshwater',
+        bottomType: 'clay',
+        anchoringDepthRangeFt: [12, 18],
+        isFreshwaterOrTurbid: true,
+        watermakerSafe: false,
+        mooringPolicy: 'mooring-preferred',
+        protectedFrom: 'N and W winds tucked below Cedar Island and Fort Henry',
+        exposedTo: 'S–SE thermal chop from the St. Lawrence mouth',
+        swingRoom: 'moderate',
+        swingRoomNote: 'Parks Canada mooring balls plus outer 15 ft mud swing room; stay clear of inshore limestone ledges.',
+        approachDifficulty: 'Straightforward',
+        dinghyLandingType: 'calm-dock',
+        dinghyAndLanding:
+          'Parks Canada floating dock on Cedar Island, or a 0.8 NM dinghy hop west into Confederation Basin for downtown Kingston provisioning.',
+        shoreServices: {
+          water: 'Confederation Basin (0.8 NM W)',
+          fuel: 'Confederation Basin / Portsmouth',
+          groceries: 'Downtown Kingston 0.8 NM W by dinghy',
+          trash: true,
+          cellSignal: 'strong',
+          summary: 'Parks Canada island mooring cove with dock landing; full fuel, water, and groceries 0.8 NM west in Kingston.',
+        },
+        permitOrRestriction:
+          'Parks Canada overnight mooring fee (~$1/ft); report to CBSA in Kingston if arriving from U.S. Thousand Islands waters.',
+        imageUrl: '/images/anchorages/network/kingston-cedar-island-cove.jpg',
+        imageAlt:
+          'Historic Fort Henry limestone ramparts overlooking Cedar Island Cove and Kingston Harbour',
+        imageCredit: 'JustSomePics / Wikimedia Commons (CC BY-SA 4.0)',
+        skipperTip:
+          'Pick up an outer Parks Canada mooring ball or drop the Rocna in 15 ft mud/clay beneath Fort Henry\'s stone ramparts for the quietest freshwater night before launching across Lake Ontario.',
       },
       {
+        id: 'kingston-big-sandy-bay',
         name: 'Big Sandy Bay (Wolfe Island)',
         lat: 44.1422,
         lon: -76.4321,
@@ -208,6 +313,39 @@ export const NETWORK_PORT_DOSSIERS: readonly NetworkPortDossier[] = [
         holding: 'Sand',
         shelter: 'Protected N–E; exposed SW',
         note: 'Long sandy crescent ideal on settled high-pressure evenings before crossing west.',
+        vhfChannel: 'VHF 16 / 68',
+        recommendedStay: '1 night (fair weather)',
+        anchorageProfile: 'wild-cove',
+        maritimeCharacter: 'freshwater',
+        bottomType: 'sand',
+        anchoringDepthRangeFt: [12, 15],
+        isFreshwaterOrTurbid: true,
+        watermakerSafe: false,
+        mooringPolicy: 'anchor-free',
+        protectedFrom: 'N and E winds behind Wolfe Island\'s wooded western dunes',
+        exposedTo: 'SW–W Lake Ontario fetch and afternoon thermal build-up',
+        swingRoom: 'generous',
+        swingRoomNote: 'Wide clean sand crescent; stay well clear of the shallow SW entrance sandbars with 7.83 ft freshwater draft.',
+        approachDifficulty: 'Straightforward',
+        dinghyLandingType: 'calm-beach',
+        dinghyAndLanding:
+          'Easy inflatable beach landing onto Big Sandy Bay Conservation Area (seasonal day-use shore fee); no stores or docks.',
+        shoreServices: {
+          water: false,
+          fuel: false,
+          groceries: false,
+          trash: false,
+          cellSignal: 'weak',
+          summary: 'Uninhabited conservation beach with zero marine services; top off 700 L water tanks at Kingston marinas first.',
+        },
+        permitOrRestriction:
+          'Wolfe Island Conservation Area day-use fee applies for beach trails; pack out all trash and respect dune wildlife closures.',
+        imageUrl: '/images/anchorages/network/kingston-big-sandy-bay.jpg',
+        imageAlt:
+          'Wolfe Island waters and eastern Lake Ontario approach off Kingston, Ontario',
+        imageCredit: 'King of Hearts / Wikimedia Commons (CC BY-SA 4.0)',
+        skipperTip:
+          'Use Big Sandy Bay strictly in settled N–E high pressure for a tranquil Lake Ontario sunset; weigh anchor immediately if a SW lake thermal or cold front begins building.',
       },
     ],
     airport: {
@@ -226,6 +364,7 @@ export const NETWORK_PORT_DOSSIERS: readonly NetworkPortDossier[] = [
   },
   {
     nodeId: 'montreal',
+    primaryBerthingMode: 'marina-hub',
     regionLabel: 'St. Lawrence Seaway Entry · Quebec',
     tagline: 'Gateway to the St. Lawrence Seaway and the 09:00 daily St-Lambert lockage',
     overview:
@@ -267,6 +406,7 @@ export const NETWORK_PORT_DOSSIERS: readonly NetworkPortDossier[] = [
     ],
     anchorages: [
       {
+        id: 'montreal-ile-sainte-helene',
         name: 'Île Sainte-Hélène / South Shore Eddy Wait',
         lat: 45.4988,
         lon: -73.5245,
@@ -274,8 +414,42 @@ export const NETWORK_PORT_DOSSIERS: readonly NetworkPortDossier[] = [
         holding: 'Silt / stone (use caution)',
         shelter: 'Current-swept staging only',
         note: 'Do not anchor in commercial turning basins; reserve a dock slip in Old Port or Longueuil before Seaway lockage.',
+        vhfChannel: 'VHF 10 / 14 / 68',
+        recommendedStay: 'Daylight staging only',
+        anchorageProfile: 'small-harbor',
+        maritimeCharacter: 'freshwater',
+        bottomType: 'mud',
+        anchoringDepthRangeFt: [15, 22],
+        isFreshwaterOrTurbid: true,
+        watermakerSafe: false,
+        mooringPolicy: 'anchor-free',
+        protectedFrom: 'Partial south-shore bank eddy lee outside the main St. Mary\'s Current axis',
+        exposedTo: '4–5+ kt St. Mary\'s Current, commercial freighter wakes, and Seaway vessel traffic',
+        swingRoom: 'tight',
+        swingRoomNote: 'Poor cobble/silt holding in strong river shear; treat strictly as brief emergency daylight staging.',
+        approachDifficulty: 'Pilotage Required',
+        dinghyLandingType: 'no-landing',
+        dinghyAndLanding:
+          'No practical dinghy landing in 4–5 kt current; reserve a floating slip at Marina de Longueuil or Old Port of Montreal.',
+        shoreServices: {
+          water: 'Marina de Longueuil / Old Port slips',
+          fuel: 'Marina de Longueuil / Old Port slips',
+          groceries: 'Old Montreal / Longueuil once berthed',
+          trash: false,
+          cellSignal: 'strong',
+          summary: 'Current-swept staging reach with no shore access; take a slip at Longueuil for Seaway lock prep.',
+        },
+        permitOrRestriction:
+          'No anchoring in Port of Montreal commercial turning basins or Seaway shipping channels; mandatory SLSMC VHF 10/14 monitoring.',
+        imageUrl: '/images/anchorages/network/montreal-ile-sainte-helene.jpg',
+        imageAlt:
+          'Old Port of Montreal waterfront and St. Lawrence River opposite Île Sainte-Hélène',
+        imageCredit: 'Krestavilis at English Wikipedia / Wikimedia Commons (Public domain)',
+        skipperTip:
+          'Do not overnight on the hook in 4–5 kt St. Mary\'s Current; reserve an outer deep slip (8+ ft) at Marina de Longueuil to launch cleanly into the 09:00 St-Lambert Lock 1 pleasure-craft lockage.',
       },
       {
+        id: 'montreal-iles-de-boucherville',
         name: 'Varennes / Îles de Boucherville Staging Lee',
         lat: 45.605,
         lon: -73.478,
@@ -283,6 +457,39 @@ export const NETWORK_PORT_DOSSIERS: readonly NetworkPortDossier[] = [
         holding: 'Mud / clay',
         shelter: 'Fair lee from W–NW',
         note: 'Convenient morning jump-off ~8 NM downstream if arriving late against river current.',
+        vhfChannel: 'VHF 10 / 16',
+        recommendedStay: '1 night (transit staging)',
+        anchorageProfile: 'wild-cove',
+        maritimeCharacter: 'freshwater',
+        bottomType: 'clay',
+        anchoringDepthRangeFt: [12, 16],
+        isFreshwaterOrTurbid: true,
+        watermakerSafe: false,
+        mooringPolicy: 'anchor-free',
+        protectedFrom: 'W–NW winds behind the wooded Boucherville river islands',
+        exposedTo: '2–3 kt St. Lawrence river outflow and heavy passing laker/freighter wakes',
+        swingRoom: 'moderate',
+        swingRoomNote: 'Stay well outside the charted Seaway buoyed channel while avoiding shoaling island banks.',
+        approachDifficulty: 'Daylight Only',
+        dinghyLandingType: 'rocky-shore',
+        dinghyAndLanding:
+          'Shallow Sépaq park shorelines limit tender landings; plan groceries and diesel 8 NM upstream in Montreal.',
+        shoreServices: {
+          water: false,
+          fuel: false,
+          groceries: false,
+          trash: false,
+          cellSignal: 'strong',
+          summary: 'River-island park lee with zero marine services; ideal dusk staging before the dawn run into Montreal.',
+        },
+        permitOrRestriction:
+          'Parc national des Îles-de-Boucherville shoreline rules apply; stay completely clear of marked commercial Seaway buoys.',
+        imageUrl: '/images/anchorages/network/montreal-iles-de-boucherville.jpg',
+        imageAlt:
+          'St. Lawrence River shore and Îles de Boucherville staging waters northeast of Montreal',
+        imageCredit: 'Veillg1 / Wikimedia Commons (CC BY-SA 4.0)',
+        skipperTip:
+          'Use this mud/clay lee 8 NM below Montreal if arriving near dusk against river outflow, then weigh anchor at first light to punch St. Mary\'s Current with full visibility and rested crew.',
       },
     ],
     airport: {
@@ -302,6 +509,7 @@ export const NETWORK_PORT_DOSSIERS: readonly NetworkPortDossier[] = [
   },
   {
     nodeId: 'quebec-city',
+    primaryBerthingMode: 'marina-hub',
     regionLabel: 'St. Lawrence River · Quebec',
     tagline: 'Locked stone-walled basin beneath Old Québec and essential upriver fuel hub',
     overview:
@@ -343,6 +551,7 @@ export const NETWORK_PORT_DOSSIERS: readonly NetworkPortDossier[] = [
     ],
     anchorages: [
       {
+        id: 'quebec-anse-au-foulon',
         name: 'Anse au Foulon / Outer Waiting Approach',
         lat: 46.7975,
         lon: -71.229,
@@ -350,8 +559,43 @@ export const NETWORK_PORT_DOSSIERS: readonly NetworkPortDossier[] = [
         holding: 'Mud / rock',
         shelter: 'Exposed to tidal surge & ferries',
         note: 'Short-term daylight staging only while awaiting Louise Basin lockage; avoid overnight anchoring in current.',
+        vhfChannel: 'VHF 12 / 68',
+        recommendedStay: 'Daylight lock wait only',
+        anchorageProfile: 'small-harbor',
+        maritimeCharacter: 'tidal-bar-river',
+        bottomType: 'mud',
+        anchoringDepthRangeFt: [20, 30],
+        tidalRangeFt: 16,
+        isFreshwaterOrTurbid: true,
+        watermakerSafe: false,
+        mooringPolicy: 'anchor-free',
+        protectedFrom: 'Partial N cliff lee beneath Plains of Abraham',
+        exposedTo: '4–5 kt reversing tidal streams, 13–19 ft spring tides, Québec–Lévis ferries, and drifting river logs',
+        swingRoom: 'moderate',
+        swingRoomNote: '46 ft MHW depth pushes S/V Sur La Mer\'s 80 m chain to 97% at 5:1 scope; daylight staging only.',
+        approachDifficulty: 'Tidal Gate',
+        dinghyLandingType: 'no-landing',
+        dinghyAndLanding:
+          'No dinghy landing in fast tidal stream; lock directly into Marina du Port de Québec (Bassins Louise, VHF 68).',
+        shoreServices: {
+          water: 'Bassins Louise Marina (VHF 68)',
+          fuel: 'Bassins Louise Marina (mandatory top-up)',
+          groceries: 'Grand Marché de Québec once locked in',
+          trash: false,
+          cellSignal: 'strong',
+          summary: 'Daylight waiting roadstead only; full fuel, water, and provisioning sit inside locked Bassins Louise.',
+        },
+        permitOrRestriction:
+          'Mandatory Québec VTS VHF 12 check-in and Bassins Louise tidal-sill lock timing (VHF 68); keep clear of cruise berths.',
+        imageUrl: '/images/anchorages/network/quebec-anse-au-foulon.jpg',
+        imageAlt:
+          'Panoramic view of Québec City Harbour and St. Lawrence cliffs along Anse au Foulon',
+        imageCredit: 'Wilfredo Rodríguez (Wilfredor) / Wikimedia Commons (CC BY-SA 4.0)',
+        skipperTip:
+          'Never sleep on the hook here in 16–19 ft spring tides and 4–5 kt reversing streams; stage briefly in daylight to catch the Bassins Louise lock window and fill diesel plus 700 L water tanks.',
       },
       {
+        id: 'quebec-saint-laurent-io',
         name: 'Saint-Laurent-de-l\'Île-d\'Orléans Staging',
         lat: 46.858,
         lon: -71.007,
@@ -359,6 +603,40 @@ export const NETWORK_PORT_DOSSIERS: readonly NetworkPortDossier[] = [
         holding: 'Sand / mud',
         shelter: 'Fair lee from N–NW',
         note: 'Tidal rest stop east of the city when waiting for the flood stream upriver.',
+        vhfChannel: 'VHF 12 / 68',
+        recommendedStay: '1 tide cycle / 1 night',
+        anchorageProfile: 'village-anchorage',
+        maritimeCharacter: 'tidal-bar-river',
+        bottomType: 'sand-mud',
+        anchoringDepthRangeFt: [14, 20],
+        tidalRangeFt: 15,
+        isFreshwaterOrTurbid: true,
+        watermakerSafe: false,
+        mooringPolicy: 'anchor-free',
+        protectedFrom: 'N–NW winds in the lee of Île d\'Orléans',
+        exposedTo: '3–4 kt reversing tidal currents, 15 ft tidal range, and S–SW wind-against-tide chop',
+        swingRoom: 'generous',
+        swingRoomNote: 'Anchor well offshore of drying mudflats in 16–20 ft MLW and scope for 35 ft MHW.',
+        approachDifficulty: 'Tidal Gate',
+        dinghyLandingType: 'calm-dock',
+        dinghyAndLanding:
+          'Dinghy to Club Nautique de l\'Île d\'Orléans west of the public wharf (mind tidal height) for village bakery and cafés.',
+        shoreServices: {
+          water: 'Club Nautique de l\'Île d\'Orléans (fee)',
+          fuel: 'Québec City 12 NM W',
+          groceries: 'Village bakery & small market',
+          trash: true,
+          cellSignal: 'strong',
+          summary: 'Charming island tidal staging village with club dinghy access; refuel 12 NM west at Bassins Louise.',
+        },
+        permitOrRestriction:
+          'Local Club Nautique dinghy fee applies; consult CHS tide station 03110 (St-Laurent I.O.) before departing upriver.',
+        imageUrl: '/images/anchorages/network/quebec-saint-laurent-io.jpg',
+        imageAlt:
+          'St. Lawrence River shoreline and tidal anchorage waters at Saint-Laurent-de-l\'Île-d\'Orléans',
+        imageCredit: 'Nichole Ouellette / Wikimedia Commons (CC BY-SA 4.0)',
+        skipperTip:
+          'Ideal tidal rest stop 12 NM east of Québec City to sit out a foul 4 kt ebb stream; keep clear of drying inshore mudflats and ride the next 6-hour flood straight into Bassins Louise.',
       },
     ],
     airport: {
@@ -376,6 +654,7 @@ export const NETWORK_PORT_DOSSIERS: readonly NetworkPortDossier[] = [
   },
   {
     nodeId: 'tadoussac',
+    primaryBerthingMode: 'marina-hub',
     regionLabel: 'St. Lawrence Estuary & Saguenay Fjord, QC',
     tagline: 'Beluga estuary crossroads and critical tidal-gate diesel staging harbor',
     overview:
@@ -417,6 +696,7 @@ export const NETWORK_PORT_DOSSIERS: readonly NetworkPortDossier[] = [
     ],
     anchorages: [
       {
+        id: 'tadoussac-baie-sainte-catherine',
         name: 'Baie Sainte-Catherine (West Bank Staging)',
         lat: 48.1225,
         lon: -69.732,
@@ -424,8 +704,43 @@ export const NETWORK_PORT_DOSSIERS: readonly NetworkPortDossier[] = [
         holding: 'Sand / mud',
         shelter: 'Fair lee from W–NW; open E',
         note: 'Deep holding outside the ferry crossing lanes; ideal for waiting out a short tide flip.',
+        vhfChannel: 'VHF 14 / 68',
+        recommendedStay: '1 tide cycle / 1 night',
+        anchorageProfile: 'village-anchorage',
+        maritimeCharacter: 'tidal-bar-river',
+        bottomType: 'sand-mud',
+        anchoringDepthRangeFt: [24, 35],
+        tidalRangeFt: 15,
+        isFreshwaterOrTurbid: true,
+        watermakerSafe: false,
+        mooringPolicy: 'anchor-free',
+        protectedFrom: 'W–NW winds along the south mouth of the Saguenay River',
+        exposedTo: 'E wind fetch, 4–6 kt estuary eddies, 15 ft spring tides, and frequent advection fog',
+        swingRoom: 'generous',
+        swingRoomNote: 'Deep 35 ft shelf + 15 ft tide hits 50 ft MHW (275 ft at 5:1 exceeds 80 m chain) — anchor on the 24–26 ft MLW contour.',
+        approachDifficulty: 'Tidal Gate',
+        dinghyLandingType: 'calm-dock',
+        dinghyAndLanding:
+          'Floating dock / wharf inside Baie Sainte-Catherine (watch 15 ft tidal drop); minimal village services ashore.',
+        shoreServices: {
+          water: 'Marina de Tadoussac across Saguenay mouth',
+          fuel: 'Marina de Tadoussac across Saguenay mouth',
+          groceries: 'Minimal village dépanneur',
+          trash: false,
+          cellSignal: 'strong',
+          summary: 'Minimal west-bank staging wharf; cross to Marina de Tadoussac for diesel and potable water.',
+        },
+        permitOrRestriction:
+          'Saguenay–St. Lawrence Marine Park rules strictly enforced (10 kt speed limit, 400 m beluga exclusion); monitor Escoumins VTS VHF 14.',
+        imageUrl: '/images/anchorages/network/tadoussac-baie-sainte-catherine.jpg',
+        imageAlt:
+          'Mouth of the Saguenay Fjord and Baie Sainte-Catherine estuary staging waters',
+        imageCredit: 'Simon Legner (User:simon04) / Wikimedia Commons (CC BY-SA 4.0)',
+        skipperTip:
+          'Stay strictly clear of the 20-minute Tadoussac ferry lane and anchor on the 24–26 ft MLW shelf rather than 35 ft so S/V Sur La Mer\'s 80 m chain keeps full 5:1 scope at 40+ ft high water.',
       },
       {
+        id: 'tadoussac-baie-de-tadoussac',
         name: 'Baie de Tadoussac (Eastern Edge)',
         lat: 48.141,
         lon: -69.708,
@@ -433,6 +748,40 @@ export const NETWORK_PORT_DOSSIERS: readonly NetworkPortDossier[] = [
         holding: 'Sand',
         shelter: 'Good except S–SW gale',
         note: 'Watch strong swirling eddy currents and ferry horns during poor visibility.',
+        vhfChannel: 'VHF 14 / 68',
+        recommendedStay: '1–2 nights',
+        anchorageProfile: 'village-anchorage',
+        maritimeCharacter: 'tidal-bar-river',
+        bottomType: 'sand',
+        anchoringDepthRangeFt: [20, 30],
+        tidalRangeFt: 16,
+        isFreshwaterOrTurbid: true,
+        watermakerSafe: false,
+        mooringPolicy: 'anchor-free',
+        protectedFrom: 'N, W, and E winds tucked inside the sandy amphitheater beneath Hôtel Tadoussac',
+        exposedTo: 'S–SW gales, 1–3 kt swirling tidal eddies, and 16 ft spring tidal swings',
+        swingRoom: 'generous',
+        swingRoomNote: 'Set anchor in 20–25 ft MLW clear of the marina fairway; 30 ft + 16 ft tide reaches 97% of 80 m chain at 5:1.',
+        approachDifficulty: 'Tidal Gate',
+        dinghyLandingType: 'calm-dock',
+        dinghyAndLanding:
+          'Dinghy into Marina de Tadoussac (VHF 68) for diesel dock, potable water, village bakery, dépanneur, and Hôtel Tadoussac.',
+        shoreServices: {
+          water: true,
+          fuel: 'Marina de Tadoussac diesel dock (VHF 68)',
+          groceries: 'Small village dépanneur & bakery',
+          trash: true,
+          cellSignal: 'strong',
+          summary: 'Crucial estuary diesel and potable-water refill hub before the upriver flood gate toward Québec City.',
+        },
+        permitOrRestriction:
+          'Saguenay–St. Lawrence Marine Park beluga protection zone (no anchoring near whale pods, 10 kt speed cap); monitor VHF 14.',
+        imageUrl: '/images/anchorages/network/tadoussac-baie-de-tadoussac.jpg',
+        imageAlt:
+          'Crescent sandy shoreline and deep harbour waters of Baie de Tadoussac, Quebec',
+        imageCredit: 'Anthoni Barbe / Wikimedia Commons (CC BY-SA 3.0)',
+        skipperTip:
+          'Set the Rocna cleanly in 22–25 ft MLW sand (scoping for the 16 ft spring tide) clear of the marina fairway, and complete a full diesel and 700 L water top-up before jumping upriver on the flood.',
       },
     ],
     airport: {
@@ -450,6 +799,7 @@ export const NETWORK_PORT_DOSSIERS: readonly NetworkPortDossier[] = [
   },
   {
     nodeId: 'cabot-strait',
+    primaryBerthingMode: 'anchorage-first',
     regionLabel: 'Gulf of St. Lawrence Entrance · NS / NL',
     tagline: 'Open-water hydrographic waypoint linking Nova Scotia to the Gulf of St. Lawrence',
     overview:
@@ -491,6 +841,7 @@ export const NETWORK_PORT_DOSSIERS: readonly NetworkPortDossier[] = [
     ],
     anchorages: [
       {
+        id: 'cabot-aspy-bay-dingwall',
         name: 'Aspy Bay / Dingwall Approach (Weather Lee)',
         lat: 46.905,
         lon: -60.452,
@@ -498,8 +849,46 @@ export const NETWORK_PORT_DOSSIERS: readonly NetworkPortDossier[] = [
         holding: 'Sand',
         shelter: 'Good from W–NW; open E',
         note: 'Fair-weather staging lee beneath Cape Breton Highlands before committing across the strait.',
+        vhfChannel: 'VHF 12 / 16',
+        recommendedStay: '1 night (settled W–NW only)',
+        anchorageProfile: 'wild-cove',
+        maritimeCharacter: 'tidal-bar-river',
+        bottomType: 'sand',
+        anchoringDepthRangeFt: [20, 24],
+        tidalRangeFt: 4,
+        shiftingBarHazard: true,
+        innerBasinNoGo: true,
+        innerBasinNoGoReason:
+          'CHS Sailing Directions ATL 104 warns of shifting sandbars (<6–7 ft) inside Dingwall Harbour breakwaters; anchor strictly outside in Aspy Bay (20–24 ft sand) in settled W–NW weather only.',
+        watermakerSafe: true,
+        mooringPolicy: 'outer-anchor-only',
+        protectedFrom: 'W–NW winds in the lee of the Cape Breton Highlands',
+        exposedTo: 'E–NE Atlantic ocean swell and Gulf lows (vacate before any easterly shift)',
+        swingRoom: 'generous',
+        swingRoomNote: 'Generous outer sand roadstead in 20–24 ft; inner Dingwall breakwater cut is off-limits to a 7\'1" keel.',
+        approachDifficulty: 'Daylight Only',
+        dinghyLandingType: 'surging-quay',
+        dinghyAndLanding:
+          'Dinghy inside Dingwall fishing wharf ONLY in calm swell (bar breaks quickly in easterly surge); minimal village store.',
+        shoreServices: {
+          water: false,
+          fuel: false,
+          groceries: 'Minimal village store in Dingwall',
+          trash: false,
+          cellSignal: 'weak',
+          summary: 'Remote fair-weather highlands roadstead; stage at Sydney or Louisbourg for fuel and full provisioning.',
+        },
+        permitOrRestriction:
+          'CHS ATL 104 warns of continually shifting sands across Dingwall breakwaters; monitor Sydney VTS on VHF 12.',
+        imageUrl: '/images/anchorages/network/cabot-aspy-bay-dingwall.jpg',
+        imageAlt:
+          'Aspy Bay and Dingwall Harbour sandspits viewed beneath Cape Breton Highlands',
+        imageCredit: 'Ken Heaton / Wikimedia Commons (CC BY-SA 4.0)',
+        skipperTip:
+          'Never attempt to cross Dingwall\'s silted breakwater bar with S/V Sur La Mer\'s 7.08 ft keel; anchor strictly outside in 22–24 ft sand in settled W–NW weather or divert to bombproof Louisbourg Harbour.',
       },
       {
+        id: 'cabot-louisbourg-harbour',
         name: 'Louisbourg Harbour (Historic Cape Breton Refuge)',
         lat: 45.915,
         lon: -59.975,
@@ -507,6 +896,38 @@ export const NETWORK_PORT_DOSSIERS: readonly NetworkPortDossier[] = [
         holding: 'Mud / sand',
         shelter: 'Excellent all-round shelter',
         note: 'Dependable deep-water bailout south of the strait with dramatic fortress views.',
+        vhfChannel: 'VHF 12 / 16',
+        recommendedStay: '1–3 nights',
+        anchorageProfile: 'village-anchorage',
+        bottomType: 'sand-mud',
+        anchoringDepthRangeFt: [18, 26],
+        tidalRangeFt: 5,
+        watermakerSafe: true,
+        mooringPolicy: 'anchor-free',
+        protectedFrom: '360-degree all-weather harbor shelter behind Lighthouse Point and Battery Island',
+        exposedTo: 'Minimal fetch inside Northeast Arm; dense spring/early-summer sea fog outside entrance',
+        swingRoom: 'generous',
+        swingRoomNote: 'Wide deep mud/sand holding off Northeast Arm; watch Battery Shoal on the lit entrance range.',
+        approachDifficulty: 'Straightforward',
+        dinghyLandingType: 'calm-dock',
+        dinghyAndLanding:
+          'Public wharf and floating town dinghy docks with walkable groceries, fuel truck delivery, and Fortress of Louisbourg access.',
+        shoreServices: {
+          water: 'Town public wharf',
+          fuel: 'Fuel truck delivery to town wharf',
+          groceries: 'Local grocery store walkable from town wharf',
+          trash: true,
+          cellSignal: 'strong',
+          summary: 'Dependable all-weather Cape Breton refuge village with public wharf, groceries, and Parks Canada fortress.',
+        },
+        permitOrRestriction:
+          'Designated CBSA telephone reporting port (1-888-226-7277) if arriving offshore; Parks Canada admission for Fortress of Louisbourg.',
+        imageUrl: '/images/anchorages/network/cabot-louisbourg-harbour.jpg',
+        imageAlt:
+          'Sheltered waters of Louisbourg Harbour on Cape Breton Island, Nova Scotia',
+        imageCredit: 'Dennis G. Jarvis / Wikimedia Commons (CC BY-SA 2.0)',
+        skipperTip:
+          'Best all-weather deep-water bailout south of Cabot Strait; follow the well-lit entrance range clear of Battery Shoal and drop the Rocna in 20 ft mud in Northeast Arm beneath the reconstructed fortress.',
       },
     ],
     airport: {
@@ -524,6 +945,7 @@ export const NETWORK_PORT_DOSSIERS: readonly NetworkPortDossier[] = [
   },
   {
     nodeId: 'halifax',
+    primaryBerthingMode: 'marina-hub',
     regionLabel: 'North Atlantic · Nova Scotia, Canada',
     tagline: 'Deep ice-free Atlantic bastion and primary CBSA entry before the Gulf of St. Lawrence',
     overview:
@@ -576,6 +998,7 @@ export const NETWORK_PORT_DOSSIERS: readonly NetworkPortDossier[] = [
     ],
     anchorages: [
       {
+        id: 'halifax-northwest-arm',
         name: 'Northwest Arm (Off RNSYS)',
         lat: 44.6245,
         lon: -63.591,
@@ -583,8 +1006,41 @@ export const NETWORK_PORT_DOSSIERS: readonly NetworkPortDossier[] = [
         holding: 'Mud / clay',
         shelter: 'Excellent all-weather except S gale',
         note: 'Mooring balls & anchored swing room right beside the squadron dinghy dock.',
+        vhfChannel: 'VHF 12 / 68',
+        recommendedStay: '2–5 nights',
+        anchorageProfile: 'small-harbor',
+        bottomType: 'clay',
+        anchoringDepthRangeFt: [20, 30],
+        tidalRangeFt: 6,
+        watermakerSafe: false,
+        mooringPolicy: 'mooring-preferred',
+        protectedFrom: 'All-weather wooded fjord protection from W, N, and E winds',
+        exposedTo: 'Direct S gale surge up the arm (move deeper inside or onto RNSYS slips)',
+        swingRoom: 'moderate',
+        swingRoomNote: 'Dense private moorings line both banks; anchor cleanly outside the mooring field in 24 ft mud clear of Point Pleasant shoals.',
+        approachDifficulty: 'Straightforward',
+        dinghyLandingType: 'calm-dock',
+        dinghyAndLanding:
+          'RNSYS floating dinghy dock (VHF 68, reciprocal privileges) with rideshare to Sobeys, The Binnacle chandlery, and YHZ airport.',
+        shoreServices: {
+          water: 'RNSYS dock',
+          fuel: 'RNSYS fuel dock (VHF 68)',
+          groceries: 'Sobeys & Seaport Market via short taxi',
+          trash: true,
+          cellSignal: 'strong',
+          summary: 'Full Atlantic Canada bluewater yachting base with RNSYS fuel, rigging loft, haul-out, and chandlery access.',
+        },
+        permitOrRestriction:
+          'Mandatory CBSA clearance (1-888-226-7277) upon Canadian arrival from offshore; monitor Halifax Traffic on VHF 12.',
+        imageUrl: '/images/anchorages/network/halifax-northwest-arm.jpg',
+        imageAlt:
+          'Sheltered yacht mooring waters of Halifax\'s Northwest Arm lined by wooded shores',
+        imageCredit: 'Dennis G. Jarvis / Wikimedia Commons (CC BY-SA 2.0)',
+        skipperTip:
+          'Call RNSYS on VHF 68 ahead for a guest mooring or deep slip; if anchoring free, stay clear of Point Pleasant kelp ledges and top off 700 L water tanks at the dock instead of running the RO in urban harbor water.',
       },
       {
+        id: 'halifax-mcnabs-island',
         name: 'McNabs Island — Garrison Cove',
         lat: 44.6142,
         lon: -63.5325,
@@ -592,6 +1048,38 @@ export const NETWORK_PORT_DOSSIERS: readonly NetworkPortDossier[] = [
         holding: 'Sand / mud',
         shelter: 'Good from E–SE; calm overnight',
         note: 'Quiet wooded park anchorage just minutes inside the outer harbor entrance.',
+        vhfChannel: 'VHF 12 / 16',
+        recommendedStay: '1–2 nights',
+        anchorageProfile: 'wild-cove',
+        bottomType: 'sand-mud',
+        anchoringDepthRangeFt: [14, 20],
+        tidalRangeFt: 6,
+        watermakerSafe: true,
+        mooringPolicy: 'anchor-free',
+        protectedFrom: 'E–SE winds tucked behind wooded McNabs Island',
+        exposedTo: 'Commercial ship wake from Main Channel and W–SW wind fetch',
+        swingRoom: 'moderate',
+        swingRoomNote: 'Stay well outside the charted Maugher Beach shingle spit when entering or swinging.',
+        approachDifficulty: 'Straightforward',
+        dinghyLandingType: 'calm-beach',
+        dinghyAndLanding:
+          'Beach or Garrison Pier dinghy landing into McNabs Island Provincial Park trails and historic Fort McNab; zero stores.',
+        shoreServices: {
+          water: false,
+          fuel: false,
+          groceries: false,
+          trash: false,
+          cellSignal: 'strong',
+          summary: 'Self-sufficient provincial park island cove with hiking trails and historic ruins; zero dockside services.',
+        },
+        permitOrRestriction:
+          'McNabs Island Provincial Park day-use rules (no campfires or overnight shore camping); monitor Halifax Traffic VHF 12.',
+        imageUrl: '/images/anchorages/network/halifax-mcnabs-island.jpg',
+        imageAlt:
+          'Wooded shoreline of McNabs Island guarding the outer approach to Halifax Harbour',
+        imageCredit: 'Films Oiseau de nuit / Wikimedia Commons (CC BY-SA 4.0)',
+        skipperTip:
+          'Peaceful wooded first-night hook minutes inside Chebucto Head if arriving in dusk or Scotian Shelf fog before clearing CBSA in Halifax next morning; run watermaker only on clean flood tide.',
       },
     ],
     airport: {
@@ -611,6 +1099,7 @@ export const NETWORK_PORT_DOSSIERS: readonly NetworkPortDossier[] = [
   },
   {
     nodeId: 'welland-canal',
+    primaryBerthingMode: 'canal-lock',
     regionLabel: 'Upper Great Lakes Gateway · Ontario',
     tagline: '8 massive ship locks lifting deep-draft vessels 326 ft around Niagara Falls',
     overview:
@@ -652,6 +1141,7 @@ export const NETWORK_PORT_DOSSIERS: readonly NetworkPortDossier[] = [
     ],
     anchorages: [
       {
+        id: 'welland-gravelly-bay-port-colborne',
         name: 'Gravelly Bay (Port Colborne Breakwater)',
         lat: 42.8745,
         lon: -79.254,
@@ -659,8 +1149,42 @@ export const NETWORK_PORT_DOSSIERS: readonly NetworkPortDossier[] = [
         holding: 'Sand / rock',
         shelter: 'Fair lee from N–W; exposed SW',
         note: 'Verify Lake Erie depth before anchoring outside the shipping wall.',
+        vhfChannel: 'VHF 14 / 68',
+        recommendedStay: '1 night (settled weather)',
+        anchorageProfile: 'small-harbor',
+        maritimeCharacter: 'freshwater',
+        bottomType: 'sand',
+        anchoringDepthRangeFt: [14, 18],
+        isFreshwaterOrTurbid: true,
+        watermakerSafe: false,
+        mooringPolicy: 'anchor-free',
+        protectedFrom: 'N–W winds behind Port Colborne\'s outer breakwater',
+        exposedTo: 'SW Lake Erie gales and CHS-documented wind-driven seiches up to 11 ft',
+        swingRoom: 'generous',
+        swingRoomNote: 'Stay well west of the commercial laker approach to Lock 8 and verify depth against seiche drops.',
+        approachDifficulty: 'Daylight Only',
+        dinghyLandingType: 'calm-dock',
+        dinghyAndLanding:
+          'Dinghy into Sugarloaf Harbour Marina (VHF 68) or West Street docks for groceries, restaurants, and Lock 8 promenade.',
+        shoreServices: {
+          water: 'Sugarloaf Harbour / Port Colborne Marina',
+          fuel: 'Port Colborne Marina (VHF 68)',
+          groceries: 'Port Colborne town shops nearby',
+          trash: true,
+          cellSignal: 'strong',
+          summary: 'Lake Erie canal-exit bay adjacent to Sugarloaf Harbour Marina fuel, water, and groceries.',
+        },
+        permitOrRestriction:
+          'CHS CEN 303 warns of extreme Lake Erie seiches up to 3.4 m (11 ft) at Port Colborne; monitor SLSMC Seaway Welland on VHF 14.',
+        imageUrl: '/images/anchorages/network/welland-gravelly-bay-port-colborne.jpg',
+        imageAlt:
+          'Port Colborne harbour entrance and Lock 8 basin opening onto Lake Erie\'s Gravelly Bay',
+        imageCredit: 'JFVoll / Wikimedia Commons (CC BY-SA 4.0)',
+        skipperTip:
+          'Never anchor shallow in Gravelly Bay ahead of a frontal wind shift due to Lake Erie seiche drops; after the 12-hour Welland climb, take a deep slip at Port Colborne or Sugarloaf Marina to rest and refill 700 L water tanks.',
       },
       {
+        id: 'welland-port-weller',
         name: 'Port Weller Small-Boat Wait Wall',
         lat: 43.2265,
         lon: -79.217,
@@ -668,6 +1192,39 @@ export const NETWORK_PORT_DOSSIERS: readonly NetworkPortDossier[] = [
         holding: 'Tie-up wharf',
         shelter: 'Fair except N gale',
         note: 'Strictly designated waiting dock immediately inside Port Weller breakwaters.',
+        vhfChannel: 'VHF 14 / 16',
+        recommendedStay: 'Transit check-in only',
+        anchorageProfile: 'small-harbor',
+        maritimeCharacter: 'canal-wait-wall',
+        bottomType: 'slips-or-wall',
+        anchoringDepthRangeFt: [12, 14],
+        isFreshwaterOrTurbid: true,
+        watermakerSafe: false,
+        mooringPolicy: 'wait-wall-only',
+        protectedFrom: 'E, W, and S winds inside Port Weller\'s massive outer piers',
+        exposedTo: 'Strong N Lake Ontario surge through entrance gap and commercial laker wash',
+        swingRoom: 'tight',
+        swingRoomNote: 'No anchoring permitted — designated small-craft Lock 1 waiting wharf only.',
+        approachDifficulty: 'Pilotage Required',
+        dinghyLandingType: 'no-landing',
+        dinghyAndLanding:
+          'No shore services or public access at the Lock 1 wait wall; stage overnight 2.5 NM west at Port Dalhousie.',
+        shoreServices: {
+          water: false,
+          fuel: false,
+          groceries: false,
+          trash: false,
+          cellSignal: 'strong',
+          summary: 'Strict SLSMC transit waiting dock with zero services; provision, fuel, and water at Port Dalhousie first.',
+        },
+        permitOrRestriction:
+          'SLSMC mandatory online reservation (~$200 CAD, no cash): report by 09:00 Mon/Wed/Fri/Sun upbound on VHF 14 with 3+ crew and 75 ft lock lines.',
+        imageUrl: '/images/anchorages/network/welland-port-weller.jpg',
+        imageAlt:
+          'Welland Canal Lock 1 approach and pleasure-craft staging waters at Port Weller, Ontario',
+        imageCredit: 'Balcer~commonswiki / Wikimedia Commons (CC BY 2.5)',
+        skipperTip:
+          'SLSMC restricts the Port Weller wait wall to scheduled transit check-in only — sleep comfortably 2.5 NM west at Port Dalhousie (St. Catharines Marina) and cast off at 07:45 with oversized fenders rigged.',
       },
     ],
     airport: {
@@ -685,6 +1242,7 @@ export const NETWORK_PORT_DOSSIERS: readonly NetworkPortDossier[] = [
   },
   {
     nodeId: 'chicago-monroe',
+    primaryBerthingMode: 'marina-hub',
     regionLabel: 'Upper Great Lakes · Southern Lake Michigan, IL',
     tagline: 'Skyline deep-draft Lake Michigan hub—and northern mast-step gate of the Great Loop',
     overview:
@@ -737,6 +1295,7 @@ export const NETWORK_PORT_DOSSIERS: readonly NetworkPortDossier[] = [
     ],
     anchorages: [
       {
+        id: 'chicago-outer-monroe-playpen',
         name: 'Outer Monroe / Playpen (Fair Weather Day Hook)',
         lat: 41.898,
         lon: -87.608,
@@ -744,8 +1303,42 @@ export const NETWORK_PORT_DOSSIERS: readonly NetworkPortDossier[] = [
         holding: 'Sand / mud',
         shelter: 'Poor in E–NE swell',
         note: 'Classic skyline day anchorage in settled summer high pressure; move inside breakwaters overnight.',
+        vhfChannel: 'VHF 68 / 69',
+        recommendedStay: 'Daytime only (no overnight)',
+        anchorageProfile: 'small-harbor',
+        maritimeCharacter: 'freshwater',
+        bottomType: 'sand-mud',
+        anchoringDepthRangeFt: [14, 20],
+        isFreshwaterOrTurbid: true,
+        watermakerSafe: false,
+        mooringPolicy: 'anchor-free',
+        protectedFrom: 'W offshore breeze behind Oak Street L-breakwater',
+        exposedTo: 'E–NE Lake Michigan swell, sudden summer squall lines, and dense weekend boat wake',
+        swingRoom: 'moderate',
+        swingRoomNote: 'Crowded on summer weekends; shift into Monroe Mooring Field or DuSable slips well before dusk.',
+        approachDifficulty: 'Straightforward',
+        dinghyLandingType: 'no-landing',
+        dinghyAndLanding:
+          'No dinghy landing from the Playpen; pick up a Monroe Harbor mooring with Chicago Yacht Club launch service (VHF 68) for shore access.',
+        shoreServices: {
+          water: 'DuSable / Burnham Harbor slips',
+          fuel: 'DuSable / Burnham Harbor slips',
+          groceries: 'Streeterville / Lakeshore East via harbor slips',
+          trash: false,
+          cellSignal: 'strong',
+          summary: 'Daytime skyline swim hook only; zero shore access without moving into Monroe moorings or downtown slips.',
+        },
+        permitOrRestriction:
+          'Chicago Park District enforces daytime-only anchoring in the Playpen — overnight anchoring is prohibited.',
+        imageUrl: '/images/anchorages/network/chicago-outer-monroe-playpen.jpg',
+        imageAlt:
+          'Moored sailboats in Monroe Harbor framed against the downtown Chicago skyline',
+        imageCredit: 'Tony Webster from Portland, Oregon, United States / Wikimedia Commons (CC BY 2.0)',
+        skipperTip:
+          'Drop the Rocna behind the Oak Street breakwater strictly in glassy summer calm for iconic skyline views, then move inside Monroe Harbor moorings or DuSable slips before evening squalls roll off the prairie.',
       },
       {
+        id: 'chicago-burnham-harbor',
         name: 'Burnham Harbor Inner Basin',
         lat: 41.8602,
         lon: -87.608,
@@ -753,6 +1346,39 @@ export const NETWORK_PORT_DOSSIERS: readonly NetworkPortDossier[] = [
         holding: 'Slip moorage',
         shelter: 'Excellent all-weather',
         note: 'Calm deep slips right beside Soldier Field and Adler Planetarium.',
+        vhfChannel: 'VHF 69',
+        recommendedStay: '2–5 nights',
+        anchorageProfile: 'marina-hub',
+        maritimeCharacter: 'freshwater',
+        bottomType: 'slips-or-wall',
+        anchoringDepthRangeFt: [12, 15],
+        isFreshwaterOrTurbid: true,
+        watermakerSafe: false,
+        mooringPolicy: 'med-moor-or-slips',
+        protectedFrom: '360-degree all-weather protection inside Northerly Island peninsula',
+        exposedTo: 'Minimal inner-basin chop; zero Lake Michigan surge',
+        swingRoom: 'tight',
+        swingRoomNote: 'Slip-only basin (no free anchoring); deep concrete fingers accommodate 49\'1" LOA and 7.83 ft freshwater draft.',
+        approachDifficulty: 'Straightforward',
+        dinghyLandingType: 'calm-dock',
+        dinghyAndLanding:
+          'Direct step-off onto Museum Campus promenade beside Soldier Field, Adler Planetarium, Shedd Aquarium, and CTA transit.',
+        shoreServices: {
+          water: true,
+          fuel: true,
+          groceries: 'Rideshare / walk to South Loop supermarkets',
+          trash: true,
+          cellSignal: 'strong',
+          summary: 'Full-service downtown Chicago Park District marina with fuel, potable water, pump-out, and ORD/MDW transit.',
+        },
+        permitOrRestriction:
+          'Advance Chicago Park District / Westrec transient slip reservation required on VHF 69; remember 19\'1" Lemont RR bridge blocks mast-up Great Loop exit.',
+        imageUrl: '/images/anchorages/network/chicago-burnham-harbor.jpg',
+        imageAlt:
+          'Lake Michigan shoreline looking north toward Burnham Harbor, Northerly Island, and Chicago skyline',
+        imageCredit: 'User:TonyTheTiger / Wikimedia Commons (CC BY-SA 3.0)',
+        skipperTip:
+          'Quieter deep-draft alternative to DuSable Harbor with easy walk-off to Museum Campus; fill all 700 L water tanks here and coordinate Crowley\'s Yard crane dates if unstepping for the Great Loop.',
       },
     ],
     airport: {
@@ -773,6 +1399,7 @@ export const NETWORK_PORT_DOSSIERS: readonly NetworkPortDossier[] = [
   // ── U.S. GULF, FLORIDA & EAST COAST / NY CANALS (8) ────────────────────────
   {
     nodeId: 'key-west',
+    primaryBerthingMode: 'marina-hub',
     regionLabel: 'Straits of Florida · Gulf of Mexico (NOAA: Gulf of America)',
     tagline: 'First U.S. customs landfall northbound from Panama and spring Florida staging port',
     overview:
@@ -814,6 +1441,7 @@ export const NETWORK_PORT_DOSSIERS: readonly NetworkPortDossier[] = [
     ],
     anchorages: [
       {
+        id: 'key-west-man-of-war-harbor',
         name: 'Man of War Harbor (Mooring Field / Anchorage)',
         lat: 24.568,
         lon: -81.805,
@@ -821,8 +1449,41 @@ export const NETWORK_PORT_DOSSIERS: readonly NetworkPortDossier[] = [
         holding: 'Sand / grassy bottom (moorings preferred)',
         shelter: 'Fair in N–W fronts; rolling swell',
         note: 'Dinghy-in access to Historic Seaport; watch seagrass exclusion boundaries.',
+        vhfChannel: 'VHF 16 / 68',
+        recommendedStay: '2–4 nights',
+        anchorageProfile: 'mooring-field',
+        bottomType: 'sand',
+        anchoringDepthRangeFt: [14, 24],
+        tidalRangeFt: 2,
+        watermakerSafe: true,
+        mooringPolicy: 'mooring-preferred',
+        protectedFrom: 'E–SE trade winds east of Wisteria Island',
+        exposedTo: 'S–SW fronts, harbor tour-boat wakes, and 1–2 kt channel tidal set',
+        swingRoom: 'generous',
+        swingRoomNote: 'NOAA Coast Pilot 5 cites Man of War as Key West\'s primary deep anchorage for yachts up to 150 ft.',
+        approachDifficulty: 'Straightforward',
+        dinghyLandingType: 'calm-dock',
+        dinghyAndLanding:
+          'Dinghy into Key West Bight / Historic Seaport paid dinghy dock with immediate access to Old Town, Publix, West Marine, and EYW airport.',
+        shoreServices: {
+          water: 'Key West Bight Marina',
+          fuel: 'Key West Bight / Stock Island fuel docks',
+          groceries: 'Fausto\'s Food Palace & Publix nearby',
+          trash: true,
+          cellSignal: 'strong',
+          summary: 'Deep-draft Old Town staging harbor with paid dinghy dock, provisioning, chandlery, and customs.',
+        },
+        permitOrRestriction:
+          'Mandatory CBP ROAM app clearance upon arrival from Panama or Bahamas; stay clear of marked seagrass exclusion beds and charted wrecks.',
+        imageUrl: '/images/anchorages/network/key-west-man-of-war-harbor.jpg',
+        imageAlt:
+          'Vessels in Key West harbor waters adjacent to Key West Bight and Man of War Harbor',
+        imageCredit: 'Julian Lupyan / Wikimedia Commons (CC0)',
+        skipperTip:
+          'Anchor cleanly east of Wisteria Island in 15–18 ft sand clear of the Main Ship Channel or take a maintained mooring; run the RO watermaker only on clean flood tide outside boat traffic.',
       },
       {
+        id: 'key-west-fleming-key-garrison-bight',
         name: 'Fleming Key / Garrison Bight Outer',
         lat: 24.569,
         lon: -81.786,
@@ -835,6 +1496,38 @@ export const NETWORK_PORT_DOSSIERS: readonly NetworkPortDossier[] = [
         holding: 'Marl / sand',
         shelter: 'Good from E–SE',
         note: 'Inner Garrison Bight & Fleming Cut are HARD NO-GO for S/V Sur La Mer (18 ft bridge, 50 ft cables, 4.5 ft shoals); stage outside in Man of War Harbor or deep slips.',
+        vhfChannel: 'VHF 16 / 68',
+        recommendedStay: 'Dinghy access only (stage outside)',
+        anchorageProfile: 'small-harbor',
+        bottomType: 'sand-mud',
+        anchoringDepthRangeFt: [6.5, 10],
+        tidalRangeFt: 2,
+        watermakerSafe: false,
+        mooringPolicy: 'outer-anchor-only',
+        protectedFrom: 'E–SE trades behind Fleming Key',
+        exposedTo: 'Hard physical air-draft and shoal blockers inside Garrison Bight and Fleming Cut',
+        swingRoom: 'tight',
+        swingRoomNote: 'City mooring field between Fleming Key and Sigsbee Park shoals to 6.5 ft MLW; strictly outer-stage only.',
+        approachDifficulty: 'Pilotage Required',
+        dinghyLandingType: 'calm-dock',
+        dinghyAndLanding:
+          'Key West City Marina dinghy dock inside Garrison Bight (VHF 16/68) reached strictly by tender from Man of War Harbor.',
+        shoreServices: {
+          water: 'City Marina Garrison Bight',
+          fuel: 'Key West Bight / Stock Island',
+          groceries: 'Publix on Roosevelt Blvd (short walk from Bight)',
+          trash: true,
+          cellSignal: 'strong',
+          summary: 'City dinghy dock and services accessible by tender only; mother vessel must stage outside.',
+        },
+        permitOrRestriction:
+          '33 CFR 334.610 enforces a 150-yard U.S. Naval Restricted Area around Fleming Key; free anchoring is prohibited inside Garrison Bight.',
+        imageUrl: '/images/anchorages/network/key-west-fleming-key-garrison-bight.jpg',
+        imageAlt:
+          'Garrison Bight harbor basin illuminated at dusk in Key West, Florida',
+        imageCredit: 'Cayobo / Wikimedia Commons (CC BY 2.0)',
+        skipperTip:
+          'Do NOT attempt to enter Garrison Bight or Fleming Key Cut with S/V Sur La Mer\'s 67.0 ft air draft and 7.08 ft keel — stage cleanly in Man of War Harbor (14–24 ft) or book Stock Island Marina Village.',
       },
     ],
     airport: {
@@ -852,6 +1545,7 @@ export const NETWORK_PORT_DOSSIERS: readonly NetworkPortDossier[] = [
   },
   {
     nodeId: 'miami',
+    primaryBerthingMode: 'marina-hub',
     regionLabel: 'Southeast Florida · Gulf Stream Launch Hub',
     tagline: 'Unrestricted deep-draft offshore hub for Halifax, NYC, and spring layover staging',
     overview:
@@ -904,6 +1598,7 @@ export const NETWORK_PORT_DOSSIERS: readonly NetworkPortDossier[] = [
     ],
     anchorages: [
       {
+        id: 'miami-no-name-harbor',
         name: 'No Name Harbor / Bill Baggs (Key Biscayne)',
         lat: 25.6762,
         lon: -80.1618,
@@ -911,8 +1606,43 @@ export const NETWORK_PORT_DOSSIERS: readonly NetworkPortDossier[] = [
         holding: 'Sand / mud',
         shelter: 'Excellent in all directions except hard W front',
         note: 'Quiet park basin inside Cape Florida; check channel entrance depth at dead low.',
+        vhfChannel: 'VHF 16 / 68',
+        recommendedStay: '1–3 nights',
+        anchorageProfile: 'small-harbor',
+        bottomType: 'sand-mud',
+        controllingDepthMlwFt: 8.0,
+        anchoringDepthRangeFt: [8, 10],
+        tidalRangeFt: 2,
+        watermakerSafe: false,
+        mooringPolicy: 'anchor-free',
+        protectedFrom: 'Near-360-degree calm inside rock-walled state park tadpole basin',
+        exposedTo: 'Hard W frontal gusts across Biscayne Bay and crowded weekend local boaters',
+        swingRoom: 'moderate',
+        swingRoomNote: 'Enter mid-to-high tide favoring the north rock wall to dodge the NW shoal; alternate Cape Florida outer anchorage holds 12–20 ft.',
+        approachDifficulty: 'Tidal Gate',
+        dinghyLandingType: 'calm-dock',
+        dinghyAndLanding:
+          'Daytime dinghy tie-up along the Boater\'s Grill seawall inside Bill Baggs Cape Florida State Park (overnight seawall tying is strictly prohibited — tow-away zone).',
+        shoreServices: {
+          water: 'Rickenbacker / Dinner Key Marina nearby',
+          fuel: 'Rickenbacker / Miami Beach Marina',
+          groceries: 'Key Biscayne village (short rideshare)',
+          trash: true,
+          cellSignal: 'strong',
+          summary: 'Calm state park basin with Boater\'s Grill restaurant, free pump-out, and historic lighthouse trails.',
+        },
+        permitOrRestriction:
+          'Bill Baggs State Park overnight fee (~$20/night at self-pay kiosk); no overnight tying to seawall; harmonized with Leg 6 no-name-harbor-key-biscayne.',
+        canonicalPlaceId: 'no-name-harbor-key-biscayne',
+        imageUrl: '/images/anchorages/network/miami-no-name-harbor.jpg',
+        imageAlt:
+          'Cape Florida Lighthouse at Bill Baggs State Park adjacent to No Name Harbor, Key Biscayne',
+        imageCredit: 'Tamanoeconomico / Wikimedia Commons (CC BY-SA 4.0)',
+        skipperTip:
+          'Favor the center-north side of the rock entrance near mid-to-high tide for comfortable clearance under S/V Sur La Mer\'s 7.08 ft keel; if crowded or at dead low water, drop outside in 12–20 ft Cape Florida Anchorage.',
       },
       {
+        id: 'miami-marine-stadium-basin',
         name: 'Marine Stadium Basin (Virginia Key)',
         lat: 25.7412,
         lon: -80.171,
@@ -920,6 +1650,38 @@ export const NETWORK_PORT_DOSSIERS: readonly NetworkPortDossier[] = [
         holding: 'Mud / sand',
         shelter: 'Protected calm basin',
         note: 'Classic pre-departure staging anchorage with skyline views before a Gulf Stream window.',
+        vhfChannel: 'VHF 16 / 68',
+        recommendedStay: '1–3 nights',
+        anchorageProfile: 'small-harbor',
+        bottomType: 'sand-mud',
+        anchoringDepthRangeFt: [10, 14],
+        tidalRangeFt: 2,
+        watermakerSafe: false,
+        mooringPolicy: 'anchor-free',
+        protectedFrom: 'All-round calm inside Virginia Key\'s enclosed basin with skyline views',
+        exposedTo: 'Weekend powerboat / PWC wakes near entrance and 6 ft inner grandstand shoals',
+        swingRoom: 'generous',
+        swingRoomNote: 'Stay strictly in the 11–14 ft western/entrance half; NOAA charts show 6 ft depths across the inner race-course end.',
+        approachDifficulty: 'Straightforward',
+        dinghyLandingType: 'calm-beach',
+        dinghyAndLanding:
+          'Land dinghy at Virginia Key beach or Rickenbacker Marina (paid dinghy dock) for quick rideshare to Brickell, Coconut Grove, or MIA.',
+        shoreServices: {
+          water: 'Rickenbacker Marina adjacent',
+          fuel: 'Rickenbacker / Miami Beach Marina',
+          groceries: 'Brickell / Key Biscayne via rideshare',
+          trash: true,
+          cellSignal: 'strong',
+          summary: 'Free urban staging basin minutes from Rickenbacker Marina fuel/water and Government Cut ocean inlet.',
+        },
+        permitOrRestriction:
+          'Free Florida anchoring zone with weekend no-wake enforcement; remember 56 ft Julia Tuttle Causeway blocks mast-up ICW passage north.',
+        imageUrl: '/images/anchorages/network/miami-marine-stadium-basin.jpg',
+        imageAlt:
+          'Protected waters of Marine Stadium Basin along Virginia Key in Biscayne Bay, Miami',
+        imageCredit: 'Wilfredo Rodríguez (Wilfredor) / Wikimedia Commons (CC0)',
+        skipperTip:
+          'Drop the Rocna in 11–14 ft in the western entrance half and never creep into the 6 ft eastern grandstand shallows; prime calm launchpad before slipping out deep Government Cut into the Gulf Stream.',
       },
     ],
     airport: {
@@ -938,6 +1700,7 @@ export const NETWORK_PORT_DOSSIERS: readonly NetworkPortDossier[] = [
   },
   {
     nodeId: 'tampa-bay',
+    primaryBerthingMode: 'marina-hub',
     regionLabel: 'Gulf of Mexico (NOAA: Gulf of America) · Florida',
     tagline: 'Deep-draft Egmont Channel gateway for Gulf staging and refit support',
     overview:
@@ -976,6 +1739,7 @@ export const NETWORK_PORT_DOSSIERS: readonly NetworkPortDossier[] = [
     ],
     anchorages: [
       {
+        id: 'tampa-egmont-key',
         name: 'Egmont Key (Lee Side Staging)',
         lat: 27.589,
         lon: -82.758,
@@ -983,8 +1747,41 @@ export const NETWORK_PORT_DOSSIERS: readonly NetworkPortDossier[] = [
         holding: 'White sand',
         shelter: 'Fair lee from E; open to Gulf W swell',
         note: 'Turquoise staging beach directly beside the main deep-water ship channel.',
+        vhfChannel: 'VHF 12 / 16',
+        recommendedStay: '1 night (fair weather)',
+        anchorageProfile: 'wild-cove',
+        bottomType: 'sand',
+        anchoringDepthRangeFt: [10, 15],
+        tidalRangeFt: 2.5,
+        watermakerSafe: true,
+        mooringPolicy: 'anchor-free',
+        protectedFrom: 'E–NE winds along the eastern sandy lee of Egmont Key',
+        exposedTo: 'W Gulf swell, 1.5–2.5 kt Egmont Channel tidal currents, and container-ship wakes',
+        swingRoom: 'generous',
+        swingRoomNote: 'Generous east-side white-sand shelf in 10–15 ft; stay well north of the closed wildlife refuge boundary.',
+        approachDifficulty: 'Daylight Only',
+        dinghyLandingType: 'calm-beach',
+        dinghyAndLanding:
+          'Calm-beach inflatable landing on the north end near the historic 1858 lighthouse and Fort Dade ruins; zero commercial stores.',
+        shoreServices: {
+          water: false,
+          fuel: false,
+          groceries: false,
+          trash: false,
+          cellSignal: 'strong',
+          summary: 'Uninhabited state park barrier island with lighthouse trails and zero marine services.',
+        },
+        permitOrRestriction:
+          'Southern half of Egmont Key National Wildlife Refuge is closed year-round to boats and shore landing; monitor Tampa Pilots VHF 12.',
+        imageUrl: '/images/anchorages/network/tampa-egmont-key.jpg',
+        imageAlt:
+          'Historic Egmont Key Lighthouse overlooking the white-sand anchorage at Tampa Bay\'s mouth',
+        imageCredit: 'Dlohcierekim\'s sock at English Wikipedia. / Wikimedia Commons (CC BY-SA 2.5)',
+        skipperTip:
+          'Ideal turquoise Gulf arrival hook directly beside 43 ft Egmont Channel; run watermaker on clean Gulf flood tide, keep anchor watch for container-ship wakes, and move inside Tampa Bay before any westerly front.',
       },
       {
+        id: 'tampa-vinoy-basin',
         name: 'Vinoy Basin (Downtown St. Pete)',
         lat: 27.7755,
         lon: -82.628,
@@ -992,6 +1789,38 @@ export const NETWORK_PORT_DOSSIERS: readonly NetworkPortDossier[] = [
         holding: 'Mud / sand',
         shelter: 'Good except sustained E wind',
         note: 'Scenic urban hook minutes from Municipal Marina dinghy dock.',
+        vhfChannel: 'VHF 16 / 68',
+        recommendedStay: '2–4 nights',
+        anchorageProfile: 'village-anchorage',
+        bottomType: 'sand-mud',
+        anchoringDepthRangeFt: [10, 13],
+        tidalRangeFt: 2,
+        watermakerSafe: false,
+        mooringPolicy: 'anchor-free',
+        protectedFrom: 'N, W, and S winds tucked off downtown St. Petersburg waterfront',
+        exposedTo: 'Sustained E–SE Tampa Bay fetch creating uncomfortable roll',
+        swingRoom: 'moderate',
+        swingRoomNote: 'Maintain Florida 300 ft buffer from seawalls and stay clear of St. Pete Municipal Marina fairways.',
+        approachDifficulty: 'Straightforward',
+        dinghyLandingType: 'calm-dock',
+        dinghyAndLanding:
+          'Dinghy into St. Petersburg Municipal Marina or Demens Landing for walkable Publix groceries, museums, and St. Pete Pier dining.',
+        shoreServices: {
+          water: 'St. Pete Municipal Marina',
+          fuel: 'St. Pete Municipal Marina (VHF 68)',
+          groceries: 'Publix Downtown & Trader Joe\'s walkable',
+          trash: true,
+          cellSignal: 'strong',
+          summary: 'Downtown waterfront anchorage steps from St. Pete Municipal Marina fuel, water, and full provisioning.',
+        },
+        permitOrRestriction:
+          'Observe Florida anchoring setbacks from marked channels, marinas, and seawalls; hail St. Pete Municipal Marina on VHF 68.',
+        imageUrl: '/images/anchorages/network/tampa-vinoy-basin.jpg',
+        imageAlt:
+          'Downtown St. Petersburg waterfront pier and protected Vinoy Basin waters in Tampa Bay',
+        imageCredit: 'ajay_suresh / Wikimedia Commons (CC BY 2.0)',
+        skipperTip:
+          'Enjoy walkable St. Pete dining and provisioning on the hook in 11–12 ft mud/sand, then duck into Harborage Marina at Bayboro if a strong easterly blow or winter cold front approaches.',
       },
     ],
     airport: {
@@ -1009,6 +1838,7 @@ export const NETWORK_PORT_DOSSIERS: readonly NetworkPortDossier[] = [
   },
   {
     nodeId: 'mobile-al',
+    primaryBerthingMode: 'marina-hub',
     regionLabel: 'Northern Gulf Coast · Alabama',
     tagline: 'Heavy-crane mast-unstepping hub for Great Loop inland river transits',
     overview:
@@ -1047,6 +1877,7 @@ export const NETWORK_PORT_DOSSIERS: readonly NetworkPortDossier[] = [
     ],
     anchorages: [
       {
+        id: 'mobile-sand-island-fort-morgan',
         name: 'Sand Island / Fort Morgan Inside Lee',
         lat: 30.236,
         lon: -88.019,
@@ -1054,8 +1885,43 @@ export const NETWORK_PORT_DOSSIERS: readonly NetworkPortDossier[] = [
         holding: 'Sand',
         shelter: 'Fair in S/E breeze; exposed W–N',
         note: 'Good staging stop inside Mobile Pass after overnight Gulf crossings.',
+        vhfChannel: 'VHF 14 / 16',
+        recommendedStay: '1 night (transit staging)',
+        anchorageProfile: 'wild-cove',
+        maritimeCharacter: 'tidal-bar-river',
+        bottomType: 'sand',
+        anchoringDepthRangeFt: [12, 20],
+        tidalRangeFt: 2,
+        isFreshwaterOrTurbid: true,
+        watermakerSafe: false,
+        mooringPolicy: 'anchor-free',
+        protectedFrom: 'S and E winds immediately inside Mobile Point',
+        exposedTo: 'W–N wind chop, 1.5–2 kt pass currents, and winter northers that blow bay levels down 2+ ft',
+        swingRoom: 'generous',
+        swingRoomNote: 'NOAA Coast Pilot 5 recommends anchoring N/NW of Mobile Point in 20+ ft rather than crowding shallow Sand Island.',
+        approachDifficulty: 'Daylight Only',
+        dinghyLandingType: 'calm-beach',
+        dinghyAndLanding:
+          'Beach landing near historic Fort Morgan in settled weather only; fuel and basic stores sit at Fort Morgan Marina.',
+        shoreServices: {
+          water: 'Fort Morgan Marina',
+          fuel: 'Fort Morgan Marina',
+          groceries: 'Minimal supplies at Fort Morgan Marina',
+          trash: true,
+          cellSignal: 'strong',
+          summary: 'Mobile Pass staging lee near Fort Morgan historic site; major refit and mast cranes sit upbay at Dog River.',
+        },
+        permitOrRestriction:
+          '33 CFR 110.194 prohibits anchoring in the circular Explosives Anchorage north of Mobile Point; monitor Mobile Bar Pilots VHF 14.',
+        imageUrl: '/images/anchorages/network/mobile-sand-island-fort-morgan.jpg',
+        imageAlt:
+          'Aerial view of historic Fort Morgan and the sandy leeward approach to Mobile Pass, Alabama',
+        imageCredit: 'Edibobb / Wikimedia Commons (CC BY 3.0)',
+        skipperTip:
+          'Enter strictly via the 45 ft Mobile Bar Ship Channel and anchor N/NW of Mobile Point in 16–20 ft hard sand clear of the Explosives Anchorage, watching for -2 ft norther blowouts and muddy river outflow.',
       },
       {
+        id: 'mobile-weeks-bay',
         name: 'Weeks Bay Entrance (Eastern Shore)',
         lat: 30.382,
         lon: -87.848,
@@ -1068,6 +1934,40 @@ export const NETWORK_PORT_DOSSIERS: readonly NetworkPortDossier[] = [
         holding: 'Soft mud',
         shelter: 'Good except W chop',
         note: 'Weeks Bay interior is HARD NO-GO for S/V Sur La Mer (2–5 ft interior + 56 ft overhead wire); stage outside Mobile Point or Dog River and watch winter norther blowouts (-2+ ft).',
+        vhfChannel: 'VHF 14 / 16',
+        recommendedStay: 'Skip / stage at Dog River',
+        anchorageProfile: 'wild-cove',
+        maritimeCharacter: 'tidal-bar-river',
+        bottomType: 'mud',
+        anchoringDepthRangeFt: [4, 9],
+        tidalRangeFt: 2,
+        isFreshwaterOrTurbid: true,
+        watermakerSafe: false,
+        mooringPolicy: 'outer-anchor-only',
+        protectedFrom: 'E winds off Mobile Bay\'s eastern shore',
+        exposedTo: 'W bay chop, winter norther water blowouts (-2+ ft), 4 ft entrance shoaling, and 56 ft overhead cable',
+        swingRoom: 'tight',
+        swingRoomNote: 'Outer 9 ft shelf drops below S/V Sur La Mer\'s draft during winter northers; inner bay is strictly impassable.',
+        approachDifficulty: 'Pilotage Required',
+        dinghyLandingType: 'no-landing',
+        dinghyAndLanding:
+          'No practical dinghy access for a 7.08 ft keel vessel; proceed directly to Dog River / Turner Marine (11 ft channel).',
+        shoreServices: {
+          water: false,
+          fuel: false,
+          groceries: false,
+          trash: false,
+          cellSignal: 'strong',
+          summary: 'Shoal estuarine reserve inaccessible to deep-draft sailboats; use Dog River / Turner Marine for slips and cranes.',
+        },
+        permitOrRestriction:
+          'NOAA Coast Pilot 5 Ch. 7 documents 2–5 ft Weeks Bay interior depths and a 56 ft overhead power cable across the entrance.',
+        imageUrl: '/images/anchorages/network/mobile-weeks-bay.jpg',
+        imageAlt:
+          'Shallow marsh-fringed estuarine shoreline at Weeks Bay National Estuarine Research Reserve, Alabama',
+        imageCredit: 'JodyB / Wikimedia Commons (CC BY-SA 4.0)',
+        skipperTip:
+          'Skip Weeks Bay entirely with S/V Sur La Mer — both the 4 ft interior shoal and 56 ft entrance cable hard-block her; stage N/NW of Mobile Point or take an 11 ft slip at Turner Marine on Dog River.',
       },
     ],
     airport: {
@@ -1085,6 +1985,7 @@ export const NETWORK_PORT_DOSSIERS: readonly NetworkPortDossier[] = [
   },
   {
     nodeId: 'norfolk-va',
+    primaryBerthingMode: 'marina-hub',
     regionLabel: 'Chesapeake Bay Entrance · Virginia',
     tagline: 'Historic Mile 0 of the Atlantic ICW and deep-water offshore bailout harbor',
     overview:
@@ -1123,6 +2024,7 @@ export const NETWORK_PORT_DOSSIERS: readonly NetworkPortDossier[] = [
     ],
     anchorages: [
       {
+        id: 'norfolk-hospital-point',
         name: 'Hospital Point / Portsmouth Edge',
         lat: 36.847,
         lon: -76.302,
@@ -1131,8 +2033,41 @@ export const NETWORK_PORT_DOSSIERS: readonly NetworkPortDossier[] = [
         holding: 'Mud',
         shelter: 'Good except sustained N fetch',
         note: 'Classic overnight staging beside the ferry dock and Elizabeth River channel; sheltered pocket west of red markers carries 8–9 ft MLW — anchor on the outer 10–12 ft contour clear of ship traffic.',
+        vhfChannel: 'VHF 13 / 16',
+        recommendedStay: '1–2 nights',
+        anchorageProfile: 'small-harbor',
+        bottomType: 'mud',
+        anchoringDepthRangeFt: [8.5, 12],
+        tidalRangeFt: 3,
+        watermakerSafe: false,
+        mooringPolicy: 'anchor-free',
+        protectedFrom: 'NW through SW winds tucked off Portsmouth Naval Hospital Point',
+        exposedTo: 'Sustained N fetch, tug/ferry wakes, and shallow 8–9 ft MLW inner mud pocket',
+        swingRoom: 'tight',
+        swingRoomNote: 'Room for ~10 boats among crab pots; hold the outer 10–12 ft contour without crowding Elizabeth River shipping.',
+        approachDifficulty: 'Daylight Only',
+        dinghyLandingType: 'calm-dock',
+        dinghyAndLanding:
+          'Free public dinghy dock near Nauticus Museum (downtown Norfolk) or Tidewater Yacht Marina in Portsmouth; walkable groceries and ferry.',
+        shoreServices: {
+          water: 'Waterside / Ocean Marine slips',
+          fuel: 'Ocean Marine Yacht Center (Portsmouth)',
+          groceries: 'Harris Teeter Downtown & Fresh Market Ghent',
+          trash: true,
+          cellSignal: 'strong',
+          summary: 'Classic Mile 0 urban river anchorage with free Nauticus dinghy dock and full shipyard support nearby.',
+        },
+        permitOrRestriction:
+          '33 CFR general anchorage; monitor U.S. Navy and Virginia Pilot security calls on VHF 16/13 at all times.',
+        imageUrl: '/images/anchorages/network/norfolk-hospital-point.jpg',
+        imageAlt:
+          'Elizabeth River waterfront and downtown Norfolk skyline opposite Hospital Point anchorage',
+        imageCredit: 'Bruce Emmerling / Wikimedia Commons (CC BY-SA 4.0)',
+        skipperTip:
+          'NOAA Coast Pilot 3 confirms the inner pocket carries only 8–9 ft MLW — drop the Rocna along the outer 10–12 ft contour west of the red markers so S/V Sur La Mer\'s 7.08 ft keel stays well off the mud at spring low.',
       },
       {
+        id: 'norfolk-little-creek',
         name: 'Little Creek Outer Cove',
         lat: 36.924,
         lon: -76.178,
@@ -1140,6 +2075,35 @@ export const NETWORK_PORT_DOSSIERS: readonly NetworkPortDossier[] = [
         holding: 'Sand / mud',
         shelter: 'Fair lee from S–SW',
         note: 'Stay well outside active amphibious base lanes.',
+        vhfChannel: 'VHF 13 / 16',
+        recommendedStay: 'Daylight / calm staging only',
+        anchorageProfile: 'wild-cove',
+        bottomType: 'sand-mud',
+        anchoringDepthRangeFt: [10, 14],
+        tidalRangeFt: 2.5,
+        watermakerSafe: true,
+        mooringPolicy: 'anchor-free',
+        protectedFrom: 'S–SW offshore breeze along the southern Chesapeake Bay shore',
+        exposedTo: 'N–NE Chesapeake Bay fetch and heavy Navy amphibious craft / LCAC hovercraft traffic',
+        swingRoom: 'moderate',
+        swingRoomNote: 'Stay well outside the jettied Navy entrance and active hovercraft lanes; use Bay Point Marina inside for overnight rest.',
+        approachDifficulty: 'Daylight Only',
+        dinghyLandingType: 'no-landing',
+        dinghyAndLanding:
+          'No civilian shore landing along JEB Little Creek military shoreline; enter Little Creek to Bay Point Marina (15 ft) for dock access.',
+        shoreServices: {
+          water: 'Bay Point Marina inside Little Creek',
+          fuel: 'Bay Point / Little Creek Marina (15 ft)',
+          groceries: 'Rideshare from Bay Point Marina',
+          trash: false,
+          cellSignal: 'strong',
+          summary: 'Outer naval-approach staging cove with zero shore access; full deep slips and fuel sit inside Little Creek.',
+        },
+        permitOrRestriction:
+          'Active Joint Expeditionary Base Little Creek U.S. Navy security zone — obey all military exclusion boundaries and LCAC hovercraft lanes on VHF 13/16.',
+        photoFallback: '3D_COVE_FALLBACK',
+        skipperTip:
+          'Treat the outer cove strictly as a fair-weather daylight pause outside the naval channel; for calm sleep, fuel, or storm refuge off Cape Henry, take a 15 ft slip inside Little Creek at Bay Point Marina.',
       },
     ],
     airport: {
@@ -1157,6 +2121,7 @@ export const NETWORK_PORT_DOSSIERS: readonly NetworkPortDossier[] = [
   },
   {
     nodeId: 'new-york-harbor',
+    primaryBerthingMode: 'marina-hub',
     regionLabel: 'New York Bight · Hudson River Entrance',
     tagline: 'Unforgettable Statue of Liberty arrival and launchpad for the Hudson–Erie route',
     overview:
@@ -1195,6 +2160,7 @@ export const NETWORK_PORT_DOSSIERS: readonly NetworkPortDossier[] = [
     ],
     anchorages: [
       {
+        id: 'nyc-liberty-state-park',
         name: 'Liberty State Park Anchorage (South of Ellis Island)',
         lat: 40.6955,
         lon: -74.0415,
@@ -1202,8 +2168,41 @@ export const NETWORK_PORT_DOSSIERS: readonly NetworkPortDossier[] = [
         holding: 'Mud / clay',
         shelter: 'Exposed to ferry wake; good holding',
         note: 'Strictly respect marked anchorage polygon and keep anchor light blindingly bright.',
+        vhfChannel: 'VHF 11 / 12 / 72',
+        recommendedStay: '1–2 nights',
+        anchorageProfile: 'small-harbor',
+        bottomType: 'clay',
+        anchoringDepthRangeFt: [12, 16],
+        tidalRangeFt: 5,
+        watermakerSafe: false,
+        mooringPolicy: 'anchor-free',
+        protectedFrom: 'W–NW winds behind Liberty State Park waterfront',
+        exposedTo: 'Relentless Staten Island ferry and commuter catamaran wakes, 5 ft tides, and 2–3 kt Hudson streams',
+        swingRoom: 'moderate',
+        swingRoomNote: 'Stay strictly inside the charted Federal Anchorage 20-C polygon clear of Liberty/Ellis Island security buoys.',
+        approachDifficulty: 'Pilotage Required',
+        dinghyLandingType: 'calm-dock',
+        dinghyAndLanding:
+          'Dinghy into Liberty Landing Marina inside Morris Canal (VHF 72, paid dinghy dock) for PATH train, Whole Foods Jersey City, and EWR airport.',
+        shoreServices: {
+          water: 'Liberty Landing Marina (VHF 72)',
+          fuel: 'Liberty Landing Marina fuel dock',
+          groceries: 'ShopRite & Whole Foods Jersey City via PATH',
+          trash: true,
+          cellSignal: 'strong',
+          summary: 'Iconic Statue of Liberty staging anchorage adjacent to Liberty Landing Marina fuel, water, and transit.',
+        },
+        permitOrRestriction:
+          '33 CFR security zones around Liberty and Ellis Islands strictly patrolled by USCG/NYPD; monitor NY VTS on VHF 11/12/14.',
+        imageUrl: '/images/anchorages/network/nyc-liberty-state-park.jpg',
+        imageAlt:
+          'Upper New York Bay and Lower Manhattan skyline adjacent to Liberty State Park anchorage',
+        imageCredit: 'Diliff / Wikimedia Commons (CC BY 2.5)',
+        skipperTip:
+          'Unforgettable Statue of Liberty sunrise from the cockpit, but expect rocking ferry wakes until midnight — display a blindingly bright all-round anchor light, set an anchor alarm, and catch morning flood north up the Hudson.',
       },
       {
+        id: 'nyc-sandy-hook-horseshoe-cove',
         name: 'Sandy Hook — Horseshoe Cove (Pre-Entry Wait)',
         lat: 40.443,
         lon: -73.998,
@@ -1211,6 +2210,38 @@ export const NETWORK_PORT_DOSSIERS: readonly NetworkPortDossier[] = [
         holding: 'Sand / mud',
         shelter: 'Good from E–SE–S',
         note: 'Calm free overnight wait just inside Ambrose before catching morning flood tide into the harbor.',
+        vhfChannel: 'VHF 11 / 16',
+        recommendedStay: '1–2 nights',
+        anchorageProfile: 'wild-cove',
+        bottomType: 'sand-mud',
+        anchoringDepthRangeFt: [10, 14],
+        tidalRangeFt: 5,
+        watermakerSafe: true,
+        mooringPolicy: 'anchor-free',
+        protectedFrom: 'E, SE, and S winds tucked inside Sandy Hook peninsula',
+        exposedTo: 'W–NW fetch across Raritan Bay and 5 ft tides over the submerged SE sandspit',
+        swingRoom: 'generous',
+        swingRoomNote: 'NOAA Coast Pilot 2 warns of a 200-yard submerged SE spit shoal at MLW — give the point a 250+ yard berth.',
+        approachDifficulty: 'Daylight Only',
+        dinghyLandingType: 'no-landing',
+        dinghyAndLanding:
+          'Beach landings are prohibited across most of Sandy Hook\'s federal bird refuge; dinghy 2 NM west to Atlantic Highlands Municipal Harbor if needing shore access.',
+        shoreServices: {
+          water: 'Atlantic Highlands (2 NM W)',
+          fuel: 'Atlantic Highlands (2 NM W)',
+          groceries: 'Atlantic Highlands (2 NM W)',
+          trash: false,
+          cellSignal: 'strong',
+          summary: 'Calm federal wildlife-refuge staging cove with zero shore services; full harbor sits 2 NM west.',
+        },
+        permitOrRestriction:
+          'Gateway National Recreation Area prohibits beach landings across protected nesting shoreline; stay clear of fish traps southwest of the cove.',
+        imageUrl: '/images/anchorages/network/nyc-sandy-hook-horseshoe-cove.jpg',
+        imageAlt:
+          'Panoramic view across Horseshoe Cove and Sandy Hook Bay inside Gateway National Recreation Area',
+        imageCredit: 'Famartin / Wikimedia Commons (CC BY-SA 4.0)',
+        skipperTip:
+          'Best free calm overnight staging inside Ambrose Channel after an offshore run from Norfolk or Cape May — clear the submerged SE spit by 250+ yards at low water and weigh anchor on early flood into New York Harbor.',
       },
     ],
     airport: {
@@ -1228,6 +2259,7 @@ export const NETWORK_PORT_DOSSIERS: readonly NetworkPortDossier[] = [
   },
   {
     nodeId: 'catskill-albany',
+    primaryBerthingMode: 'canal-lock',
     regionLabel: 'Upper Hudson River · New York Canals Gate',
     tagline: 'Heavy-crane mast-unstepping hub before Waterford\'s 21 ft Erie–Oswego bridges',
     overview:
@@ -1267,6 +2299,7 @@ export const NETWORK_PORT_DOSSIERS: readonly NetworkPortDossier[] = [
     ],
     anchorages: [
       {
+        id: 'catskill-outer-creek-coxsackie',
         name: 'Catskill Outer Creek Lee / Coxsackie Backup',
         lat: 42.212,
         lon: -73.848,
@@ -1274,8 +2307,43 @@ export const NETWORK_PORT_DOSSIERS: readonly NetworkPortDossier[] = [
         holding: 'Mud / silt',
         shelter: 'Fair lee from W–NW; barge wake',
         note: 'Short staging anchorage outside the deep-draft barge channel; stay well lit at night.',
+        vhfChannel: 'VHF 13 / 68',
+        recommendedStay: '1 night (crane wait)',
+        anchorageProfile: 'small-harbor',
+        maritimeCharacter: 'freshwater',
+        bottomType: 'mud',
+        anchoringDepthRangeFt: [10, 15],
+        tidalRangeFt: 4,
+        isFreshwaterOrTurbid: true,
+        watermakerSafe: false,
+        mooringPolicy: 'anchor-free',
+        protectedFrom: 'W–NW winds along the upper Hudson west bank',
+        exposedTo: '2–3 kt reversing tidal river currents, deep-draft commercial barge wakes, and floating post-rain logs',
+        swingRoom: 'tight',
+        swingRoomNote: 'Narrow anchoring strip outside the commercial ship channel; book a slip at Hop-O-Nose Marine for overnight rest.',
+        approachDifficulty: 'Daylight Only',
+        dinghyLandingType: 'calm-dock',
+        dinghyAndLanding:
+          'Dinghy up the winding ~10 ft S-bend of Catskill Creek to Hop-O-Nose Marine (VHF 68, mast crane) and walkable Catskill Main Street.',
+        shoreServices: {
+          water: 'Hop-O-Nose Marine',
+          fuel: 'Hop-O-Nose Marine (VHF 68)',
+          groceries: 'Price Chopper & Hannaford in Catskill',
+          trash: true,
+          cellSignal: 'strong',
+          summary: 'Upper Hudson mast-unstepping staging reach adjacent to Hop-O-Nose heavy crane, fuel, and provisioning.',
+        },
+        permitOrRestriction:
+          'Hudson River remains tidal (3–4 ft) north to Troy Federal Lock; unstep 64\'6" spar here before entering 21 ft Erie Canal bridges.',
+        imageUrl: '/images/anchorages/network/catskill-outer-creek-coxsackie.jpg',
+        imageAlt:
+          'Rip Van Winkle Bridge crossing the Hudson River immediately north of Catskill Creek, New York',
+        imageCredit: 'Coasterlover1994 / Wikimedia Commons (CC BY-SA 4.0)',
+        skipperTip:
+          'Pre-book Hop-O-Nose Marine\'s slip and mast crane rather than sleeping in the barge-swept Hudson channel; if waiting a night on the hook, consider quieter Houghtailing Island slightly upriver and watch for floating logs.',
       },
       {
+        id: 'catskill-waterford-town-wall',
         name: 'Waterford Town Wall (Free Canal Staging)',
         lat: 42.7875,
         lon: -73.679,
@@ -1283,6 +2351,39 @@ export const NETWORK_PORT_DOSSIERS: readonly NetworkPortDossier[] = [
         holding: 'Concrete seawall',
         shelter: 'Excellent calm freshwater',
         note: 'Historic free staging wall just above Troy Lock with power/water before entering Lock E-2.',
+        vhfChannel: 'VHF 13 / 16',
+        recommendedStay: '1–2 nights (48-hr max)',
+        anchorageProfile: 'small-harbor',
+        maritimeCharacter: 'canal-wait-wall',
+        bottomType: 'slips-or-wall',
+        anchoringDepthRangeFt: [12, 14],
+        isFreshwaterOrTurbid: true,
+        watermakerSafe: false,
+        mooringPolicy: 'wait-wall-only',
+        protectedFrom: '360-degree zero-swell freshwater canal basin above Troy Federal Lock',
+        exposedTo: 'Zero swell; requires mast already unstepped for the 21 ft Erie Canal bridges immediately ahead',
+        swingRoom: 'tight',
+        swingRoomNote: '1,000 ft floating Visitor Center dock (water/30A/50A ~$10/day) plus 600 ft free concrete wall accommodating up to 150 ft LOA.',
+        approachDifficulty: 'Straightforward',
+        dinghyLandingType: 'calm-dock',
+        dinghyAndLanding:
+          'Direct step-off onto Waterford Harbor Visitor Center (showers, potable water, shore power, and walkable village shops — NO fuel dock).',
+        shoreServices: {
+          water: true,
+          fuel: false,
+          groceries: 'Walkable Waterford village & nearby Hannaford',
+          trash: true,
+          cellSignal: 'strong',
+          summary: 'Mile 0 Erie Canal Visitor Center dock with water, showers, and shore power; arrive fully fueled.',
+        },
+        permitOrRestriction:
+          '48-hour maximum stay on free concrete wall; Troy Federal Lock operates on VHF 13; 21 ft fixed canal bridges begin immediately above Lock E-2.',
+        imageUrl: '/images/anchorages/network/catskill-waterford-town-wall.jpg',
+        imageAlt:
+          'Erie Canal Lock E-2 above the Waterford Harbor staging wall at Mile 0 in Waterford, New York',
+        imageCredit: 'Kenneth C. Zirkel / Wikimedia Commons (CC BY 4.0)',
+        skipperTip:
+          'Arrive with S/V Sur La Mer\'s mast unstepped and diesel topped off (zero fuel dock in Waterford); take the floating dock west of the bridge to fill 700 L water tanks before launching the 5-lock Waterford Flight at dawn.',
       },
     ],
     airport: {
@@ -1300,6 +2401,7 @@ export const NETWORK_PORT_DOSSIERS: readonly NetworkPortDossier[] = [
   },
   {
     nodeId: 'oswego-ny',
+    primaryBerthingMode: 'canal-lock',
     regionLabel: 'Lake Ontario (NOAA: Lake America) · New York',
     tagline: 'Oswego Canal exit & restepping crane hub for the 120 NM Lake Ontario sprint',
     overview:
@@ -1339,6 +2441,7 @@ export const NETWORK_PORT_DOSSIERS: readonly NetworkPortDossier[] = [
     ],
     anchorages: [
       {
+        id: 'oswego-outer-breakwater',
         name: 'Oswego Outer Breakwater Lee (Calm Only)',
         lat: 43.468,
         lon: -76.519,
@@ -1346,8 +2449,42 @@ export const NETWORK_PORT_DOSSIERS: readonly NetworkPortDossier[] = [
         holding: 'Sand / rock',
         shelter: 'Poor in N–NW winds',
         note: 'Take a slip at Oswego Marina for safe restepping and overnight rest.',
+        vhfChannel: 'VHF 13 / 68',
+        recommendedStay: 'Calm staging only (use marina)',
+        anchorageProfile: 'small-harbor',
+        maritimeCharacter: 'freshwater',
+        bottomType: 'sand',
+        anchoringDepthRangeFt: [14, 18],
+        isFreshwaterOrTurbid: true,
+        watermakerSafe: false,
+        mooringPolicy: 'anchor-free',
+        protectedFrom: 'S–E winds inside Oswego\'s outer stone breakwaters',
+        exposedTo: 'Steep N–NW Lake Ontario swell entering breakwater gap and brisk spring Lock O-8 river outflow',
+        swingRoom: 'moderate',
+        swingRoomNote: 'Rocky patches outside marina fairway; take a slip at Oswego Marina immediately below Lock O-8 for crane restepping.',
+        approachDifficulty: 'Daylight Only',
+        dinghyLandingType: 'calm-dock',
+        dinghyAndLanding:
+          'Dinghy into Wright\'s Landing or Oswego Marina (VHF 68, heavy mast-restepping crane) with 10-minute rideshare to groceries.',
+        shoreServices: {
+          water: 'Oswego Marina / Wright\'s Landing',
+          fuel: 'Oswego Marina (VHF 68)',
+          groceries: 'Price Chopper & Oswego Farmers\' Market (10 min)',
+          trash: true,
+          cellSignal: 'strong',
+          summary: 'Oswego Canal exit harbor adjacent to Oswego Marina\'s restepping crane, diesel dock, and potable water.',
+        },
+        permitOrRestriction:
+          'File CBP ROAM clearance if crossing south from Canada; monitor Lock O-8 on VHF 13 and Oswego Marina on VHF 68.',
+        imageUrl: '/images/anchorages/network/oswego-outer-breakwater.jpg',
+        imageAlt:
+          'Oswego Harbor West Pierhead Lighthouse guarding the Lake Ontario breakwater entrance',
+        imageCredit: 'Tomrobertsphoto / Wikimedia Commons (CC BY-SA 4.0)',
+        skipperTip:
+          'Avoid sleeping on the hook in Lake Ontario swell; slip directly into Oswego Marina below Lock O-8 to restep S/V Sur La Mer\'s 64\'6" spar, inspect all turnbuckle pins, and refill 700 L water tanks.',
       },
       {
+        id: 'oswego-fair-haven-little-sodus',
         name: 'Fair Haven / Little Sodus Bay (15 NM West Backup)',
         lat: 43.336,
         lon: -76.706,
@@ -1355,6 +2492,40 @@ export const NETWORK_PORT_DOSSIERS: readonly NetworkPortDossier[] = [
         holding: 'Mud / sand',
         shelter: 'Excellent all-weather landlocked bay',
         note: 'Quiet park-lined backup stop on the southern Lake Ontario shore if weather holds you off Toronto.',
+        vhfChannel: 'VHF 16 / 68',
+        recommendedStay: '1–3 nights (weather hold)',
+        anchorageProfile: 'small-harbor',
+        maritimeCharacter: 'tidal-bar-river',
+        bottomType: 'sand-mud',
+        anchoringDepthRangeFt: [10, 14],
+        shiftingBarHazard: true,
+        isFreshwaterOrTurbid: true,
+        watermakerSafe: false,
+        mooringPolicy: 'anchor-free',
+        protectedFrom: '360-degree bombproof landlocked shelter once inside the twin entrance piers',
+        exposedTo: 'Recurring sandbar shoaling across the pierhead entrance (NOAA Coast Pilot 6 warned 4 ft prior to 2021 dredging)',
+        swingRoom: 'generous',
+        swingRoomNote: 'Generous deep bay inside piers; stay dead centered 100+ yards past the starboard shoal buoy before turning.',
+        approachDifficulty: 'Daylight Only',
+        dinghyLandingType: 'calm-dock',
+        dinghyAndLanding:
+          'Dinghy to Fair Point Marina (VHF 68, fuel/water) or village dock, with Fair Haven Beach State Park directly ashore.',
+        shoreServices: {
+          water: 'Fair Point Marina',
+          fuel: 'Fair Point Marina (VHF 68)',
+          groceries: 'Small village market in Fair Haven',
+          trash: true,
+          cellSignal: 'strong',
+          summary: 'Landlocked south-shore weather-hold bay with Fair Point Marina fuel, water, and state park beaches.',
+        },
+        permitOrRestriction:
+          'Mandatory pre-entry check of current USACE Buffalo District eHydro channel survey before crossing the pierhead bar with 7.83 ft freshwater draft.',
+        imageUrl: '/images/anchorages/network/oswego-fair-haven-little-sodus.jpg',
+        imageAlt:
+          'Entrance breakwall and Lake Ontario shoreline at Little Sodus Bay in Fair Haven, New York',
+        imageCredit: 'Andre Carrotflower / Wikimedia Commons (CC BY-SA 4.0)',
+        skipperTip:
+          'Check USACE eHydro soundings and call Fair Point Marina (315-746-2783) for current pierhead bar depth before committing S/V Sur La Mer\'s 7.83 ft freshwater draft; hold centerline 100+ yards past the starboard shoal buoy.',
       },
     ],
     airport: {
@@ -1374,6 +2545,7 @@ export const NETWORK_PORT_DOSSIERS: readonly NetworkPortDossier[] = [
   // ── WESTBOUND ATLANTIC & CARIBBEAN LAYOVER HUBS (5) ────────────────────────
   {
     nodeId: 'las-palmas-canaries',
+    primaryBerthingMode: 'marina-hub',
     regionLabel: 'Macaronesia · Canary Islands, Spain',
     tagline: 'Europe\'s legendary NE Trade-Wind launch hub for westbound transatlantic crossings',
     overview:
@@ -1412,6 +2584,7 @@ export const NETWORK_PORT_DOSSIERS: readonly NetworkPortDossier[] = [
     ],
     anchorages: [
       {
+        id: 'las-palmas-canaries--bahia-de-las-palmas',
         name: 'Bahía de Las Palmas (Outside Muelle Deportivo)',
         lat: 28.126,
         lon: -15.415,
@@ -1419,8 +2592,41 @@ export const NETWORK_PORT_DOSSIERS: readonly NetworkPortDossier[] = [
         holding: 'Sand / dark mud',
         shelter: 'Fair lee from W–NW; rolling swell',
         note: 'Classic overflow staging anchorage outside the marina wall during peak November ARC weeks.',
+        vhfChannel: 'VHF 09 / 12',
+        recommendedStay: '1–4 nights',
+        anchorageProfile: 'small-harbor',
+        bottomType: 'sand-mud',
+        anchoringDepthRangeFt: [24, 32],
+        tidalRangeFt: 8,
+        watermakerSafe: false,
+        mooringPolicy: 'anchor-free',
+        protectedFrom: 'W–NW winds behind Gran Canaria\'s port breakwaters',
+        exposedTo: 'Persistent NE trade-wind swell wrap, commercial ferry wash, and 25–35 kt cliff acceleration gusts',
+        swingRoom: 'generous',
+        swingRoomNote: 'Generous outer sand/mud holding in 24–32 ft; stay strictly clear of container-ship turning basins.',
+        approachDifficulty: 'Straightforward',
+        dinghyLandingType: 'calm-dock',
+        dinghyAndLanding:
+          'Dinghy pontoon inside Muelle Deportivo de Las Palmas (VHF 09) steps from Rolnautic, sail lofts, HiperDino, and LPA airport taxis.',
+        shoreServices: {
+          water: 'Muelle Deportivo pontoons',
+          fuel: 'Muelle Deportivo fuel dock (VHF 09)',
+          groceries: 'HiperDino, Carrefour & Mercado del Puerto walkable',
+          trash: true,
+          cellSignal: 'strong',
+          summary: 'World-class transatlantic staging hub with full sail lofts, riggers, chandleries, and supermarkets.',
+        },
+        permitOrRestriction:
+          'Spain Schengen 90/180 clock applies; check in with Las Palmas Port Control on VHF 12 and Muelle Deportivo on VHF 09.',
+        imageUrl: '/images/anchorages/network/las-palmas-canaries--bahia-de-las-palmas.jpg',
+        imageAlt:
+          'Wide harbor basin and transatlantic yacht staging grounds at Puerto de Las Palmas, Gran Canaria',
+        imageCredit: 'Bengt Nyman / Wikimedia Commons (CC BY-SA 4.0)',
+        skipperTip:
+          'Classic overflow anchorage during November ARC peak weeks; rig a stern flopper-stopper against persistent NE swell roll or book an early Muelle Deportivo slip while tuning rigging for the 2,750 NM crossing.',
       },
       {
+        id: 'las-palmas-canaries--puerto-de-maspalomas-pasito',
         name: 'Puerto de Maspalomas / Pasito Lee',
         lat: 27.742,
         lon: -15.612,
@@ -1428,6 +2634,38 @@ export const NETWORK_PORT_DOSSIERS: readonly NetworkPortDossier[] = [
         holding: 'Sand',
         shelter: 'Good calm lee off southern dunes',
         note: 'First peaceful night hook once leaving Las Palmas bound southwest toward Cape Verde trades.',
+        vhfChannel: 'VHF 09 / 16',
+        recommendedStay: '1–2 nights',
+        anchorageProfile: 'wild-cove',
+        bottomType: 'sand',
+        anchoringDepthRangeFt: [20, 28],
+        tidalRangeFt: 8,
+        watermakerSafe: true,
+        mooringPolicy: 'anchor-free',
+        protectedFrom: 'NE trades behind Gran Canaria\'s volcanic massif and Maspalomas dunes',
+        exposedTo: 'S–SW swell and strong east-coast wind acceleration zones before rounding the south point',
+        swingRoom: 'generous',
+        swingRoomNote: 'Wide clean sand holding in 20–28 ft; ample chain margin even with 8 ft Atlantic spring tides.',
+        approachDifficulty: 'Straightforward',
+        dinghyLandingType: 'calm-dock',
+        dinghyAndLanding:
+          'Pasito Blanco marina dinghy dock (hail VHF 09) for fuel, travelift backup, and small market near Maspalomas.',
+        shoreServices: {
+          water: 'Pasito Blanco Marina',
+          fuel: 'Pasito Blanco Marina (VHF 09)',
+          groceries: 'Small market at Pasito Blanco / Maspalomas resorts',
+          trash: true,
+          cellSignal: 'strong',
+          summary: 'Calm leeward shakedown anchorage adjacent to Pasito Blanco fuel, water, and haul-out backup.',
+        },
+        permitOrRestriction:
+          'Standard Spanish coastal anchoring rules; keep clear of Pasito Blanco breakwater entrance and dune swim buoys.',
+        imageUrl: '/images/anchorages/network/las-palmas-canaries--puerto-de-maspalomas-pasito.jpg',
+        imageAlt:
+          'Sun-drenched leeward harbor and volcanic cliffs on Gran Canaria\'s calm south coast',
+        imageCredit: 'Martin Falbisoner / Wikimedia Commons (CC BY-SA 4.0)',
+        skipperTip:
+          'Ideal calm first-night shakedown anchorage after departing Las Palmas — verify stowage, hydrogenerator, and watermaker output in clean Atlantic water before turning southwest into the trades.',
       },
     ],
     airport: {
@@ -1445,6 +2683,7 @@ export const NETWORK_PORT_DOSSIERS: readonly NetworkPortDossier[] = [
   },
   {
     nodeId: 'st-lucia',
+    primaryBerthingMode: 'marina-hub',
     regionLabel: 'Windward Islands · Eastern Caribbean',
     tagline: 'Joyful trade-wind landfall after the 2,750 NM Atlantic crossing',
     overview:
@@ -1483,6 +2722,7 @@ export const NETWORK_PORT_DOSSIERS: readonly NetworkPortDossier[] = [
     ],
     anchorages: [
       {
+        id: 'st-lucia--rodney-bay-outer',
         name: 'Rodney Bay Outer Anchorage (Off Reduit Beach)',
         lat: 14.075,
         lon: -60.962,
@@ -1490,8 +2730,41 @@ export const NETWORK_PORT_DOSSIERS: readonly NetworkPortDossier[] = [
         holding: 'White sand',
         shelter: 'Good from E–NE; occasional W swell',
         note: 'Classic turquoise Atlantic-crossing finish-line anchorage with easy dinghy access into marina.',
+        vhfChannel: 'VHF 16 / 72',
+        recommendedStay: '2–5 nights',
+        anchorageProfile: 'village-anchorage',
+        bottomType: 'sand',
+        anchoringDepthRangeFt: [15, 22],
+        tidalRangeFt: 1.5,
+        watermakerSafe: true,
+        mooringPolicy: 'anchor-free',
+        protectedFrom: 'Prevailing E–NE trades behind Pigeon Island and Gros Islet',
+        exposedTo: 'Occasional winter W–NW groundswell and stiff NE squalls accelerating over Pigeon Island',
+        swingRoom: 'generous',
+        swingRoomNote: 'Broad clean white-sand bay in 15–22 ft; stay outside the dredged Rodney Bay lagoon fairway.',
+        approachDifficulty: 'Straightforward',
+        dinghyLandingType: 'calm-dock',
+        dinghyAndLanding:
+          'Quick dinghy run through the dredged cut to IGY Rodney Bay Marina dinghy dock (VHF 72) for SailClear customs, Massy grocery, and Island Water World.',
+        shoreServices: {
+          water: 'IGY Rodney Bay Marina',
+          fuel: 'IGY Rodney Bay Marina fuel dock (VHF 72)',
+          groceries: 'Massy Stores right outside marina gate',
+          trash: true,
+          cellSignal: 'strong',
+          summary: 'Full post-Atlantic landfall infrastructure: on-site customs, 75-ton travelift, chandlery, and supermarkets.',
+        },
+        permitOrRestriction:
+          'File St. Lucia SailClear pre-arrival and clear Customs & Immigration inside IGY Rodney Bay Marina immediately upon landfall.',
+        imageUrl: '/images/anchorages/network/st-lucia--rodney-bay-outer.jpg',
+        imageAlt:
+          'Cruising yachts anchored in turquoise water across Rodney Bay off Reduit Beach, St. Lucia',
+        imageCredit: 'Paul Harrison / Wikimedia Commons (CC BY-SA 4.0)',
+        skipperTip:
+          'Classic turquoise Atlantic-crossing finish-line hook off Reduit Beach; keep strict clearance from the sandbars flanking the dredged lagoon cut when motoring in to IGY Rodney Bay for customs or haul-out.',
       },
       {
+        id: 'st-lucia--pitons-bay-soufriere',
         name: 'Pitons Bay (Soufrière Moorings)',
         lat: 13.841,
         lon: -61.069,
@@ -1499,6 +2772,39 @@ export const NETWORK_PORT_DOSSIERS: readonly NetworkPortDossier[] = [
         holding: 'Park mooring ball (no anchoring)',
         shelter: 'Steep cliffs; watch downburst gusts',
         note: 'Iconic volcanic twin-peak moorage via Marine Management Area rangers.',
+        vhfChannel: 'VHF 16 / 68',
+        recommendedStay: '1–2 nights',
+        anchorageProfile: 'mooring-field',
+        maritimeCharacter: 'volcanic-shelf',
+        bottomType: 'mooring',
+        anchoringDepthRangeFt: [25, 100],
+        tidalRangeFt: 1.5,
+        watermakerSafe: true,
+        mooringPolicy: 'mooring-only',
+        protectedFrom: 'Prevailing E trades in the lee of Petit and Gros Piton',
+        exposedTo: 'Fierce downburst gusts off volcanic cliffs and 100–900 ft drop-off just yards offshore',
+        swingRoom: 'tight',
+        swingRoomNote: 'Volcanic wall plunges to 100–900+ ft within 50 yards of shore; mandatory SMMA mooring ball plus stern line ashore.',
+        approachDifficulty: 'Daylight Only',
+        dinghyLandingType: 'calm-dock',
+        dinghyAndLanding:
+          'Small Soufrière / Jalousie pier and beach access (respect resort-guest beach zones); Soufrière town groceries 1.5 NM north.',
+        shoreServices: {
+          water: false,
+          fuel: false,
+          groceries: 'Basic village provisioning in Soufrière',
+          trash: true,
+          cellSignal: 'strong',
+          summary: 'UNESCO volcanic mooring sanctuary with ranger-managed buoys; full marine services sit 15 NM north at Rodney Bay.',
+        },
+        permitOrRestriction:
+          'Soufrière Marine Management Area (SMMA) strictly prohibits anchoring by statute (~US$20/night for yachts up to 70 ft); use official SMMA buoys only.',
+        imageUrl: '/images/anchorages/network/st-lucia--pitons-bay-soufriere.jpg',
+        imageAlt:
+          'Dramatic volcanic twin peaks of Gros and Petit Pitons rising sheer above Soufrière moorings, St. Lucia',
+        imageCredit: 'xiquinhosilva / Wikimedia Commons (CC BY 4.0)',
+        skipperTip:
+          'Arrive before 14:00 to claim an official SMMA mooring buoy, agree on a fair fee with licensed boat boys to run your stern line ashore, and personally dive-inspect the mooring pendant chafing gear.',
       },
     ],
     airport: {
@@ -1516,6 +2822,7 @@ export const NETWORK_PORT_DOSSIERS: readonly NetworkPortDossier[] = [
   },
   {
     nodeId: 'antigua',
+    primaryBerthingMode: 'marina-hub',
     regionLabel: 'Leeward Islands · Eastern Caribbean',
     tagline: 'Georgian naval bastion, premier winter layover, and superyacht rigging capital',
     overview:
@@ -1564,6 +2871,7 @@ export const NETWORK_PORT_DOSSIERS: readonly NetworkPortDossier[] = [
     ],
     anchorages: [
       {
+        id: 'antigua--freemans-bay-english-harbour',
         name: 'Freeman\'s Bay (English Harbour)',
         lat: 17.004,
         lon: -61.763,
@@ -1571,8 +2879,41 @@ export const NETWORK_PORT_DOSSIERS: readonly NetworkPortDossier[] = [
         holding: 'Mud / sand',
         shelter: 'Excellent all-round trade-wind shelter',
         note: 'Classic winter base right inside the entrance fortifications; quick dinghy ride to Dockyard customs.',
+        vhfChannel: 'VHF 16 / 68',
+        recommendedStay: '2–7 nights',
+        anchorageProfile: 'small-harbor',
+        bottomType: 'sand-mud',
+        anchoringDepthRangeFt: [14, 18],
+        tidalRangeFt: 1.5,
+        watermakerSafe: false,
+        mooringPolicy: 'anchor-free',
+        protectedFrom: 'Near-360-degree Georgian naval harbor protection inside Fort Berkeley',
+        exposedTo: 'Busy winter superyacht traffic and occasional trade gusts down Shirley Heights',
+        swingRoom: 'moderate',
+        swingRoomNote: 'Keep strictly clear of the Dockyard stern-to fairways and Charlotte Reef inside the entrance.',
+        approachDifficulty: 'Straightforward',
+        dinghyLandingType: 'calm-dock',
+        dinghyAndLanding:
+          'Nelson\'s Dockyard dinghy dock steps from Customs & Immigration, Budget Marine, sail lofts, and Shirley Heights trailhead.',
+        shoreServices: {
+          water: 'Nelson\'s Dockyard / Falmouth Marina',
+          fuel: 'Falmouth Harbour / Antigua Slipway',
+          groceries: 'Covent Garden & Epicurean market in Falmouth',
+          trash: true,
+          cellSignal: 'strong',
+          summary: 'Historic UNESCO winter yachting hub with full rigging lofts, customs, chandlery, and provisioning.',
+        },
+        permitOrRestriction:
+          'Clear Antigua Customs & Immigration (eSeaClear) at Nelson\'s Dockyard; park anchoring fee applies inside English Harbour National Park.',
+        imageUrl: '/images/anchorages/network/antigua--freemans-bay-english-harbour.jpg',
+        imageAlt:
+          'Sheltered Georgian harbor basin and anchored yachts inside English Harbour and Freeman\'s Bay, Antigua',
+        imageCredit: 'giggel / Wikimedia Commons (CC BY 3.0)',
+        skipperTip:
+          'Set the Rocna firmly in 15–17 ft mud/sand inside Fort Berkeley well clear of superyacht stern-to turning zones; use Falmouth or Dockyard water docks rather than running the watermaker inside the busy harbor.',
       },
       {
+        id: 'antigua--deep-bay-antigua',
         name: 'Deep Bay (Northwest Coast)',
         lat: 17.131,
         lon: -61.889,
@@ -1580,6 +2921,38 @@ export const NETWORK_PORT_DOSSIERS: readonly NetworkPortDossier[] = [
         holding: 'Sand',
         shelter: 'Good from E–SE; gentle lee',
         note: 'Peaceful sandy cove near shipwreck snorkel when heading north toward St. Martin.',
+        vhfChannel: 'VHF 16 / 68',
+        recommendedStay: '1–2 nights',
+        anchorageProfile: 'wild-cove',
+        bottomType: 'sand',
+        anchoringDepthRangeFt: [12, 16],
+        tidalRangeFt: 1.5,
+        watermakerSafe: true,
+        mooringPolicy: 'anchor-free',
+        protectedFrom: 'E–SE trades tucked beneath Fort Barrington\'s rocky headland',
+        exposedTo: 'Occasional NW winter groundswell and the charted 1905 bark Andes wreck mid-bay',
+        swingRoom: 'generous',
+        swingRoomNote: 'Generous clean white-sand anchorage; stay strictly outside the mid-bay Andes wreck buoy/shallows.',
+        approachDifficulty: 'Daylight Only',
+        dinghyLandingType: 'calm-beach',
+        dinghyAndLanding:
+          'Calm inflatable beach landing onto Deep Bay sand crescent with steep scenic hike up to historic Fort Barrington.',
+        shoreServices: {
+          water: false,
+          fuel: false,
+          groceries: 'St. John\'s / Jolly Harbour nearby by boat or taxi',
+          trash: false,
+          cellSignal: 'strong',
+          summary: 'Quiet shipwreck-snorkel cove with beach access and fort trail; provision at Jolly Harbour or Falmouth.',
+        },
+        permitOrRestriction:
+          'No special permit once cleared into Antigua; watch submerged iron hull of the 1905 wreck Andes in the center of the bay.',
+        imageUrl: '/images/anchorages/network/antigua--deep-bay-antigua.jpg',
+        imageAlt:
+          'Emerald leeward coves along Antigua\'s northwest coast immediately adjacent to Deep Bay and Five Islands',
+        imageCredit: 'Edgar El / Wikimedia Commons (CC BY 3.0)',
+        skipperTip:
+          'Perfect last quiet sandy anchorage on Antigua\'s NW coast before the reach to St. Martin; snorkel the 1905 bark Andes wreck by dinghy while anchoring S/V Sur La Mer well clear of its submerged mast and hull.',
       },
     ],
     airport: {
@@ -1597,6 +2970,7 @@ export const NETWORK_PORT_DOSSIERS: readonly NetworkPortDossier[] = [
   },
   {
     nodeId: 'st-martin',
+    primaryBerthingMode: 'marina-hub',
     regionLabel: 'Leeward Islands · Dual-Nation (MF / SX)',
     tagline: 'Primary Voyage C winter layover hub—duty-free parts, SXM flights & direct Bermuda launch',
     overview:
@@ -1636,6 +3010,7 @@ export const NETWORK_PORT_DOSSIERS: readonly NetworkPortDossier[] = [
     ],
     anchorages: [
       {
+        id: 'st-martin--marigot-bay-outer',
         name: 'Marigot Bay (French Side Outer)',
         lat: 18.0715,
         lon: -63.095,
@@ -1643,8 +3018,41 @@ export const NETWORK_PORT_DOSSIERS: readonly NetworkPortDossier[] = [
         holding: 'Sand / mud',
         shelter: 'Good from E–NE; watch winter N swell',
         note: 'Classic winter cruiser anchorage; check cleared wrecks on chart before setting hook.',
+        vhfChannel: 'VHF 16 / 68',
+        recommendedStay: '2–5 nights',
+        anchorageProfile: 'village-anchorage',
+        bottomType: 'sand-mud',
+        anchoringDepthRangeFt: [12, 18],
+        tidalRangeFt: 1,
+        watermakerSafe: false,
+        mooringPolicy: 'anchor-free',
+        protectedFrom: 'Prevailing E–NE trades beneath Fort Louis',
+        exposedTo: 'Winter N–NW groundswells that roll heavily across the open bay',
+        swingRoom: 'generous',
+        swingRoomNote: 'Generous sand/mud bay; double-check charted Hurricane Irma wreck clearance markers before setting the Rocna.',
+        approachDifficulty: 'Straightforward',
+        dinghyLandingType: 'calm-dock',
+        dinghyAndLanding:
+          'Marina Fort Louis or La Royale dinghy docks right beside French customs, Super U grocery, boulangeries, and Marigot market.',
+        shoreServices: {
+          water: 'Marina Fort Louis',
+          fuel: 'Marina Fort Louis (VHF 68)',
+          groceries: 'Super U, French bakeries & open-air Marigot market',
+          trash: true,
+          cellSignal: 'strong',
+          summary: 'Lively French-side provisioning and clearance bay with direct dinghy access to bakeries and supermarkets.',
+        },
+        permitOrRestriction:
+          'French Antilles online customs via demarches-simplifiees.fr + Marina Fort Louis (~€10) — print a paper copy for neighboring islands; anchoring fee by LOA.',
+        imageUrl: '/images/anchorages/network/st-martin--marigot-bay-outer.jpg',
+        imageAlt:
+          'Sailboats anchored across Baie de Marigot below Fort Louis on the French side of St. Martin',
+        imageCredit: 'Richie Diesterheft / Wikimedia Commons (CC BY-SA 2.0)',
+        skipperTip:
+          'Ideal daytime and settled-trade French provisioning hook; whenever winter northerly groundswell builds, bail immediately through the Dutch Simpson Bay Bridge into flat-water Simpson Bay Lagoon.',
       },
       {
+        id: 'st-martin--simpson-bay-lagoon-inner',
         name: 'Simpson Bay Lagoon (Inner)',
         lat: 18.046,
         lon: -63.092,
@@ -1652,6 +3060,38 @@ export const NETWORK_PORT_DOSSIERS: readonly NetworkPortDossier[] = [
         holding: 'Mud / sand',
         shelter: 'Bombproof flat-water winter basin',
         note: 'Requires transiting Simpson Bay Bridge; unbeatable calm for extended boat-leave.',
+        vhfChannel: 'VHF 12 / 74',
+        recommendedStay: '1–12 weeks (winter layover)',
+        anchorageProfile: 'marina-hub',
+        bottomType: 'sand-mud',
+        anchoringDepthRangeFt: [11, 16],
+        tidalRangeFt: 1,
+        watermakerSafe: false,
+        mooringPolicy: 'anchor-free',
+        protectedFrom: '360-degree zero-swell enclosed lagoon protection for extended winter layover',
+        exposedTo: 'Scheduled bridge-opening windows, dense winter fleet, and shallow French-side Sandy Ground Bridge',
+        swingRoom: 'moderate',
+        swingRoomNote: 'Busy winter fleet inside Cole Bay / Lagoon; set generous chain and verify clear swing radius.',
+        approachDifficulty: 'Pilotage Required',
+        dinghyLandingType: 'calm-dock',
+        dinghyAndLanding:
+          'Multiple cruiser dinghy docks at Lagoonies, Budget Marine flagship, Island Water World, and FKG Rigging; SXM airport 10 min by taxi.',
+        shoreServices: {
+          water: true,
+          fuel: true,
+          groceries: 'Carrefour Market & Super U nearby',
+          trash: true,
+          cellSignal: 'strong',
+          summary: 'Premier Eastern Caribbean duty-free refit lagoon with Budget Marine, FKG Rigging, haul-out yards, and SXM airport.',
+        },
+        permitOrRestriction:
+          'Dutch Simpson Bay Bridge (VHF 12, 17 m wide, 3.8–6.0 m deep) opens Outbound 08:30/10:30/16:00 & Inbound 09:30/11:30/15:00/17:00; Dutch customs at bridge.',
+        imageUrl: '/images/anchorages/network/st-martin--simpson-bay-lagoon-inner.jpg',
+        imageAlt:
+          'Calm flat-water yacht moorings inside protected Simpson Bay Lagoon, Sint Maarten',
+        imageCredit: 'Ymnes / Wikimedia Commons (CC BY-SA 4.0)',
+        skipperTip:
+          'Enter strictly via the Dutch Simpson Bay Bridge (17 m wide, plenty of room for 14\'8" beam / 7\'1" draft) and avoid the narrower, shallower French Sandy Ground Bridge (10 m wide, ~2–2.9 m depth).',
       },
     ],
     airport: {
@@ -1670,6 +3110,7 @@ export const NETWORK_PORT_DOSSIERS: readonly NetworkPortDossier[] = [
   },
   {
     nodeId: 'nassau-bahamas',
+    primaryBerthingMode: 'marina-hub',
     regionLabel: 'New Providence · Bahamas',
     tagline: 'Protected winter hub & 160 NM springboard into the Miami Gulf Stream',
     overview:
@@ -1709,6 +3150,7 @@ export const NETWORK_PORT_DOSSIERS: readonly NetworkPortDossier[] = [
     ],
     anchorages: [
       {
+        id: 'nassau-bahamas--east-bay-athol-island',
         name: 'East Bay / Off Athol Island (Fair Weather)',
         lat: 25.078,
         lon: -77.278,
@@ -1716,8 +3158,42 @@ export const NETWORK_PORT_DOSSIERS: readonly NetworkPortDossier[] = [
         holding: 'White sand',
         shelter: 'Fair lee from S–E; watch N cold fronts',
         note: 'Clear Bahamian turquoise hook outside busy cruise lanes.',
+        vhfChannel: 'VHF 09 / 16',
+        recommendedStay: '1–2 nights',
+        anchorageProfile: 'wild-cove',
+        maritimeCharacter: 'reef-lagoon',
+        bottomType: 'coral-sand',
+        anchoringDepthRangeFt: [10, 14],
+        tidalRangeFt: 3,
+        watermakerSafe: true,
+        mooringPolicy: 'anchor-free',
+        protectedFrom: 'S–E trades along uninhabited Athol Island\'s sandy lee',
+        exposedTo: 'N–NW winter cold fronts and scattered coral heads between Athol and Rose Islands',
+        swingRoom: 'generous',
+        swingRoomNote: 'Enter in high overhead sun to eyeball bright white-sand patches clear of coral heads.',
+        approachDifficulty: 'High-Sun Eyeball',
+        dinghyLandingType: 'calm-beach',
+        dinghyAndLanding:
+          'Calm uninhabited Athol Island beaches ashore; full Nassau marinas and provisioning lie 2.5 NM west.',
+        shoreServices: {
+          water: false,
+          fuel: false,
+          groceries: 'Nassau Harbour 2.5 NM W',
+          trash: false,
+          cellSignal: 'strong',
+          summary: 'Clean turquoise Marine Park sand anchorage with zero shore services; run watermaker freely here.',
+        },
+        permitOrRestriction:
+          'Bahamas cruising permit required ($250 for 30–50 ft vessels effective Apr 2026); respect Athol Island Marine Park no-take zones.',
+        imageUrl: '/images/anchorages/network/nassau-bahamas--east-bay-athol-island.jpg',
+        imageAlt:
+          'Turquoise Bahamian waters across Montagu Bay looking toward Athol Island off eastern Nassau',
+        imageCredit: 'Oscar Flowers / Wikimedia Commons (CC BY-SA 3.0)',
+        skipperTip:
+          'Clean turquoise overnight staging outside Nassau\'s cruise-ship chaos; approach strictly in high sun to spot coral heads and avoid attempting the poorly dredged eastern harbor entrance (~6–8 ft MLW) at low tide.',
       },
       {
+        id: 'nassau-bahamas--nassau-harbour-east',
         name: 'Nassau Harbour East (West of Bridge)',
         lat: 25.079,
         lon: -77.318,
@@ -1725,6 +3201,42 @@ export const NETWORK_PORT_DOSSIERS: readonly NetworkPortDossier[] = [
         holding: 'Sand / rock (check carefully)',
         shelter: 'Fair in easterlies',
         note: 'Heavy current and charter wakes—prefer a marina slip for multi-week layover.',
+        vhfChannel: 'VHF 09 / 16',
+        recommendedStay: '1 night / prefer marina slip',
+        anchorageProfile: 'small-harbor',
+        bottomType: 'sand',
+        anchoringDepthRangeFt: [9, 12],
+        tidalRangeFt: 3.5,
+        airDraftLimitFt: 66.5,
+        hasAlternateUnobstructedApproach: true,
+        alternateApproachNote:
+          'Paradise Island Bridges drop to ~66.5 ft at MHW (70 ft MLW) — enter strictly via the unobstructed Western Nassau Harbour entrance and stage WEST of the bridges.',
+        watermakerSafe: false,
+        mooringPolicy: 'anchor-free',
+        protectedFrom: 'Easterly trades behind Paradise Island',
+        exposedTo: '2–3 kt reversing harbour currents, charter-ferry wakes, hardpan rock bottom, and 66.5 ft MHW Paradise Island bridges',
+        swingRoom: 'tight',
+        swingRoomNote: 'Tight current-swept anchorage with patchy hardpan rock; book Bay Street or Nassau Yacht Haven slip for multi-day stays.',
+        approachDifficulty: 'Pilotage Required',
+        dinghyLandingType: 'calm-dock',
+        dinghyAndLanding:
+          'Nassau Yacht Haven or Bay Street Marina dinghy access beside Super Value grocery, Bahamas Customs, and NAS airport taxis.',
+        shoreServices: {
+          water: 'Nassau Yacht Haven / Bay Street Marina',
+          fuel: 'Nassau Yacht Haven / Bay Street fuel docks',
+          groceries: 'Super Value & Fresh Market Harbour Bay walkable',
+          trash: true,
+          cellSignal: 'strong',
+          summary: 'Full Bahamas capital provisioning, customs, and NAS airport hub immediately adjacent to harbour marinas.',
+        },
+        permitOrRestriction:
+          'Hail Nassau Harbour Control on VHF 09/16 before entering; Paradise Island Bridges clear 70 ft MLW (~66.5 ft MHW) — do NOT pass under at mid/high tide.',
+        imageUrl: '/images/anchorages/network/nassau-bahamas--nassau-harbour-east.jpg',
+        imageAlt:
+          'Nassau Harbour channel and the fixed 70-foot Paradise Island Bridge spanning New Providence',
+        imageCredit: 'Rüdiger Stehn / Wikimedia Commons (CC BY-SA 2.0)',
+        skipperTip:
+          'Critical air-draft rule: Paradise Island Bridges drop to ~66.5 ft at MHW vs. S/V Sur La Mer\'s 67.0 ft operational mast! Enter from the unobstructed deep western harbor entrance and stage strictly west of the bridges.',
       },
     ],
     airport: {
@@ -1744,6 +3256,7 @@ export const NETWORK_PORT_DOSSIERS: readonly NetworkPortDossier[] = [
   // ── CENTRAL & SOUTH PACIFIC (4) ──────────────────────────────────────────────
   {
     nodeId: 'honolulu-hawaii',
+    primaryBerthingMode: 'marina-hub',
     regionLabel: 'Central Pacific · Oahu, Hawaii',
     tagline: 'Iconic Transpac landfall and South Pacific staging hub beneath Diamond Head',
     overview:
@@ -1785,6 +3298,7 @@ export const NETWORK_PORT_DOSSIERS: readonly NetworkPortDossier[] = [
     ],
     anchorages: [
       {
+        id: 'honolulu-keehi-lagoon',
         name: 'Keehi Lagoon Designated Anchorage',
         lat: 21.318,
         lon: -157.898,
@@ -1792,8 +3306,41 @@ export const NETWORK_PORT_DOSSIERS: readonly NetworkPortDossier[] = [
         holding: 'Mud / sand',
         shelter: 'Good from trade swell',
         note: 'State DLNR permit required; close to marine yards and West Marine.',
+        vhfChannel: 'VHF 12 / 16 / 68',
+        recommendedStay: '2–7 nights (DLNR permit)',
+        anchorageProfile: 'small-harbor',
+        bottomType: 'sand-mud',
+        anchoringDepthRangeFt: [14, 22],
+        tidalRangeFt: 2.5,
+        watermakerSafe: false,
+        mooringPolicy: 'anchor-free',
+        protectedFrom: 'NE trade swell and summer south surf behind Sand Island',
+        exposedTo: '25+ kt Kona SW wind chop, HNL airport jet noise, and active seaplane runway lanes',
+        swingRoom: 'moderate',
+        swingRoomNote: 'Congested permanent mooring zone; stay strictly inside the charted DLNR anchoring box clear of seaplane lanes.',
+        approachDifficulty: 'Daylight Only',
+        dinghyLandingType: 'calm-dock',
+        dinghyAndLanding:
+          'Keehi Small Boat Harbor dinghy docks (lock tender and outboard) steps from Keehi Marine Center (70T travelift), West Marine, and Costco rideshare.',
+        shoreServices: {
+          water: 'Keehi Small Boat Harbor / Keehi Marine Center',
+          fuel: 'Keehi Marine Center fuel dock',
+          groceries: 'Costco Iwilei & Foodland via short rideshare',
+          trash: true,
+          cellSignal: 'strong',
+          summary: 'Top Oahu working-harbor refit anchorage with 70-ton travelift, West Marine, fuel, and Costco access.',
+        },
+        permitOrRestriction:
+          'Hawaii DLNR/DOBOR Offshore Mooring Permit (HAR 13-235) required before anchoring; strictly avoid HNL seaplane runway lanes.',
+        imageUrl: '/images/anchorages/network/honolulu-keehi-lagoon.jpg',
+        imageAlt:
+          'Calm channel waters near Keehi Lagoon on Oahu with green volcanic ridges in the background',
+        imageCredit: 'Luke Clayton · Wikimedia Commons (Public domain)',
+        skipperTip:
+          'Enter deep buoyed Kalihi Channel in daylight and anchor strictly inside the charted DLNR box clear of seaplane lanes; ideal staging hook while awaiting a Keehi Marine haul-out or Ala Wai guest slip.',
       },
       {
+        id: 'honolulu-kaneohe-bay',
         name: 'Kaneohe Bay (Windward Oahu)',
         lat: 21.445,
         lon: -157.795,
@@ -1801,6 +3348,39 @@ export const NETWORK_PORT_DOSSIERS: readonly NetworkPortDossier[] = [
         holding: 'Sand / mud (clear coral heads)',
         shelter: 'Excellent inside barrier reef',
         note: 'Stunning Koolau mountain backdrop; enter North Channel in high sun with bow lookout.',
+        vhfChannel: 'VHF 16 / 68',
+        recommendedStay: '2–5 nights',
+        anchorageProfile: 'village-anchorage',
+        maritimeCharacter: 'reef-lagoon',
+        bottomType: 'coral-sand',
+        anchoringDepthRangeFt: [18, 28],
+        tidalRangeFt: 2.5,
+        watermakerSafe: true,
+        mooringPolicy: 'anchor-free',
+        protectedFrom: 'Pacific ocean swell behind Oahu\'s massive windward barrier reef',
+        exposedTo: 'Short choppy wind waves in strong ENE trades and dense interior coral patch heads',
+        swingRoom: 'generous',
+        swingRoomNote: 'Generous mud/sand zones A & B once clear of coral bommies; float chain or anchor well clear of reef edges.',
+        approachDifficulty: 'High-Sun Eyeball',
+        dinghyLandingType: 'calm-dock',
+        dinghyAndLanding:
+          'Kaneohe Yacht Club (reciprocal privileges: fuel, water, ice, showers) or He\'eia Kea Small Boat Harbor dinghy dock.',
+        shoreServices: {
+          water: 'Kaneohe Yacht Club (reciprocal)',
+          fuel: 'Kaneohe Yacht Club',
+          groceries: 'Windward Mall & Kailua markets via short rideshare',
+          trash: true,
+          cellSignal: 'strong',
+          summary: 'Protected windward lagoon with Kaneohe Yacht Club reciprocal services beneath the Koolau pali.',
+        },
+        permitOrRestriction:
+          'Hawaii DLNR/DOBOR permit required for SW designated mooring areas (own anchor); zero anchoring on live coral.',
+        imageUrl: '/images/anchorages/network/honolulu-kaneohe-bay.jpg',
+        imageAlt:
+          'Turquoise reef waters of Kaneohe Bay on windward Oahu backed by dramatic emerald Koolau mountain ridges',
+        imageCredit: 'Anthony Quintano from Honolulu, HI, United States · Wikimedia Commons (CC BY 2.0)',
+        skipperTip:
+          'Never attempt the shallow breaking Sampan Channel with S/V Sur La Mer\'s 7.08 ft keel — enter strictly via the deep North (Ship) Channel past Chinaman\'s Hat between 09:00 and 15:00 with a bow lookout for coral heads.',
       },
     ],
     airport: {
@@ -1818,6 +3398,7 @@ export const NETWORK_PORT_DOSSIERS: readonly NetworkPortDossier[] = [
   },
   {
     nodeId: 'nuku-hiva-marquesas',
+    primaryBerthingMode: 'anchorage-first',
     regionLabel: 'South Pacific · Marquesas Islands, French Polynesia',
     tagline: 'Emerald volcanic caldera landfall at the finish of the Pacific Puddle Jump',
     overview:
@@ -1859,6 +3440,7 @@ export const NETWORK_PORT_DOSSIERS: readonly NetworkPortDossier[] = [
     ],
     anchorages: [
       {
+        id: 'nuku-hiva-taiohae-east',
         name: 'Taiohae Bay East (Off Yacht Services)',
         lat: -8.914,
         lon: -140.096,
@@ -1866,8 +3448,42 @@ export const NETWORK_PORT_DOSSIERS: readonly NetworkPortDossier[] = [
         holding: 'Stiff dark mud & sand',
         shelter: 'Good from NE–SE trades; open to south swell',
         note: 'Walk straight to Gendarmerie for customs/immigration and Kevin\'s Yacht Services for Starlink/fuel paperwork.',
+        vhfChannel: 'VHF 16 / 67',
+        recommendedStay: '3–7 nights',
+        anchorageProfile: 'village-anchorage',
+        maritimeCharacter: 'volcanic-shelf',
+        bottomType: 'sand-mud',
+        anchoringDepthRangeFt: [25, 40],
+        tidalRangeFt: 4,
+        watermakerSafe: false,
+        mooringPolicy: 'anchor-free',
+        protectedFrom: 'NE–SE trade winds inside the towering volcanic amphitheater',
+        exposedTo: 'Persistent S/SW groundswell rolling straight into the caldera and nocturnal valley williwaws',
+        swingRoom: 'generous',
+        swingRoomNote: 'Anchor on the 25–32 ft eastern shelf clear of the weekly Aranui V pier swing arc (40 ft + 4 ft tide uses 93% of 80 m chain).',
+        approachDifficulty: 'Daylight Only',
+        dinghyLandingType: 'surging-quay',
+        dinghyAndLanding:
+          'Concrete dinghy quay inside small breakwater — surging swell requires setting a bow dinghy anchor plus stern painter so the tender never slams concrete.',
+        shoreServices: {
+          water: 'Shore taps at Taiohae quay',
+          fuel: 'Duty-free diesel quay (with customs clearance)',
+          groceries: 'Magasin Kamake & waterfront fruit stalls',
+          trash: true,
+          cellSignal: 'weak',
+          summary: 'Official Marquesas Port of Entry with Gendarmerie, Kevin\'s Yacht Services, duty-free diesel, and basic groceries.',
+        },
+        permitOrRestriction:
+          'Official French Polynesia Port of Entry — hoist Q-flag and clear immediately at Gendarmerie + Douanes (bond/visa/biosecurity) after pre-filing electronic arrival.',
+        imageUrl: '/images/anchorages/network/nuku-hiva-taiohae-east.jpg',
+        imageAlt:
+          'Panoramic view across Taiohae Bay volcanic caldera on Nuku Hiva in the Marquesas Islands',
+        imageCredit: 'Sémhur · Wikimedia Commons (CC BY-SA 4.0)',
+        skipperTip:
+          'Deploy S/V Sur La Mer\'s Fortress FX-37 as a stern anchor angled into the persistent south swell to hold her bow square to the roll — transforms Taiohae from a sleepless hobbyhorse into a calm base.',
       },
       {
+        id: 'nuku-hiva-daniels-bay-hakatea',
         name: 'Daniel\'s Bay (Hakatea — Baie de Hakaui)',
         lat: -8.938,
         lon: -140.172,
@@ -1875,6 +3491,36 @@ export const NETWORK_PORT_DOSSIERS: readonly NetworkPortDossier[] = [
         holding: 'Sand / mud',
         shelter: 'Excellent 360-degree caldera protection',
         note: 'Quiet 5 NM west of Taiohae with trail to Vaipo Waterfall; zero swell once tucked inside the headlands.',
+        vhfChannel: 'VHF 16 / 67',
+        recommendedStay: '2–4 nights',
+        anchorageProfile: 'wild-cove',
+        maritimeCharacter: 'volcanic-shelf',
+        bottomType: 'sand-mud',
+        anchoringDepthRangeFt: [20, 35],
+        tidalRangeFt: 4,
+        watermakerSafe: true,
+        mooringPolicy: 'anchor-free',
+        protectedFrom: '360-degree caldera protection once tucked behind the eastern entrance hook',
+        exposedTo: 'Breaking surf along the narrow rocky entrance headland and occasional valley downdrafts',
+        swingRoom: 'moderate',
+        swingRoomNote: 'Room for 10–15 yachts comfortably in 20–35 ft firm sand/mud inside the western basin.',
+        approachDifficulty: 'Daylight Only',
+        dinghyLandingType: 'calm-beach',
+        dinghyAndLanding:
+          'Calm sand-beach landing inside Hakatea, or careful high-water dinghy entry into neighboring Hakaui valley river mouth (watch surf break).',
+        shoreServices: {
+          water: false,
+          fuel: false,
+          groceries: false,
+          trash: false,
+          cellSignal: 'none',
+          summary: 'Self-sufficient volcanic caldera cove beside tiny Hakaui village (~20 residents); arrange local Vaipo Falls trail guide.',
+        },
+        permitOrRestriction:
+          'Not a Port of Entry — legally clear French Polynesia at Taiohae first; pay courteous local family trail fee in Hakaui for Vaipo Waterfall.',
+        photoFallback: '3D_COVE_FALLBACK',
+        skipperTip:
+          'Best calm-sleep recovery bay on Nuku Hiva after the 2,140 NM crossing from Hawaii; motor 5 NM west of Taiohae in early afternoon light for clean swing room and hike the stone paepae trail to Vaipo Falls.',
       },
     ],
     airport: {
@@ -1892,6 +3538,7 @@ export const NETWORK_PORT_DOSSIERS: readonly NetworkPortDossier[] = [
   },
   {
     nodeId: 'tahiti-papeete',
+    primaryBerthingMode: 'marina-hub',
     regionLabel: 'South Pacific · Society Islands, French Polynesia',
     tagline: 'Full-service Polynesian yachting capital framing Moorea across the Sea of the Moon',
     overview:
@@ -1933,6 +3580,7 @@ export const NETWORK_PORT_DOSSIERS: readonly NetworkPortDossier[] = [
     ],
     anchorages: [
       {
+        id: 'tahiti-marina-taina-outer',
         name: 'Marina Taina Outer Lagoon Anchorage',
         lat: -17.584,
         lon: -149.619,
@@ -1940,8 +3588,42 @@ export const NETWORK_PORT_DOSSIERS: readonly NetworkPortDossier[] = [
         holding: 'Sand / coral patches (float chain)',
         shelter: 'Excellent behind barrier reef',
         note: 'Officially designated cruiser mooring/anchoring zone facing Moorea; easy dinghy dock access.',
+        vhfChannel: 'VHF 09 / 12',
+        recommendedStay: '3–14 nights',
+        anchorageProfile: 'mooring-field',
+        maritimeCharacter: 'reef-lagoon',
+        bottomType: 'coral-sand',
+        anchoringDepthRangeFt: [30, 45],
+        tidalRangeFt: 1.5,
+        watermakerSafe: false,
+        mooringPolicy: 'mooring-preferred',
+        protectedFrom: 'Pacific ocean swell behind Tahiti\'s west barrier reef',
+        exposedTo: 'W/SW Maraamu wind chop, lagoon channel ferry wakes, and deep 45 ft outer shelf crowding 80 m chain',
+        swingRoom: 'moderate',
+        swingRoomNote: 'Strictly bounded DPAM outer-lagoon anchoring box plus paid marina moorings; float 10 mm chain with fenders off coral heads.',
+        approachDifficulty: 'Pilotage Required',
+        dinghyLandingType: 'calm-dock',
+        dinghyAndLanding:
+          'Marina Taina paid dinghy dock (lock tender; watch entrance surge) 5 minutes on foot from Carrefour hypermarket, Technimarine travelift, and Nautisport.',
+        shoreServices: {
+          water: 'Marina Taina',
+          fuel: 'Marina Taina duty-free diesel dock (VHF 09)',
+          groceries: 'Carrefour Punaauia hypermarket (5 min walk)',
+          trash: true,
+          cellSignal: 'strong',
+          summary: 'Full South Pacific refit lagoon with Carrefour hypermarket, Technimarine haul-out, chandleries, and PPT airport 15 min away.',
+        },
+        permitOrRestriction:
+          'Enter via Passe de Papeete (mandatory VHF 12 Port Control) and obey Faa\'a runway red mast-height signal lights (67 ft mast must hold for aircraft); DPAM zone rules apply.',
+        imageUrl: '/images/anchorages/network/tahiti-marina-taina-outer.jpg',
+        imageAlt:
+          'Sailing yachts berthed and anchored in the turquoise protected lagoon at Marina Taina, Tahiti',
+        imageCredit: 'Remi Jouan · Wikimedia Commons (CC BY-SA 3.0)',
+        skipperTip:
+          'Do NOT enter via Passe de Taapuna in SW swell (3–5 kt outflow); transit Passe de Papeete on VHF 12, obey Faa\'a runway mast-height red lights, and float your 10 mm chain with fenders to prevent wrapping coral heads.',
       },
       {
+        id: 'moorea-cooks-bay-paopao',
         name: 'Cook\'s Bay (Paopao), Moorea',
         lat: -17.495,
         lon: -149.821,
@@ -1949,6 +3631,39 @@ export const NETWORK_PORT_DOSSIERS: readonly NetworkPortDossier[] = [
         holding: 'Sand / mud',
         shelter: 'Good inside deep volcanic fjord',
         note: 'Only 12 NM across the channel from Marina Taina — cathedral-like volcanic peaks and clear snorkeling.',
+        vhfChannel: 'VHF 16 / 68',
+        recommendedStay: '2–5 nights',
+        anchorageProfile: 'mooring-field',
+        maritimeCharacter: 'volcanic-shelf',
+        bottomType: 'sand-mud',
+        anchoringDepthRangeFt: [35, 55],
+        tidalRangeFt: 1.5,
+        watermakerSafe: true,
+        mooringPolicy: 'mooring-preferred',
+        protectedFrom: 'E–SE trades and southerly swell beneath Mt. Rotui\'s spires',
+        exposedTo: 'N winter swells, violent downdraft gusts off Mt. Rotui, and steep drop-off exceeding 80 m chain 5:1 scope',
+        swingRoom: 'tight',
+        swingRoomNote: 'Narrow 35–45 ft anchoring shelf plunges past 60–80 ft rapidly — pick up an official DPAM mooring or stay strictly <= 42 ft.',
+        approachDifficulty: 'High-Sun Eyeball',
+        dinghyLandingType: 'calm-dock',
+        dinghyAndLanding:
+          'Public concrete pier at Paopao or small beach/dock near Super U supermarket, fruit stands, and evening roulotte food trucks.',
+        shoreServices: {
+          water: 'Public taps at Paopao quay',
+          fuel: 'Marina Taina 12 NM across channel',
+          groceries: 'Super U supermarket & road-side fruit stands',
+          trash: true,
+          cellSignal: 'strong',
+          summary: 'Dramatic volcanic bay with Paopao Super U provisioning and roulottes; major refit services lie 12 NM away in Tahiti.',
+        },
+        permitOrRestriction:
+          'Strict French Polynesia DPAM/PGEM rules (2024–2026) prohibit anchoring outside designated sand zones and official mooring fields; verify current booking rules before dropping hook.',
+        imageUrl: '/images/anchorages/network/moorea-cooks-bay-paopao.jpg',
+        imageAlt:
+          'Deep blue sheltered anchorage of Cook\'s Bay (Paopao) on Moorea framed by towering serrated volcanic peaks',
+        imageCredit: 'Alain.martre · Wikimedia Commons (CC BY-SA 4.0)',
+        skipperTip:
+          'Chain-length alert: Cook\'s Bay plunges past 60–80 ft quickly — verify you sit in <= 42 ft before dropping S/V Sur La Mer\'s Rocna so 80 m chain maintains 5:1 scope, or pick up an official DPAM mooring ball.',
       },
     ],
     airport: {
@@ -1966,6 +3681,7 @@ export const NETWORK_PORT_DOSSIERS: readonly NetworkPortDossier[] = [
   },
   {
     nodeId: 'denarau-fiji',
+    primaryBerthingMode: 'marina-hub',
     regionLabel: 'South Pacific · Viti Levu, Fiji (±180° Antimeridian)',
     tagline: 'Premier western South Pacific gateway, customs port, and cyclone-pit yacht base',
     overview:
@@ -2007,6 +3723,7 @@ export const NETWORK_PORT_DOSSIERS: readonly NetworkPortDossier[] = [
     ],
     anchorages: [
       {
+        id: 'fiji-musket-cove',
         name: 'Musket Cove (Malolo Lailai Island)',
         lat: -17.772,
         lon: 177.185,
@@ -2014,8 +3731,42 @@ export const NETWORK_PORT_DOSSIERS: readonly NetworkPortDossier[] = [
         holding: 'Sand / moorings',
         shelter: 'Excellent inside barrier reef',
         note: '12 NM west of Denarau — iconic cruising yacht club, calm blue lagoon, and mooring buoys.',
+        vhfChannel: 'VHF 16 / 68',
+        recommendedStay: '3–7 nights',
+        anchorageProfile: 'mooring-field',
+        maritimeCharacter: 'reef-lagoon',
+        bottomType: 'coral-sand',
+        anchoringDepthRangeFt: [15, 28],
+        tidalRangeFt: 4.5,
+        watermakerSafe: true,
+        mooringPolicy: 'mooring-preferred',
+        protectedFrom: 'Ocean swell inside Malolo Barrier Reef with calm overnight water',
+        exposedTo: 'Light chop in 25+ kt SE trades and scattered coral bommies across lagoon approaches',
+        swingRoom: 'moderate',
+        swingRoomNote: 'Tight inside the ~25 marina moorings; wider clean-sand anchoring outside the buoy field (float chain off bommies).',
+        approachDifficulty: 'High-Sun Eyeball',
+        dinghyLandingType: 'calm-dock',
+        dinghyAndLanding:
+          'Musket Cove Island Resort & Yacht Club protected dinghy dock right beside the Island Bar BBQ, minimart, laundry, fuel, and RO water.',
+        shoreServices: {
+          water: true,
+          fuel: 'Musket Cove Marina (VHF 68)',
+          groceries: 'Resort minimart & trader store',
+          trash: true,
+          cellSignal: 'strong',
+          summary: 'Iconic South Pacific cruiser yacht club with ~25 moorings, fuel, RO water, minimart, laundry, and Island Bar.',
+        },
+        permitOrRestriction:
+          'Not a Port of Entry — must clear FRCS Customs, Immigration, and BAF Biosecurity at Port Denarau or Savusavu first (submit Form C2-C 48h prior).',
+        imageUrl: '/images/anchorages/network/fiji-musket-cove.jpg',
+        imageAlt:
+          'Turquoise coral lagoon and palm-fringed shoreline of Malolo Lailai Island at Musket Cove, Fiji',
+        imageCredit: 'Heinz Albers · Wikimedia Commons (CC BY-SA 3.0)',
+        skipperTip:
+          'Enter Navula or Malolo Passage on slack/flood strictly between 09:00 and 15:00 with a sharp bow lookout for uncharted coral bommies; grab a Musket Cove mooring (VHF 68) or float your chain on bright sand outside the field.',
       },
       {
+        id: 'fiji-nadi-bay-quarantine',
         name: 'Nadi Bay Quarantine Anchorage (Off Denarau)',
         lat: -17.763,
         lon: 177.368,
@@ -2023,6 +3774,38 @@ export const NETWORK_PORT_DOSSIERS: readonly NetworkPortDossier[] = [
         holding: 'Mud',
         shelter: 'Fair in SE trades',
         note: 'Standard waiting anchorage while awaiting morning clearance window into Port Denarau Marina.',
+        vhfChannel: 'VHF 14 / 16',
+        recommendedStay: '1 night (Q-flag quarantine hold)',
+        anchorageProfile: 'small-harbor',
+        bottomType: 'mud',
+        anchoringDepthRangeFt: [20, 30],
+        tidalRangeFt: 4.5,
+        watermakerSafe: false,
+        mooringPolicy: 'anchor-free',
+        protectedFrom: 'SE trades in the open roadstead outside Port Denarau dredge channel',
+        exposedTo: 'W–NW squall chop, shallow surrounding mudflats, and unlit local fishing skiffs at night',
+        swingRoom: 'generous',
+        swingRoomNote: 'Generous tenacious soft-mud holding off the buoyed Denarau channel entrance.',
+        approachDifficulty: 'Daylight Only',
+        dinghyLandingType: 'no-landing',
+        dinghyAndLanding:
+          'Zero shore landing permitted while flying the yellow Q-flag; remain aboard until called into Port Denarau Marina clearance dock.',
+        shoreServices: {
+          water: 'Port Denarau Marina (once cleared)',
+          fuel: 'Port Denarau Marina (VHF 14)',
+          groceries: 'Yacht Shop Denarau & Nadi Market (once cleared)',
+          trash: false,
+          cellSignal: 'strong',
+          summary: 'Mandatory Q-flag quarantine waiting roadstead 1 NM outside Port Denarau full services and NAN airport.',
+        },
+        permitOrRestriction:
+          'Mandatory FRCS/BAF Quarantine Waiting Area — submit Form C2-C 48h prior, hail Port Denarau (VHF 14), and prepare for strict BAF fresh-produce/honey/pork inspection.',
+        imageUrl: '/images/anchorages/network/fiji-nadi-bay-quarantine.jpg',
+        imageAlt:
+          'View across Nadi Bay roadstead from Port Denarau toward the Mamanuca horizon under tropical clouds',
+        imageCredit: 'Simon_sees from Australia · Wikimedia Commons (CC BY 2.0)',
+        skipperTip:
+          'Drop the Rocna in 24–26 ft thick mud with yellow Q-flag hoisted, then time your morning entry up the Port Denarau dredge channel on mid-to-rising tide (4.5 ft range) for ample margin under S/V Sur La Mer\'s 7.08 ft keel.',
       },
     ],
     airport: {
@@ -2042,6 +3825,7 @@ export const NETWORK_PORT_DOSSIERS: readonly NetworkPortDossier[] = [
   // ── EASTERN MEDITERRANEAN & ADRIATIC (4) ─────────────────────────────────────
   {
     nodeId: 'syracuse-sicily',
+    primaryBerthingMode: 'marina-hub',
     regionLabel: 'Eastern Mediterranean · Sicily, Italy',
     tagline: 'Ancient Greek limestone harbor at the crossroads of the Ionian Sea',
     overview:
@@ -2083,6 +3867,7 @@ export const NETWORK_PORT_DOSSIERS: readonly NetworkPortDossier[] = [
     ],
     anchorages: [
       {
+        id: 'syracuse-porto-grande-north',
         name: 'Porto Grande North Basin (Off Ortigia)',
         lat: 37.067,
         lon: 15.284,
@@ -2090,8 +3875,41 @@ export const NETWORK_PORT_DOSSIERS: readonly NetworkPortDossier[] = [
         holding: 'Thick mud / weed patches',
         shelter: 'Good except strong SE Scirocco',
         note: 'Classic free anchorage with sweeping views of Ortigia; verify anchor set firmly in mud beneath seagrass.',
+        vhfChannel: 'VHF 14 / 74',
+        recommendedStay: '2–5 nights',
+        anchorageProfile: 'small-harbor',
+        bottomType: 'mud',
+        anchoringDepthRangeFt: [16, 24],
+        tidalRangeFt: 1,
+        watermakerSafe: false,
+        mooringPolicy: 'anchor-free',
+        protectedFrom: '300-degree natural harbor shelter beneath Ortigia\'s baroque sea walls',
+        exposedTo: 'Strong SE Scirocco swells entering the wide mouth and foul old-pier bottom debris',
+        swingRoom: 'generous',
+        swingRoomNote: 'Vast harbor basin; back down firmly at 2,000 RPM to punch the Rocna 33 kg through weed into thick mud below.',
+        approachDifficulty: 'Daylight Only',
+        dinghyLandingType: 'calm-dock',
+        dinghyAndLanding:
+          'Small free Ortigia quay or Marina Yachting Siracusa dinghy dock (fee) 5 minutes from Mercato di Ortigia and CTA airport buses.',
+        shoreServices: {
+          water: 'Marina Yachting Siracusa (VHF 74)',
+          fuel: 'Marina Yachting Siracusa fuel dock',
+          groceries: 'Mercato di Ortigia & Deco supermarkets walkable',
+          trash: true,
+          cellSignal: 'strong',
+          summary: 'Historic Sicilian staging harbor with world-class morning market, chandlery, and CTA airport link.',
+        },
+        permitOrRestriction:
+          'Free anchoring in North Basin clear of commercial ferry lanes and Secca Galera ledges off Punta Castelluccio; monitor Siracusa Port Control VHF 14.',
+        imageUrl: '/images/anchorages/network/syracuse-porto-grande-north.jpg',
+        imageAlt:
+          'Baroque stone waterfront of Ortigia overlooking the sheltered Porto Grande anchorage in Syracuse, Sicily',
+        imageCredit: 'Alfonso Messina Siracusa (Wikimedia Commons, CC BY-SA 4.0)',
+        skipperTip:
+          'Classic free staging bay before the 275 NM Ionian jump to Corfu or northbound Strait of Messina run; shift onto Marina Yachting pontoons (VHF 74) if SE Scirocco exceeds 20 kts.',
       },
       {
+        id: 'syracuse-santa-panagia-brucoli',
         name: 'Baia di Santa Panagia / Brucoli Alternate',
         lat: 37.283,
         lon: 15.188,
@@ -2099,6 +3917,38 @@ export const NETWORK_PORT_DOSSIERS: readonly NetworkPortDossier[] = [
         holding: 'Sand / mud',
         shelter: 'Excellent in N–W winds',
         note: 'Scenic limestone cleft 14 NM north of Syracuse for a calm night before tackling Messina Strait.',
+        vhfChannel: 'VHF 14 / 16',
+        recommendedStay: '1–2 nights',
+        anchorageProfile: 'village-anchorage',
+        bottomType: 'sand-mud',
+        anchoringDepthRangeFt: [18, 24],
+        tidalRangeFt: 1,
+        watermakerSafe: true,
+        mooringPolicy: 'anchor-free',
+        protectedFrom: 'N–W winds tucked beneath Brucoli\'s coastal castle headland',
+        exposedTo: 'NE–E swell, nearby Augusta petrochemical tanker traffic, and shallow <6 ft inner Brucoli canal',
+        swingRoom: 'moderate',
+        swingRoomNote: 'Keep S/V Sur La Mer\'s 7\'1" keel outside the shallow Brucoli inner creek — anchor cleanly in 18–24 ft off the castle point.',
+        approachDifficulty: 'Daylight Only',
+        dinghyLandingType: 'calm-dock',
+        dinghyAndLanding:
+          'Dinghy right up the picturesque limestone Brucoli canal to village quayside trattorias, mini-market, and 15th-century castle.',
+        shoreServices: {
+          water: false,
+          fuel: 'Syracuse 14 NM S',
+          groceries: 'Village mini-market & seaside trattorias in Brucoli',
+          trash: true,
+          cellSignal: 'strong',
+          summary: 'Atmospheric Sicilian fishing village anchorage 14 NM north of Syracuse; provision heavily in Ortigia first.',
+        },
+        permitOrRestriction:
+          'Keep well clear of the industrial Augusta petrochemical tanker anchorage immediately south; Messina VTS runs VHF 10 north.',
+        imageUrl: '/images/anchorages/network/syracuse-santa-panagia-brucoli.jpg',
+        imageAlt:
+          'Limestone fjord-like creek and historic castle overlooking the sheltered bay of Brucoli north of Syracuse',
+        imageCredit: 'gnuckx (Wikimedia Commons, CC BY 2.0)',
+        skipperTip:
+          'Anchor strictly in 18–24 ft sand/mud outside Brucoli\'s shallow (<6 ft) inner creek and dinghy ashore for dinner — ideal jump-off to time dawn entry into the Strait of Messina south-to-north tidal stream.',
       },
     ],
     airport: {
@@ -2116,6 +3966,7 @@ export const NETWORK_PORT_DOSSIERS: readonly NetworkPortDossier[] = [
   },
   {
     nodeId: 'corfu-ionian',
+    primaryBerthingMode: 'marina-hub',
     regionLabel: 'Eastern Mediterranean · Ionian Islands, Greece',
     tagline: 'Emerald Greek Port of Entry bridging the Ionian archipelago and the Adriatic',
     overview:
@@ -2157,6 +4008,7 @@ export const NETWORK_PORT_DOSSIERS: readonly NetworkPortDossier[] = [
     ],
     anchorages: [
       {
+        id: 'corfu-gouvia-bay',
         name: 'Gouvia Bay (Outside Marina Entrance)',
         lat: 39.651,
         lon: 19.862,
@@ -2164,8 +4016,41 @@ export const NETWORK_PORT_DOSSIERS: readonly NetworkPortDossier[] = [
         holding: 'Thick mud (outstanding)',
         shelter: 'Excellent all-around protection',
         note: 'Calm staging anchorage while awaiting a slip or checking weather for the Strait of Otranto.',
+        vhfChannel: 'VHF 12 / 69',
+        recommendedStay: '2–5 nights',
+        anchorageProfile: 'small-harbor',
+        bottomType: 'mud',
+        anchoringDepthRangeFt: [16, 24],
+        tidalRangeFt: 1,
+        watermakerSafe: false,
+        mooringPolicy: 'anchor-free',
+        protectedFrom: 'Near-360-degree landlocked Ionian shelter inside olive-fringed Gouvia Bay',
+        exposedTo: 'Busy peak-summer charter traffic and Kontokali Point entrance shoals',
+        swingRoom: 'generous',
+        swingRoomNote: 'Tenacious thick mud holding across wide bay; round Kontokali Point red/green buoys cleanly.',
+        approachDifficulty: 'Straightforward',
+        dinghyLandingType: 'calm-beach',
+        dinghyAndLanding:
+          'Dinghy to Gouvia village beach or D-Marin Gouvia (request guard permission) near AB/Sklavenitis hypermarkets, chandleries, and CFU airport.',
+        shoreServices: {
+          water: 'D-Marin Gouvia Marina',
+          fuel: 'D-Marin Gouvia fuel dock (VHF 69)',
+          groceries: 'AB Vassilopoulos & Sklavenitis hypermarkets nearby',
+          trash: true,
+          cellSignal: 'strong',
+          summary: 'Premier Ionian refit bay beside D-Marin Gouvia\'s 65-ton travelift, sail lofts, and full Greek chandleries.',
+        },
+        permitOrRestriction:
+          'Mandatory Greek e-TEPAI cruising tax (~€120/mo for 15 m yacht via AADE online) plus Corfu New Port Police DEKPA/Transit Log check-in.',
+        imageUrl: '/images/anchorages/network/corfu-gouvia-bay.jpg',
+        imageAlt:
+          'Calm olive-fringed waters of Gouvia Bay sheltering yachts on the eastern coast of Corfu, Greece',
+        imageCredit: 'Marc Ryckaert (MJJR) (Wikimedia Commons, CC BY 3.0)',
+        skipperTip:
+          'Round Kontokali Point buoys cleanly to clear the shoal and enjoy bulletproof thick-mud holding while awaiting a D-Marin Gouvia slip or a clean weather window across the Strait of Otranto.',
       },
       {
+        id: 'corfu-garitsa-bay',
         name: 'Garitsa Bay (South of Old Fortress)',
         lat: 39.619,
         lon: 19.927,
@@ -2173,6 +4058,38 @@ export const NETWORK_PORT_DOSSIERS: readonly NetworkPortDossier[] = [
         holding: 'Mud / sand',
         shelter: 'Good in W–NW; exposed to E–SE',
         note: 'Walk straight into Corfu Old Town\'s Liston arcade; watch ferry wash on the eastern edge.',
+        vhfChannel: 'VHF 12 / 69',
+        recommendedStay: '1–3 nights',
+        anchorageProfile: 'village-anchorage',
+        bottomType: 'sand-mud',
+        anchoringDepthRangeFt: [14, 22],
+        tidalRangeFt: 1,
+        watermakerSafe: false,
+        mooringPolicy: 'anchor-free',
+        protectedFrom: 'Prevailing afternoon W–NW Maestral beneath the Venetian Old Fortress',
+        exposedTo: 'E–SE wind fetch, daytime Igoumenitsa ferry wash, and overhead CFU airport final approach',
+        swingRoom: 'generous',
+        swingRoomNote: 'Wide crescent bay; stay clear of the rocky fringe under Old Fortress and shallow inner Mon Repos reef.',
+        approachDifficulty: 'Straightforward',
+        dinghyLandingType: 'calm-dock',
+        dinghyAndLanding:
+          'NAOK / Corfu Sailing Club quay or Garitsa stone promenade steps 5 minutes on foot from Corfu Old Town Liston arcade and CFU airport.',
+        shoreServices: {
+          water: 'Mandraki / Gouvia Marina',
+          fuel: 'Gouvia Marina 4 NM N',
+          groceries: 'Corfu Old Town markets & bakeries walkable',
+          trash: true,
+          cellSignal: 'strong',
+          summary: 'Unbeatable Old Town sunset anchorage steps from Venetian arcades, cafés, and CFU airport 10 min away.',
+        },
+        permitOrRestriction:
+          'Greek e-TEPAI mandatory; stay outside the Old Fortress rocky shelf and NAOK racing lanes.',
+        imageUrl: '/images/anchorages/network/corfu-garitsa-bay.jpg',
+        imageAlt:
+          'Yachts anchored across Garitsa Bay beneath the Venetian ramparts of Corfu\'s Old Fortress',
+        imageCredit: 'Radosław Botev (Wikimedia Commons, CC BY-SA 4.0)',
+        skipperTip:
+          'Drop the Rocna in 16–20 ft mud/sand beneath the illuminated Venetian ramparts in settled NW Maestral air for an unforgettable walk into Corfu Old Town; bail 4 NM north to Gouvia Bay if E–SE wind builds.',
       },
     ],
     airport: {
@@ -2190,6 +4107,7 @@ export const NETWORK_PORT_DOSSIERS: readonly NetworkPortDossier[] = [
   },
   {
     nodeId: 'split-croatia',
+    primaryBerthingMode: 'marina-hub',
     regionLabel: 'Adriatic Sea · Central Dalmatia, Croatia',
     tagline: 'Diocletian\'s stone waterfront unlocking over a thousand Dalmatian islands',
     overview:
@@ -2231,6 +4149,7 @@ export const NETWORK_PORT_DOSSIERS: readonly NetworkPortDossier[] = [
     ],
     anchorages: [
       {
+        id: 'split-bobovisca-brac',
         name: 'Bobovisca Bay (Brač Island — 10 NM South)',
         lat: 43.356,
         lon: 16.462,
@@ -2238,8 +4157,42 @@ export const NETWORK_PORT_DOSSIERS: readonly NetworkPortDossier[] = [
         holding: 'Sand / mud (concession buoys available)',
         shelter: 'Excellent in all winds except rare WNW',
         note: 'Tranquil pine-ringed limestone cove an easy 90-minute sail across Splitska Vrata.',
+        vhfChannel: 'VHF 16 / 17',
+        recommendedStay: '1–3 nights',
+        anchorageProfile: 'mooring-field',
+        maritimeCharacter: 'tight-cala',
+        bottomType: 'sand-mud',
+        anchoringDepthRangeFt: [20, 32],
+        tidalRangeFt: 1.5,
+        watermakerSafe: true,
+        mooringPolicy: 'mooring-preferred',
+        protectedFrom: '330-degree protection inside Y-shaped pine limestone fjord from Bora and Jugo',
+        exposedTo: 'Slight chop only in rare WNW breeze and Splitska Vrata ferry wash outside the mouth',
+        swingRoom: 'moderate',
+        swingRoomNote: 'Concession buoys occupy the main arm (~€45–€65/night for 15 m); free anchoring is banned within 150–300 m of buoy fields.',
+        approachDifficulty: 'Straightforward',
+        dinghyLandingType: 'calm-dock',
+        dinghyAndLanding:
+          'Dinghy to the stone village quay steps from Konoba Vala, Konoba Kogule tavernas, and a small seasonal mini-market.',
+        shoreServices: {
+          water: 'Village quay limited / ACI Split 10 NM N',
+          fuel: 'Milna / Split',
+          groceries: 'Small village mini-market & konobas',
+          trash: true,
+          cellSignal: 'strong',
+          summary: 'Pine-scented Dalmatian concession-buoy fjord with stone-quay tavernas 90 minutes south of Split.',
+        },
+        permitOrRestriction:
+          'Croatian eNautika navigation vignette & tourist sojourn tax mandatory; holding tank closed within 300 m of shore; no anchoring within 150–300 m of concession buoys.',
+        imageUrl: '/images/anchorages/network/split-bobovisca-brac.jpg',
+        imageAlt:
+          'Pine-rimmed limestone fjord and stone waterfront of Bobovišća Bay on Brač Island south of Split, Croatia',
+        imageCredit: 'Argo Navis (Wikimedia Commons, CC BY-SA 4.0)',
+        skipperTip:
+          'Tranquil pine-scented escape from chaotic Saturday charter turnarounds in Split — pick up a concession buoy in the sheltered Y-arm or anchor cleanly >300 m outside the buoy perimeter in the outer cove.',
       },
       {
+        id: 'split-palmizana-pakleni',
         name: 'Palmizana / Vinogradišće Bay (Pakleni Islands, Hvar)',
         lat: 43.157,
         lon: 16.391,
@@ -2247,6 +4200,39 @@ export const NETWORK_PORT_DOSSIERS: readonly NetworkPortDossier[] = [
         holding: 'Sand / mooring buoys',
         shelter: 'Good from N–E; open to strong SW',
         note: 'Iconic turquoise Dalmatian anchorage 22 NM south of Split with water taxis into Hvar Town.',
+        vhfChannel: 'VHF 16 / 17',
+        recommendedStay: '1–2 nights',
+        anchorageProfile: 'mooring-field',
+        maritimeCharacter: 'tight-cala',
+        bottomType: 'sand',
+        anchoringDepthRangeFt: [18, 30],
+        tidalRangeFt: 1.5,
+        watermakerSafe: true,
+        mooringPolicy: 'mooring-preferred',
+        protectedFrom: 'N through E winds inside turquoise botanical cove',
+        exposedTo: 'Dangerous SW–W Garbin / Jugo swell rolling straight into the southern bay',
+        swingRoom: 'tight',
+        swingRoomNote: 'Packed with charter fleets in Jul–Aug; take a concession buoy (~€50–€75/night) or stern-tie carefully outside buoy perimeter.',
+        approachDifficulty: 'Daylight Only',
+        dinghyLandingType: 'calm-beach',
+        dinghyAndLanding:
+          'Calm sandy cove beach beside Laganini, Zori, and Toto\'s restaurants, or 10-minute footpath over the botanical ridge to ACI Marina Palmižana & Hvar water taxis.',
+        shoreServices: {
+          water: 'ACI Marina Palmižana (north side of ridge)',
+          fuel: 'Vrboska / Milna / Split',
+          groceries: 'Small seasonal shop at ACI Palmižana / Hvar Town',
+          trash: true,
+          cellSignal: 'strong',
+          summary: 'Iconic Pakleni Islands mooring cove backed by renowned beach restaurants and ACI Marina across the ridge.',
+        },
+        permitOrRestriction:
+          'Croatian eNautika vignette + concession buoy fee; ACI Marina Palmižana on the north side offers protected shore-power berths in SW blows.',
+        imageUrl: '/images/anchorages/network/split-palmizana-pakleni.jpg',
+        imageAlt:
+          'Pine-framed turquoise bay of Palmižana in the Pakleni Islands opposite Hvar, Dalmatia, Croatia',
+        imageCredit: 'sanja mm (Wikimedia Commons, CC BY 3.0)',
+        skipperTip:
+          'Arrive before 14:00 in summer to secure a Vinogradišće buoy; if any SW Jugo or Garbin squall is forecast, shift immediately around the island to bulletproof ACI Marina Palmižana on the north shore.',
       },
     ],
     airport: {
@@ -2264,6 +4250,7 @@ export const NETWORK_PORT_DOSSIERS: readonly NetworkPortDossier[] = [
   },
   {
     nodeId: 'athens-cyclades',
+    primaryBerthingMode: 'marina-hub',
     regionLabel: 'Eastern Mediterranean · Saronic Gulf & Cyclades, Greece',
     tagline: 'Aegean super-hub launching into the Cyclades, Saronic Islands, and Corinth Canal',
     overview:
@@ -2316,6 +4303,7 @@ export const NETWORK_PORT_DOSSIERS: readonly NetworkPortDossier[] = [
     ],
     anchorages: [
       {
+        id: 'athens-cape-sounion',
         name: 'Cape Sounion Bay (Temple of Poseidon)',
         lat: 37.651,
         lon: 24.021,
@@ -2323,8 +4311,41 @@ export const NETWORK_PORT_DOSSIERS: readonly NetworkPortDossier[] = [
         holding: 'Sand / weed (set carefully)',
         shelter: 'Good in N–NE Meltemi (gusty)',
         note: 'Anchor directly beneath the marble columns of the Temple of Poseidon before jumping east to Kea.',
+        vhfChannel: 'VHF 12 / 16',
+        recommendedStay: '1–2 nights',
+        anchorageProfile: 'wild-cove',
+        bottomType: 'sand',
+        anchoringDepthRangeFt: [18, 30],
+        tidalRangeFt: 1,
+        watermakerSafe: true,
+        mooringPolicy: 'anchor-free',
+        protectedFrom: 'N–NE Meltemi ocean swell tucked below the 60 m temple cliff',
+        exposedTo: 'Violent 25–35 kt katabatic Meltemi gusts plunging off the headland and S–SW swell',
+        swingRoom: 'generous',
+        swingRoomNote: 'Wide bay; snorkel-check the Rocna 33 kg set firmly in clean sand (avoid thick weed patches) and deploy 6:1+ chain.',
+        approachDifficulty: 'Straightforward',
+        dinghyLandingType: 'calm-beach',
+        dinghyAndLanding:
+          'Calm sand beach landing below the headland with cliff path up to the 5th-century BC Temple of Poseidon and seasonal beach tavernas.',
+        shoreServices: {
+          water: false,
+          fuel: 'Olympic Marine Lavrion 6 NM NE',
+          groceries: 'Lavrion 6 NM NE (beach tavernas only ashore)',
+          trash: false,
+          cellSignal: 'strong',
+          summary: 'Monumental archaeological cliff anchorage with tavernas only; full fuel and refit yards lie 6 NM NE at Lavrion.',
+        },
+        permitOrRestriction:
+          'Greek e-TEPAI cruising tax mandatory; stay clear of the submerged rocky reef projecting off the southern temple promontory.',
+        imageUrl: '/images/anchorages/network/athens-cape-sounion.jpg',
+        imageAlt:
+          'Marble columns of the Temple of Poseidon crowning the cliff headland above Cape Sounion\'s anchorage bay, Greece',
+        imageCredit: 'Berthold Werner (Wikimedia Commons, CC BY-SA 3.0)',
+        skipperTip:
+          'Snorkel-verify your Rocna is buried in pure sand rather than weed and pay out 6:1 chain against 30+ kt katabatic Meltemi bullets — unforgettable twilight staging stop before launching 14 NM east to Kea.',
       },
       {
+        id: 'athens-perdika-moni-aegina',
         name: 'Perdika / Moni Island (Aegina — 16 NM SW)',
         lat: 37.694,
         lon: 23.437,
@@ -2332,6 +4353,38 @@ export const NETWORK_PORT_DOSSIERS: readonly NetworkPortDossier[] = [
         holding: 'Sand',
         shelter: 'Good from N–NW',
         note: 'Crystal-clear pine-rimmed cove in the calm Saronic Gulf, ideal for first-night swim off Athens.',
+        vhfChannel: 'VHF 12 / 16',
+        recommendedStay: '1–2 nights',
+        anchorageProfile: 'village-anchorage',
+        bottomType: 'sand',
+        anchoringDepthRangeFt: [22, 28],
+        tidalRangeFt: 1,
+        watermakerSafe: true,
+        mooringPolicy: 'anchor-free',
+        protectedFrom: 'N–NW winds and peak summer Meltemi inside the sheltered Saronic Gulf',
+        exposedTo: 'S–SW wind fetch and crowded weekend Athens day-boat traffic',
+        swingRoom: 'generous',
+        swingRoomNote: 'Anchor cleanly on bright sand in 22–28 ft in Moni Island\'s north bay — skip Perdika\'s tiny shallow mole for 49\'1" LOA.',
+        approachDifficulty: 'Straightforward',
+        dinghyLandingType: 'calm-beach',
+        dinghyAndLanding:
+          'Calm sandy beach on pine-clad Moni Island (roaming peacocks and deer), or a 5-minute dinghy ride across the channel to Perdika\'s seafood tavernas.',
+        shoreServices: {
+          water: 'Perdika village quay (limited)',
+          fuel: 'Aegina Town / Athens marinas',
+          groceries: 'Perdika village mini-market & waterfront tavernas',
+          trash: true,
+          cellSignal: 'strong',
+          summary: 'Tranquil Saronic pine-island anchorage 5 minutes by tender from Perdika\'s classic Greek fish tavernas.',
+        },
+        permitOrRestriction:
+          'Greek e-TEPAI mandatory; avoid entering tiny Perdika inner harbor mole with S/V Sur La Mer\'s 49\'1" LOA and 7\'1" draft.',
+        imageUrl: '/images/anchorages/network/athens-perdika-moni-aegina.jpg',
+        imageAlt:
+          'Clear Saronic Gulf channel between Perdika fishing harbor on Aegina and pine-covered Moni Island, Greece',
+        imageCredit: 'George E. Koronaios (Wikimedia Commons, CC BY-SA 4.0)',
+        skipperTip:
+          'Skip Perdika\'s cramped inner quay and drop the Rocna in 22–28 ft luminous sand in Moni Island\'s north cove — calmest first-night shakedown swim 16 NM SW of Alimos/Flisvos during peak Meltemi.',
       },
     ],
     airport: {
@@ -2351,6 +4404,7 @@ export const NETWORK_PORT_DOSSIERS: readonly NetworkPortDossier[] = [
   // ── FULL CARIBBEAN (4) ───────────────────────────────────────────────────────
   {
     nodeId: 'tortola-bvi',
+    primaryBerthingMode: 'marina-hub',
     regionLabel: 'Caribbean · British Virgin Islands',
     tagline: 'Line-of-sight turquoise cruising playground along Sir Francis Drake Channel',
     overview:
@@ -2392,6 +4446,7 @@ export const NETWORK_PORT_DOSSIERS: readonly NetworkPortDossier[] = [
     ],
     anchorages: [
       {
+        id: 'tortola-bvi--the-bight-norman-island',
         name: 'The Bight, Norman Island',
         lat: 18.318,
         lon: -64.619,
@@ -2399,8 +4454,41 @@ export const NETWORK_PORT_DOSSIERS: readonly NetworkPortDossier[] = [
         holding: 'Sand / BoatyBall moorings',
         shelter: 'Excellent in prevailing ENE trades',
         note: 'Classic first-night BVI stop directly across the channel from Tortola; lively Willie T and calm inner cove.',
+        vhfChannel: 'VHF 16 / 68',
+        recommendedStay: '1–2 nights',
+        anchorageProfile: 'mooring-field',
+        bottomType: 'mooring',
+        anchoringDepthRangeFt: [15, 30],
+        tidalRangeFt: 1.5,
+        watermakerSafe: true,
+        mooringPolicy: 'mooring-preferred',
+        protectedFrom: 'Prevailing ENE–ESE trades inside the deep calm amphitheater',
+        exposedTo: 'W swells and crowded winter charter mooring traffic',
+        swingRoom: 'moderate',
+        swingRoomNote: 'Mooring balls fill the inner cove; free anchoring is limited to deeper 25–35 ft outer sand clear of buoys.',
+        approachDifficulty: 'Straightforward',
+        dinghyLandingType: 'calm-dock',
+        dinghyAndLanding:
+          'Pirates Bight floating dinghy dock right beside beach dining, the Willie T floating bar, and a short tender hop to The Caves snorkel.',
+        shoreServices: {
+          water: false,
+          fuel: 'Nanny Cay / Road Town across channel',
+          groceries: 'Pirates Bight restaurant only (provision at Road Town)',
+          trash: true,
+          cellSignal: 'strong',
+          summary: 'Classic BVI BoatyBall mooring cove with beach restaurant and snorkel caves; full services lie across channel on Tortola.',
+        },
+        permitOrRestriction:
+          'Clear BVI HM Customs (SailClear) at Tortola first; BVI National Parks Trust permit required for daytime white buoys at The Caves and The Indians.',
+        imageUrl: '/images/anchorages/network/tortola-bvi--the-bight-norman-island.jpg',
+        imageAlt:
+          'Green volcanic headlands of Norman Island across Sir Francis Drake Channel in the British Virgin Islands',
+        imageCredit: 'Legis at English Wikipedia / Wikimedia Commons (Public domain)',
+        skipperTip:
+          'Reserve a BoatyBall early in high season or drop the Rocna in 25–30 ft clean outer sand clear of the mooring field; dinghy around the western point early morning for uncrowded snorkeling at The Caves.',
       },
       {
+        id: 'tortola-bvi--north-sound-virgin-gorda',
         name: 'North Sound (Virgin Gorda — Bitter End / Saba Rock)',
         lat: 18.497,
         lon: -64.364,
@@ -2408,6 +4496,39 @@ export const NETWORK_PORT_DOSSIERS: readonly NetworkPortDossier[] = [
         holding: 'Sand / moorings',
         shelter: 'Bombproof inside barrier reef',
         note: 'Perfect departure staging lagoon before sailing east across the Anegada Passage to St. Martin.',
+        vhfChannel: 'VHF 16 / 68',
+        recommendedStay: '2–4 nights',
+        anchorageProfile: 'mooring-field',
+        maritimeCharacter: 'reef-lagoon',
+        bottomType: 'coral-sand',
+        anchoringDepthRangeFt: [14, 22],
+        tidalRangeFt: 1.5,
+        watermakerSafe: true,
+        mooringPolicy: 'mooring-preferred',
+        protectedFrom: '360-degree barrier-reef lagoon protection from Atlantic swell',
+        exposedTo: 'Narrow Colquhoun Reef entrance cut and brisk 18–25 kt trade-wind gusts across the sound',
+        swingRoom: 'generous',
+        swingRoomNote: 'Generous lagoon with resort moorings (Bitter End, Saba Rock, Leverick Bay) plus clean sand anchoring pockets.',
+        approachDifficulty: 'High-Sun Eyeball',
+        dinghyLandingType: 'calm-dock',
+        dinghyAndLanding:
+          'Bitter End Yacht Club, Saba Rock, and Leverick Bay Resort dinghy docks providing fuel, RO water, ice, groceries, and dining.',
+        shoreServices: {
+          water: true,
+          fuel: 'Leverick Bay / Bitter End fuel docks (VHF 68)',
+          groceries: 'Leverick Bay Provisioning Market',
+          trash: true,
+          cellSignal: 'strong',
+          summary: 'Bombproof reef-guarded yachting lagoon with resort moorings, fuel, RO water, ice, and Leverick Bay market.',
+        },
+        permitOrRestriction:
+          'Enter strictly in daylight between marked buoys of the Colquhoun Reef cut; clear out of BVI at Spanish Town or Gun Creek before Anegada Passage.',
+        imageUrl: '/images/anchorages/network/tortola-bvi--north-sound-virgin-gorda.jpg',
+        imageAlt:
+          'Reef-protected turquoise expanse of North Sound, Virgin Gorda, in the British Virgin Islands',
+        imageCredit: 'Gruepig / Wikimedia Commons (CC BY-SA 4.0)',
+        skipperTip:
+          'Best final BVI staging lagoon before beating east across the Anegada Passage to St. Martin — thread the marked Colquhoun Reef cut strictly in bright daylight and top off fuel and groceries at Leverick Bay.',
       },
     ],
     airport: {
@@ -2425,6 +4546,7 @@ export const NETWORK_PORT_DOSSIERS: readonly NetworkPortDossier[] = [
   },
   {
     nodeId: 'bequia-grenadines',
+    primaryBerthingMode: 'anchorage-first',
     regionLabel: 'Caribbean · St. Vincent and the Grenadines',
     tagline: 'Old-school boatbuilding harbor opening onto Mustique and the Tobago Cays',
     overview:
@@ -2466,6 +4588,7 @@ export const NETWORK_PORT_DOSSIERS: readonly NetworkPortDossier[] = [
     ],
     anchorages: [
       {
+        id: 'bequia-grenadines--princess-margaret-beach',
         name: 'Princess Margaret Beach (Admiralty Bay South)',
         lat: 13.005,
         lon: -61.242,
@@ -2473,8 +4596,41 @@ export const NETWORK_PORT_DOSSIERS: readonly NetworkPortDossier[] = [
         holding: 'Clean white sand',
         shelter: 'Excellent in ENE–ESE trades',
         note: 'Clear water, calm dinghy beach landing, and scenic Belmont Walkway straight into Port Elizabeth.',
+        vhfChannel: 'VHF 16 / 68',
+        recommendedStay: '2–5 nights',
+        anchorageProfile: 'village-anchorage',
+        bottomType: 'sand',
+        anchoringDepthRangeFt: [15, 25],
+        tidalRangeFt: 2,
+        watermakerSafe: true,
+        mooringPolicy: 'anchor-free',
+        protectedFrom: 'Prevailing ENE–ESE trades inside broad Admiralty Bay',
+        exposedTo: 'Occasional winter W swell, 20–25 kt katabatic hill gusts, and Belmont Shoal off the eastern shore',
+        swingRoom: 'generous',
+        swingRoomNote: 'Wide clean white-sand holding in 15–25 ft; stay clear of Belmont Shoal and Port Elizabeth ferry lanes.',
+        approachDifficulty: 'Straightforward',
+        dinghyLandingType: 'calm-beach',
+        dinghyAndLanding:
+          'Calm sandy landing right onto Princess Margaret Beach (Jack\'s Bar + Belmont Walkway) or Port Elizabeth town pier for Customs and Doris Fresh Food.',
+        shoreServices: {
+          water: 'Water barge delivery on VHF 68',
+          fuel: 'Fuel barge delivery on VHF 68',
+          groceries: 'Doris Fresh Food, Knights Trading & open-air market',
+          trash: true,
+          cellSignal: 'strong',
+          summary: 'Classic anchorage-first Grenadines port with boat-boy fuel/water barges, SailClear customs, and provisioning.',
+        },
+        permitOrRestriction:
+          'File SVG SailClear pre-arrival and clear Customs & Immigration at Port Elizabeth waterfront immediately upon arrival.',
+        imageUrl: '/images/anchorages/network/bequia-grenadines--princess-margaret-beach.jpg',
+        imageAlt:
+          'Sailboats anchored in clear blue water across Admiralty Bay off Port Elizabeth and Princess Margaret Beach, Bequia',
+        imageCredit: 'David Broad / Wikimedia Commons (CC BY 3.0)',
+        skipperTip:
+          'Drop the Rocna in crystal 18–22 ft white sand off Princess Margaret Beach well clear of Belmont Shoal and ferry tracks, stroll the Belmont Walkway into town, and hail VHF 68 for diesel or water barge delivery.',
       },
       {
+        id: 'bequia-grenadines--tobago-cays-marine-park',
         name: 'Tobago Cays Marine Park (26 NM South)',
         lat: 12.633,
         lon: -61.356,
@@ -2482,6 +4638,39 @@ export const NETWORK_PORT_DOSSIERS: readonly NetworkPortDossier[] = [
         holding: 'White sand behind Horseshoe Reef',
         shelter: 'Good from ocean swell; breezy trades',
         note: 'Crown jewel of the Grenadines — green sea turtles, Horseshoe Reef snorkeling, and starry beach barbecues.',
+        vhfChannel: 'VHF 16 / 68',
+        recommendedStay: '2–4 nights',
+        anchorageProfile: 'mooring-field',
+        maritimeCharacter: 'reef-lagoon',
+        bottomType: 'coral-sand',
+        anchoringDepthRangeFt: [12, 20],
+        tidalRangeFt: 2,
+        watermakerSafe: true,
+        mooringPolicy: 'mooring-preferred',
+        protectedFrom: 'Atlantic ocean swell behind towering Horseshoe Reef',
+        exposedTo: 'Sustained 18–25 kt unobstructed trade winds and brisk 1.5–2 kt current through Petit Rameau / Petit Bateau cut',
+        swingRoom: 'moderate',
+        swingRoomNote: 'Anchor strictly on bright white sand clear of coral, seagrass, and Baradal turtle sanctuary, or dive-inspect a park buoy.',
+        approachDifficulty: 'High-Sun Eyeball',
+        dinghyLandingType: 'calm-beach',
+        dinghyAndLanding:
+          'Calm uninhabited coral-sand beaches on Petit Bateau and Petit Rameau; local boat boys deliver ice, bread, and lobster beach BBQs.',
+        shoreServices: {
+          water: false,
+          fuel: false,
+          groceries: 'Boat-boy fresh bread, fruit & ice only (zero stores)',
+          trash: true,
+          cellSignal: 'weak',
+          summary: 'Uninhabited turquoise marine-park sanctuary with ranger buoys and beach BBQs; provision in Bequia or Carriacou.',
+        },
+        permitOrRestriction:
+          'Tobago Cays Marine Park fee EC$60/boat/day (identical moored or anchored) + EC$15/person/day; zero fishing/spearfishing; Petit Tabac outer anchoring closed since Jan 2024.',
+        imageUrl: '/images/anchorages/network/bequia-grenadines--tobago-cays-marine-park.jpg',
+        imageAlt:
+          'Aerial view of uninhabited Tobago Cays islets and electric-turquoise lagoon behind Horseshoe Reef, Grenadines',
+        imageCredit: 'Igbgrant at English Wikipedia / Wikimedia Commons (CC BY 2.5)',
+        skipperTip:
+          'Enter between Petit Rameau and Petit Bateau strictly in bright overhead sun watching the 1.5–2 kt pass set; since TCMP fees are identical moored or anchored, pick a dive-checked buoy or clean 14 ft white sand well outside the turtle zone.',
       },
     ],
     airport: {
@@ -2499,6 +4688,7 @@ export const NETWORK_PORT_DOSSIERS: readonly NetworkPortDossier[] = [
   },
   {
     nodeId: 'grenada',
+    primaryBerthingMode: 'marina-hub',
     regionLabel: 'Caribbean · Southern Windward Islands (Below 12.5°N)',
     tagline: 'Spice Isle hurricane-hole capital with world-class yards and deep sheltered bays',
     overview:
@@ -2540,6 +4730,7 @@ export const NETWORK_PORT_DOSSIERS: readonly NetworkPortDossier[] = [
     ],
     anchorages: [
       {
+        id: 'grenada--prickly-bay',
         name: 'Prickly Bay (Lance aux Épines)',
         lat: 12.002,
         lon: -61.758,
@@ -2547,8 +4738,41 @@ export const NETWORK_PORT_DOSSIERS: readonly NetworkPortDossier[] = [
         holding: 'Sand / mud',
         shelter: 'Good from E–NE trades; mild south roll',
         note: 'Heart of Grenada\'s cruiser social scene with onsite customs office, Budget Marine, and lively dinghy dock.',
+        vhfChannel: 'VHF 16 / 66 / 68',
+        recommendedStay: '3–14 nights',
+        anchorageProfile: 'village-anchorage',
+        bottomType: 'sand-mud',
+        anchoringDepthRangeFt: [14, 24],
+        tidalRangeFt: 2,
+        watermakerSafe: false,
+        mooringPolicy: 'anchor-free',
+        protectedFrom: 'Prevailing E–NE trades inside Grenada\'s deep south-coast bay',
+        exposedTo: 'Mild persistent southerly swell wrap and unlit fringing reefs flanking the entrance gap',
+        swingRoom: 'generous',
+        swingRoomNote: 'Generous sand/mud anchorage; stay clear of the charted Porpoise Shoals and inner mooring rows.',
+        approachDifficulty: 'Daylight Only',
+        dinghyLandingType: 'calm-dock',
+        dinghyAndLanding:
+          'Prickly Bay Marina and Spice Island Marine dinghy docks directly beside onsite Customs, Budget Marine, IGA grocery shuttles, and GND airport (10 min).',
+        shoreServices: {
+          water: 'Prickly Bay Marina / Spice Island Marine',
+          fuel: 'Prickly Bay / Spice Island fuel docks',
+          groceries: 'IGA Real Value & Food Fair via cruiser shuttle',
+          trash: true,
+          cellSignal: 'strong',
+          summary: 'Vibrant hurricane-season cruiser community hub with onsite customs, Budget Marine, sail lofts, and haul-out yards.',
+        },
+        permitOrRestriction:
+          'Onsite Grenada Customs & Immigration office at Prickly Bay Marina (pre-file SailClear); tune into Grenada Cruisers Net on VHF 66 at 07:30 daily.',
+        imageUrl: '/images/anchorages/network/grenada--prickly-bay.jpg',
+        imageAlt:
+          'Lush southern Grenada shoreline and calm Caribbean cove near Lance aux Épines and Prickly Bay',
+        imageCredit: 'Vlad Podvorny / Wikimedia Commons (CC BY 2.0)',
+        skipperTip:
+          'Enter Grenada\'s reef-flanked south-coast entrance strictly in daylight, anchor cleanly in 18–22 ft sand/mud off Lance aux Épines, and tune into VHF 66 at 07:30 for live yard, provisioning, and weather updates.',
       },
       {
+        id: 'grenada--mount-hartman-bay-hog-island',
         name: 'Mount Hartman Bay (Hog Island)',
         lat: 12.006,
         lon: -61.737,
@@ -2556,6 +4780,39 @@ export const NETWORK_PORT_DOSSIERS: readonly NetworkPortDossier[] = [
         holding: 'Thick mud',
         shelter: 'Outstanding hurricane-hole shelter',
         note: 'Protected lagoon tucked behind Hog Island reefs; enter via buoyed Secret Harbour channel in bright sun.',
+        vhfChannel: 'VHF 16 / 66',
+        recommendedStay: '3–14 nights',
+        anchorageProfile: 'wild-cove',
+        maritimeCharacter: 'reef-lagoon',
+        bottomType: 'mud',
+        anchoringDepthRangeFt: [14, 22],
+        tidalRangeFt: 2,
+        watermakerSafe: false,
+        mooringPolicy: 'anchor-free',
+        protectedFrom: '360-degree hurricane-hole protection tucked behind Hog Island and outer coral reefs',
+        exposedTo: 'Narrow unlit reef-lined entrance pass requiring high overhead sun to eyeball clearly',
+        swingRoom: 'moderate',
+        swingRoomNote: 'Tenacious thick mud holding ideal for riding out passing tropical waves; keep clear of shallow inner mangrove banks.',
+        approachDifficulty: 'High-Sun Eyeball',
+        dinghyLandingType: 'calm-beach',
+        dinghyAndLanding:
+          'Hog Island sandy beach beside Roger\'s Barefoot Beach Bar, or Secret Harbour Marina dinghy dock for taxis to Spice Island Marine and IGA.',
+        shoreServices: {
+          water: 'Secret Harbour / Clarkes Court nearby',
+          fuel: 'Clarkes Court / Prickly Bay nearby',
+          groceries: 'Provision via Prickly Bay or Clarkes Court taxi',
+          trash: true,
+          cellSignal: 'strong',
+          summary: 'Bombproof mangrove hurricane-hole sanctuary with Roger\'s beach bar and nearby haul-out yards.',
+        },
+        permitOrRestriction:
+          'Clear Grenada Customs at Prickly Bay or St. George\'s first; strictly eyeball the Secret Harbour reef cut in bright daylight.',
+        imageUrl: '/images/anchorages/network/grenada--mount-hartman-bay-hog-island.jpg',
+        imageAlt:
+          'Aerial view of Grenada\'s reef-protected south-coast bays around Hog Island and Mount Hartman Bay',
+        imageCredit: 'Stefan_und_Bille / Wikimedia Commons (CC BY-SA 3.0)',
+        skipperTip:
+          'Thread the narrow reef-lined Secret Harbour entrance strictly in bright midday sun with a bow lookout — once inside, S/V Sur La Mer\'s Rocna buries in bombproof 18 ft thick mud whenever tropical waves roll past.',
       },
     ],
     airport: {
@@ -2573,6 +4830,7 @@ export const NETWORK_PORT_DOSSIERS: readonly NetworkPortDossier[] = [
   },
   {
     nodeId: 'curacao-abc',
+    primaryBerthingMode: 'marina-hub',
     regionLabel: 'Caribbean · ABC Islands, Curaçao (Below Hurricane Belt)',
     tagline: 'Dutch-Caribbean refit fortress and protected lagoon outside the hurricane zone',
     overview:
@@ -2614,6 +4872,7 @@ export const NETWORK_PORT_DOSSIERS: readonly NetworkPortDossier[] = [
     ],
     anchorages: [
       {
+        id: 'curacao-abc--spanish-water-lagoon',
         name: 'Spanish Water Lagoon (Anchorage Area A–D)',
         lat: 12.076,
         lon: -68.854,
@@ -2621,8 +4880,42 @@ export const NETWORK_PORT_DOSSIERS: readonly NetworkPortDossier[] = [
         holding: 'Sand / mud (patchy weed)',
         shelter: 'Bombproof 360-degree protection',
         note: 'Obtain official anchoring permit at Port Authority in Willemstad; dinghy to Fisherman\'s Wharf for groceries and buses.',
+        vhfChannel: 'VHF 12 / 67',
+        recommendedStay: '1–8 weeks (hurricane refuge)',
+        anchorageProfile: 'small-harbor',
+        maritimeCharacter: 'reef-lagoon',
+        bottomType: 'sand-mud',
+        anchoringDepthRangeFt: [16, 25],
+        tidalRangeFt: 1,
+        watermakerSafe: false,
+        mooringPolicy: 'anchor-free',
+        protectedFrom: '360-degree landlocked lagoon protection well below the Atlantic hurricane belt',
+        exposedTo: 'Sustained 20–28 kt ENE trade winds across the lagoon and a 2 kt outer current across the narrow S-curve entrance',
+        swingRoom: 'generous',
+        swingRoomNote: 'Generous designated Anchorage Areas A–D; snorkel-check the Rocna set through patchy seagrass into firm mud/sand.',
+        approachDifficulty: 'Daylight Only',
+        dinghyLandingType: 'calm-dock',
+        dinghyAndLanding:
+          'Fisherman\'s Wharf or Kima Kalki dinghy docks with cruiser supermarket bus runs to Albert Heijn, Mangusa, and Budget Marine.',
+        shoreServices: {
+          water: 'Seru Boca Marina / Kima Kalki',
+          fuel: 'Seru Boca Marina fuel dock (VHF 67)',
+          groceries: 'Albert Heijn & Mangusa Hypermarket via cruiser bus',
+          trash: true,
+          cellSignal: 'strong',
+          summary: 'Below-hurricane-belt Dutch Caribbean lagoon with Seru Boca fuel, cruiser grocery buses, and Willemstad yards nearby.',
+        },
+        permitOrRestriction:
+          'Official anchoring permit mandatory from Willemstad Port Authority (plus Customs/Immigration clearance on arrival); monitor Fort Nassau VHF 12 outside.',
+        imageUrl: '/images/anchorages/network/curacao-abc--spanish-water-lagoon.jpg',
+        imageAlt:
+          'Aerial view of the reef-guarded entrance and sheltered turquoise basins of Spanish Water Lagoon, Curaçao',
+        imageCredit: 'dronepicr / Wikimedia Commons (CC BY 2.0)',
+        skipperTip:
+          'Enter the narrow S-curved reef channel dead on the range marks in daylight against the 2 kt west-setting outer current, then dive-check S/V Sur La Mer\'s Rocna through patchy weed before leaving her in 25 kt trades.',
       },
       {
+        id: 'curacao-abc--klein-curacao',
         name: 'Klein Curaçao (Day/Calm-Weather Stop — 15 NM SE)',
         lat: 11.988,
         lon: -68.647,
@@ -2630,6 +4923,39 @@ export const NETWORK_PORT_DOSSIERS: readonly NetworkPortDossier[] = [
         holding: 'White sand',
         shelter: 'Good lee in steady trades',
         note: 'Uninhabited coral islet with iconic pink lighthouse and crystalline turquoise water on the approach from Bonaire.',
+        vhfChannel: 'VHF 16',
+        recommendedStay: '1–2 nights (settled trades)',
+        anchorageProfile: 'wild-cove',
+        maritimeCharacter: 'reef-lagoon',
+        bottomType: 'coral-sand',
+        anchoringDepthRangeFt: [18, 30],
+        tidalRangeFt: 1,
+        watermakerSafe: true,
+        mooringPolicy: 'anchor-free',
+        protectedFrom: 'Steady ENE trade winds along the islet\'s western white-sand lee',
+        exposedTo: 'Steep drop-off close inshore, brisk trade-wind current, day-charter catamaran wakes, and any W–SW shift',
+        swingRoom: 'generous',
+        swingRoomNote: 'Drop hook cleanly in 20–25 ft bright sand off the pink lighthouse beach, clear of day-charter moorings.',
+        approachDifficulty: 'Daylight Only',
+        dinghyLandingType: 'calm-beach',
+        dinghyAndLanding:
+          'Calm leeward sand beach landing beside the historic pink lighthouse, windward shipwrecks trail, and sea-turtle snorkeling; zero shore services.',
+        shoreServices: {
+          water: false,
+          fuel: false,
+          groceries: false,
+          trash: false,
+          cellSignal: 'weak',
+          summary: 'Uninhabited coral islet sanctuary with historic pink lighthouse and zero commercial services.',
+        },
+        permitOrRestriction:
+          'Clear Curaçao Customs/Immigration at Willemstad before or immediately after visiting; never tie to private tour-catamaran moorings.',
+        imageUrl: '/images/anchorages/network/curacao-abc--klein-curacao.jpg',
+        imageAlt:
+          'Aerial view of uninhabited Klein Curaçao\'s white coral sandbar and turquoise leeward anchorage',
+        imageCredit: 'dronepicr / Wikimedia Commons (CC BY 2.0)',
+        skipperTip:
+          'Magical clear-water break 15 NM SE of Spanish Water on the approach from Bonaire; anchor in 20–25 ft white sand off the lighthouse beach clear of day-tripper moorings and run the RO watermaker freely.',
       },
     ],
     airport: {
@@ -2649,6 +4975,7 @@ export const NETWORK_PORT_DOSSIERS: readonly NetworkPortDossier[] = [
   // ── HIGH-LATITUDE NORTH ATLANTIC: MAINE -> NEWFOUNDLAND -> GREENLAND (4) ─────
   {
     nodeId: 'bar-harbor-maine',
+    primaryBerthingMode: 'anchorage-first',
     regionLabel: 'U.S. East Coast · Downeast Maine',
     tagline: 'Granite-walled spruce fjords launching across the Gulf of Maine to Nova Scotia',
     overview:
@@ -2690,6 +5017,7 @@ export const NETWORK_PORT_DOSSIERS: readonly NetworkPortDossier[] = [
     ],
     anchorages: [
       {
+        id: 'maine-somes-sound-valley-cove',
         name: 'Somes Sound (Valley Cove / Somesville)',
         lat: 44.331,
         lon: -68.316,
@@ -2697,8 +5025,42 @@ export const NETWORK_PORT_DOSSIERS: readonly NetworkPortDossier[] = [
         holding: 'Mud',
         shelter: 'Bombproof glacial fjord shelter',
         note: 'The only true fjord on the U.S. East Coast — sheer Acadia granite cliffs rising straight out of deep calm water.',
+        vhfChannel: 'VHF 09 / 16',
+        recommendedStay: '1–3 nights',
+        anchorageProfile: 'wild-cove',
+        maritimeCharacter: 'glacial-fjord',
+        bottomType: 'mud',
+        anchoringDepthRangeFt: [25, 30],
+        tidalRangeFt: 12,
+        watermakerSafe: true,
+        mooringPolicy: 'anchor-free',
+        protectedFrom: 'Bombproof 360-degree protection from Atlantic ocean swell inside Mount Desert\'s granite fjord',
+        exposedTo: 'Fierce gusts funneling off St. Sauveur granite cliffs, 12 ft tidal range (42 ft MHW!), and dense lobster-pot fields outside The Narrows',
+        swingRoom: 'moderate',
+        swingRoomNote: 'Narrow 25–30 ft MLW mud shelf close to the west cliff drops past 100 ft mid-channel — 42 ft MHW requires 235 ft (89.5% of 80 m chain) at 5:1.',
+        approachDifficulty: 'Daylight Only',
+        dinghyLandingType: 'rocky-shore',
+        dinghyAndLanding:
+          'Rocky cobblestone beach inside Valley Cove leading onto Acadia National Park trails — carry tender well above the 12 ft high-water mark or watch it float away!',
+        shoreServices: {
+          water: 'Hall Quarry (1.7 NM N) / Northeast Harbor',
+          fuel: 'Northeast / Southwest Harbor yards',
+          groceries: 'Sawyer\'s Market (Southwest Harbor) / Bar Harbor',
+          trash: false,
+          cellSignal: 'weak',
+          summary: 'Self-sufficient Acadia National Park granite fjord cove; zero shore services in Valley Cove itself.',
+        },
+        permitOrRestriction:
+          'Acadia National Park shoreline — free anchoring, carry-in/carry-out trash, no shore fires; keep sharp bow lookout for lobster pots outside The Narrows.',
+        imageUrl: '/images/anchorages/network/maine-somes-sound-valley-cove.jpg',
+        imageAlt:
+          'Spruce-clad Acadia granite cliffs rising directly from the deep calm fjord waters of Somes Sound, Maine',
+        imageCredit: 'James St. John · Wikimedia Commons (CC BY 2.0)',
+        skipperTip:
+          'Tidal-scope trap: 30 ft MLW becomes 42 ft at spring high water — pay out 220–240 ft of S/V Sur La Mer\'s 80 m chain on the south-side mud shelf and back down hard to verify the Rocna isn\'t perched on a granite cobble.',
       },
       {
+        id: 'maine-bar-harbor-inner-moorings',
         name: 'Bar Harbor Inner Mooring Field (Behind Bar Island)',
         lat: 44.392,
         lon: -68.204,
@@ -2706,6 +5068,38 @@ export const NETWORK_PORT_DOSSIERS: readonly NetworkPortDossier[] = [
         holding: 'Mud / rented moorings',
         shelter: 'Fair (exposed to NE–E swell)',
         note: 'Walk straight ashore into Bar Harbor; note the Bar Island land bridge exposes completely at low tide.',
+        vhfChannel: 'VHF 09 / 16',
+        recommendedStay: '1–2 nights',
+        anchorageProfile: 'mooring-field',
+        bottomType: 'mooring',
+        anchoringDepthRangeFt: [15, 22],
+        tidalRangeFt: 11,
+        watermakerSafe: false,
+        mooringPolicy: 'mooring-preferred',
+        protectedFrom: 'S–W summer sea breezes tucked behind Bar Island',
+        exposedTo: 'NE–E Frenchman Bay wind and swell, heavy summer cruise-ship tender wakes, and drying Bar Island gravel bar',
+        swingRoom: 'tight',
+        swingRoomNote: 'Crowded transient and commercial mooring field with very limited free-anchoring room; reserve via Harbormaster / Dockwa.',
+        approachDifficulty: 'Daylight Only',
+        dinghyLandingType: 'calm-dock',
+        dinghyAndLanding:
+          'Bar Harbor Town Pier public dinghy float (VHF 09 Harbormaster; stay strictly clear of cruise-tender berths) steps from Hannaford supermarket and Acadia Island Explorer buses.',
+        shoreServices: {
+          water: 'Town Pier / Northeast Harbor',
+          fuel: 'Northeast / Southwest Harbor fuel docks',
+          groceries: 'Hannaford Supermarket walkable from Town Pier',
+          trash: true,
+          cellSignal: 'strong',
+          summary: 'Lively Mount Desert Island town mooring field with supermarket, restaurants, Acadia buses, and BHB airport 20 min away.',
+        },
+        permitOrRestriction:
+          'Town/private moorings managed via Bar Harbor Harbormaster (VHF 09) / Dockwa; U.S. CBP clearance port if returning from Nova Scotia.',
+        imageUrl: '/images/anchorages/network/maine-bar-harbor-inner-moorings.jpg',
+        imageAlt:
+          'Bar Harbor inner harbor waters and evergreen Bar Island with its tidal sandbar in Frenchman Bay, Maine',
+        imageCredit: 'Quintin Soloviev · Wikimedia Commons (CC BY 4.0)',
+        skipperTip:
+          'Reserve a transient mooring ahead or bail across to bombproof Northeast Harbor / Somes Sound if NE–E winds exceed 15 kts; never attempt cutting between Bar Island and town at mid or low tide as the land bridge dries completely.',
       },
     ],
     airport: {
@@ -2723,6 +5117,7 @@ export const NETWORK_PORT_DOSSIERS: readonly NetworkPortDossier[] = [
   },
   {
     nodeId: 'st-johns-newfoundland',
+    primaryBerthingMode: 'marina-hub',
     regionLabel: 'North Atlantic · Avalon Peninsula, Newfoundland',
     tagline: 'Dramatic cliff-lined Narrows fortress and final Canadian jump-off to Greenland',
     overview:
@@ -2764,6 +5159,7 @@ export const NETWORK_PORT_DOSSIERS: readonly NetworkPortDossier[] = [
     ],
     anchorages: [
       {
+        id: 'nl-bay-bulls',
         name: 'Bay Bulls (20 NM South of St. John\'s)',
         lat: 47.311,
         lon: -52.809,
@@ -2771,8 +5167,41 @@ export const NETWORK_PORT_DOSSIERS: readonly NetworkPortDossier[] = [
         holding: 'Mud / sand',
         shelter: 'Good from W–N; open to SE swell',
         note: 'Classic waiting bay before The Narrows with humpback whales, puffin colonies, and clear coastal views.',
+        vhfChannel: 'VHF 11 / 16',
+        recommendedStay: '1–2 nights',
+        anchorageProfile: 'village-anchorage',
+        bottomType: 'sand-mud',
+        anchoringDepthRangeFt: [20, 35],
+        tidalRangeFt: 4.5,
+        watermakerSafe: true,
+        mooringPolicy: 'anchor-free',
+        protectedFrom: 'W through NE winds inside the deep Avalon Peninsula outport bay',
+        exposedTo: 'SE Atlantic ocean swell rolling deep into the harbor, thick Grand Banks fog, and May–Jun spring icebergs',
+        swingRoom: 'generous',
+        swingRoomNote: 'Generous inner bay west of Bread & Cheese Point; watch patchy kelp close inshore and moored offshore support rigs.',
+        approachDifficulty: 'Daylight Only',
+        dinghyLandingType: 'calm-dock',
+        dinghyAndLanding:
+          'Public floating wharf and slipway at head of bay beside friendly wharfingers, basic village grocery, pub, and Witless Bay Seabird Reserve.',
+        shoreServices: {
+          water: 'Public wharf (ask wharfinger)',
+          fuel: 'St. John\'s 20 NM N',
+          groceries: 'Basic village store & local pub',
+          trash: true,
+          cellSignal: 'strong',
+          summary: 'Scenic Newfoundland outport waiting bay 20 NM south of St. John\'s surrounded by whales and puffins.',
+        },
+        permitOrRestriction:
+          'Canadian domestic outport (not a primary CBSA yacht entry point — clear CBSA at St. John\'s, Halifax, or Shelburne first); call St. John\'s VTS VHF 11 before The Narrows.',
+        imageUrl: '/images/anchorages/network/nl-bay-bulls.jpg',
+        imageAlt:
+          'Deep sheltered cove of Bay Bulls Harbour on Newfoundland\'s Avalon Peninsula with wooden stages and headlands',
+        imageCredit: 'Ken Eckert · Wikimedia Commons (CC BY-SA 4.0)',
+        skipperTip:
+          'Ideal overnight staging bay 20 NM south of St. John\'s to time a dawn clear-weather entry through The Narrows on VHF 11; expect humpback whales and Witless Bay puffins right beside your anchor chain.',
       },
       {
+        id: 'nl-holyrood-conception-bay',
         name: 'Holyrood Marina / Conception Bay Head',
         lat: 47.392,
         lon: -53.133,
@@ -2780,6 +5209,38 @@ export const NETWORK_PORT_DOSSIERS: readonly NetworkPortDossier[] = [
         holding: 'Mud',
         shelter: 'Good in S–W winds',
         note: 'Deep sheltered fjord-like arm west of Cape St. Francis when rounding north toward Labrador.',
+        vhfChannel: 'VHF 11 / 16',
+        recommendedStay: '1–3 nights',
+        anchorageProfile: 'village-anchorage',
+        bottomType: 'mud',
+        anchoringDepthRangeFt: [15, 30],
+        tidalRangeFt: 4.5,
+        watermakerSafe: true,
+        mooringPolicy: 'anchor-free',
+        protectedFrom: 'S, W, and E winds tucked at the calm head of Conception Bay',
+        exposedTo: 'Moderate fetch chop in strong N–NE blows down Conception Bay and occasional May–Jun drift ice',
+        swingRoom: 'generous',
+        swingRoomNote: 'Generous tenacious thick-mud holding across South Arm and off Holyrood Marina.',
+        approachDifficulty: 'Straightforward',
+        dinghyLandingType: 'calm-dock',
+        dinghyAndLanding:
+          'Holyrood Marina floating dinghy dock and public wharf (water, showers, shore power) 15 minutes on foot from village groceries and hardware.',
+        shoreServices: {
+          water: true,
+          fuel: 'RNYC Long Pond (12 NM NE) / St. John\'s',
+          groceries: 'Village grocery & hardware 15 min walk',
+          trash: true,
+          cellSignal: 'strong',
+          summary: 'Calm boreal-fjord anchorage and small marina 35 minutes by taxi from downtown St. John\'s.',
+        },
+        permitOrRestriction:
+          'Clear CBSA at St. John\'s (1-888-226-7277) if arriving internationally; RNYC Long Pond sits 12 NM NE as a full yacht-club haul-out backup.',
+        imageUrl: '/images/anchorages/network/nl-holyrood-conception-bay.jpg',
+        imageAlt:
+          'Calm sheltered arm at the head of Conception Bay in Holyrood, Newfoundland backed by boreal hills',
+        imageCredit: 'Emile Baddour · Wikimedia Commons (CC0)',
+        skipperTip:
+          'Peaceful fjord-like alternative to St. John\'s commercial steel-sheet walls if pausing after rounding Cape St. Francis or staging quietly before the 845 NM Labrador Sea jump to Greenland.',
       },
     ],
     airport: {
@@ -2797,6 +5258,7 @@ export const NETWORK_PORT_DOSSIERS: readonly NetworkPortDossier[] = [
   },
   {
     nodeId: 'qaqortoq-greenland',
+    primaryBerthingMode: 'anchorage-first',
     regionLabel: 'Subarctic North Atlantic · South Greenland',
     tagline: 'Colorful granite fjord port of entry beyond Cape Farewell\'s Storisen ice',
     overview:
@@ -2838,6 +5300,7 @@ export const NETWORK_PORT_DOSSIERS: readonly NetworkPortDossier[] = [
     ],
     anchorages: [
       {
+        id: 'gl-hvalsey-fjord',
         name: 'Hvalsey Fjord (Norse Church Ruins — 10 NM NE)',
         lat: 60.827,
         lon: -45.785,
@@ -2845,8 +5308,42 @@ export const NETWORK_PORT_DOSSIERS: readonly NetworkPortDossier[] = [
         holding: 'Mud / clay',
         shelter: 'Good from sea swell; watch katabatic gusts',
         note: 'Anchor below the best-preserved 14th-century Norse stone church ruins in Greenland.',
+        vhfChannel: 'VHF 12 / 16',
+        recommendedStay: '1–2 nights',
+        anchorageProfile: 'wild-cove',
+        maritimeCharacter: 'glacial-fjord',
+        bottomType: 'clay',
+        anchoringDepthRangeFt: [25, 40],
+        tidalRangeFt: 10,
+        watermakerSafe: true,
+        mooringPolicy: 'anchor-free',
+        protectedFrom: 'Labrador Sea swell inside deep South Greenland granite fjord',
+        exposedTo: 'Fierce 35–50+ kt katabatic Foehn gusts, uncharted granite shoreline rocks, drifting brash ice, and 50 ft MHW shelf drop-offs',
+        swingRoom: 'tight',
+        swingRoomNote: 'Narrow 25–30 ft MLW mud/clay ledge drops rapidly past 80 ft offshore — 40 ft + 10 ft tide exceeds 80 m chain 5:1 scope!',
+        approachDifficulty: 'Pilotage Required',
+        dinghyLandingType: 'rocky-shore',
+        dinghyAndLanding:
+          'Rocky shoreline or simple wooden tourist jetty directly below the 14th-century UNESCO Kujataa Norse stone church ruins; zero shore services.',
+        shoreServices: {
+          water: false,
+          fuel: false,
+          groceries: false,
+          trash: false,
+          cellSignal: 'none',
+          summary: 'Uninhabited UNESCO Norse archaeological fjord with zero services; reprovision 10 NM SW in Qaqortoq.',
+        },
+        permitOrRestriction:
+          'Clear Greenland Police + Joint Arctic Command at Qaqortoq first and maintain mandatory daily GREENPOS reporting; strict UNESCO leave-no-trace site.',
+        imageUrl: '/images/anchorages/network/gl-hvalsey-fjord.jpg',
+        imageAlt:
+          'Fourteenth-century Norse stone church ruins overlooking the grassy shoreline and granite ridges of Hvalsey Fjord, Greenland',
+        imageCredit: 'Number 57 · Wikimedia Commons (CC0)',
+        skipperTip:
+          'Sound slowly on Danish GST #1132/1145 into the grassy bight below the Norse church, drop the Rocna strictly in 25–30 ft MLW mud/clay, and run a stern line ashore if katabatic Foehn gusts are forecast so S/V Sur La Mer cannot swing off the narrow shelf.',
       },
       {
+        id: 'gl-uunartoq-hot-springs',
         name: 'Uunartoq Island Hot Springs Cove (24 NM SE)',
         lat: 60.514,
         lon: -45.327,
@@ -2854,6 +5351,39 @@ export const NETWORK_PORT_DOSSIERS: readonly NetworkPortDossier[] = [
         holding: 'Sand / kelp (check carefully)',
         shelter: 'Fair in settled summer weather',
         note: 'Natural geothermal 38°C outdoor pools overlooking drifting icebergs in the fjord.',
+        vhfChannel: 'VHF 16',
+        recommendedStay: 'Day stop / 1 settled night',
+        anchorageProfile: 'wild-cove',
+        maritimeCharacter: 'glacial-fjord',
+        bottomType: 'rock-kelp',
+        anchoringDepthRangeFt: [20, 36],
+        tidalRangeFt: 10,
+        watermakerSafe: true,
+        mooringPolicy: 'anchor-free',
+        protectedFrom: 'Partial lee on the E/SE side of uninhabited Uunartoq Island in settled summer weather',
+        exposedTo: 'Multi-year Storisen pack ice (lingering into July), drifting glacial brash/growlers, fjord chop, kelp-fouled bottom, and katabatic squalls',
+        swingRoom: 'tight',
+        swingRoomNote: 'Small cove with sparse GST soundings outside centerline and 10 ft tidal range pushing 36 ft MLW to 97% of 80 m chain at 5:1.',
+        approachDifficulty: 'Pilotage Required',
+        dinghyLandingType: 'rocky-shore',
+        dinghyAndLanding:
+          'Cobble beach and small wooden boardwalk leading 10 minutes uphill to the natural 38°C geothermal pools and wooden changing hut.',
+        shoreServices: {
+          water: false,
+          fuel: false,
+          groceries: false,
+          trash: false,
+          cellSignal: 'none',
+          summary: 'Remote uninhabited subarctic geothermal island with wooden changing hut only; zero marine services.',
+        },
+        permitOrRestriction:
+          'Cleared at Qaqortoq/Nanortalik with active daily GREENPOS tracking; maintain continuous ice watch on fresh DMI Sentinel-1 radar imagery.',
+        imageUrl: '/images/anchorages/network/gl-uunartoq-hot-springs.jpg',
+        imageAlt:
+          'Natural geothermal hot spring pools on Uunartoq Island looking out across glaciated South Greenland fjord peaks',
+        imageCredit: 'Svickova · Wikimedia Commons (Public domain)',
+        skipperTip:
+          'Never leave S/V Sur La Mer unattended while soaking in the 38°C geothermal pools if glacial brash or bergy bits are moving on the tide — rotate crew ashore with engine ready and double-check the Rocna bit cleanly through kelp.',
       },
     ],
     airport: {
@@ -2871,6 +5401,7 @@ export const NETWORK_PORT_DOSSIERS: readonly NetworkPortDossier[] = [
   },
   {
     nodeId: 'nuuk-greenland',
+    primaryBerthingMode: 'anchorage-first',
     regionLabel: 'Subarctic North Atlantic · West Greenland (64°N)',
     tagline: 'Arctic capital framing the colossal granite fjord labyrinth of Nuup Kangerlua',
     overview:
@@ -2912,6 +5443,7 @@ export const NETWORK_PORT_DOSSIERS: readonly NetworkPortDossier[] = [
     ],
     anchorages: [
       {
+        id: 'gl-qoornoq-abandoned-settlement',
         name: 'Qoornoq Abandoned Settlement (Nuup Kangerlua — 26 NM NE)',
         lat: 64.534,
         lon: -51.095,
@@ -2919,8 +5451,42 @@ export const NETWORK_PORT_DOSSIERS: readonly NetworkPortDossier[] = [
         holding: 'Mud / sand',
         shelter: 'Excellent inside sheltered island bight',
         note: 'Deep inside Nuuk\'s towering fjord network with humpback whales, Arctic char streams, and midnight twilight.',
+        vhfChannel: 'VHF 12 / 16',
+        recommendedStay: '1–3 nights',
+        anchorageProfile: 'wild-cove',
+        maritimeCharacter: 'glacial-fjord',
+        bottomType: 'sand-mud',
+        anchoringDepthRangeFt: [25, 45],
+        tidalRangeFt: 15,
+        watermakerSafe: true,
+        mooringPolicy: 'stern-tie-required',
+        protectedFrom: 'Fjord sea swell behind Qoornoq island\'s granite bight',
+        exposedTo: '12–15 ft spring tides (45–60 ft MHW exceeding 80 m chain!), 2–4 kt fjord tidal streams, katabatic gusts, and calved Kangersuneq glacier bergs',
+        swingRoom: 'tight',
+        swingRoomNote: 'Tight island bight where a 49\'1" sloop commonly runs a tended stern line to granite rings alongside full bow chain.',
+        approachDifficulty: 'Pilotage Required',
+        dinghyLandingType: 'calm-dock',
+        dinghyAndLanding:
+          'Sheltered wooden/concrete community jetty in the abandoned fish-salting village (summer cabins, Arctic char streams, hiking trails).',
+        shoreServices: {
+          water: false,
+          fuel: false,
+          groceries: false,
+          trash: false,
+          cellSignal: 'none',
+          summary: 'Uninhabited historic fishing settlement deep inside Nuup Kangerlua with zero commercial services.',
+        },
+        permitOrRestriction:
+          'Clear Nuuk Colonial Harbour (VHF 12 + Police + active GREENPOS) first; respect private seasonal Inuit summer cabins ashore.',
+        imageUrl: '/images/anchorages/network/gl-qoornoq-abandoned-settlement.jpg',
+        imageAlt:
+          'Colorful timber houses of abandoned Qoornoq settlement tucked beside calm fjord waters in Nuup Kangerlua, Greenland',
+        imageCredit: 'Vikebe · Wikimedia Commons (CC0)',
+        skipperTip:
+          '15 ft spring tide alert: 30–45 ft MLW swells to 45–60 ft at high water (250–325 ft at 5:1 scope!) — anchor strictly on the 25–30 ft MLW shelf with full 80 m chain and tend any granite shore stern line constantly across the 14-ft vertical drop.',
       },
       {
+        id: 'gl-kapisillit-fjord-head',
         name: 'Kapisillit Fjord Head (45 NM NE of Nuuk)',
         lat: 64.436,
         lon: -50.273,
@@ -2928,6 +5494,40 @@ export const NETWORK_PORT_DOSSIERS: readonly NetworkPortDossier[] = [
         holding: 'Silt / mud',
         shelter: 'Excellent inner-fjord shelter',
         note: 'Warmer continental summer microclimate near the Icefjord viewpoint; keep ice watch on anchor.',
+        vhfChannel: 'VHF 12 / 16',
+        recommendedStay: '1–3 nights',
+        anchorageProfile: 'village-anchorage',
+        maritimeCharacter: 'glacial-fjord',
+        bottomType: 'mud',
+        anchoringDepthRangeFt: [20, 35],
+        tidalRangeFt: 15,
+        isFreshwaterOrTurbid: true,
+        watermakerSafe: false,
+        mooringPolicy: 'anchor-free',
+        protectedFrom: 'Ocean swell at the warm continental inner head of Kapisillit Kangerluat',
+        exposedTo: '12–15 ft spring tides (up to 50 ft MHW!), dense drifting glacial brash ice, glacial-silt turbidity, and drying river-delta mudflats',
+        swingRoom: 'moderate',
+        swingRoomNote: 'Anchor in the 20–26 ft MLW outer village bight well off the huge drying salmon-river silt fan; 35 ft + 15 ft tide exceeds 80 m chain 5:1.',
+        approachDifficulty: 'Pilotage Required',
+        dinghyLandingType: 'rocky-shore',
+        dinghyAndLanding:
+          'Village floating pontoon or rocky landing below Kapisillit (pop. ~50) with trail to the Icefjord overlook and Greenland\'s only natural Atlantic salmon river.',
+        shoreServices: {
+          water: 'Refill 700 L tanks at Nuuk (glacial silt locks out RO)',
+          fuel: false,
+          groceries: 'Tiny Pilersuisoq village store (basic staples only)',
+          trash: false,
+          cellSignal: 'weak',
+          summary: 'Remote inner-fjord Greenlandic village with tiny Pilersuisoq store and Icefjord hike; zero fuel or repairs.',
+        },
+        permitOrRestriction:
+          'Cleared at Nuuk with active daily GREENPOS reporting; respect local Inuit subsistence salmon fishing areas.',
+        imageUrl: '/images/anchorages/network/gl-kapisillit-fjord-head.jpg',
+        imageAlt:
+          'Summer view of Kapisillit village and sheltered inner-fjord anchorage deep inside Nuup Kangerlua, West Greenland',
+        imageCredit: 'Vikebe · Wikimedia Commons (CC0)',
+        skipperTip:
+          'Stand well clear of the shallow drying glacial-silt delta at the river head (14 ft tides expose hundreds of yards of mud), lock out the RO watermaker in silty glacial outflow, and keep an active anchor watch for tide-driven growlers.',
       },
     ],
     airport: {
