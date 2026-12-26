@@ -427,4 +427,108 @@ describe('GET /api/voyages/weather-window & Regional Buoy Adapter', () => {
       expect(staleOnly).toBeNull();
     });
   });
+
+  describe('API Hardening Regressions (wave bounds, swell wrap, strict hourly timeline)', () => {
+    it('clamps negative (-3.0 m) and extreme (55 m) marine wave heights to null while preserving glassy 0.0 m', async () => {
+      const times192 = makeHourlyTimes(192);
+      global.fetch = vi.fn().mockImplementation(async (url: string) => {
+        if (url.startsWith('https://api.open-meteo.com/')) {
+          return new Response(JSON.stringify(buildOpenMeteoForecastBatch(5)), {
+            status: 200,
+          });
+        }
+        if (url.startsWith('https://marine-api.open-meteo.com/')) {
+          return new Response(
+            JSON.stringify(
+              Array.from({ length: 5 }, () => ({
+                hourly: {
+                  time: times192,
+                  wave_height: new Array(192).fill(-3.0),
+                  wave_direction: new Array(192).fill(280),
+                  wave_period: new Array(192).fill(9),
+                  swell_wave_height: new Array(192).fill(55.0),
+                  swell_wave_direction: new Array(192).fill(359.8),
+                  swell_wave_period: new Array(192).fill(11),
+                },
+              }))
+            ),
+            { status: 200 }
+          );
+        }
+        return new Response('Not Found', { status: 404 });
+      }) as unknown as typeof fetch;
+
+      const badWaveRes = await GET(makeRequest('edgeId=gibraltar-to-mallorca'));
+      expect(badWaveRes.status).toBe(200);
+      const badWaveData = await badWaveRes.json();
+      expect(badWaveData.status).toBe('partial');
+      expect(badWaveData.windows[0].peakWaveFt).toBeNull();
+
+      // Glassy 0.0 m waves with swell_wave_direction 359.8 stay valid (0 ft, live)
+      global.fetch = vi.fn().mockImplementation(async (url: string) => {
+        if (url.startsWith('https://api.open-meteo.com/')) {
+          return new Response(JSON.stringify(buildOpenMeteoForecastBatch(5)), {
+            status: 200,
+          });
+        }
+        if (url.startsWith('https://marine-api.open-meteo.com/')) {
+          return new Response(
+            JSON.stringify(
+              Array.from({ length: 5 }, () => ({
+                hourly: {
+                  time: times192,
+                  wave_height: new Array(192).fill(0.0),
+                  wave_direction: new Array(192).fill(280),
+                  wave_period: new Array(192).fill(9),
+                  swell_wave_height: new Array(192).fill(0.0),
+                  swell_wave_direction: new Array(192).fill(359.8),
+                  swell_wave_period: new Array(192).fill(11),
+                },
+              }))
+            ),
+            { status: 200 }
+          );
+        }
+        return new Response('Not Found', { status: 404 });
+      }) as unknown as typeof fetch;
+
+      const glassyRes = await GET(makeRequest('edgeId=gibraltar-to-mallorca'));
+      expect(glassyRes.status).toBe(200);
+      const glassyData = await glassyRes.json();
+      expect(glassyData.status).toBe('live');
+      expect(glassyData.windows[0].peakWaveFt).toBe(0);
+    });
+
+    it('rejects mid-array malformed hourly timestamps cleanly to climatology fallback without shifting indices', async () => {
+      const brokenBatch = buildOpenMeteoForecastBatch(5) as Array<{
+        hourly: {
+          time: Array<string | number | null>;
+          wind_speed_10m: number[];
+          wind_direction_10m: number[];
+          wind_gusts_10m: number[];
+          pressure_msl: number[];
+        };
+      }>;
+      brokenBatch[0].hourly.time[5] = null;
+
+      global.fetch = vi.fn().mockImplementation(async (url: string) => {
+        if (url.startsWith('https://api.open-meteo.com/')) {
+          return new Response(JSON.stringify(brokenBatch), { status: 200 });
+        }
+        if (url.startsWith('https://marine-api.open-meteo.com/')) {
+          return new Response(JSON.stringify(buildOpenMeteoMarineBatch(5)), {
+            status: 200,
+          });
+        }
+        return new Response('Not Found', { status: 404 });
+      }) as unknown as typeof fetch;
+
+      const res = await GET(makeRequest('edgeId=gibraltar-to-mallorca'));
+      expect(res.status).toBe(200);
+      const data = await res.json();
+      expect(data.status).toBe('fallback');
+      expect(data.fallbackReason).toMatch(/timestamps invalid/i);
+    });
+  });
 });
+

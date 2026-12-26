@@ -143,7 +143,7 @@ function alignMarineHourlyToForecast(
     if (mIdx === undefined) continue;
 
     const wM = rawWaveM[mIdx];
-    if (typeof wM === 'number' && Number.isFinite(wM)) {
+    if (typeof wM === 'number' && Number.isFinite(wM) && wM >= 0 && wM <= 40) {
       const ft = metersToFeet(wM);
       waveHeightFt[i] = ft;
       if (ft !== null) hasAnyWaveData = true;
@@ -155,7 +155,7 @@ function alignMarineHourlyToForecast(
     }
 
     const sM = rawSwellM[mIdx];
-    if (typeof sM === 'number' && Number.isFinite(sM)) {
+    if (typeof sM === 'number' && Number.isFinite(sM) && sM >= 0 && sM <= 40) {
       const ft = metersToFeet(sM);
       swellHeightFt[i] = ft;
       if (ft !== null) hasAnyWaveData = true;
@@ -168,7 +168,7 @@ function alignMarineHourlyToForecast(
 
     const sD = rawSwellDir[mIdx];
     if (typeof sD === 'number' && Number.isFinite(sD)) {
-      swellDirectionDeg[i] = Math.round(((sD % 360) + 360) % 360);
+      swellDirectionDeg[i] = Math.round(((sD % 360) + 360) % 360) % 360;
     }
   }
 
@@ -327,12 +327,14 @@ export async function GET(req: NextRequest) {
       return fallbackResponse('Open-Meteo Forecast hourly timeline malformed');
     }
 
-    const hourlyTimeUtc = rawTime.filter(
-      (t): t is string => typeof t === 'string' && t.length > 0
-    );
-    if (hourlyTimeUtc.length < 24) {
+    if (
+      !rawTime.every(
+        (t): t is string => typeof t === 'string' && t.length > 0
+      )
+    ) {
       return fallbackResponse('Open-Meteo Forecast hourly timestamps invalid');
     }
+    const hourlyTimeUtc: string[] = rawTime;
 
     const windSpeedKts = toNullableNumberArray(
       fItem.hourly?.wind_speed_10m,

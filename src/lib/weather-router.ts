@@ -46,7 +46,8 @@ function round4(value: number): number {
 function normalizeBearing(deg: number): number {
   if (!Number.isFinite(deg)) return 0;
   const norm = ((deg % 360) + 360) % 360;
-  return round1(norm === 360 ? 0 : norm);
+  const rounded = round1(norm);
+  return rounded >= 360 ? 0 : rounded;
 }
 
 /**
@@ -247,6 +248,19 @@ function findStartHourIndex(
     stamp.startsWith(targetPrefix)
   );
   if (exactIdx >= 0) return exactIdx;
+
+  const firstDate = parseOpenMeteoUtcDate(hourlyTimeUtc[0]);
+  const targetDate = parseOpenMeteoUtcDate(departIso);
+  if (firstDate && targetDate) {
+    const diffHours = Math.round(
+      (targetDate.getTime() - firstDate.getTime()) / 3_600_000
+    );
+    if (diffHours <= 0) {
+      return 0;
+    }
+    return diffHours;
+  }
+
   return dayIndex * 24 + 8;
 }
 
@@ -361,6 +375,7 @@ export function evaluateDepartureWindows(params: {
       : samplePoints.reduce((acc, p) => acc + p.segmentNM, 0);
 
   const windows: DepartureWindowDay[] = [];
+  const windowHasObservations: boolean[] = [];
 
   for (let dayIndex = 0; dayIndex < 7; dayIndex++) {
     const departIso = formatUtcDayDepartIso(baseUtcDay, dayIndex);
@@ -460,16 +475,26 @@ export function evaluateDepartureWindows(params: {
         }
       }
 
-      if (
-        effectiveWaveFt !== null &&
-        effectiveWaveFt >= 8 &&
-        effectivePeriodSec !== null &&
-        effectivePeriodSec > 0 &&
-        effectivePeriodSec <= 6
-      ) {
+      // Check steep chop independently per wave train (never cross-pair wind-wave period with groundswell height)
+      const windWaveSteep =
+        waveFt !== null &&
+        round1(waveFt) >= 8 &&
+        wavePeriod !== null &&
+        wavePeriod > 0 &&
+        round1(wavePeriod) <= 6;
+      const swellSteep =
+        swellFt !== null &&
+        round1(swellFt) >= 8 &&
+        swellPeriod !== null &&
+        swellPeriod > 0 &&
+        round1(swellPeriod) <= 6;
+
+      if (windWaveSteep || swellSteep) {
         hasSteepChop = true;
         if (!steepChopDetail) {
-          steepChopDetail = `Steep short-period chop (${round1(effectiveWaveFt)} ft at ${round1(effectivePeriodSec)}s)`;
+          const steepFt = windWaveSteep ? waveFt! : swellFt!;
+          const steepPeriod = windWaveSteep ? wavePeriod! : swellPeriod!;
+          steepChopDetail = `Steep short-period chop (${round1(steepFt)} ft at ${round1(steepPeriod)}s)`;
         }
       }
 
@@ -504,7 +529,7 @@ export function evaluateDepartureWindows(params: {
           maxHeelDeg = heel;
         }
 
-        if (!isPureInlandWeatherCorridor(edge) && twa < 50 && wind >= 18) {
+        if (!isPureInlandWeatherCorridor(edge) && twa < 50 && round1(wind) >= 18) {
           hasUpwindBeat = true;
           if (!upwindBeatDetail) {
             upwindBeatDetail = `Upwind beat (TWA ${Math.round(twa)} deg in ${Math.round(wind)} kt)`;
@@ -515,6 +540,11 @@ export function evaluateDepartureWindows(params: {
         sailPlanCounts.set(plan, (sailPlanCounts.get(plan) ?? 0) + 1);
       }
     };
+
+    // Flag horizon truncation whenever departure starts beyond available forecast data (even for 1 sample point)
+    if (maxForecastHour < 0 || startHourIdx > maxForecastHour) {
+      horizonTruncated = true;
+    }
 
     const segmentCount = Math.max(0, samplePoints.length - 1);
     for (let segIdx = 0; segIdx < segmentCount; segIdx++) {
@@ -576,10 +606,8 @@ export function evaluateDepartureWindows(params: {
       const scanEndIdx = Math.min(Math.floor(segEndHour), maxForecastHour);
       const midHour = segStartHour + segHours * 0.5;
 
-      // Evaluate hourly steps across this segment strictly inside the available live horizon
-      const stepSpan = Math.max(1, scanEndIdx - startIdx + 1);
-      const stride = stepSpan > 48 ? 2 : 1;
-      for (let h = startIdx; h <= scanEndIdx; h += stride) {
+      // Inspect EVERY hourly cell (stride = 1) strictly inside the available live horizon
+      for (let h = startIdx; h <= scanEndIdx; h += 1) {
         const useNext = h >= midHour && nextForecast !== undefined;
         inspectHour(
           useNext ? nextForecast : segForecast,
@@ -587,9 +615,6 @@ export function evaluateDepartureWindows(params: {
           pt.bearingDeg,
           useNext ? nextPt.isInland : pt.isInland
         );
-      }
-      if (scanEndIdx > startIdx && (scanEndIdx - startIdx) % stride !== 0) {
-        inspectHour(nextForecast ?? segForecast, scanEndIdx, pt.bearingDeg, nextPt.isInland);
       }
 
       if (segEndHour > maxForecastHour) {
@@ -613,7 +638,12 @@ export function evaluateDepartureWindows(params: {
     }
 
     // Inspect destination arrival hour when transit finishes inside the live forecast horizon
-    if (!horizonTruncated && samplePoints.length > 0 && maxForecastHour >= 0) {
+    if (
+      !horizonTruncated &&
+      !opposingCurrentImpassable &&
+      samplePoints.length > 0 &&
+      maxForecastHour >= 0
+    ) {
       const destPt = samplePoints[samplePoints.length - 1];
       const arrivalHourIdx = Math.floor(startHourIdx + elapsedHours);
       if (arrivalHourIdx <= maxForecastHour) {
@@ -624,9 +654,12 @@ export function evaluateDepartureWindows(params: {
       }
     }
 
+    const hasLiveObservations = windCount > 0;
+    const effectiveLiveCoverageNM = hasLiveObservations ? liveCoverageNM : 0;
+
     const avgPolarSogKts = opposingCurrentImpassable
       ? 0
-      : weightedSogNM > 0
+      : hasLiveObservations && weightedSogNM > 0
         ? round1(weightedSogSum / weightedSogNM)
         : round1(Math.max(4.5, vessel.cruisingMotorSpeedKts));
 
@@ -643,6 +676,17 @@ export function evaluateDepartureWindows(params: {
           ? 100
           : 0;
 
+    // Round display values before threshold evaluation so displayed numbers and verdicts never contradict
+    const roundedPeakWindKts = round1(peakWindKts);
+    const roundedPeakGustKts = round1(peakGustKts);
+    const roundedPeakWaveFt = peakWaveFt !== null ? round1(peakWaveFt) : null;
+    const roundedMinSwellPeriodSec =
+      minSwellPeriodSec !== null ? round1(minSwellPeriodSec) : null;
+    const roundedMinPressureHpa =
+      minPressureHpa !== null ? round1(minPressureHpa) : null;
+    const roundedMaxPressureDrop3hHpa = round1(maxPressureDrop3hHpa);
+    const roundedMaxHeelDeg = round1(maxHeelDeg);
+
     // Determine Go / Caution / No-Go verdict & emoji-free rationales
     const noGoReasons: string[] = [];
     const cautionReasons: string[] = [];
@@ -653,157 +697,262 @@ export function evaluateDepartureWindows(params: {
         'Opposing current reduces net headway to <= 0.5 kt; wait for favorable tidal/current window.'
       );
     }
-    if (peakGustKts >= 34) {
-      noGoReasons.push(`Gale-force gusts to ${round1(peakGustKts)} kt forecast.`);
+    if (roundedPeakGustKts >= 34) {
+      noGoReasons.push(`Gale-force gusts to ${roundedPeakGustKts} kt forecast.`);
     }
-    if (peakWindKts >= 28) {
-      noGoReasons.push(`Sustained heavy air to ${round1(peakWindKts)} kt.`);
+    if (roundedPeakWindKts >= 28) {
+      noGoReasons.push(`Sustained heavy air to ${roundedPeakWindKts} kt.`);
     }
-    if (peakWaveFt !== null && peakWaveFt >= 12) {
-      noGoReasons.push(`Hazardous significant seas to ${round1(peakWaveFt)} ft.`);
+    if (roundedPeakWaveFt !== null && roundedPeakWaveFt >= 12) {
+      noGoReasons.push(`Hazardous significant seas to ${roundedPeakWaveFt} ft.`);
     }
     if (hasSteepChop) {
       noGoReasons.push(
         steepChopDetail ?? 'Steep short-period chop (>= 8 ft at <= 6s period).'
       );
     }
-    if (maxPressureDrop3hHpa <= -4.0) {
+    if (roundedMaxPressureDrop3hHpa <= -4.0) {
       noGoReasons.push(
-        `Rapid barometric drop (${round1(maxPressureDrop3hHpa)} hPa in 3h) signaling frontal passage.`
+        `Rapid barometric drop (${roundedMaxPressureDrop3hHpa} hPa in 3h) signaling frontal passage.`
       );
     }
 
-    if (peakGustKts >= 25 && peakGustKts < 34) {
-      cautionReasons.push(`Fresh gusts to ${round1(peakGustKts)} kt along corridor.`);
+    if (roundedPeakGustKts >= 25 && roundedPeakGustKts < 34) {
+      cautionReasons.push(`Fresh gusts to ${roundedPeakGustKts} kt along corridor.`);
     }
-    if (peakWindKts >= 22 && peakWindKts < 28) {
-      cautionReasons.push(`Strong sustained breeze to ${round1(peakWindKts)} kt.`);
+    if (roundedPeakWindKts >= 22 && roundedPeakWindKts < 28) {
+      cautionReasons.push(`Strong sustained breeze to ${roundedPeakWindKts} kt.`);
     }
-    if (peakWaveFt !== null && peakWaveFt >= 8 && peakWaveFt < 12) {
-      cautionReasons.push(`Elevated seas to ${round1(peakWaveFt)} ft.`);
+    if (
+      roundedPeakWaveFt !== null &&
+      roundedPeakWaveFt >= 8 &&
+      roundedPeakWaveFt < 12
+    ) {
+      cautionReasons.push(`Elevated seas to ${roundedPeakWaveFt} ft.`);
     }
     if (hasUpwindBeat) {
       cautionReasons.push(
         upwindBeatDetail ?? 'Extended close-hauled beat in >= 18 kt wind.'
       );
     }
-    if (maxHeelDeg >= 22) {
-      cautionReasons.push(`Estimated vessel heel up to ${round1(maxHeelDeg)} deg.`);
+    if (roundedMaxHeelDeg >= 22) {
+      cautionReasons.push(`Estimated vessel heel up to ${roundedMaxHeelDeg} deg.`);
     }
-    if (maxPressureDrop3hHpa <= -2.0 && maxPressureDrop3hHpa > -4.0) {
+    if (
+      roundedMaxPressureDrop3hHpa <= -2.0 &&
+      roundedMaxPressureDrop3hHpa > -4.0
+    ) {
       cautionReasons.push(
-        `Falling barometer (${round1(maxPressureDrop3hHpa)} hPa in 3h).`
+        `Falling barometer (${roundedMaxPressureDrop3hHpa} hPa in 3h).`
       );
     }
 
     let verdict: DepartureWindowVerdict;
-    if (noGoReasons.length > 0) {
-      verdict = 'NO_GO';
-    } else if (cautionReasons.length > 0) {
-      verdict = 'CAUTION';
-    } else {
-      verdict = 'GO';
-    }
-
-    // Score (0..100) — never awards artificial bonuses to truncated days or null wave cells
-    const avgTwa = twaCount > 0 ? twaSum / twaCount : 90;
-    const avgWind = windCount > 0 ? windSum / windCount : 12;
-
-    let rawScore = 76;
-    if (avgTwa >= 65 && avgTwa <= 145 && avgWind >= 10 && avgWind <= 20) {
-      rawScore += 10;
-      positiveReasons.push(
-        `Favorable reaching angle (avg TWA ${Math.round(avgTwa)} deg) in ${round1(avgWind)} kt breeze.`
-      );
-    }
-    if (peakWaveFt !== null && peakWaveFt < 6) {
-      rawScore += 8;
-      positiveReasons.push(`Manageable seas peaking at ${round1(peakWaveFt)} ft.`);
-    } else if (isInlandCorridor && verdict === 'GO') {
-      rawScore += 6;
-      positiveReasons.push(
-        `Protected inland transit with peak wind ${round1(peakWindKts)} kt.`
-      );
-    }
-    if (motorHoursPct <= 25 && avgPolarSogKts >= 6.5) {
-      rawScore += 6;
-      positiveReasons.push(`Strong polar speed averaging ${avgPolarSogKts.toFixed(1)} kt SOG.`);
-    }
-
-    if (peakGustKts >= 25) rawScore -= (peakGustKts - 24) * 2.2;
-    if (peakWindKts >= 22) rawScore -= (peakWindKts - 21) * 2.5;
-    if (peakWaveFt !== null && peakWaveFt >= 8) rawScore -= (peakWaveFt - 7) * 4.5;
-    if (hasSteepChop) rawScore -= 25;
-    if (maxPressureDrop3hHpa <= -2.0) rawScore -= Math.abs(maxPressureDrop3hHpa) * 4;
-    if (hasUpwindBeat) rawScore -= 12;
-    if (maxHeelDeg >= 22) rawScore -= 8;
-    if (!isInlandCorridor && motorHoursPct > 70) rawScore -= 6;
-    if (opposingCurrentImpassable) rawScore -= 50;
-
-    // Slight fairness adjustment if horizon coverage is truncated heavily relative to full route
-    const coverageRatio =
-      nominalTotalNM > 0 ? Math.min(1, liveCoverageNM / nominalTotalNM) : 1;
-    if (horizonTruncated && coverageRatio < 0.5) {
-      rawScore -= 2;
-    }
-
-    const score =
-      verdict === 'GO'
-        ? Math.round(Math.max(70, Math.min(100, rawScore)))
-        : verdict === 'CAUTION'
-          ? Math.round(Math.max(40, Math.min(69, rawScore)))
-          : Math.round(Math.max(0, Math.min(39, rawScore)));
-
+    let score: number;
     const reasons: string[] = [];
-    if (verdict === 'NO_GO') {
-      reasons.push(...noGoReasons, ...cautionReasons.slice(0, 1));
-    } else if (verdict === 'CAUTION') {
-      reasons.push(...cautionReasons, ...positiveReasons.slice(0, 1));
-    } else {
-      reasons.push(...positiveReasons);
-      if (reasons.length === 0) {
+
+    if (!hasLiveObservations && noGoReasons.length === 0) {
+      // Zero live weather observations: never fabricate GO bonuses or beat observed days
+      verdict = 'CAUTION';
+      score = 35;
+      reasons.push(
+        'No live forecast data available within this departure window.'
+      );
+      if (horizonTruncated) {
         reasons.push(
-          `Clean sailing window: peak wind ${round1(peakWindKts)} kt, gusts ${round1(peakGustKts)} kt.`
+          `Evaluated strictly within live forecast horizon (${Math.round(effectiveLiveCoverageNM).toLocaleString('en-US')} NM covered).`
+        );
+      }
+    } else {
+      if (noGoReasons.length > 0) {
+        verdict = 'NO_GO';
+      } else if (cautionReasons.length > 0) {
+        verdict = 'CAUTION';
+      } else {
+        verdict = 'GO';
+      }
+
+      // Score (0..100) — never awards fabricated bonuses on zero data, inland canals, null wave cells, or truncated days
+      const avgTwa = twaCount > 0 ? twaSum / twaCount : null;
+      const avgWind = windCount > 0 ? windSum / windCount : null;
+
+      let rawScore = 76;
+      if (
+        !isPureInlandWeatherCorridor(edge) &&
+        avgTwa !== null &&
+        avgWind !== null &&
+        avgTwa >= 65 &&
+        avgTwa <= 145 &&
+        avgWind >= 10 &&
+        avgWind <= 20
+      ) {
+        rawScore += 10;
+        positiveReasons.push(
+          `Favorable reaching angle (avg TWA ${Math.round(avgTwa)} deg) in ${round1(avgWind)} kt breeze.`
+        );
+      }
+      if (
+        hasLiveObservations &&
+        roundedPeakWaveFt !== null &&
+        roundedPeakWaveFt < 6
+      ) {
+        rawScore += 8;
+        positiveReasons.push(
+          `Manageable seas peaking at ${roundedPeakWaveFt} ft.`
+        );
+      } else if (hasLiveObservations && isInlandCorridor && verdict === 'GO') {
+        rawScore += 6;
+        positiveReasons.push(
+          `Protected inland transit with peak wind ${roundedPeakWindKts} kt.`
+        );
+      }
+      if (
+        hasLiveObservations &&
+        weightedSogNM > 0 &&
+        motorHoursPct <= 25 &&
+        avgPolarSogKts >= 6.5
+      ) {
+        rawScore += 6;
+        positiveReasons.push(
+          `Strong polar speed averaging ${avgPolarSogKts.toFixed(1)} kt SOG.`
+        );
+      }
+
+      if (roundedPeakGustKts >= 25) rawScore -= (roundedPeakGustKts - 24) * 2.2;
+      if (roundedPeakWindKts >= 22) rawScore -= (roundedPeakWindKts - 21) * 2.5;
+      if (roundedPeakWaveFt !== null && roundedPeakWaveFt >= 8) {
+        rawScore -= (roundedPeakWaveFt - 7) * 4.5;
+      }
+      if (hasSteepChop) rawScore -= 25;
+      if (roundedMaxPressureDrop3hHpa <= -2.0) {
+        rawScore -= Math.abs(roundedMaxPressureDrop3hHpa) * 4;
+      }
+      if (hasUpwindBeat) rawScore -= 12;
+      if (roundedMaxHeelDeg >= 22) rawScore -= 8;
+      if (!isInlandCorridor && motorHoursPct > 70) rawScore -= 6;
+      if (opposingCurrentImpassable) rawScore -= 50;
+
+      // Apply proportional truncation penalty to ALL truncated windows so partial coverage cannot outscore full-horizon benign days
+      const coverageRatio =
+        nominalTotalNM > 0
+          ? Math.min(1, effectiveLiveCoverageNM / nominalTotalNM)
+          : 1;
+      if (horizonTruncated) {
+        const truncationPenalty = Math.max(
+          7,
+          Math.round((1 - coverageRatio) * 20)
+        );
+        rawScore -= truncationPenalty;
+      }
+
+      score =
+        verdict === 'GO'
+          ? Math.round(Math.max(70, Math.min(100, rawScore)))
+          : verdict === 'CAUTION'
+            ? Math.round(Math.max(40, Math.min(69, rawScore)))
+            : Math.round(Math.max(0, Math.min(39, rawScore)));
+
+      if (verdict === 'NO_GO') {
+        reasons.push(...noGoReasons, ...cautionReasons.slice(0, 1));
+      } else if (verdict === 'CAUTION') {
+        reasons.push(...cautionReasons, ...positiveReasons.slice(0, 1));
+      } else {
+        reasons.push(...positiveReasons);
+        if (reasons.length === 0) {
+          reasons.push(
+            `Clean sailing window: peak wind ${roundedPeakWindKts} kt, gusts ${roundedPeakGustKts} kt.`
+          );
+        }
+      }
+
+      if (horizonTruncated) {
+        reasons.push(
+          `Evaluated strictly within live forecast horizon (${Math.round(effectiveLiveCoverageNM).toLocaleString('en-US')} NM covered).`
         );
       }
     }
 
-    if (horizonTruncated) {
-      reasons.push(
-        `Evaluated strictly within live forecast horizon (${Math.round(liveCoverageNM).toLocaleString('en-US')} NM covered).`
-      );
-    }
-
+    windowHasObservations.push(hasLiveObservations);
     windows.push({
       dayIndex,
       departIso,
       verdict,
       score,
-      peakWindKts: round1(peakWindKts),
-      peakGustKts: round1(peakGustKts),
-      peakWaveFt: peakWaveFt !== null ? round1(peakWaveFt) : null,
-      minSwellPeriodSec:
-        minSwellPeriodSec !== null ? round1(minSwellPeriodSec) : null,
-      minPressureHpa: minPressureHpa !== null ? round1(minPressureHpa) : null,
-      maxPressureDrop3hHpa: round1(maxPressureDrop3hHpa),
+      peakWindKts: roundedPeakWindKts,
+      peakGustKts: roundedPeakGustKts,
+      peakWaveFt: roundedPeakWaveFt,
+      minSwellPeriodSec: roundedMinSwellPeriodSec,
+      minPressureHpa: roundedMinPressureHpa,
+      maxPressureDrop3hHpa: roundedMaxPressureDrop3hHpa,
       avgPolarSogKts,
       estimatedTransitHours,
       motorHoursPct,
-      maxHeelDeg: round1(maxHeelDeg),
+      maxHeelDeg: roundedMaxHeelDeg,
       dominantSailPlan: pickDominantSailPlan(sailPlanCounts, edge, vessel),
       horizonTruncated,
-      liveCoverageNM: round1(liveCoverageNM),
+      liveCoverageNM: round1(effectiveLiveCoverageNM),
       reasons,
     });
+  }
+
+  // Prevent unverified-marine-tail days (e.g. Day 6 beyond 150h/192h Marine feed) from jumping to GO above observed marine seas
+  const anyObservedMarineWaves =
+    !isInlandCorridor && windows.some((w) => w.peakWaveFt !== null);
+  if (anyObservedMarineWaves) {
+    const observedMarineNonNoGoScores = windows
+      .filter((w) => w.peakWaveFt !== null && w.verdict !== 'NO_GO')
+      .map((w) => w.score);
+    const bestObservedMarineScore =
+      observedMarineNonNoGoScores.length > 0
+        ? Math.max(...observedMarineNonNoGoScores)
+        : null;
+
+    for (let i = 0; i < windows.length; i++) {
+      const w = windows[i];
+      if (!windowHasObservations[i] || w.peakWaveFt !== null) continue;
+
+      const unverifiedReason =
+        'Marine wave forecast unavailable for this departure window; sea state unverified.';
+      if (!w.reasons.includes(unverifiedReason)) {
+        w.reasons.unshift(unverifiedReason);
+      }
+      if (w.verdict === 'GO') {
+        w.verdict = 'CAUTION';
+      }
+      if (w.verdict === 'CAUTION') {
+        const cap =
+          bestObservedMarineScore !== null
+            ? Math.min(58, Math.max(40, bestObservedMarineScore - 5))
+            : 55;
+        w.score = Math.min(w.score, cap);
+      }
+    }
   }
 
   let bestWindowIndex = 0;
   for (let i = 1; i < windows.length; i++) {
     const cur = windows[i];
     const best = windows[bestWindowIndex];
+    const curHasObs = windowHasObservations[i];
+    const bestHasObs = windowHasObservations[bestWindowIndex];
+
+    if (curHasObs && !bestHasObs) {
+      bestWindowIndex = i;
+      continue;
+    }
+    if (!curHasObs && bestHasObs) {
+      continue;
+    }
+
+    const curHasMarine = !isInlandCorridor && cur.peakWaveFt !== null;
+    const bestHasMarine = !isInlandCorridor && best.peakWaveFt !== null;
+
     if (
       cur.score > best.score ||
-      (cur.score === best.score && cur.liveCoverageNM > best.liveCoverageNM)
+      (cur.score === best.score && curHasMarine && !bestHasMarine) ||
+      (cur.score === best.score &&
+        curHasMarine === bestHasMarine &&
+        cur.liveCoverageNM > best.liveCoverageNM)
     ) {
       bestWindowIndex = i;
     }
@@ -812,12 +961,24 @@ export function evaluateDepartureWindows(params: {
   const anyTruncated = windows.some((w) => w.horizonTruncated);
   let horizonNote: string | undefined;
   if (anyTruncated) {
-    const bestCoverage = windows[bestWindowIndex]?.liveCoverageNM ?? 0;
-    const roundedCoverage = Math.max(
-      100,
-      Math.round(bestCoverage / 50) * 50
+    const bestCoverage = Math.min(
+      nominalTotalNM,
+      Math.max(0, windows[bestWindowIndex]?.liveCoverageNM ?? 0)
     );
-    horizonNote = `Live 7-Day Departure Window (first ~${roundedCoverage.toLocaleString('en-US')} NM); remaining passage uses monthly climatology.`;
+    if (bestCoverage <= 0) {
+      horizonNote =
+        'Live 7-Day Departure Window (limited forecast coverage); remaining passage uses monthly climatology.';
+    } else {
+      const step = bestCoverage < 100 ? 10 : 50;
+      const roundedRaw = Math.round(bestCoverage / step) * step;
+      const minFloor =
+        step === 10 ? Math.max(1, Math.min(10, Math.round(bestCoverage))) : 100;
+      const boundedCoverage = Math.min(
+        Math.max(1, Math.round(nominalTotalNM)),
+        Math.max(minFloor, roundedRaw)
+      );
+      horizonNote = `Live 7-Day Departure Window (first ~${boundedCoverage.toLocaleString('en-US')} NM); remaining passage uses monthly climatology.`;
+    }
   }
 
   return {
@@ -940,8 +1101,8 @@ export function createClimatologyFallbackWindow(
       origin: null,
       destination: null,
       coverageNote: isInlandCorridor
-        ? 'Monthly Climatology Fallback — No Live Buoy'
-        : 'Monthly Climatology Fallback — No Live Buoy',
+        ? 'Monthly Inland Climatology Fallback — No Live Buoy'
+        : 'Monthly Marine Climatology Fallback — No Live Buoy',
     },
     windows,
     bestWindowIndex: 0,

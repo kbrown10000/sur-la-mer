@@ -428,6 +428,430 @@ describe('Weather Router Pure Engine (src/lib/weather-router.ts)', () => {
       expect(fallback.fallbackReason).toBe('Upstream timeout');
       expect(fallback.isInlandCorridor).toBe(true);
       expect(fallback.windows.every((w) => w.peakWaveFt === null)).toBe(true);
+      expect(fallback.buoys.coverageNote).toContain('Inland');
+    });
+  });
+
+  describe('Adversarial & Regression Invariants (Iteration 2 Fixes A–I)', () => {
+    const shortCoastalEdge = CORRIDOR_EDGE_MAP.get('gibraltar-to-mallorca')!;
+
+    it('Fix A1: 24h short forecast never fabricates GO (90) on unobserved Days 1..6 and prefers observed Day 0', () => {
+      const pts = sampleCorridorWeatherPoints(shortCoastalEdge, 'forward', 5);
+      const beamDir = (pts[0].bearingDeg + 90) % 360;
+      const forecasts = makeConstantForecasts(pts.length, {
+        hours: 24,
+        marineHours: 24,
+        windKts: 19,
+        gustKts: 26, // Day 0 is observed CAUTION
+        windDirDeg: beamDir,
+        waveFt: 4.5,
+      });
+
+      const analysis = evaluateDepartureWindows({
+        edge: shortCoastalEdge,
+        direction: 'forward',
+        vessel: SUR_LA_MER_ENVELOPE,
+        samplePoints: pts,
+        sampleForecasts: forecasts,
+      });
+
+      expect(analysis.windows[0].verdict).toBe('CAUTION');
+      expect(analysis.windows[0].liveCoverageNM).toBeGreaterThan(0);
+      expect(analysis.bestWindowIndex).toBe(0);
+
+      for (let d = 1; d < 7; d++) {
+        const w = analysis.windows[d];
+        expect(w.liveCoverageNM).toBe(0);
+        expect(w.horizonTruncated).toBe(true);
+        expect(w.verdict).toBe('CAUTION');
+        expect(w.score).toBeLessThanOrEqual(45);
+        expect(w.score).toBeLessThan(analysis.windows[0].score);
+        expect(w.reasons).toContain(
+          'No live forecast data available within this departure window.'
+        );
+        expect(w.reasons.join(' ')).not.toMatch(/Favorable reaching angle|Strong polar speed/i);
+      }
+    });
+
+    it('Fix A2: all-null 240h arrays never fabricate GO bonuses and report zero live coverage', () => {
+      const pts = sampleCorridorWeatherPoints(shortCoastalEdge, 'forward', 5);
+      const forecasts = makeConstantForecasts(pts.length, {
+        hours: 240,
+        marineHours: 0,
+        waveFt: null,
+        mutateHour: () => ({
+          windKts: null,
+          gustKts: null,
+          windDirDeg: null,
+          pressureHpa: null,
+        }),
+      });
+
+      const analysis = evaluateDepartureWindows({
+        edge: shortCoastalEdge,
+        direction: 'forward',
+        vessel: SUR_LA_MER_ENVELOPE,
+        samplePoints: pts,
+        sampleForecasts: forecasts,
+      });
+
+      for (const w of analysis.windows) {
+        expect(w.verdict).toBe('CAUTION');
+        expect(w.score).toBeLessThanOrEqual(45);
+        expect(w.peakWaveFt).toBeNull();
+        expect(w.liveCoverageNM).toBe(0);
+        expect(w.reasons).toContain(
+          'No live forecast data available within this departure window.'
+        );
+        expect(w.reasons.join(' ')).not.toMatch(/Favorable reaching angle|Strong polar speed/i);
+      }
+    });
+
+    it('Fix A3: single sample point with 24h forecast marks Day 1+ horizonTruncated=true', () => {
+      const syntheticSinglePtEdge = {
+        ...shortCoastalEdge,
+        waypoints: [shortCoastalEdge.waypoints[0]] as [number, number][],
+      };
+      const pts = sampleCorridorWeatherPoints(syntheticSinglePtEdge, 'forward', 5);
+      expect(pts).toHaveLength(1);
+
+      const forecasts = makeConstantForecasts(1, {
+        hours: 24,
+        marineHours: 24,
+        windKts: 14,
+        gustKts: 17,
+        waveFt: 3.5,
+      });
+
+      const analysis = evaluateDepartureWindows({
+        edge: syntheticSinglePtEdge,
+        direction: 'forward',
+        vessel: SUR_LA_MER_ENVELOPE,
+        samplePoints: pts,
+        sampleForecasts: forecasts,
+      });
+
+      expect(analysis.windows[0].horizonTruncated).toBe(false);
+      expect(analysis.windows[1].horizonTruncated).toBe(true);
+      expect(analysis.windows[1].score).toBeLessThanOrEqual(45);
+      expect(analysis.bestWindowIndex).toBe(0);
+    });
+
+    it('Fix B: stride=1 inspects odd-hour h=21 gale/wave/baro spike on sb-to-hawaii (>48h segment)', () => {
+      const hawaiiEdge = CORRIDOR_EDGE_MAP.get('sb-to-hawaii')!;
+      const pts = sampleCorridorWeatherPoints(hawaiiEdge, 'forward', 5);
+      const beamDir = (pts[0].bearingDeg + 90) % 360;
+
+      const forecasts = makeConstantForecasts(pts.length, {
+        hours: 240,
+        marineHours: 192,
+        windKts: 15,
+        gustKts: 18,
+        windDirDeg: beamDir,
+        pressureHpa: 1016,
+        waveFt: 4.0,
+        wavePeriodSec: 10,
+        mutateHour: (h) =>
+          h === 21
+            ? { windKts: 35, gustKts: 45, waveFt: 16.0, swellFt: 16.0, pressureHpa: 1010.0 }
+            : {},
+      });
+
+      const analysis = evaluateDepartureWindows({
+        edge: hawaiiEdge,
+        direction: 'forward',
+        vessel: SUR_LA_MER_ENVELOPE,
+        samplePoints: pts,
+        sampleForecasts: forecasts,
+      });
+
+      expect(analysis.windows[0].verdict).toBe('NO_GO');
+      expect(analysis.windows[0].peakGustKts).toBe(45);
+      expect(analysis.windows[0].peakWindKts).toBe(35);
+      expect(analysis.windows[0].peakWaveFt).toBe(16);
+      expect(analysis.windows[0].maxPressureDrop3hHpa).toBeLessThanOrEqual(-4);
+    });
+
+    it('Fix C1/C2: uniform static 240h weather on panama-to-key-west and miami-to-norfolk-icw never lets truncated days beat full-horizon Day 0 or awards inland reaching bonus', () => {
+      const panamaEdge = CORRIDOR_EDGE_MAP.get('panama-to-key-west')!;
+      const panamaPts = sampleCorridorWeatherPoints(panamaEdge, 'forward', 5);
+      const panamaAnalysis = evaluateDepartureWindows({
+        edge: panamaEdge,
+        direction: 'forward',
+        vessel: SUR_LA_MER_ENVELOPE,
+        samplePoints: panamaPts,
+        sampleForecasts: makeConstantForecasts(panamaPts.length, {
+          hours: 240,
+          marineHours: 240,
+          windKts: 15,
+          gustKts: 18,
+          windDirDeg: 64,
+          waveFt: 4.0,
+          wavePeriodSec: 9,
+        }),
+      });
+
+      expect(panamaAnalysis.windows[0].horizonTruncated).toBe(false);
+      expect(panamaAnalysis.windows[panamaAnalysis.bestWindowIndex].horizonTruncated).toBe(false);
+      for (const w of panamaAnalysis.windows) {
+        if (w.horizonTruncated) {
+          expect(w.score).toBeLessThanOrEqual(panamaAnalysis.windows[0].score);
+        }
+      }
+
+      const icwEdge = CORRIDOR_EDGE_MAP.get('miami-to-norfolk-icw')!;
+      const icwPts = sampleCorridorWeatherPoints(icwEdge, 'forward', 5);
+      const icwAnalysis = evaluateDepartureWindows({
+        edge: icwEdge,
+        direction: 'forward',
+        vessel: SUR_LA_MER_ENVELOPE,
+        samplePoints: icwPts,
+        sampleForecasts: makeConstantForecasts(icwPts.length, {
+          hours: 240,
+          marineHours: 0,
+          windKts: 15,
+          gustKts: 18,
+          windDirDeg: 78.9,
+          waveFt: null,
+        }),
+      });
+
+      expect(icwAnalysis.isInlandCorridor).toBe(true);
+      expect(icwAnalysis.windows[0].horizonTruncated).toBe(false);
+      expect(icwAnalysis.windows[icwAnalysis.bestWindowIndex].horizonTruncated).toBe(false);
+      for (const w of icwAnalysis.windows) {
+        expect(w.reasons.join(' ')).not.toMatch(/Favorable reaching angle/i);
+        if (w.horizonTruncated) {
+          expect(w.score).toBeLessThanOrEqual(icwAnalysis.windows[0].score);
+        }
+      }
+    });
+
+    it('Fix C3: shorter marine feed (marineHours=150) with 9 ft CAUTION seas does not invert Day 6 into GO above Days 0..5', () => {
+      const hawaiiEdge = CORRIDOR_EDGE_MAP.get('sb-to-hawaii')!;
+      const pts = sampleCorridorWeatherPoints(hawaiiEdge, 'forward', 5);
+      const beamDir = (pts[0].bearingDeg + 90) % 360;
+
+      const analysis = evaluateDepartureWindows({
+        edge: hawaiiEdge,
+        direction: 'forward',
+        vessel: SUR_LA_MER_ENVELOPE,
+        samplePoints: pts,
+        sampleForecasts: makeConstantForecasts(pts.length, {
+          hours: 240,
+          marineHours: 150,
+          windKts: 15,
+          gustKts: 18,
+          windDirDeg: beamDir,
+          waveFt: 9.0,
+          wavePeriodSec: 11,
+        }),
+      });
+
+      expect(analysis.windows[0].verdict).toBe('CAUTION');
+      expect(analysis.windows[6].peakWaveFt).toBeNull();
+      expect(analysis.windows[6].verdict).toBe('CAUTION');
+      expect(analysis.windows[6].score).toBeLessThan(analysis.windows[0].score);
+      expect(analysis.windows[6].reasons).toContain(
+        'Marine wave forecast unavailable for this departure window; sea state unverified.'
+      );
+      expect(analysis.bestWindowIndex).toBe(0);
+      for (const r of analysis.windows[6].reasons) {
+        expect(r).not.toMatch(EMOJI_OR_DINGBAT_REGEX);
+      }
+    });
+
+    it('Fix D: evaluates steep chop independently per wave train (3 ft @ 5s + 9 ft @ 15s is CAUTION, not NO_GO)', () => {
+      const pts = sampleCorridorWeatherPoints(shortCoastalEdge, 'forward', 5);
+      const beamDir = (pts[0].bearingDeg + 90) % 360;
+
+      const benignMixed = evaluateDepartureWindows({
+        edge: shortCoastalEdge,
+        direction: 'forward',
+        vessel: SUR_LA_MER_ENVELOPE,
+        samplePoints: pts,
+        sampleForecasts: makeConstantForecasts(pts.length, {
+          windKts: 15,
+          gustKts: 18,
+          windDirDeg: beamDir,
+          waveFt: 3.0,
+          wavePeriodSec: 5.0,
+          swellFt: 9.0,
+          swellPeriodSec: 15.0,
+        }),
+      });
+      expect(benignMixed.windows[0].verdict).toBe('CAUTION');
+      expect(benignMixed.windows[0].peakWaveFt).toBe(9.0);
+      expect(benignMixed.windows[0].reasons.join(' ')).not.toMatch(/Steep short-period chop/i);
+
+      const steepSwell = evaluateDepartureWindows({
+        edge: shortCoastalEdge,
+        direction: 'forward',
+        vessel: SUR_LA_MER_ENVELOPE,
+        samplePoints: pts,
+        sampleForecasts: makeConstantForecasts(pts.length, {
+          windKts: 15,
+          gustKts: 18,
+          windDirDeg: beamDir,
+          waveFt: 3.0,
+          wavePeriodSec: 10.0,
+          swellFt: 8.5,
+          swellPeriodSec: 5.8,
+        }),
+      });
+      expect(steepSwell.windows[0].verdict).toBe('NO_GO');
+    });
+
+    it('Fix E: compares rounded peakGust/peakWind/peakWave against thresholds (33.96->34, 27.96->28, 11.96->12 are NO_GO)', () => {
+      const pts = sampleCorridorWeatherPoints(shortCoastalEdge, 'forward', 5);
+      const beamDir = (pts[0].bearingDeg + 90) % 360;
+
+      const gustEdge = evaluateDepartureWindows({
+        edge: shortCoastalEdge,
+        direction: 'forward',
+        vessel: SUR_LA_MER_ENVELOPE,
+        samplePoints: pts,
+        sampleForecasts: makeConstantForecasts(pts.length, {
+          windKts: 20,
+          gustKts: 33.96,
+          windDirDeg: beamDir,
+          waveFt: 4.0,
+        }),
+      });
+      expect(gustEdge.windows[0].peakGustKts).toBe(34);
+      expect(gustEdge.windows[0].verdict).toBe('NO_GO');
+
+      const windEdge = evaluateDepartureWindows({
+        edge: shortCoastalEdge,
+        direction: 'forward',
+        vessel: SUR_LA_MER_ENVELOPE,
+        samplePoints: pts,
+        sampleForecasts: makeConstantForecasts(pts.length, {
+          windKts: 27.96,
+          gustKts: 30,
+          windDirDeg: beamDir,
+          waveFt: 4.0,
+        }),
+      });
+      expect(windEdge.windows[0].peakWindKts).toBe(28);
+      expect(windEdge.windows[0].verdict).toBe('NO_GO');
+
+      const waveEdge = evaluateDepartureWindows({
+        edge: shortCoastalEdge,
+        direction: 'forward',
+        vessel: SUR_LA_MER_ENVELOPE,
+        samplePoints: pts,
+        sampleForecasts: makeConstantForecasts(pts.length, {
+          windKts: 15,
+          gustKts: 18,
+          windDirDeg: beamDir,
+          waveFt: 11.96,
+          wavePeriodSec: 11,
+        }),
+      });
+      expect(waveEdge.windows[0].peakWaveFt).toBe(12);
+      expect(waveEdge.windows[0].verdict).toBe('NO_GO');
+    });
+
+    it('Fix F & G: normalizeBearing stays strictly < 360 (359.96 -> 0) and horizonNote never clamps small coverage upward to ~100 NM', () => {
+      const nearNorthEdge = {
+        ...shortCoastalEdge,
+        id: 'synthetic-near-north',
+        distanceNM: 60,
+        waypoints: [
+          [0, 0],
+          [-0.0007, 1.0],
+        ] as [number, number][],
+      };
+      const pts = sampleCorridorWeatherPoints(nearNorthEdge, 'forward', 3);
+      for (const pt of pts) {
+        expect(pt.bearingDeg).toBeGreaterThanOrEqual(0);
+        expect(pt.bearingDeg).toBeLessThan(360);
+      }
+      expect(pts[0].bearingDeg).toBe(0);
+
+      // 11h total forecast starting at 00:00Z -> Day 0 starts at h=8, only 3h left (~20-23 NM covered on 60 NM corridor)
+      const shortForecast = makeConstantForecasts(pts.length, {
+        hours: 11,
+        marineHours: 11,
+        windKts: 14,
+        gustKts: 17,
+        windDirDeg: 90,
+        waveFt: 3.0,
+      });
+      const analysis = evaluateDepartureWindows({
+        edge: nearNorthEdge,
+        direction: 'forward',
+        vessel: SUR_LA_MER_ENVELOPE,
+        samplePoints: pts,
+        sampleForecasts: shortForecast,
+      });
+
+      expect(analysis.windows[0].horizonTruncated).toBe(true);
+      expect(analysis.windows[0].liveCoverageNM).toBeGreaterThan(0);
+      expect(analysis.windows[0].liveCoverageNM).toBeLessThan(40);
+      expect(analysis.horizonNote).toBeDefined();
+      expect(analysis.horizonNote).not.toContain('~100 NM');
+      expect(analysis.horizonNote).toMatch(/first ~[1-5]0 NM/);
+    });
+
+    it('Fix H & I: post-08:00Z start clamps Day 0 to index 0 (no skipped early gale) and impassable current skips destination hour 0', () => {
+      const pts = sampleCorridorWeatherPoints(shortCoastalEdge, 'forward', 5);
+      const beamDir = (pts[0].bearingDeg + 90) % 360;
+      const postEightTimes = buildHourlyTimestamps(240, '2026-07-01T12:00:00Z');
+      const postEightForecasts = makeConstantForecasts(pts.length, {
+        hours: 240,
+        marineHours: 192,
+        windKts: 14,
+        gustKts: 17,
+        windDirDeg: beamDir,
+        waveFt: 3.5,
+        mutateHour: (h) => (h <= 5 ? { windKts: 30, gustKts: 40 } : {}),
+      }).map((f) => ({ ...f, hourlyTimeUtc: postEightTimes }));
+
+      const postEightAnalysis = evaluateDepartureWindows({
+        edge: shortCoastalEdge,
+        direction: 'forward',
+        vessel: SUR_LA_MER_ENVELOPE,
+        samplePoints: pts,
+        sampleForecasts: postEightForecasts,
+      });
+      expect(postEightAnalysis.windows[0].verdict).toBe('NO_GO');
+      expect(postEightAnalysis.windows[0].peakGustKts).toBe(40);
+
+      // Opposing current impassable: destination point has 50 kt gale at hour 0, origin has calm 10 kt
+      const oppRad = (((pts[0].bearingDeg + 180) % 360) * Math.PI) / 180;
+      const blockedEdge = {
+        ...shortCoastalEdge,
+        currentVector: {
+          uKts: 15 * Math.sin(oppRad),
+          vKts: 15 * Math.cos(oppRad),
+          label: 'Synthetic 15 kt opposing current',
+        },
+      };
+      const blockedForecasts = makeConstantForecasts(pts.length, {
+        hours: 240,
+        marineHours: 192,
+        windKts: 10,
+        gustKts: 12,
+        windDirDeg: beamDir,
+        waveFt: 2.0,
+        mutateHour: (_h, pointIdx) =>
+          pointIdx === pts.length - 1 ? { windKts: 45, gustKts: 55, waveFt: 18 } : {},
+      });
+      const blockedAnalysis = evaluateDepartureWindows({
+        edge: blockedEdge,
+        direction: 'forward',
+        vessel: SUR_LA_MER_ENVELOPE,
+        samplePoints: pts,
+        sampleForecasts: blockedForecasts,
+      });
+      expect(blockedAnalysis.windows[0].verdict).toBe('NO_GO');
+      expect(blockedAnalysis.windows[0].avgPolarSogKts).toBe(0);
+      // Destination hour-0 55 kt gust must NOT be mixed in when origin departure is blocked
+      expect(blockedAnalysis.windows[0].peakGustKts).toBe(12);
+      expect(blockedAnalysis.windows[0].peakWaveFt).toBe(2);
     });
   });
 });
+

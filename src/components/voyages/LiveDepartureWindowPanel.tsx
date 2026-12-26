@@ -228,14 +228,30 @@ export default function LiveDepartureWindowPanel({
   onLoadedRef.current = onLoaded;
 
   const vesselParam = mapVesselIdToQueryParam(vessel.id);
+  const requestKey = `${edge.id}|${direction}|${vesselParam}`;
+  const prevRequestKeyRef = useRef<string>(requestKey);
 
   const handleRefresh = useCallback(() => {
     setReloadNonce((n) => n + 1);
   }, []);
 
+  // Clear parent map sample markers when the panel unmounts
+  useEffect(() => {
+    return () => {
+      onLoadedRef.current?.(null);
+    };
+  }, []);
+
   useEffect(() => {
     const controller = new AbortController();
     let active = true;
+
+    if (prevRequestKeyRef.current !== requestKey) {
+      prevRequestKeyRef.current = requestKey;
+      setData(null);
+      setSelectedDayIndex(0);
+      onLoadedRef.current?.(null);
+    }
 
     async function loadWeatherWindow() {
       setLoading(true);
@@ -284,14 +300,29 @@ export default function LiveDepartureWindowPanel({
       active = false;
       controller.abort();
     };
-  }, [edge.id, direction, vesselParam, reloadNonce]);
+  }, [edge.id, direction, vesselParam, requestKey, reloadNonce]);
 
-  const bestWindow = data?.windows[data.bestWindowIndex] ?? null;
+  const activeData =
+    data &&
+    data.edgeId === edge.id &&
+    data.direction === direction &&
+    mapVesselIdToQueryParam(data.vesselId) === vesselParam
+      ? data
+      : null;
+
+  const bestWindow = activeData?.windows[activeData.bestWindowIndex] ?? null;
   const activeDay =
-    data?.windows[selectedDayIndex] ?? bestWindow ?? data?.windows[0] ?? null;
-  const statusPill = data ? getStatusPill(data.status) : null;
-  const originLabel = fromNode?.shortName ?? edge.fromNodeId;
-  const destLabel = toNode?.shortName ?? edge.toNodeId;
+    activeData?.windows[selectedDayIndex] ??
+    bestWindow ??
+    activeData?.windows[0] ??
+    null;
+  const statusPill = activeData ? getStatusPill(activeData.status) : null;
+  const originLabel =
+    fromNode?.shortName ??
+    (direction === 'reverse' ? edge.toNodeId : edge.fromNodeId);
+  const destLabel =
+    toNode?.shortName ??
+    (direction === 'reverse' ? edge.fromNodeId : edge.toNodeId);
 
   return (
     <div
@@ -335,7 +366,7 @@ export default function LiveDepartureWindowPanel({
       </div>
 
       {/* Loading / SSR Static Placeholder */}
-      {!data && !error && (
+      {!activeData && !error && (
         <div
           aria-live="polite"
           className="mt-4 rounded-xl border border-[#D4D7C5] bg-[#F2F4E7]/70 p-4 space-y-3"
@@ -354,8 +385,8 @@ export default function LiveDepartureWindowPanel({
         </div>
       )}
 
-      {/* Error State with Recovery */}
-      {error && !data && (
+      {/* Error State with Recovery (always shown whenever error is non-null) */}
+      {error && (
         <div
           role="alert"
           className="mt-4 rounded-xl border border-[#D84F29]/40 bg-[#D84F29]/10 p-4 flex flex-wrap items-center justify-between gap-3 text-xs text-[#09384E]"
@@ -377,13 +408,13 @@ export default function LiveDepartureWindowPanel({
       )}
 
       {/* Loaded Live 7-Day Advisor Deck */}
-      {data && bestWindow && activeDay && (
+      {activeData && bestWindow && activeDay && (
         <div className="mt-4 space-y-4">
           {/* Horizon Truncation / Fallback Advisory Strip */}
-          {data.horizonNote && (
+          {activeData.horizonNote && (
             <div className="rounded-xl border border-[#367684]/40 bg-[#E3F0F0] px-3.5 py-2.5 flex items-start gap-2 text-xs text-[#09384E]">
               <Clock className="h-4 w-4 text-[#1B576E] shrink-0 mt-0.5" aria-hidden="true" />
-              <p className="leading-relaxed tabular-nums">{data.horizonNote}</p>
+              <p className="leading-relaxed tabular-nums">{activeData.horizonNote}</p>
             </div>
           )}
 
@@ -397,7 +428,7 @@ export default function LiveDepartureWindowPanel({
                   <span className="font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-[#C39F58] flex items-center gap-1.5">
                     <Compass className="h-3.5 w-3.5" aria-hidden="true" />
                     <span>
-                      Recommended Departure Window ({data.samplePoints.length} Sampled Waypoints)
+                      Recommended Departure Window ({activeData.samplePoints.length} Sampled Waypoints)
                     </span>
                   </span>
                   <span
@@ -451,7 +482,7 @@ export default function LiveDepartureWindowPanel({
                               ? ` @ ${bestWindow.minSwellPeriodSec}s`
                               : ''
                           }`
-                        : data.isInlandCorridor
+                        : activeData.isInlandCorridor
                           ? 'Inland Corridor (Wind Only)'
                           : 'Marine Swell N/A'}
                     </div>
@@ -477,7 +508,7 @@ export default function LiveDepartureWindowPanel({
                 7-Day Departure Window Matrix (Select Any Day for Breakdown)
               </span>
               <span className="font-mono text-[10px] text-[#53717F] tabular-nums">
-                {data.buoys.coverageNote}
+                {activeData.buoys.coverageNote}
               </span>
             </div>
 
@@ -485,13 +516,13 @@ export default function LiveDepartureWindowPanel({
               <HorizontalScrollRail
                 label="7-day departure windows"
                 activeKey={`day-${activeDay.dayIndex}`}
-                itemCount={data.windows.length}
+                itemCount={activeData.windows.length}
                 trackClassName="flex items-stretch gap-2.5 overflow-x-auto py-1 no-scrollbar"
                 fadeFromClassName="from-[#FAFBF4]"
               >
-                {data.windows.map((day) => {
+                {activeData.windows.map((day) => {
                   const isSelected = day.dayIndex === activeDay.dayIndex;
-                  const isBest = day.dayIndex === data.bestWindowIndex;
+                  const isBest = day.dayIndex === activeData.bestWindowIndex;
                   const meta = getVerdictMeta(day.verdict);
                   const DayIcon = meta.Icon;
 
@@ -604,14 +635,14 @@ export default function LiveDepartureWindowPanel({
             <BuoyCard
               roleLabel="ORIGIN"
               nodeLabel={originLabel}
-              buoy={data.buoys.origin}
-              isInlandCorridor={data.isInlandCorridor}
+              buoy={activeData.buoys.origin}
+              isInlandCorridor={activeData.isInlandCorridor}
             />
             <BuoyCard
               roleLabel="DESTINATION"
               nodeLabel={destLabel}
-              buoy={data.buoys.destination}
-              isInlandCorridor={data.isInlandCorridor}
+              buoy={activeData.buoys.destination}
+              isInlandCorridor={activeData.isInlandCorridor}
             />
           </div>
         </div>
