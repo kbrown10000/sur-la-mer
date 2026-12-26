@@ -409,7 +409,10 @@ export default function BlueDotStoreClient() {
       </div>
 
       {/* Floating Sea Bag Quick-Open Pill */}
-      <div className="fixed bottom-5 right-5 z-40 flex flex-col items-end gap-2">
+      <div
+        className="fixed bottom-4 left-4 z-40 flex flex-col items-start gap-2 print:hidden"
+        style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
+      >
         {toastText && (
           <div
             role="status"

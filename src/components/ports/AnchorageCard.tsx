@@ -40,10 +40,10 @@ export default function AnchorageCard({
 
   return (
     <article
-      className={`rounded-2xl border bg-[#FAFBF4] overflow-hidden shadow-sm transition-colors flex flex-col justify-between ${
+      className={`rounded-2xl border overflow-hidden transition-colors flex flex-col justify-between ${
         isSelected
-          ? 'border-[#09384E] ring-1 ring-[#09384E]/20'
-          : 'border-[#D4D7C5] hover:border-[#987B48]'
+          ? 'border-[#09384E] bg-[#E3F0F0]/45 ring-1 ring-[#09384E] shadow-md'
+          : 'border-[#D4D7C5] bg-[#FAFBF4] shadow-sm hover:border-[#987B48]'
       }`}
     >
       <div>
@@ -75,9 +75,17 @@ export default function AnchorageCard({
                 {anchorage.name}
               </h3>
             </div>
-            <span className="rounded-full bg-[#E3F0F0] border border-[#A5CED4] px-2.5 py-0.5 text-[11px] font-semibold text-[#09384E] whitespace-nowrap shrink-0">
-              {anchorage.vibeBadge}
-            </span>
+            <div className="flex flex-wrap items-center justify-end gap-1.5 shrink-0">
+              {isSelected && (
+                <span className="inline-flex items-center gap-1 rounded-full bg-[#09384E] px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider text-[#FAFBF4] shadow-sm">
+                  <Check className="w-3 h-3 text-[#C39F58]" aria-hidden="true" />
+                  <span>Active in 3D</span>
+                </span>
+              )}
+              <span className="rounded-full bg-[#E3F0F0] border border-[#A5CED4] px-2.5 py-0.5 text-[11px] font-semibold text-[#09384E] whitespace-nowrap shrink-0">
+                {anchorage.vibeBadge}
+              </span>
+            </div>
           </div>
 
           {/* GPS Bar with 3D Satellite & Copy */}

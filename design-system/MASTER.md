@@ -27,7 +27,7 @@
 | Primary Ink & Dark Band | `pelagic-900` | `--foreground` / `--chart-pelagic` | `#09384E` | Headings, body ink, telemetry strips, footer |
 | Deep Instrument Well | `pelagic-950` | `--chart-pelagic-deep` | `#05202E` | Recessed dark telemetry cards |
 | Secondary Ink / Links | `pelagic-700` / `pelagic-500` | `--chart-teal` | `#1B576E` / `#367684` | Interactive links, icons, focus borders |
-| Brass Accent | `brass-400` / `brass-500` / `brass-600` | `--chart-brass` / `--chart-brass-dark` | `#C39F58` / `#B08B4B` / `#8C6B2C` | Tick-rulers, section kickers, bezels |
+| Brass Accent | `brass-400` / `brass-500` / `brass-600` / `brass-700` | `--chart-brass` / `--chart-brass-dark` | `#C39F58` / `#B08B4B` / `#8C6B2C` / `#6E521F` | Tick-rulers, section kickers (`brass-700` on `sailcloth-100`, `brass-600` on `sailcloth-50`, `brass-400` on `pelagic-900`), bezels |
 | Primary CTA / Beacon | `coral-500` | `--chart-coral` | `#D84F29` | Primary CTAs, active route beacons, urgent alerts |
 | Primary CTA Hover | `coral-600` | `--chart-coral-hover` | `#BD3F1D` | Hover/active state on primary buttons |
 | Positive / Compliant | `reef-500` / `reef-600` | `--chart-reef` | `#1B7A5E` / `#145F49` | Safe climatology windows, readiness, Schengen OK |
@@ -73,7 +73,7 @@ Loaded via `next/font/google` in `src/app/layout.tsx` (variable fonts, zero layo
 1. **The Signal-Buoy Rule:** Reserve `coral-500` (`#D84F29`) strictly for primary conversion CTAs, live vessel beacons, and danger/prohibited alerts. Never flood secondary chips or decorative backgrounds with coral.
 2. **The Daylight Paper Rule:** Every route opens on sunlit sailcloth (`#F2F4E7`) or elevated vellum (`#FAFBF4`). Use `pelagic-900` selectively for telemetry bands, instrument panels, and the footer—never revert to full-page dark themes or neon glows.
 3. **The Tabular Telemetry Rule:** Every coordinate, NM distance, wind range, polar cell, and countdown uses `tabular-nums` so dynamic updates never cause horizontal jitter.
-4. **The Plain-Text Kicker Rule:** Uppercase monospace kickers sit above headings as bare text in `brass-600` (`#8C6B2C`) on light grounds or `brass-400` (`#C39F58`) on pelagic bands—never wrapped in pill badges.
+4. **The Plain-Text Kicker Rule:** Uppercase monospace kickers sit above headings as bare text in `brass-700` (`#6E521F`, `6.53:1` WCAG AA) on `sailcloth-100` (`#F2F4E7`) page ground, `brass-600` (`#8C6B2C`, `4.74:1` AA) on `sailcloth-50` (`#FAFBF4`) cards, and `brass-400` (`#C39F58`, `4.99:1` AA) on `pelagic-900` (`#09384E`) dark bands—never wrapped in pill badges.
 5. **The Paper-First Rule:** Cards rest flat on the chart table with `1px` rules—no heavy dark drop shadows and no thick colored left borders (`border-l-4`).
 
 ---
@@ -93,6 +93,34 @@ Every interactive surface must explicitly design and test all states:
 | **Modals & Drawers** | Move focus inside on open, trap `Tab`/`Shift+Tab`, close on `Escape`, restore focus to trigger on close, and set `overscroll-behavior: contain` |
 | **Data Tables & Lists** | Semantic `<table>`/`<th>` with `tabular-nums`, sticky header offset clear of focused rows (`scroll-margin-top`), horizontal scroll wrapper with keyboard-accessible scroll controls on narrow viewports |
 | **3D Globe & MapLibre Canvases** | Provide keyboard/button fallbacks for zoom, reset, and milestone/anchorage selection; avoid hover-only information |
+
+### 6.1 Canonical Selected / Active State Matrix
+
+Every selector, toggle, selectable card, table row, and dropdown must exhibit unambiguous polarity inversion or high-contrast active state indicators:
+
+1. **Tabs, Segmented Controls & Filter Pills (Light Ground):**
+   - **Rest:** `bg-[#FAFBF4] border border-[#D4D7C5] text-[#2D4E5E] hover:bg-[#E3F0F0] hover:border-[#1B576E] hover:text-[#09384E]`
+   - **Active:** `bg-[#09384E] border border-[#09384E] text-[#FAFBF4] font-bold shadow-sm` (`11.95:1` AAA) + optional leading `Check` icon or `#C39F58` dot.
+2. **Multi-Layer Toggles (Light Ground):**
+   - **Rest:** `bg-[#FAFBF4] border border-[#D4D7C5] text-[#53717F]`
+   - **Active:** `bg-[#09384E] border border-[#09384E] text-[#FAFBF4] font-semibold shadow-sm` + `h-2 w-2 rounded-full` semantic dot (`#C39F58` lights/hazards, `#1B7A5E` bailouts, `#D84F29` blocked/danger, `#367684` seamarks/currents) + `aria-pressed`.
+3. **Dark Instrument Dock Toggles (`pelagic-900` `#09384E`):**
+   - **Rest:** `border-[#367684]/70 bg-[#05202E]/75 text-[#CBE3E6] hover:border-[#C39F58] hover:text-[#FAFBF4]`
+   - **Active Primary Tab:** `bg-[#FAFBF4] text-[#09384E] font-bold shadow-sm` (`11.95:1`)
+   - **Active Layer Toggle:** `border-[#E5CC8F] bg-[#C39F58] text-[#09384E] font-bold shadow-sm` (`4.99:1` AA).
+4. **Selectable Cards:**
+   - **Rest:** `bg-[#FAFBF4] border border-[#D4D7C5] hover:border-[#8C6B2C]`
+   - **Active:** `bg-[#E3F0F0]/55 border border-[#09384E] ring-1 ring-[#09384E] shadow-sm` (`0px` layout shift — no `border-2` jitter) + mandatory solid `bg-[#09384E] text-[#FAFBF4]` badge (`On Chart` / `Selected` / `Active`) rendered alongside any secondary badge (e.g., `Most Backed`).
+5. **Selectable Table & Ledger Rows:**
+   - **Rest:** `bg-[#FAFBF4] hover:bg-[#F2F4E7]`
+   - **Active:** `bg-[#CBE3E6]/65 text-[#09384E] font-semibold` with `<td>` cell borders `border-y border-[#09384E]` (avoiding `ring-inset` on `<tr>` in `border-collapse` tables for Safari/WebKit compatibility) + inline `bg-[#09384E] text-[#FAFBF4]` micro-pill (`Active` / `Inspecting` / `Playing`) or `CheckCircle2` icon.
+6. **Native `<select>` Dropdowns (`ChartSelect`):**
+   - **Rest:** `appearance-none pr-9 rounded-xl border border-[#D4D7C5] bg-[#FAFBF4] text-[#09384E] font-semibold` + `ChevronDown` (`text-[#8C6B2C]`) + linked `<label htmlFor>` / `aria-label`.
+   - **Active (non-default filter):** `border-[#09384E] ring-1 ring-[#09384E] bg-[#E3F0F0]/70 font-bold`.
+7. **Focus, ARIA & Active Summary Strip Discipline:**
+   - Never write bare `focus:outline-none` without `focus-visible:ring-2`.
+   - Always set `aria-pressed` / `aria-selected` / `aria-current` / `aria-sort` on interactive state controls.
+   - Use `--nav-height` (`84px` in Phase 1, `66px` in Phase 2) for sticky sub-bars and `scroll-padding-top`.
 
 ---
 

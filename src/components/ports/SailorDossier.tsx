@@ -202,7 +202,7 @@ export default function SailorDossier({ port }: SailorDossierProps) {
             <button
               type="button"
               onClick={handleExportGpx}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#09384E] text-[#FAFBF4] font-mono text-xs font-bold hover:bg-[#1B576E] transition-colors shadow-2xs"
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#09384E] text-[#FAFBF4] font-mono text-xs font-bold hover:bg-[#1B576E] transition-colors shadow-sm"
               title="Download GPX 1.1 with waypoints, anchorages, and hazards"
             >
               <Download className="w-3.5 h-3.5 text-[#E5CC8F]" />

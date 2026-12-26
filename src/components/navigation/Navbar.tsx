@@ -170,7 +170,7 @@ export default function Navbar() {
         {/* Brand Emblem + Engraved Wordmark */}
         <Link
           href="/"
-          className="group flex items-center gap-2 sm:gap-3 focus:outline-none shrink-0"
+          className="group flex items-center gap-2 sm:gap-3 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E] focus-visible:ring-offset-2 shrink-0"
         >
           <CompassRoseMark />
           <div className="flex flex-col leading-none">

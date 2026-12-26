@@ -25,6 +25,7 @@ import type {
   LegHostRecord,
   LegHostTheme,
 } from '@/types/leg-hosts';
+import ChartSelect from '@/components/shared/ChartSelect';
 
 interface HostedLegModalProps {
   open: boolean;
@@ -144,7 +145,7 @@ export default function HostedLegModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#062535]/65 p-4 backdrop-blur-xs"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#062535]/65 p-4 backdrop-blur-sm"
       role="dialog"
       aria-modal="true"
       aria-labelledby="hosted-leg-modal-title"
@@ -250,14 +251,14 @@ export default function HostedLegModal({
               </div>
 
               {/* Leg Selector */}
-              <label className="space-y-1.5 block">
+              <label htmlFor="hosted-leg-select" className="space-y-1.5 block">
                 <span className="font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-[#53717F]">
                   1. Choose Voyage Leg *
                 </span>
-                <select
+                <ChartSelect
+                  id="hosted-leg-select"
                   value={legNumber}
                   onChange={(e) => setLegNumber(Number(e.target.value))}
-                  className="w-full rounded-xl border border-[#D4D7C5] bg-[#F2F4E7] px-3.5 py-2.5 text-sm font-semibold text-[#09384E] focus:border-[#1B576E] focus:bg-[#FAFBF4] focus:outline-none"
                 >
                   {SAILOR_PASSAGES.map((p) => {
                     const taken = existingHostsByLeg.get(p.legNumber);
@@ -269,7 +270,7 @@ export default function HostedLegModal({
                       </option>
                     );
                   })}
-                </select>
+                </ChartSelect>
               </label>
 
               {existingHost && (
@@ -343,7 +344,7 @@ export default function HostedLegModal({
                     value={hostName}
                     onChange={(e) => setHostName(e.target.value)}
                     placeholder="e.g. Sharla & The Tahoe Crew"
-                    className="w-full rounded-xl border border-[#D4D7C5] bg-[#F2F4E7] px-3.5 py-2.5 text-sm text-[#09384E] placeholder:text-[#53717F]/70 focus:border-[#1B576E] focus:bg-[#FAFBF4] focus:outline-none"
+                    className="w-full rounded-xl border border-[#D4D7C5] bg-[#F2F4E7] px-3.5 py-2.5 text-sm text-[#09384E] placeholder:text-[#53717F]/70 focus:border-[#1B576E] focus:bg-[#FAFBF4] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E]/35"
                   />
                 </label>
 
@@ -358,7 +359,7 @@ export default function HostedLegModal({
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="you@example.com"
-                    className="w-full rounded-xl border border-[#D4D7C5] bg-[#F2F4E7] px-3.5 py-2.5 text-sm text-[#09384E] placeholder:text-[#53717F]/70 focus:border-[#1B576E] focus:bg-[#FAFBF4] focus:outline-none"
+                    className="w-full rounded-xl border border-[#D4D7C5] bg-[#F2F4E7] px-3.5 py-2.5 text-sm text-[#09384E] placeholder:text-[#53717F]/70 focus:border-[#1B576E] focus:bg-[#FAFBF4] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E]/35"
                   />
                 </label>
               </div>
@@ -379,7 +380,7 @@ export default function HostedLegModal({
                       ? 'e.g. AI Agents & Tradewinds Sprint'
                       : 'e.g. Zihuatanejo Beach & Tacos Reunion'
                   }
-                  className="w-full rounded-xl border border-[#D4D7C5] bg-[#F2F4E7] px-3.5 py-2.5 text-sm text-[#09384E] placeholder:text-[#53717F]/70 focus:border-[#1B576E] focus:bg-[#FAFBF4] focus:outline-none"
+                  className="w-full rounded-xl border border-[#D4D7C5] bg-[#F2F4E7] px-3.5 py-2.5 text-sm text-[#09384E] placeholder:text-[#53717F]/70 focus:border-[#1B576E] focus:bg-[#FAFBF4] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E]/35"
                 />
               </label>
 
@@ -395,7 +396,7 @@ export default function HostedLegModal({
                   value={tagline}
                   onChange={(e) => setTagline(e.target.value)}
                   placeholder="Tell your friends, family, or colleagues why this is the week to meet us on the water!"
-                  className="w-full rounded-xl border border-[#D4D7C5] bg-[#F2F4E7] px-3.5 py-2.5 text-sm text-[#09384E] placeholder:text-[#53717F]/70 focus:border-[#1B576E] focus:bg-[#FAFBF4] focus:outline-none"
+                  className="w-full rounded-xl border border-[#D4D7C5] bg-[#F2F4E7] px-3.5 py-2.5 text-sm text-[#09384E] placeholder:text-[#53717F]/70 focus:border-[#1B576E] focus:bg-[#FAFBF4] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E]/35"
                 />
               </label>
 

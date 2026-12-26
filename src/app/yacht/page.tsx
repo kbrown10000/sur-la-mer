@@ -285,7 +285,7 @@ export default function YachtCommandDeckPage() {
       {/* Band 3: Anchored Chartroom Section Navigation Strip */}
       <nav
         aria-label="Yacht dossier sections"
-        className="sticky top-16 z-30 border-b border-[#D4D7C5] bg-[#F2F4E7]/95 backdrop-blur-sm"
+        className="sticky top-[var(--nav-height)] z-30 border-b border-[#D4D7C5] bg-[#F2F4E7]/95 backdrop-blur-sm"
       >
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2.5 flex items-center gap-2 overflow-x-auto no-scrollbar">
           <span className="hidden lg:inline-block font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-[#8C6B2C] mr-2 shrink-0">

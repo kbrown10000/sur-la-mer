@@ -676,26 +676,46 @@ export default function CockpitCompanionDock() {
                           <button
                             type="button"
                             onClick={() => handleSelectTrack(idx, true)}
+                            aria-pressed={active}
                             className={`flex w-full items-center justify-between gap-2 rounded-xl border px-3 py-2 text-left transition-colors ${
                               active
-                                ? 'border-[#09384E] bg-[#E3F0F0] text-[#09384E]'
+                                ? 'border-[#09384E] bg-[#09384E] text-[#FAFBF4] shadow-sm'
                                 : 'border-[#D4D7C5] bg-[#FAFBF4] text-[#09384E] hover:bg-[#F2F4E7]'
                             }`}
                           >
                             <div className="flex min-w-0 items-center gap-2.5">
-                              <span className="font-mono text-[11px] font-bold tabular-nums text-[#8C6B2C]">
+                              <span
+                                className={`font-mono text-[11px] font-bold tabular-nums ${
+                                  active ? 'text-[#E5CC8F]' : 'text-[#8C6B2C]'
+                                }`}
+                              >
                                 {String(track.trackNumber).padStart(2, '0')}
                               </span>
                               <div className="min-w-0">
                                 <div className="truncate text-xs font-bold">{track.title}</div>
-                                <div className="truncate text-[11px] text-[#53717F]">
+                                <div
+                                  className={`truncate text-[11px] ${
+                                    active ? 'text-[#CBE3E6]' : 'text-[#53717F]'
+                                  }`}
+                                >
                                   {track.voyageLeg}
                                 </div>
                               </div>
                             </div>
-                            <span className="shrink-0 font-mono text-[11px] tabular-nums text-[#53717F]">
-                              {track.duration}
-                            </span>
+                            <div className="flex shrink-0 items-center gap-1.5">
+                              {active && (
+                                <span className="rounded-full bg-[#C39F58] px-1.5 py-0.5 font-mono text-[9px] font-bold uppercase text-[#09384E]">
+                                  Playing
+                                </span>
+                              )}
+                              <span
+                                className={`font-mono text-[11px] tabular-nums ${
+                                  active ? 'text-[#E5CC8F]' : 'text-[#53717F]'
+                                }`}
+                              >
+                                {track.duration}
+                              </span>
+                            </div>
                           </button>
                         </li>
                       );

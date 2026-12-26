@@ -139,10 +139,10 @@ export default function WhaleAtlasClient() {
   return (
     <div className="w-full">
       {/* Interactive Controls Bar: Species Filter Rail & Theater Selectors */}
-      <div className="bg-[#FAFBF4] border-b border-[#D4D7C5] sticky top-16 z-30 shadow-xs">
+      <div className="bg-[#FAFBF4] border-b border-[#D4D7C5] sticky top-[var(--nav-height)] z-30 shadow-sm">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 flex flex-col gap-3">
           {/* Top Row: Species Chips */}
-          <div className="flex items-center gap-2 overflow-x-auto pb-1 sm:pb-0 scrollbar-none">
+          <div className="flex items-center gap-2 overflow-x-auto pb-1 sm:pb-0 no-scrollbar">
             <div className="flex items-center gap-1.5 font-mono text-[11px] font-bold uppercase tracking-wider text-[#8C6B2C] mr-1 flex-shrink-0">
               <Filter className="w-3.5 h-3.5" aria-hidden="true" />
               <span className="hidden sm:inline">Species:</span>
@@ -150,10 +150,11 @@ export default function WhaleAtlasClient() {
 
             <button
               type="button"
+              aria-pressed={selectedSpecies === 'all'}
               onClick={() => handleSelectSpecies('all')}
               className={`px-3 py-1.5 rounded-full font-mono text-xs uppercase tracking-wider font-bold transition-all flex-shrink-0 flex items-center gap-1.5 ${
                 selectedSpecies === 'all'
-                  ? 'bg-[#09384E] text-[#FAFBF4] shadow-xs'
+                  ? 'bg-[#09384E] text-[#FAFBF4] shadow-sm'
                   : 'bg-[#F2F4E7] text-[#2D4E5E] border border-[#D4D7C5] hover:bg-[#E3F0F0]'
               }`}
             >
@@ -171,10 +172,11 @@ export default function WhaleAtlasClient() {
                 <button
                   key={sp.id}
                   type="button"
+                  aria-pressed={isSelected}
                   onClick={() => handleSelectSpecies(sp.id)}
                   className={`px-3 py-1.5 rounded-full font-mono text-xs uppercase tracking-wider font-bold transition-all flex-shrink-0 flex items-center gap-1.5 ${
                     isSelected
-                      ? 'bg-[#09384E] text-[#FAFBF4] shadow-xs'
+                      ? 'bg-[#09384E] text-[#FAFBF4] shadow-sm'
                       : 'bg-[#F2F4E7] text-[#2D4E5E] border border-[#D4D7C5] hover:bg-[#E3F0F0]'
                   }`}
                 >
@@ -191,7 +193,7 @@ export default function WhaleAtlasClient() {
           </div>
 
           {/* Bottom Row: 5 Whale Theaters */}
-          <div className="flex items-center justify-between gap-2 pt-2 border-t border-[#D4D7C5]/60 overflow-x-auto pb-1 sm:pb-0 scrollbar-none">
+          <div className="flex items-center justify-between gap-2 pt-2 border-t border-[#D4D7C5]/60 overflow-x-auto pb-1 sm:pb-0 no-scrollbar">
             <div className="flex items-center gap-2 flex-shrink-0">
               <div className="flex items-center gap-1.5 font-mono text-[11px] font-bold uppercase tracking-wider text-[#8C6B2C] mr-1 flex-shrink-0">
                 <Layers className="w-3.5 h-3.5" aria-hidden="true" />
@@ -200,6 +202,7 @@ export default function WhaleAtlasClient() {
 
               <button
                 type="button"
+                aria-pressed={selectedTheaterId === null}
                 onClick={() => handleSelectTheater(null)}
                 className={`px-2.5 py-1 rounded-lg font-mono text-[11px] uppercase tracking-wider font-bold transition-all flex items-center gap-1 flex-shrink-0 ${
                   selectedTheaterId === null
@@ -217,6 +220,7 @@ export default function WhaleAtlasClient() {
                   <button
                     key={theater.id}
                     type="button"
+                    aria-pressed={isSelected}
                     onClick={() => handleSelectTheater(theater.id)}
                     className={`px-2.5 py-1 rounded-lg font-mono text-[11px] uppercase tracking-wider font-bold transition-all flex-shrink-0 flex items-center gap-1.5 ${
                       isSelected

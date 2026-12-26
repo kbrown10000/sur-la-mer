@@ -1561,10 +1561,11 @@ export default function VoyageCorridorMap({
           onClick={() => setShowWind((prev) => !prev)}
           className={`inline-flex items-center gap-1.5 rounded-full border font-mono font-bold uppercase tracking-[0.08em] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E] focus-visible:ring-offset-1 ${sizeClass} ${
             showWind
-              ? 'border-[#09384E] bg-[#09384E] text-[#FAFBF4]'
+              ? 'border-[#09384E] bg-[#09384E] text-[#FAFBF4] shadow-sm'
               : 'border-[#D4D7C5] bg-[#FAFBF4] text-[#53717F] hover:bg-[#E3F0F0]'
           }`}
         >
+          <span className="h-2 w-2 rounded-full bg-[#CBE3E6] shrink-0" aria-hidden="true" />
           <Wind className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
           <span>Wind</span>
         </button>
@@ -1575,10 +1576,11 @@ export default function VoyageCorridorMap({
           onClick={() => setShowCurrents((prev) => !prev)}
           className={`inline-flex items-center gap-1.5 rounded-full border font-mono font-bold uppercase tracking-[0.08em] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E] focus-visible:ring-offset-1 ${sizeClass} ${
             showCurrents
-              ? 'border-[#1B576E] bg-[#1B576E] text-[#FAFBF4]'
+              ? 'border-[#09384E] bg-[#09384E] text-[#FAFBF4] shadow-sm'
               : 'border-[#D4D7C5] bg-[#FAFBF4] text-[#53717F] hover:bg-[#E3F0F0]'
           }`}
         >
+          <span className="h-2 w-2 rounded-full bg-[#367684] shrink-0" aria-hidden="true" />
           <Waves className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
           <span>Currents</span>
         </button>
@@ -1589,10 +1591,11 @@ export default function VoyageCorridorMap({
           onClick={() => setShowHazards((prev) => !prev)}
           className={`inline-flex items-center gap-1.5 rounded-full border font-mono font-bold uppercase tracking-[0.08em] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E] focus-visible:ring-offset-1 ${sizeClass} ${
             showHazards
-              ? 'border-[#8C6B2C] bg-[#8C6B2C] text-[#FAFBF4]'
+              ? 'border-[#09384E] bg-[#09384E] text-[#FAFBF4] shadow-sm'
               : 'border-[#D4D7C5] bg-[#FAFBF4] text-[#53717F] hover:bg-[#E3F0F0]'
           }`}
         >
+          <span className="h-2 w-2 rounded-full bg-[#C39F58] shrink-0" aria-hidden="true" />
           <ShieldAlert className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
           <span>Hazards</span>
         </button>
@@ -1603,10 +1606,11 @@ export default function VoyageCorridorMap({
           onClick={() => setShowBlocked((prev) => !prev)}
           className={`inline-flex items-center gap-1.5 rounded-full border font-mono font-bold uppercase tracking-[0.08em] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E] focus-visible:ring-offset-1 ${sizeClass} ${
             showBlocked
-              ? 'border-[#D84F29]/60 bg-[#D84F29]/10 text-[#BD3F1D]'
+              ? 'border-[#09384E] bg-[#09384E] text-[#FAFBF4] shadow-sm'
               : 'border-[#D4D7C5] bg-[#FAFBF4] text-[#53717F] hover:bg-[#E3F0F0]'
           }`}
         >
+          <span className="h-2 w-2 rounded-full bg-[#D84F29] shrink-0" aria-hidden="true" />
           <Layers className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
           <span>{showBlocked ? 'Blocked On' : 'Blocked Off'}</span>
         </button>
@@ -2021,7 +2025,7 @@ export default function VoyageCorridorMap({
                         setFallbackSelectedMarker(props);
                       }
                     }}
-                    className="cursor-pointer focus:outline-none"
+                    className="cursor-pointer"
                   >
                     <circle
                       cx={cx}

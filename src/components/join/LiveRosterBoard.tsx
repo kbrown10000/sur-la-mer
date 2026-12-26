@@ -14,6 +14,7 @@ import {
   RefreshCw,
   Calendar,
 } from 'lucide-react';
+import ChartSelect from '@/components/shared/ChartSelect';
 
 interface LiveRosterBoardProps {
   newEntry?: RosterEntry | null;
@@ -190,13 +191,20 @@ export default function LiveRosterBoard({
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search by name, hype note, or milestone..."
-            className="w-full rounded-lg border border-[#D4D7C5] bg-[#F2F4E7] pl-10 pr-4 py-2 text-xs text-[#09384E] placeholder:text-[#78929E] focus:border-[#09384E] focus:outline-none"
+            className="w-full rounded-lg border border-[#D4D7C5] bg-[#F2F4E7] pl-10 pr-4 py-2 text-xs text-[#09384E] placeholder:text-[#78929E] focus:border-[#09384E] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E]/35"
           />
         </div>
-        <select
+        <label htmlFor="roster-filter-port" className="sr-only">
+          Filter by milestone
+        </label>
+        <ChartSelect
+          id="roster-filter-port"
+          aria-label="Filter by milestone"
+          selectSize="sm"
+          wrapperClassName="w-full md:w-52"
+          active={selectedPort !== 'all'}
           value={selectedPort}
           onChange={(e) => setSelectedPort(e.target.value)}
-          className="w-full md:w-52 rounded-lg border border-[#D4D7C5] bg-[#F2F4E7] px-3 py-2 text-xs font-semibold text-[#09384E] focus:border-[#09384E] focus:outline-none"
         >
           <option value="all">All 12 Milestones</option>
           {CANONICAL_PORTS.map((p) => (
@@ -204,27 +212,41 @@ export default function LiveRosterBoard({
               #{p.orderNumber} {p.shortName}
             </option>
           ))}
-        </select>
-        <select
+        </ChartSelect>
+        <label htmlFor="roster-filter-role" className="sr-only">
+          Filter by role
+        </label>
+        <ChartSelect
+          id="roster-filter-role"
+          aria-label="Filter by role"
+          selectSize="sm"
+          wrapperClassName="w-full md:w-44"
+          active={selectedRole !== 'all'}
           value={selectedRole}
           onChange={(e) => setSelectedRole(e.target.value)}
-          className="w-full md:w-44 rounded-lg border border-[#D4D7C5] bg-[#F2F4E7] px-3 py-2 text-xs font-semibold text-[#09384E] focus:border-[#09384E] focus:outline-none"
         >
           <option value="all">All Roles</option>
           <option value="sail_leg">Sail Crew</option>
           <option value="port_visit">Harbor Guest</option>
           <option value="both">Both / Flexible</option>
-        </select>
-        <select
+        </ChartSelect>
+        <label htmlFor="roster-filter-status" className="sr-only">
+          Filter by status
+        </label>
+        <ChartSelect
+          id="roster-filter-status"
+          aria-label="Filter by status"
+          selectSize="sm"
+          wrapperClassName="w-full md:w-36"
+          active={selectedStatus !== 'all'}
           value={selectedStatus}
           onChange={(e) => setSelectedStatus(e.target.value)}
-          className="w-full md:w-36 rounded-lg border border-[#D4D7C5] bg-[#F2F4E7] px-3 py-2 text-xs font-semibold text-[#09384E] focus:border-[#09384E] focus:outline-none"
         >
           <option value="all">All Statuses</option>
           <option value="confirmed">Confirmed</option>
           <option value="interested">Interested</option>
           <option value="skipper">Skipper</option>
-        </select>
+        </ChartSelect>
       </div>
 
       {/* Roster Grid */}

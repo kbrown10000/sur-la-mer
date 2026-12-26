@@ -27,6 +27,7 @@ import {
   X,
 } from 'lucide-react';
 import { useCrew } from '@/components/crew/CrewProvider';
+import ChartSelect from '@/components/shared/ChartSelect';
 import { COASTAL_LEG_GUIDE_MAP } from '@/data/coastal-legs';
 import {
   generateCustomPassageGpx,
@@ -983,10 +984,11 @@ export default function AnchorageRouteBuilder({
             <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-[#1B7A5E]">
               Point A (Start Stop)
             </span>
-            <select
+            <ChartSelect
+              id="route-point-a"
+              selectSize="sm"
               value={startStopId}
               onChange={(e) => updateEndpoints(e.target.value, endStopId)}
-              className="w-full rounded-xl border border-[#D4D7C5] bg-[#F2F4E7] px-3 py-2 text-xs font-semibold text-[#09384E] focus:outline-none focus:border-[#1B576E]"
             >
               {catalog.map((s) => (
                 <option key={s.id} value={s.id}>
@@ -994,7 +996,7 @@ export default function AnchorageRouteBuilder({
                   {s.tier === 'custom' ? ' (Pin)' : ''}
                 </option>
               ))}
-            </select>
+            </ChartSelect>
           </label>
 
           {/* Point B */}
@@ -1002,10 +1004,11 @@ export default function AnchorageRouteBuilder({
             <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-[#D84F29]">
               Point B (Finish Stop)
             </span>
-            <select
+            <ChartSelect
+              id="route-point-b"
+              selectSize="sm"
               value={endStopId}
               onChange={(e) => updateEndpoints(startStopId, e.target.value)}
-              className="w-full rounded-xl border border-[#D4D7C5] bg-[#F2F4E7] px-3 py-2 text-xs font-semibold text-[#09384E] focus:outline-none focus:border-[#1B576E]"
             >
               {catalog.map((s) => (
                 <option key={s.id} value={s.id}>
@@ -1013,7 +1016,7 @@ export default function AnchorageRouteBuilder({
                   {s.tier === 'custom' ? ' (Pin)' : ''}
                 </option>
               ))}
-            </select>
+            </ChartSelect>
           </label>
 
           {/* Saved Drafts Dropdown */}
@@ -1035,7 +1038,10 @@ export default function AnchorageRouteBuilder({
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
-              <select
+              <ChartSelect
+                selectSize="sm"
+                wrapperClassName="flex-1 min-w-[180px]"
+                active={Boolean(activePlanId)}
                 aria-label="Select a saved passage draft"
                 value={activePlanId ?? ''}
                 onChange={(e) => {
@@ -1048,7 +1054,6 @@ export default function AnchorageRouteBuilder({
                   const found = sortedPlans.find((p) => p.id === chosenId);
                   if (found) applySavedPlan(found, true);
                 }}
-                className="flex-1 min-w-[180px] rounded-xl border border-[#D4D7C5] bg-[#F2F4E7] px-3 py-2 text-xs font-semibold text-[#09384E] focus:outline-none focus:border-[#1B576E]"
               >
                 <option value="">Unsaved Working Route</option>
                 {sortedPlans.map((p) => (
@@ -1058,7 +1063,7 @@ export default function AnchorageRouteBuilder({
                     stops)
                   </option>
                 ))}
-              </select>
+              </ChartSelect>
 
               <button
                 type="button"
@@ -1120,7 +1125,7 @@ export default function AnchorageRouteBuilder({
                 value={planTitle}
                 onChange={(e) => setPlanTitle(e.target.value)}
                 placeholder="Draft title (e.g. Kevin's Baja Gunkhole)"
-                className="md:col-span-5 rounded-lg border border-[#D4D7C5] bg-[#FAFBF4] px-3 py-2 text-xs text-[#09384E] focus:outline-none focus:border-[#1B576E]"
+                className="md:col-span-5 rounded-lg border border-[#D4D7C5] bg-[#FAFBF4] px-3 py-2 text-xs text-[#09384E] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E]/35 focus:border-[#1B576E]"
               />
               <input
                 type="text"
@@ -1128,7 +1133,7 @@ export default function AnchorageRouteBuilder({
                 value={planDescription}
                 onChange={(e) => setPlanDescription(e.target.value)}
                 placeholder="Short pitch or notes for crew (optional)"
-                className="md:col-span-7 rounded-lg border border-[#D4D7C5] bg-[#FAFBF4] px-3 py-2 text-xs text-[#09384E] focus:outline-none focus:border-[#1B576E]"
+                className="md:col-span-7 rounded-lg border border-[#D4D7C5] bg-[#FAFBF4] px-3 py-2 text-xs text-[#09384E] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E]/35 focus:border-[#1B576E]"
               />
             </div>
 
@@ -1395,7 +1400,7 @@ export default function AnchorageRouteBuilder({
                     <div
                       className={`px-3.5 py-2.5 transition-colors ${
                         isInspected
-                          ? 'bg-[#E3F0F0]/80'
+                          ? 'bg-[#CBE3E6]/65 ring-1 ring-inset ring-[#09384E]'
                           : stop.isFamilyDestination
                             ? 'bg-[#FFF7FA] border-l-[3px] border-l-[#BE185D]'
                             : inRoute
@@ -1460,6 +1465,11 @@ export default function AnchorageRouteBuilder({
                                         ? 'WP'
                                         : 'Light'}
                               </span>
+                              {isInspected && (
+                                <span className="rounded-full bg-[#09384E] px-1.5 py-0.5 font-mono text-[9px] font-bold uppercase text-[#FAFBF4]">
+                                  Inspecting
+                                </span>
+                              )}
                             </div>
 
                             <div className="font-mono text-[10px] text-[#53717F] tabular-nums mt-0.5 flex flex-wrap items-center gap-x-2">
@@ -1513,7 +1523,7 @@ export default function AnchorageRouteBuilder({
                             aria-label={`Heart ${stop.shortName}`}
                             className={`inline-flex items-center gap-1 rounded-full px-2 py-1 font-mono text-[10px] font-bold tabular-nums border transition-colors cursor-pointer disabled:opacity-50 ${
                               vote.votedByMe
-                                ? 'bg-[#D84F29]/12 border-[#D84F29] text-[#D84F29]'
+                                ? 'bg-[#D84F29] border-[#D84F29] text-[#FAFBF4]'
                                 : 'bg-[#FAFBF4] border-[#D4D7C5] text-[#53717F] hover:border-[#D84F29]/50 hover:text-[#D84F29]'
                             }`}
                           >

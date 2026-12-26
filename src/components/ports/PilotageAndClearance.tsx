@@ -153,7 +153,7 @@ export default function PilotageAndClearance({
         </div>
 
         {/* Port of Entry Badge */}
-        <div className="inline-flex items-center gap-2 px-3.5 py-2 rounded-2xl border border-[#1B7A5E]/30 bg-[#FAFBF4] shadow-2xs">
+        <div className="inline-flex items-center gap-2 px-3.5 py-2 rounded-2xl border border-[#1B7A5E]/30 bg-[#FAFBF4] shadow-sm">
           <ShieldCheck className="w-4 h-4 text-[#1B7A5E] shrink-0" />
           <div className="text-left font-mono">
             <span className="text-[10px] uppercase tracking-wider text-[#53717F] block">
@@ -285,7 +285,7 @@ export default function PilotageAndClearance({
                 className={`rounded-2xl border p-4 transition-all cursor-pointer flex flex-col justify-between ${
                   isSelected
                     ? 'border-[#09384E] bg-[#FAFBF4] ring-2 ring-[#09384E] shadow-sm'
-                    : 'border-[#D8DECD] bg-[#FAFBF4] hover:border-[#1B576E]/60 shadow-2xs'
+                    : 'border-[#D8DECD] bg-[#FAFBF4] hover:border-[#1B576E]/60 shadow-sm'
                 }`}
               >
                 <div className="space-y-2">
@@ -613,7 +613,7 @@ export default function PilotageAndClearance({
                 href={link.url}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-[#D8DECD] bg-[#F2F4E7] text-xs font-mono font-semibold text-[#09384E] hover:border-[#09384E] hover:bg-[#E7EAD7] transition-colors shadow-2xs group"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-[#D8DECD] bg-[#F2F4E7] text-xs font-mono font-semibold text-[#09384E] hover:border-[#09384E] hover:bg-[#E7EAD7] transition-colors shadow-sm group"
               >
                 <span>{link.label}</span>
                 <ArrowUpRight className="w-3.5 h-3.5 text-[#53717F] group-hover:text-[#09384E] transition-colors" />
@@ -626,7 +626,7 @@ export default function PilotageAndClearance({
                 href={effectivePilotage.navarea.warningsUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-[#D84F29]/30 bg-[#FAFBF4] text-xs font-mono font-bold text-[#D84F29] hover:bg-[#D84F29]/10 transition-colors shadow-2xs group"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-[#D84F29]/30 bg-[#FAFBF4] text-xs font-mono font-bold text-[#D84F29] hover:bg-[#D84F29]/10 transition-colors shadow-sm group"
               >
                 <span>NAVAREA {effectivePilotage.navarea.code} Active Warnings</span>
                 <ArrowUpRight className="w-3.5 h-3.5 text-[#D84F29]" />

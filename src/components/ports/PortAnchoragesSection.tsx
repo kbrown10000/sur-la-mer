@@ -11,7 +11,7 @@ const PortCoveExplorer = dynamic(() => import('./PortCoveExplorer'), {
   loading: () => (
     <div className="flex h-[360px] w-full items-center justify-center rounded-2xl border border-[#D4D7C5] bg-[#E3F0F0]/70">
       <div className="flex items-center gap-2 rounded-full border border-[#B08B4B] bg-[#09384E] px-4 py-2 font-mono text-xs text-[#FAFBF4]">
-        <Globe className="h-4 w-4 animate-spin text-[#79F0FA]" />
+        <Globe className="h-4 w-4 animate-spin text-[#E5CC8F]" />
         <span>Preparing 3D Satellite Cove Viewer&hellip;</span>
       </div>
     </div>

@@ -16,6 +16,7 @@ import {
 import type { StoreCategoryId, StoreProduct, StoreSize } from '@/types/store';
 import { STORE_CATEGORIES, formatSizeLabel } from '@/data/store-products';
 import { CANONICAL_PORTS } from '@/data/ports';
+import ChartSelect from '@/components/shared/ChartSelect';
 
 type SortOption = 'featured' | 'most-voted' | 'most-reserved' | 'price-asc';
 
@@ -279,7 +280,7 @@ function ProductQuickViewModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#062535]/65 p-4 backdrop-blur-xs"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#062535]/65 p-4 backdrop-blur-sm"
       role="dialog"
       aria-modal="true"
       aria-labelledby="quick-view-product-title"
@@ -402,14 +403,19 @@ function ProductQuickViewModal({
                         key={cw.id}
                         type="button"
                         onClick={() => setSelectedColorwayId(cw.id)}
-                        className={`inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors ${
+                        aria-pressed={active}
+                        className={`inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs transition-colors ${
                           active
-                            ? 'border-[#09384E] bg-[#E3F0F0] text-[#09384E]'
-                            : 'border-[#D4D7C5] bg-[#FAFBF4] text-[#2D4E5E] hover:bg-[#F2F4E7]'
+                            ? 'border-[#09384E] bg-[#09384E] text-[#FAFBF4] font-bold shadow-sm'
+                            : 'border-[#D4D7C5] bg-[#FAFBF4] text-[#2D4E5E] font-semibold hover:bg-[#F2F4E7]'
                         }`}
                       >
                         <span
-                          className="h-3.5 w-3.5 rounded-full border border-[#8C6B2C]/50"
+                          className={`h-3.5 w-3.5 rounded-full border ${
+                            active
+                              ? 'border-[#FAFBF4]/80 ring-1 ring-[#FAFBF4]/75'
+                              : 'border-[#8C6B2C]/50'
+                          }`}
                           style={{ backgroundColor: cw.hex }}
                         />
                         <span>{cw.name}</span>
@@ -432,6 +438,7 @@ function ProductQuickViewModal({
                         key={size}
                         type="button"
                         onClick={() => setSelectedSize(size)}
+                        aria-pressed={active}
                         className={`min-w-[44px] rounded-lg border px-3 py-2 font-mono text-xs font-bold transition-colors ${
                           active
                             ? 'border-[#09384E] bg-[#09384E] text-[#FAFBF4]'
@@ -473,15 +480,16 @@ function ProductQuickViewModal({
                 <button
                   type="button"
                   onClick={() => onToggleVote(product.slug)}
+                  aria-pressed={isVoted}
                   className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-full border px-4 py-2.5 font-mono text-xs font-bold tabular-nums transition-colors ${
                     isVoted
-                      ? 'border-[#D84F29] bg-[#D84F29]/10 text-[#BD3F1D]'
+                      ? 'border-[#D84F29] bg-[#D84F29] text-[#FAFBF4] shadow-sm'
                       : 'border-[#D4D7C5] bg-[#F2F4E7] text-[#09384E] hover:bg-[#E3F0F0]'
                   }`}
                 >
                   <Heart
                     className={`h-4 w-4 ${
-                      isVoted ? 'fill-[#D84F29] text-[#D84F29]' : 'text-[#8C6B2C]'
+                      isVoted ? 'fill-current' : 'text-[#8C6B2C]'
                     }`}
                   />
                   <span>{votes}</span>
@@ -562,22 +570,24 @@ export default function StoreCatalogGrid({
         </div>
 
         {/* Sort Control */}
-        <label className="inline-flex items-center gap-2.5 self-start lg:self-end rounded-xl border border-[#D4D7C5] bg-[#FAFBF4] px-3.5 py-2">
-          <SlidersHorizontal className="h-3.5 w-3.5 text-[#8C6B2C]" />
+        <label className="inline-flex items-center gap-2 self-start lg:self-end">
+          <SlidersHorizontal className="h-3.5 w-3.5 text-[#8C6B2C] shrink-0" aria-hidden="true" />
           <span className="font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-[#53717F]">
             Sort:
           </span>
-          <select
+          <ChartSelect
             value={sortBy}
             onChange={(e) => setSortBy(e.target.value as SortOption)}
             aria-label="Sort store items"
-            className="bg-transparent text-xs font-bold text-[#09384E] focus:outline-none"
+            selectSize="sm"
+            active={sortBy !== 'featured'}
+            className="rounded-lg"
           >
             <option value="featured">Skipper&apos;s Picks</option>
             <option value="most-voted">Most Voted</option>
             <option value="most-reserved">Most Reserved</option>
             <option value="price-asc">Price: Low to High</option>
-          </select>
+          </ChartSelect>
         </label>
       </div>
 

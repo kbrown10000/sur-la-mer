@@ -326,7 +326,7 @@ export default function MultiSeasonTimeline({
           <span>{formatShortDate(timeline.endDateIso)}</span>
         </div>
 
-        <div className="relative h-12 w-full rounded-xl border border-[#D4D7C5] bg-[#E3F0F0]/60 overflow-hidden">
+        <div className="relative h-12 w-full rounded-xl border border-[#D4D7C5] bg-[#E3F0F0]/60 overflow-visible">
           {timelineBlocks.map((block) => {
             if (block.kind === 'layover') {
               return (
@@ -362,6 +362,7 @@ export default function MultiSeasonTimeline({
               <button
                 key={block.id}
                 type="button"
+                aria-pressed={isSelected}
                 onClick={() =>
                   block.legIndex !== undefined && onSelectLeg?.(block.legIndex)
                 }
@@ -371,7 +372,9 @@ export default function MultiSeasonTimeline({
                   width: `${block.widthPct}%`,
                 }}
                 className={`absolute top-1.5 bottom-1.5 rounded-md ${barColor} ${
-                  isSelected ? 'ring-2 ring-[#C39F58] ring-offset-1 z-10' : 'opacity-90 hover:opacity-100'
+                  isSelected
+                    ? 'ring-2 ring-[#C39F58] ring-offset-1 ring-offset-[#FAFBF4] z-10 shadow-sm'
+                    : 'opacity-90 hover:opacity-100'
                 } transition-opacity cursor-pointer`}
                 aria-label={`${block.label} ${block.sublabel}`}
               />
@@ -611,18 +614,19 @@ export default function MultiSeasonTimeline({
             {timeline.legs.map((leg) => {
               const b = getVerdictBadgeClasses(leg.feasibility.verdict);
               const isSelected = selectedLegIndex === leg.legIndex;
+              const selectedCellBorder = isSelected ? 'border-y border-[#09384E]' : '';
               return (
                 <tr
                   key={`${leg.legIndex}-${leg.edgeId}`}
                   onClick={() => onSelectLeg?.(leg.legIndex)}
                   className={`cursor-pointer transition-colors ${
-                    isSelected ? 'bg-[#E3F0F0]/80' : 'hover:bg-[#F2F4E7]/70'
+                    isSelected ? 'bg-[#CBE3E6]/65 font-semibold' : 'hover:bg-[#F2F4E7]/70'
                   }`}
                 >
-                  <td className="py-2.5 pr-3 font-mono font-bold text-[#8C6B2C] tabular-nums">
+                  <td className={`py-2.5 pr-3 font-mono font-bold text-[#8C6B2C] tabular-nums ${selectedCellBorder}`}>
                     {String(leg.legIndex + 1).padStart(2, '0')}
                   </td>
-                  <td className="py-2.5 pr-3">
+                  <td className={`py-2.5 pr-3 ${selectedCellBorder}`}>
                     <button
                       type="button"
                       onClick={(e) => {
@@ -633,6 +637,11 @@ export default function MultiSeasonTimeline({
                       className="text-left font-bold text-[#09384E] rounded-md px-1 -mx-1 py-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E] cursor-pointer"
                     >
                       {leg.corridorName}
+                      {isSelected && (
+                        <span className="ml-2 inline-flex items-center gap-1 rounded-full bg-[#09384E] px-2 py-0.5 font-mono text-[9px] font-bold uppercase tracking-wider text-[#FAFBF4]">
+                          Inspecting
+                        </span>
+                      )}
                     </button>
                     {leg.feasibility.findings.length > 0 && (
                       <div className="mt-0.5 text-[11px] text-[#53717F]">
@@ -643,21 +652,21 @@ export default function MultiSeasonTimeline({
                       </div>
                     )}
                   </td>
-                  <td className="py-2.5 pr-3 font-mono text-[11px] text-[#2D4E5E] whitespace-nowrap tabular-nums">
+                  <td className={`py-2.5 pr-3 font-mono text-[11px] text-[#2D4E5E] whitespace-nowrap tabular-nums ${selectedCellBorder}`}>
                     {formatShortDate(leg.departDateIso)} &rarr; {formatShortDate(leg.arriveDateIso)}
                   </td>
-                  <td className="py-2.5 pr-3 text-right font-mono font-bold text-[#09384E] tabular-nums">
+                  <td className={`py-2.5 pr-3 text-right font-mono font-bold text-[#09384E] tabular-nums ${selectedCellBorder}`}>
                     {leg.distanceNM.toLocaleString()}
                   </td>
-                  <td className="py-2.5 pr-3 text-right font-mono text-[#2D4E5E] tabular-nums">
+                  <td className={`py-2.5 pr-3 text-right font-mono text-[#2D4E5E] tabular-nums ${selectedCellBorder}`}>
                     {leg.projectedCurrentKts === 0
                       ? '0.0 kt'
                       : `${leg.projectedCurrentKts > 0 ? '+' : ''}${leg.projectedCurrentKts.toFixed(1)} kt`}
                   </td>
-                  <td className="py-2.5 pr-3 text-right font-mono text-[#09384E] tabular-nums">
+                  <td className={`py-2.5 pr-3 text-right font-mono text-[#09384E] tabular-nums ${selectedCellBorder}`}>
                     {leg.lockCount}
                   </td>
-                  <td className="py-2.5 text-right whitespace-nowrap">
+                  <td className={`py-2.5 text-right whitespace-nowrap ${selectedCellBorder}`}>
                     <span
                       className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 font-mono text-[10px] font-bold uppercase tracking-[0.06em] ${b.bg} ${b.text} ${b.border}`}
                     >

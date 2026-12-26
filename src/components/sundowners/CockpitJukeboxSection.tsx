@@ -155,7 +155,9 @@ export default function CockpitJukeboxSection() {
                 <li
                   key={track.id}
                   className={`py-3.5 first:pt-0 last:pb-0 flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
-                    isSelected ? 'bg-[#062535]/70 -mx-3 px-3 rounded-xl border border-[#C39F58]/40' : ''
+                    isSelected
+                      ? 'bg-[#062535] -mx-3 px-3 rounded-xl border border-[#E5CC8F] shadow-sm'
+                      : ''
                   }`}
                 >
                   <div className="flex items-start gap-3 min-w-0">
@@ -163,6 +165,7 @@ export default function CockpitJukeboxSection() {
                       type="button"
                       onClick={() => handlePlayInDock(track.id)}
                       aria-label={`Play ${track.title} by ${track.artist}`}
+                      aria-pressed={isSelected}
                       className="mt-0.5 inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#D84F29] text-white transition-colors hover:bg-[#BD3F1D] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C39F58]"
                     >
                       <Play className="h-4 w-4 fill-current" aria-hidden="true" />
@@ -173,6 +176,11 @@ export default function CockpitJukeboxSection() {
                           {String(track.trackNumber).padStart(2, '0')}
                         </span>
                         <span className="text-sm font-bold text-[#FAFBF4]">{track.title}</span>
+                        {isSelected && (
+                          <span className="rounded-full bg-[#C39F58] px-2 py-0.5 font-mono text-[9px] font-bold uppercase text-[#09384E]">
+                            Playing
+                          </span>
+                        )}
                         <span className="font-mono text-[11px] tabular-nums text-[#A5CED4]">
                           {track.duration}
                         </span>

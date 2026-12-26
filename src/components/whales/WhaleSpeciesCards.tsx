@@ -121,7 +121,7 @@ export default function WhaleSpeciesCards({
                       speciesId={species.id}
                       color={species.color}
                       strokeColor={species.strokeColor}
-                      className="w-24 sm:w-28 h-auto flex-shrink-0 drop-shadow-xs"
+                      className="w-24 sm:w-28 h-auto flex-shrink-0 drop-shadow-sm"
                     />
                   </div>
 
@@ -192,6 +192,7 @@ export default function WhaleSpeciesCards({
               <div className="p-4 bg-[#F2F4E7]/50 border-t border-[#D4D7C5] flex items-center justify-between gap-3">
                 <button
                   type="button"
+                  aria-pressed={isSelected}
                   onClick={() => handleShowOnMap(species.id)}
                   className={`w-full py-2.5 px-4 rounded-full font-mono text-xs uppercase tracking-wider font-bold transition-colors flex items-center justify-center gap-1.5 ${
                     isSelected

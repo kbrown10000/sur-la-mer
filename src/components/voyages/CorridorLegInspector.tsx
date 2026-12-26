@@ -61,20 +61,32 @@ const MONTH_SHORT = [
 ];
 
 function getMonthBarStyle(verdict: WindowVerdict, isActive: boolean, isDepart: boolean) {
-  const ring = isActive
-    ? 'ring-2 ring-[#09384E] ring-offset-1'
-    : isDepart
-      ? 'ring-2 ring-[#C39F58] ring-offset-1'
-      : '';
+  const departRing = isDepart ? 'ring-2 ring-[#C39F58] ring-offset-1' : '';
+  if (isActive) {
+    return `bg-[#09384E] border-[#09384E] text-[#FAFBF4] font-bold shadow-sm ${departRing}`;
+  }
   switch (verdict) {
     case 'optimal':
-      return `bg-[#1B7A5E]/18 border-[#1B7A5E]/50 text-[#145F49] ${ring}`;
+      return `bg-[#1B7A5E]/18 border-[#1B7A5E]/50 text-[#145F49] ${departRing}`;
     case 'shoulder':
-      return `bg-[#E3F0F0] border-[#367684]/50 text-[#09384E] ${ring}`;
+      return `bg-[#E3F0F0] border-[#367684]/50 text-[#09384E] ${departRing}`;
     case 'caution':
-      return `bg-[#8C6B2C]/16 border-[#8C6B2C]/50 text-[#6F5320] ${ring}`;
+      return `bg-[#8C6B2C]/16 border-[#8C6B2C]/50 text-[#6F5320] ${departRing}`;
     case 'avoid':
-      return `bg-[#D84F29]/15 border-[#D84F29]/50 text-[#A8381A] ${ring}`;
+      return `bg-[#D84F29]/15 border-[#D84F29]/50 text-[#A8381A] ${departRing}`;
+  }
+}
+
+function getMonthVerdictDotClass(verdict: WindowVerdict) {
+  switch (verdict) {
+    case 'optimal':
+      return 'bg-[#1B7A5E]';
+    case 'shoulder':
+      return 'bg-[#367684]';
+    case 'caution':
+      return 'bg-[#C39F58]';
+    case 'avoid':
+      return 'bg-[#D84F29]';
   }
 }
 
@@ -382,6 +394,10 @@ export default function CorridorLegInspector({
                   <div className="mt-0.5 font-mono text-[10px] tabular-nums">
                     {m.stormRiskPct}%
                   </div>
+                  <span
+                    className={`block h-1.5 w-1.5 rounded-full mx-auto mt-1 ${getMonthVerdictDotClass(m.verdict)}`}
+                    aria-hidden="true"
+                  />
                 </button>
               );
             })}

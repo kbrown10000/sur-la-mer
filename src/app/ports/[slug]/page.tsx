@@ -77,7 +77,7 @@ export default async function PortDetailPage({ params, searchParams }: PageProps
   return (
     <div className="min-h-screen chart-grid-bg text-[#09384E] pb-24">
       {/* Sub-navigation breadcrumb strip */}
-      <div className="bg-[#FAFBF4]/95 border-b border-[#D4D7C5] backdrop-blur sticky top-[84px] z-30">
+      <div className="bg-[#FAFBF4]/95 border-b border-[#D4D7C5] backdrop-blur sticky top-[var(--nav-height)] z-30">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2.5 flex items-center justify-between gap-2 text-xs">
           <Link
             href="/ports"

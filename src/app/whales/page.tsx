@@ -75,19 +75,19 @@ export default function WhalesPage() {
 
           {/* Quick Telemetry Indicators */}
           <div className="flex flex-wrap items-center gap-3 font-mono text-xs text-[#09384E]">
-            <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#FAFBF4] border border-[#D4D7C5] shadow-xs">
+            <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#FAFBF4] border border-[#D4D7C5] shadow-sm">
               <span className="w-2 h-2 rounded-full bg-[#1B576E]" aria-hidden="true" />
               <strong className="tabular-nums">7</strong> Canonical Species
             </span>
-            <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#FAFBF4] border border-[#D4D7C5] shadow-xs">
+            <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#FAFBF4] border border-[#D4D7C5] shadow-sm">
               <span className="w-2 h-2 rounded-full bg-[#8C6B2C]" aria-hidden="true" />
               <strong className="tabular-nums">5</strong> Regional Theaters
             </span>
-            <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#FAFBF4] border border-[#D4D7C5] shadow-xs">
+            <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#FAFBF4] border border-[#D4D7C5] shadow-sm">
               <span className="w-2 h-2 rounded-full bg-[#1B7A5E]" aria-hidden="true" />
               <strong className="tabular-nums">14</strong> Marine Sanctuaries
             </span>
-            <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#FAFBF4] border border-[#D4D7C5] shadow-xs">
+            <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#FAFBF4] border border-[#D4D7C5] shadow-sm">
               <span className="w-2 h-2 rounded-full bg-[#09384E]" aria-hidden="true" />
               <strong className="tabular-nums">9,350</strong> Nautical Miles
             </span>
@@ -122,7 +122,7 @@ export default function WhalesPage() {
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 max-w-7xl mx-auto">
           {/* Rule 1 */}
-          <div className="p-6 rounded-2xl bg-[#FAFBF4] border border-[#D4D7C5] shadow-xs flex flex-col justify-between">
+          <div className="p-6 rounded-2xl bg-[#FAFBF4] border border-[#D4D7C5] shadow-sm flex flex-col justify-between">
             <div>
               <div className="w-10 h-10 rounded-xl bg-[#E3F0F0] text-[#1B576E] flex items-center justify-center mb-4">
                 <Shield className="w-5 h-5" aria-hidden="true" />
@@ -141,7 +141,7 @@ export default function WhalesPage() {
           </div>
 
           {/* Rule 2 */}
-          <div className="p-6 rounded-2xl bg-[#FAFBF4] border border-[#D4D7C5] shadow-xs flex flex-col justify-between">
+          <div className="p-6 rounded-2xl bg-[#FAFBF4] border border-[#D4D7C5] shadow-sm flex flex-col justify-between">
             <div>
               <div className="w-10 h-10 rounded-xl bg-[#E3F0F0] text-[#1B576E] flex items-center justify-center mb-4">
                 <Gauge className="w-5 h-5" aria-hidden="true" />
@@ -160,7 +160,7 @@ export default function WhalesPage() {
           </div>
 
           {/* Rule 3 */}
-          <div className="p-6 rounded-2xl bg-[#FAFBF4] border border-[#D4D7C5] shadow-xs flex flex-col justify-between">
+          <div className="p-6 rounded-2xl bg-[#FAFBF4] border border-[#D4D7C5] shadow-sm flex flex-col justify-between">
             <div>
               <div className="w-10 h-10 rounded-xl bg-[#E3F0F0] text-[#1B576E] flex items-center justify-center mb-4">
                 <Eye className="w-5 h-5" aria-hidden="true" />
@@ -179,7 +179,7 @@ export default function WhalesPage() {
           </div>
 
           {/* Rule 4 */}
-          <div className="p-6 rounded-2xl bg-[#FAFBF4] border border-[#D4D7C5] shadow-xs flex flex-col justify-between">
+          <div className="p-6 rounded-2xl bg-[#FAFBF4] border border-[#D4D7C5] shadow-sm flex flex-col justify-between">
             <div>
               <div className="w-10 h-10 rounded-xl bg-[#1E293B] text-[#D84F29] flex items-center justify-center mb-4">
                 <AlertTriangle className="w-5 h-5" aria-hidden="true" />
