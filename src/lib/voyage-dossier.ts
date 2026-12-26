@@ -387,7 +387,29 @@ export function mapVesselIdToQueryParam(
 
 const MAX_DOSSIER_DRAFT_BYTES = 256_000;
 
-const FORBIDDEN_PROTO_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+const FORBIDDEN_PROTO_KEYS = new Set([
+  '__proto__',
+  'constructor',
+  'prototype',
+  'tostring',
+  'valueof',
+  'tolocalestring',
+  'hasownproperty',
+  'isprototypeof',
+  'propertyisenumerable',
+  '__definegetter__',
+  '__definesetter__',
+  '__lookupgetter__',
+  '__lookupsetter__',
+]);
+
+function isForbiddenProtoKey(key: string): boolean {
+  return FORBIDDEN_PROTO_KEYS.has(key.toLowerCase());
+}
+
+function getUtf8ByteLength(value: string): number {
+  return new TextEncoder().encode(value).length;
+}
 
 const UNICODE_EMOJI_STRIP_REGEX =
   /[\p{Extended_Pictographic}\u{1F1E6}-\u{1F1FF}\u{2600}-\u{27BF}\uFE0E\uFE0F\u200D]/gu;
@@ -523,7 +545,7 @@ export function saveVoyageDossierDraft(payload: VoyageDossierDraftPayload): stri
     const storage = window.sessionStorage;
     if (!storage) return null;
     const serialized = JSON.stringify(payload);
-    if (serialized.length > MAX_DOSSIER_DRAFT_BYTES) {
+    if (getUtf8ByteLength(serialized) > MAX_DOSSIER_DRAFT_BYTES) {
       return null;
     }
     const token = `draft-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
@@ -542,12 +564,12 @@ export function loadVoyageDossierDraft(draftKey: string): VoyageDossierDraftPayl
     const storage = window.sessionStorage;
     if (!storage) return null;
     const raw = storage.getItem(`${DOSSIER_DRAFT_STORAGE_PREFIX}${draftKey}`);
-    if (!raw || raw.length > MAX_DOSSIER_DRAFT_BYTES) {
+    if (!raw || getUtf8ByteLength(raw) > MAX_DOSSIER_DRAFT_BYTES) {
       return null;
     }
     let hasForbiddenKey = false;
     const parsed: unknown = JSON.parse(raw, (key, value) => {
-      if (FORBIDDEN_PROTO_KEYS.has(key)) {
+      if (key !== '' && isForbiddenProtoKey(key)) {
         hasForbiddenKey = true;
         return undefined;
       }

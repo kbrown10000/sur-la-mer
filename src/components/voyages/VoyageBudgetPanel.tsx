@@ -13,6 +13,7 @@ import {
   Wallet,
   Wrench,
 } from 'lucide-react';
+import { MAST_HANDLING_YARD_RATES } from '@/data/network/budget-rates';
 import {
   DEFAULT_VOYAGE_BUDGET_OPTIONS,
   isDefaultBudgetOptions,
@@ -112,6 +113,19 @@ export default function VoyageBudgetPanel({
       ),
     [summary.legBreakdown]
   );
+
+  const mastTruckingDeltaUsd = useMemo(() => {
+    const matchedTotal = Object.values(MAST_HANDLING_YARD_RATES).reduce(
+      (sum, entry) =>
+        summary.lineItems.some((item) => item.id === `yard-${entry.id}-crane`)
+          ? sum + entry.flatbedTruckingUsd
+          : sum,
+      0
+    );
+    return matchedTotal > 0
+      ? matchedTotal
+      : MAST_HANDLING_YARD_RATES.generic.flatbedTruckingUsd;
+  }, [summary.lineItems]);
 
   return (
     <div className="space-y-5">
@@ -381,7 +395,7 @@ export default function VoyageBudgetPanel({
                 )}
                 <span>
                   <span className="block font-mono text-[11px] font-bold uppercase tracking-[0.08em]">
-                    Overland Flatbed Spar Trucking (+$2,400)
+                    Overland Flatbed Spar Trucking (+{formatUsd(mastTruckingDeltaUsd)})
                   </span>
                   <span
                     className={`block text-[11px] ${

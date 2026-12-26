@@ -223,6 +223,7 @@ export default function VoyageDossierPrintClient({
         return () => controller.abort();
       }
       setDraftStatus('missing');
+      setBudgetOptions(undefined);
     } else {
       setDraftStatus('none');
       setBudgetOptions(undefined);
@@ -1549,7 +1550,9 @@ export default function VoyageDossierPrintClient({
                   Refundable Bonds
                 </div>
                 <div className="mt-1 font-mono text-base font-bold text-[#1B7A5E] tabular-nums">
-                  -${Math.round(dossier.budgetAndKitty.totalRefundableDepositsUsd).toLocaleString()}
+                  {dossier.budgetAndKitty.totalRefundableDepositsUsd > 0
+                    ? `-$${Math.round(dossier.budgetAndKitty.totalRefundableDepositsUsd).toLocaleString()}`
+                    : '$0'}
                 </div>
                 {dossier.budgetAndKitty.totalRefundProcessingFeesUsd > 0 && (
                   <div className="font-mono text-[9px] text-[#6E521F] tabular-nums">
@@ -1594,10 +1597,10 @@ export default function VoyageDossierPrintClient({
               <h3 className="font-mono text-[11px] font-bold uppercase tracking-[0.14em] text-[#09384E]">
                 Categorized Tariffs, Bonds &amp; Operating Ledger ({dossier.budgetAndKitty.lineItems.length} items)
               </h3>
-              <div className="overflow-x-auto print:overflow-visible">
-                <table className="w-full text-left border-collapse text-xs">
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse text-xs print:text-[10px]">
                   <thead>
-                    <tr className="border-b border-[#D4D7C5] font-mono text-[10px] uppercase tracking-[0.12em] text-[#53717F]">
+                    <tr className="border-b border-[#D4D7C5] font-mono text-[10px] print:text-[9px] uppercase tracking-[0.12em] text-[#53717F]">
                       <th className="py-2 pr-2">Line Item</th>
                       <th className="py-2 pr-2">Source</th>
                       <th className="py-2 pr-2 text-right">Upfront</th>
@@ -1605,16 +1608,16 @@ export default function VoyageDossierPrintClient({
                       <th className="py-2 text-right">Est. Net</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#D4D7C5]/60 text-[11px]">
+                  <tbody className="divide-y divide-[#D4D7C5]/60 text-[11px] print:text-[10px]">
                     {dossier.budgetAndKitty.lineItems.map((item) => (
                       <tr key={item.id} className="print-avoid-break">
                         <td className="py-2 pr-2">
                           <div className="font-bold text-[#09384E]">{item.label}</div>
-                          <div className="font-mono text-[10px] text-[#53717F] tabular-nums">
+                          <div className="font-mono text-[10px] print:text-[9px] text-[#53717F] tabular-nums">
                             {item.quantityLabel}
                           </div>
                         </td>
-                        <td className="py-2 pr-2 font-mono text-[9px] font-bold uppercase whitespace-nowrap">
+                        <td className="py-2 pr-2 font-mono text-[9px] font-bold uppercase whitespace-nowrap print:whitespace-normal">
                           <span
                             className={
                               item.source === 'published-tariff'
@@ -1630,7 +1633,7 @@ export default function VoyageDossierPrintClient({
                         <td className="py-2 pr-2 text-right font-mono tabular-nums whitespace-nowrap">
                           ${item.upfrontUsd.toFixed(2)}
                         </td>
-                        <td className="py-2 pr-2 text-right font-mono tabular-nums whitespace-nowrap text-[#1B7A5E]">
+                        <td className="py-2 pr-2 text-right font-mono tabular-nums whitespace-nowrap print:whitespace-normal text-[#1B7A5E]">
                           {item.refundableDepositUsd > 0
                             ? `-$${item.refundableDepositUsd.toFixed(2)}${
                                 item.refundProcessingFeeUsd && item.refundProcessingFeeUsd > 0
@@ -1646,7 +1649,7 @@ export default function VoyageDossierPrintClient({
                     ))}
                   </tbody>
                   <tfoot>
-                    <tr className="border-t-2 border-[#09384E] bg-[#F2F4E7]/85 font-mono text-[11px] font-bold text-[#09384E] tabular-nums">
+                    <tr className="border-t-2 border-[#09384E] bg-[#F2F4E7]/85 font-mono text-[11px] print:text-[10px] font-bold text-[#09384E] tabular-nums">
                       <td className="py-2 pr-2" colSpan={2}>
                         EXACT IDENTITY: UPFRONT - REFUNDABLE
                         {dossier.budgetAndKitty.totalRefundProcessingFeesUsd > 0
@@ -1658,7 +1661,9 @@ export default function VoyageDossierPrintClient({
                         ${dossier.budgetAndKitty.totalUpfrontCashUsd.toFixed(2)}
                       </td>
                       <td className="py-2 pr-2 text-right whitespace-nowrap text-[#1B7A5E]">
-                        -${dossier.budgetAndKitty.totalRefundableDepositsUsd.toFixed(2)}
+                        {dossier.budgetAndKitty.totalRefundableDepositsUsd > 0
+                          ? `-$${dossier.budgetAndKitty.totalRefundableDepositsUsd.toFixed(2)}`
+                          : '$0.00'}
                       </td>
                       <td className="py-2 text-right whitespace-nowrap">
                         ${dossier.budgetAndKitty.totalNetCostUsd.toFixed(2)}
@@ -1674,10 +1679,10 @@ export default function VoyageDossierPrintClient({
               <h3 className="font-mono text-[11px] font-bold uppercase tracking-[0.14em] text-[#09384E]">
                 Per-Leg Direct Operating Costs ({dossier.budgetAndKitty.legBreakdown.length} Legs)
               </h3>
-              <div className="overflow-x-auto print:overflow-visible">
-                <table className="w-full text-left border-collapse text-xs">
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse text-xs print:text-[10px]">
                   <thead>
-                    <tr className="border-b border-[#D4D7C5] font-mono text-[10px] uppercase tracking-[0.12em] text-[#53717F]">
+                    <tr className="border-b border-[#D4D7C5] font-mono text-[10px] print:text-[9px] uppercase tracking-[0.12em] text-[#53717F]">
                       <th className="py-2 pr-2">Leg</th>
                       <th className="py-2 pr-2 text-right">NM</th>
                       <th className="py-2 pr-2 text-right">Diesel</th>
@@ -1687,7 +1692,7 @@ export default function VoyageDossierPrintClient({
                       <th className="py-2 text-right">Direct Net</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#D4D7C5]/60 font-mono text-[11px] tabular-nums">
+                  <tbody className="divide-y divide-[#D4D7C5]/60 font-mono text-[11px] print:text-[10px] tabular-nums">
                     {dossier.budgetAndKitty.legBreakdown.map((leg) => (
                       <tr key={`dossier-leg-budget-${leg.legNumber}-${leg.edgeId}`} className="print-avoid-break">
                         <td className="py-2 pr-2 font-sans font-semibold text-[#09384E]">
@@ -1696,13 +1701,13 @@ export default function VoyageDossierPrintClient({
                         <td className="py-2 pr-2 text-right whitespace-nowrap">
                           {Math.round(leg.distanceNM).toLocaleString()}
                         </td>
-                        <td className="py-2 pr-2 text-right whitespace-nowrap">
+                        <td className="py-2 pr-2 text-right whitespace-nowrap print:whitespace-normal">
                           {Math.round(leg.fuelLiters).toLocaleString()} L
                         </td>
                         <td className="py-2 pr-2 text-right whitespace-nowrap">
                           ${leg.fuelUsd.toFixed(2)}
                         </td>
-                        <td className="py-2 pr-2 text-right whitespace-nowrap">
+                        <td className="py-2 pr-2 text-right whitespace-nowrap print:whitespace-normal">
                           ${leg.marinaSlipUsd.toFixed(2)} ({leg.marinaNights}m/{leg.anchorNights}a)
                         </td>
                         <td className="py-2 pr-2 text-right whitespace-nowrap">

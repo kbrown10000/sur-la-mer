@@ -14,7 +14,10 @@ import {
   VOYAGE_PACIFIC_SCENARIO,
 } from '@/data/network/voyage-presets';
 import { SUR_LA_MER_ENVELOPE } from '@/data/yacht-specs';
-import { computeVoyageTimeline } from '@/lib/layover-engine';
+import {
+  computeIntermediateAnchorNights,
+  computeVoyageTimeline,
+} from '@/lib/layover-engine';
 import { generateMultiLegFloatPlanText } from '@/lib/nautical-gpx';
 import { computeVoyageRegulatoryLedger } from '@/lib/regulatory-ledger';
 import {
@@ -565,6 +568,248 @@ describe('Voyage Budget & Cruising Kitty Engine (Phase 3)', () => {
       );
       expect(loadVoyageDossierDraft('proto-budget')).toBeNull();
       expect(({} as Record<string, unknown>).polluted).toBeUndefined();
+    } finally {
+      Object.defineProperty(globalThis, 'window', {
+        value: originalWindow,
+        configurable: true,
+      });
+    }
+  });
+
+  it('attributes repeated-edge round-trip tolls per pass without k^2 double-counting and emits unique lineItem.id values', () => {
+    const repeatedEdgeIds = [
+      'costa-rica-to-panama',
+      'montreal-to-kingston-seaway',
+      'corfu-to-split',
+      'corfu-to-athens',
+      'catskill-to-oswego-erie-oswego',
+    ] as const;
+
+    for (const edgeId of repeatedEdgeIds) {
+      const edge = CORRIDOR_EDGE_MAP.get(edgeId);
+      expect(edge).toBeDefined();
+
+      const roundTripScenario: VoyageScenario = {
+        id: `roundtrip-${edgeId}`,
+        slug: `roundtrip-${edgeId}`,
+        title: `Round Trip ${edge!.name}`,
+        tagline: 'Repeated edge toll reconciliation test',
+        isFlagship: false,
+        isCuratedPreset: false,
+        vesselProfileId: 'jeanneau-so-49',
+        originNodeId: edge!.fromNodeId,
+        destinationNodeId: edge!.fromNodeId,
+        defaultStartDateIso: '2028-06-05',
+        corridorRefs: [
+          { edgeId, direction: 'forward', anchorNightsAtDest: 2 },
+          { edgeId, direction: 'reverse', anchorNightsAtDest: 2 },
+        ],
+        layovers: [],
+        bounds: { lonMin: -100, lonMax: 30, latMin: 0, latMax: 50 },
+      };
+
+      const { budget } = runBudgetForScenario(roundTripScenario);
+
+      // Sum of per-leg tollsAndPermitsUsd MUST exactly match tolls + permits_bonds net
+      const legTollsAndPermitsSum = round2(
+        budget.legBreakdown.reduce((sum, leg) => sum + leg.tollsAndPermitsUsd, 0)
+      );
+      const expectedTollsAndPermits = round2(
+        budget.categoryTotals.tolls.netUsd +
+          budget.categoryTotals.permits_bonds.netUsd
+      );
+      expect(legTollsAndPermitsSum).toBe(expectedTollsAndPermits);
+
+      // Zero duplicate lineItem.id values across all emitted line items
+      const ids = budget.lineItems.map((i) => i.id);
+      expect(new Set(ids).size).toBe(ids.length);
+
+      // Single-pass ID preserved on pass 0; disambiguated with -pass-1 on pass 1
+      for (const fee of edge!.fees ?? []) {
+        expect(ids).toContain(`toll-${edgeId}-${fee.id}`);
+        expect(ids).toContain(`toll-${edgeId}-${fee.id}-pass-1`);
+      }
+    }
+  });
+
+  it('computes contingency in integer cents without IEEE-754 $0.01 drift on half-cent boundaries', () => {
+    const cases = [
+      {
+        edgeId: 'exumas-to-bermuda',
+        direction: 'forward' as const,
+        vessel: SUR_LA_MER_ENVELOPE,
+        expectedBaseLabel: '$1,595.45',
+        expectedContingencyUsd: 159.55,
+      },
+      {
+        edgeId: 'halifax-to-cabot-strait',
+        direction: 'reverse' as const,
+        vessel: SUR_LA_MER_ENVELOPE,
+        expectedBaseLabel: '$775.35',
+        expectedContingencyUsd: 77.54,
+      },
+      {
+        edgeId: 'st-johns-to-qaqortoq',
+        direction: 'reverse' as const,
+        vessel: SHOAL_CRUISER_ENVELOPE,
+        expectedBaseLabel: '$1,488.65',
+        expectedContingencyUsd: 148.87,
+      },
+    ];
+
+    for (const tc of cases) {
+      const edge = CORRIDOR_EDGE_MAP.get(tc.edgeId)!;
+      const originNodeId =
+        tc.direction === 'forward' ? edge.fromNodeId : edge.toNodeId;
+      const destinationNodeId =
+        tc.direction === 'forward' ? edge.toNodeId : edge.fromNodeId;
+      const scenario: VoyageScenario = {
+        id: `contingency-exact-${tc.edgeId}-${tc.direction}`,
+        slug: `contingency-exact-${tc.edgeId}-${tc.direction}`,
+        title: `Exact Contingency ${tc.edgeId}`,
+        tagline: 'Integer cent contingency precision check',
+        isFlagship: false,
+        isCuratedPreset: false,
+        vesselProfileId: tc.vessel.id,
+        originNodeId,
+        destinationNodeId,
+        defaultStartDateIso: '2028-07-01',
+        corridorRefs: [
+          { edgeId: tc.edgeId, direction: tc.direction, anchorNightsAtDest: 2 },
+        ],
+        layovers: [],
+        bounds: { lonMin: -80, lonMax: -40, latMin: 20, latMax: 65 },
+      };
+
+      const { budget } = runBudgetForScenario(scenario, tc.vessel);
+      const contingencyItem = budget.lineItems.find(
+        (item) => item.id === 'contingency-reserve'
+      );
+      expect(contingencyItem).toBeDefined();
+      expect(contingencyItem!.quantityLabel).toContain(tc.expectedBaseLabel);
+      expect(contingencyItem!.netUsd).toBe(tc.expectedContingencyUsd);
+      expect(budget.categoryTotals.contingency.netUsd).toBe(
+        tc.expectedContingencyUsd
+      );
+    }
+  });
+
+  it('rejects all 13 Object.prototype keys (root & nested intermediateNightsByStop) and >256 KB UTF-8 multibyte drafts', () => {
+    const all13ProtoKeys = [
+      '__proto__',
+      'constructor',
+      'prototype',
+      'toString',
+      'valueOf',
+      'toLocaleString',
+      'hasOwnProperty',
+      'isPrototypeOf',
+      'propertyIsEnumerable',
+      '__defineGetter__',
+      '__defineSetter__',
+      '__lookupGetter__',
+      '__lookupSetter__',
+    ] as const;
+
+    // Defense-in-depth: layover-engine ignores all 13 keys directly
+    for (const key of all13ProtoKeys) {
+      const nightsObj = JSON.parse(`{"${key}": 50}`) as Record<string, number>;
+      expect(
+        computeIntermediateAnchorNights({
+          edgeId: 'miami-to-nyc-offshore',
+          direction: 'forward',
+          anchorNightsAtDest: 2,
+          intermediateNightsByStop: nightsObj,
+        })
+      ).toBe(0);
+    }
+
+    const originalWindow = globalThis.window;
+    try {
+      const store = new Map<string, string>();
+      const mockStorage = {
+        getItem: (k: string) => store.get(k) ?? null,
+        setItem: (k: string, v: string) => {
+          store.set(k, v);
+        },
+        removeItem: (k: string) => {
+          store.delete(k);
+        },
+      };
+      Object.defineProperty(globalThis, 'window', {
+        value: { sessionStorage: mockStorage },
+        configurable: true,
+      });
+
+      const baseJson = JSON.stringify({
+        scenario: VOYAGE_B2_SCENARIO,
+        startDateIso: VOYAGE_B2_SCENARIO.defaultStartDateIso,
+        vesselKey: 'sur-la-mer',
+        createdAtIso: '2026-12-26T10:00:00.000Z',
+      });
+
+      for (const key of all13ProtoKeys) {
+        // 1. Injected at draft root
+        const rootPayload = baseJson.replace(
+          '"createdAtIso"',
+          `"${key}":123,"createdAtIso"`
+        );
+        mockStorage.setItem(
+          `sur-la-mer:dossier-draft:root-${key}`,
+          rootPayload
+        );
+        expect(loadVoyageDossierDraft(`root-${key}`)).toBeNull();
+
+        // 2. Injected nested inside scenario.corridorRefs[0].intermediateNightsByStop
+        const nestedScenario = {
+          ...VOYAGE_B2_SCENARIO,
+          corridorRefs: VOYAGE_B2_SCENARIO.corridorRefs.map((ref, idx) =>
+            idx === 0
+              ? {
+                  ...ref,
+                  intermediateNightsByStop: JSON.parse(`{"${key}": 50}`),
+                }
+              : ref
+          ),
+        };
+        const nestedPayload = JSON.stringify({
+          scenario: nestedScenario,
+          startDateIso: VOYAGE_B2_SCENARIO.defaultStartDateIso,
+          vesselKey: 'sur-la-mer',
+          createdAtIso: '2026-12-26T10:00:00.000Z',
+        }).replace(
+          '"intermediateNightsByStop":{}',
+          `"intermediateNightsByStop":{"${key}":50}`
+        );
+        mockStorage.setItem(
+          `sur-la-mer:dossier-draft:nested-${key}`,
+          nestedPayload
+        );
+        expect(loadVoyageDossierDraft(`nested-${key}`)).toBeNull();
+      }
+
+      // UTF-8 multibyte > 256 KB boundary: 150,000 'é' chars = 150,000 UTF-16 code units (< 256,000)
+      // but 300,000 UTF-8 bytes (> 256,000) -> MUST be rejected by BOTH save and load!
+      const multibyteTitle = 'é'.repeat(150_000);
+      const oversizedPayload = {
+        scenario: { ...VOYAGE_B2_SCENARIO, title: multibyteTitle },
+        startDateIso: VOYAGE_B2_SCENARIO.defaultStartDateIso,
+        vesselKey: 'sur-la-mer' as const,
+        createdAtIso: '2026-12-26T10:00:00.000Z',
+      };
+      const serializedOversized = JSON.stringify(oversizedPayload);
+      expect(serializedOversized.length).toBeLessThan(256_000);
+      expect(new TextEncoder().encode(serializedOversized).length).toBeGreaterThan(
+        256_000
+      );
+
+      expect(saveVoyageDossierDraft(oversizedPayload)).toBeNull();
+
+      mockStorage.setItem(
+        'sur-la-mer:dossier-draft:utf8-oversized',
+        serializedOversized
+      );
+      expect(loadVoyageDossierDraft('utf8-oversized')).toBeNull();
     } finally {
       Object.defineProperty(globalThis, 'window', {
         value: originalWindow,

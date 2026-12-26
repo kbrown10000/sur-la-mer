@@ -49,7 +49,21 @@ const ALL_BUDGET_CATEGORIES: readonly BudgetCategory[] = [
   'contingency',
 ];
 
-const FORBIDDEN_PROTO_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+const FORBIDDEN_PROTO_KEYS = new Set([
+  '__proto__',
+  'constructor',
+  'prototype',
+  'tostring',
+  'valueof',
+  'tolocalestring',
+  'hasownproperty',
+  'isprototypeof',
+  'propertyisenumerable',
+  '__definegetter__',
+  '__definesetter__',
+  '__lookupgetter__',
+  '__lookupsetter__',
+]);
 
 function roundMoney(value: number): number {
   if (!Number.isFinite(value)) return 0;
@@ -88,7 +102,7 @@ export function sanitizeVoyageBudgetOptions(
   }
 
   const readOwn = (key: string): unknown => {
-    if (FORBIDDEN_PROTO_KEYS.has(key) || !Object.hasOwn(raw, key)) {
+    if (FORBIDDEN_PROTO_KEYS.has(key.toLowerCase()) || !Object.hasOwn(raw, key)) {
       return undefined;
     }
     return raw[key];
@@ -287,7 +301,19 @@ export function computeVoyageBudget(
   // -------------------------------------------------------------------------
   // 1. Official Published Canal & Vignette Tolls (from VoyageRegulatoryLedger)
   // -------------------------------------------------------------------------
-  const tollNetByEdgeId = new Map<string, number>();
+  const legIndicesByEdgeId = new Map<string, number[]>();
+  for (let i = 0; i < timeline.legs.length; i += 1) {
+    const eid = timeline.legs[i].edgeId;
+    const existing = legIndicesByEdgeId.get(eid);
+    if (existing) {
+      existing.push(i);
+    } else {
+      legIndicesByEdgeId.set(eid, [i]);
+    }
+  }
+
+  const feeOccurrenceCounts = new Map<string, number>();
+  const tollNetByLegArrayIndex = new Map<number, number>();
 
   for (const fee of ledger.feeItems) {
     const fx = getFxToUsd(fee.currency);
@@ -298,13 +324,21 @@ export function computeVoyageBudget(
       upfrontUsd - refundableDepositUsd + refundProcessingFeeUsd
     );
 
+    const occKey = `${fee.edgeId}\u0000${fee.feeId}`;
+    const occurrence = feeOccurrenceCounts.get(occKey) ?? 0;
+    feeOccurrenceCounts.set(occKey, occurrence + 1);
+    const lineItemId =
+      occurrence > 0
+        ? `toll-${fee.edgeId}-${fee.feeId}-pass-${occurrence}`
+        : `toll-${fee.edgeId}-${fee.feeId}`;
+
     const qtyLabel =
       fee.currency === 'USD'
         ? `${fee.quantity} ${fee.unit} (${fee.tariffVersion})`
         : `${fee.currency} ${fee.upfrontCash.toFixed(0)} @ ${fx.toFixed(2)} USD/${fee.currency} (${fee.tariffVersion})`;
 
     lineItems.push({
-      id: `toll-${fee.edgeId}-${fee.feeId}`,
+      id: lineItemId,
       category: 'tolls',
       label: fee.label,
       quantityLabel: qtyLabel,
@@ -317,10 +351,17 @@ export function computeVoyageBudget(
       notes: fee.notes,
     });
 
-    tollNetByEdgeId.set(
-      fee.edgeId,
-      roundMoney((tollNetByEdgeId.get(fee.edgeId) ?? 0) + netUsd)
-    );
+    if (timeline.legs.length > 0) {
+      const matchingLegs = legIndicesByEdgeId.get(fee.edgeId);
+      if (matchingLegs && matchingLegs.length > 0) {
+        const targetLegIdx =
+          matchingLegs[Math.min(occurrence, matchingLegs.length - 1)];
+        tollNetByLegArrayIndex.set(
+          targetLegIdx,
+          roundMoney((tollNetByLegArrayIndex.get(targetLegIdx) ?? 0) + netUsd)
+        );
+      }
+    }
   }
 
   // -------------------------------------------------------------------------
@@ -510,7 +551,7 @@ export function computeVoyageBudget(
     const slipRatePerFt = getRegionalMarinaSlipRatePerFt(toNode?.basinId);
     const marinaSlipUsd = roundMoney(marinaNights * safeLoaFt * slipRatePerFt);
 
-    const legTollUsd = tollNetByEdgeId.get(leg.edgeId) ?? 0;
+    const legTollUsd = tollNetByLegArrayIndex.get(i) ?? 0;
     const legPermitUsd = permitNetByLegArrayIndex.get(i) ?? 0;
     const tollsAndPermitsUsd = roundMoney(legTollUsd + legPermitUsd);
     const legNetTotalUsd = roundMoney(
@@ -685,20 +726,22 @@ export function computeVoyageBudget(
   // -------------------------------------------------------------------------
   // 7. Contingency Reserve (Applied to Net Operating Cost, excluding Refundable Deposits)
   // -------------------------------------------------------------------------
-  let preContingencyNetUsd = 0;
-  for (const item of lineItems) {
-    preContingencyNetUsd += item.netUsd;
-  }
-  const contingencyUsd = roundMoney(
-    Math.max(0, preContingencyNetUsd) * (options.contingencyPct / 100)
+  const preContingencyCents = lineItems.reduce(
+    (sum, item) => sum + Math.round(item.netUsd * 100),
+    0
   );
+  const preContingencyNetUsd = preContingencyCents / 100;
+  const contingencyUsd =
+    Math.round(
+      (Math.max(0, preContingencyCents) * options.contingencyPct) / 100
+    ) / 100;
 
   if (options.contingencyPct > 0) {
     lineItems.push({
       id: 'contingency-reserve',
       category: 'contingency',
       label: `Voyage Contingency & Spares Reserve (${options.contingencyPct}%)`,
-      quantityLabel: `${options.contingencyPct}% of $${roundMoney(preContingencyNetUsd).toLocaleString()} net base`,
+      quantityLabel: `${options.contingencyPct}% of $${preContingencyNetUsd.toLocaleString()} net base`,
       upfrontUsd: contingencyUsd,
       refundableDepositUsd: 0,
       netUsd: contingencyUsd,

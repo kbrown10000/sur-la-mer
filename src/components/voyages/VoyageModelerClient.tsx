@@ -2868,7 +2868,7 @@ export default function VoyageModelerClient() {
             <section
               id="route-deep-dive-deck"
               aria-label="Route Deep-Dive Command Deck"
-              className="scroll-mt-[calc(var(--nav-height)+56px)] rounded-2xl border border-[#D4D7C5] bg-[#FAFBF4] p-5 sm:p-6 space-y-5"
+              className="scroll-mt-[calc(var(--nav-height)+56px)] rounded-2xl border border-[#D4D7C5] bg-[#FAFBF4] p-3.5 sm:p-6 space-y-5"
             >
               <div className="space-y-3.5 pb-4 border-b border-[#D4D7C5]">
                 <div className="flex flex-wrap items-end justify-between gap-2">
@@ -2916,7 +2916,7 @@ export default function VoyageModelerClient() {
                           aria-controls={`deep-dive-panel-${id}`}
                           data-rail-active={isActive ? 'true' : undefined}
                           onClick={() => setDeepDiveTab(id)}
-                          className={`inline-flex shrink-0 whitespace-nowrap min-h-[44px] sm:min-h-[40px] items-center gap-1.5 rounded-full border px-4 py-1.5 font-mono text-[11px] font-bold uppercase tracking-[0.08em] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E] cursor-pointer ${
+                          className={`inline-flex shrink-0 whitespace-nowrap min-h-[44px] sm:min-h-[40px] items-center gap-1 sm:gap-1.5 rounded-full border px-2.5 sm:px-4 py-1.5 font-mono text-[10px] sm:text-[11px] font-bold uppercase tracking-[0.04em] sm:tracking-[0.08em] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E] cursor-pointer ${
                             isActive
                               ? 'border-[#09384E] bg-[#09384E] text-[#FAFBF4] shadow-sm'
                               : 'border-[#D4D7C5] bg-[#F2F4E7] text-[#2D4E5E] hover:bg-[#E3F0F0]'
@@ -3046,6 +3046,7 @@ export default function VoyageModelerClient() {
               activeScenario={activeScenario}
               activeTimeline={activeTimeline}
               activeLedger={activeLedger}
+              activeBudgetSummary={activeBudgetSummary}
               comparedCandidates={comparedCandidates}
               selectedCandidateId={activeScenario.id}
               onSelectCandidate={(cand) => {
