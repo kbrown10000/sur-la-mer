@@ -56,6 +56,7 @@ const VOYAGES_COMPONENT_FILES = [
   'src/components/voyages/VoyageModelerClient.tsx',
   'src/components/voyages/VoyageProvisioningPanel.tsx',
   'src/components/voyages/VoyageRouteSchematicSvg.tsx',
+  'src/components/voyages/WatchBillChecklistPanel.tsx',
 ];
 
 describe('Black-Box: Multi-Destination Route Modeling (Voyages A, B, C & Flagship Parity)', () => {

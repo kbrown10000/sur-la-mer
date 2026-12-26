@@ -11,6 +11,7 @@ import {
   Check,
   ChevronDown,
   ChevronUp,
+  ClipboardCheck,
   CloudSun,
   Compass,
   Download,
@@ -60,6 +61,9 @@ import VoyageCorridorMap, {
 } from '@/components/voyages/VoyageCorridorMap';
 import VoyageCrewInterestPanel from '@/components/voyages/VoyageCrewInterestPanel';
 import VoyageProvisioningPanel from '@/components/voyages/VoyageProvisioningPanel';
+import WatchBillChecklistPanel, {
+  type ReadinessDraftSnapshot,
+} from '@/components/voyages/WatchBillChecklistPanel';
 import { BASIN_BY_ID, BASIN_REGISTRY } from '@/data/network/basins-and-aliases';
 import {
   CORRIDOR_EDGE_MAP,
@@ -439,6 +443,7 @@ type DeepDiveTabKey =
   | 'ports'
   | 'customizer'
   | 'budget'
+  | 'watchbill'
   | 'playbooks'
   | 'provisioning'
   | 'crew';
@@ -582,6 +587,13 @@ export default function VoyageModelerClient() {
       prev.crewCount === clamped ? prev : { ...prev, crewCount: clamped }
     );
   }, []);
+  const readinessSnapshotRef = useRef<ReadinessDraftSnapshot | null>(null);
+  const handleReadinessSnapshotChange = useCallback(
+    (snapshot: ReadinessDraftSnapshot) => {
+      readinessSnapshotRef.current = snapshot;
+    },
+    []
+  );
 
   // Pure UI workspace mode & chartroom inspector rail tab state
   const [workspaceMode, setWorkspaceMode] = useState<'studio' | 'ballot'>(() =>
@@ -1815,12 +1827,18 @@ export default function VoyageModelerClient() {
 
     const referenceMatch = savedMatch ?? presetMatch ?? variantMatch;
     const isTransientId = isTransientDossierScenarioId(activeScenario.id);
+    const baseVoyageId = activeScenario.id.replace(/-custom$/, '');
+    const activeReadiness =
+      readinessSnapshotRef.current?.voyageId === baseVoyageId
+        ? readinessSnapshotRef.current
+        : null;
     const hasCustomBudget = !isDefaultBudgetOptions(budgetOptions);
+    const hasCustomReadiness = Boolean(activeReadiness?.hasCustomReadiness);
     const isUnsavedDraft = shouldPersistDossierDraft({
       scenario: activeScenario,
       referenceMatch,
       viaNodeIds,
-      hasCustomDossierOptions: hasCustomBudget,
+      hasCustomDossierOptions: hasCustomBudget || hasCustomReadiness,
     });
 
     const draftKey = isUnsavedDraft
@@ -1831,6 +1849,13 @@ export default function VoyageModelerClient() {
           namingMode,
           customAnchorages,
           budgetOptions,
+          ...(activeReadiness
+            ? {
+                watchBillConfig: activeReadiness.watchBillConfig,
+                checklistStatus: activeReadiness.checklistStatus,
+                customChecklistItems: activeReadiness.customChecklistItems,
+              }
+            : {}),
           createdAtIso: new Date().toISOString(),
         })
       : null;
@@ -2888,7 +2913,7 @@ export default function VoyageModelerClient() {
                 <HorizontalScrollRail
                   label="route deep-dive sections"
                   activeKey={deepDiveTab}
-                  itemCount={6}
+                  itemCount={7}
                 >
                   <div
                     role="tablist"
@@ -2900,6 +2925,7 @@ export default function VoyageModelerClient() {
                         { id: 'ports', label: 'Port & Marina Dossiers', Icon: Anchor },
                         { id: 'customizer', label: 'Stop Customizer', Icon: SlidersHorizontal },
                         { id: 'budget', label: 'Cruising Kitty & Budget', Icon: Wallet },
+                        { id: 'watchbill', label: 'Watch Bill & Checklist', Icon: ClipboardCheck },
                         { id: 'playbooks', label: 'Corridor Playbooks', Icon: BookOpen },
                         { id: 'provisioning', label: 'Provisioning & Tanks', Icon: Fuel },
                         { id: 'crew', label: 'Crew Leg Sign-Up', Icon: Users },
@@ -2973,6 +2999,19 @@ export default function VoyageModelerClient() {
                     summary={activeBudgetSummary}
                     options={budgetOptions}
                     onChangeOptions={setBudgetOptions}
+                    onOpenDossier={handleOpenPrintableDossier}
+                  />
+                )}
+                {deepDiveTab === 'watchbill' && (
+                  <WatchBillChecklistPanel
+                    scenario={activeScenario}
+                    timeline={activeTimeline}
+                    ledger={activeLedger}
+                    vessel={vessel}
+                    isSavedScenario={savedScenarios.some(
+                      (s) => s.id === activeScenario.id
+                    )}
+                    onReadinessChange={handleReadinessSnapshotChange}
                     onOpenDossier={handleOpenPrintableDossier}
                   />
                 )}

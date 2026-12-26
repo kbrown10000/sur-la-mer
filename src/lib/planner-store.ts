@@ -18,6 +18,11 @@ import type {
   NamingDisplayMode,
   RouteVoteTier,
 } from '@/types/routing';
+import type {
+  ChecklistItemStatus,
+  CustomReadinessItem,
+  WatchBillConfig,
+} from '@/types/readiness';
 
 export const RESERVED_VOYAGE_ID_KEYS = new Set<string>([
   '__proto__',
@@ -172,6 +177,17 @@ export interface FallbackVoyageRouteVote {
   updatedAt: string;
 }
 
+export interface FallbackVoyageReadinessState {
+  id: string;
+  voyageId: string;
+  legNumber: number;
+  watchConfig: Partial<WatchBillConfig>;
+  checklistItems: Record<string, ChecklistItemStatus>;
+  customItems: CustomReadinessItem[];
+  updatedByCrewId: string | null;
+  updatedAt: string;
+}
+
 export interface PlannerFallbackStore {
   crewAccounts: FallbackCrewAccount[];
   legRegistrations: FallbackLegRegistration[];
@@ -182,6 +198,7 @@ export interface PlannerFallbackStore {
   anchorageNotes: FallbackAnchorageNote[];
   voyageScenarios: FallbackVoyageScenario[];
   voyageRouteVotes: FallbackVoyageRouteVote[];
+  voyageReadinessStates: FallbackVoyageReadinessState[];
 }
 
 declare global {
@@ -200,6 +217,7 @@ function createEmptyStore(): PlannerFallbackStore {
     anchorageNotes: [],
     voyageScenarios: [],
     voyageRouteVotes: [],
+    voyageReadinessStates: [],
   };
 }
 
@@ -212,6 +230,9 @@ export function getFallbackPlannerStore(): PlannerFallbackStore {
   }
   if (!Array.isArray(globalThis.__surLaMerPlannerStore.voyageRouteVotes)) {
     globalThis.__surLaMerPlannerStore.voyageRouteVotes = [];
+  }
+  if (!Array.isArray(globalThis.__surLaMerPlannerStore.voyageReadinessStates)) {
+    globalThis.__surLaMerPlannerStore.voyageReadinessStates = [];
   }
   return globalThis.__surLaMerPlannerStore;
 }
@@ -1188,4 +1209,179 @@ export function getFallbackLegSignupCountsByVoyage(): Record<
     };
   }
   return out;
+}
+
+// ---------------------------------------------------------------------------
+// Voyage Readiness & Offshore Watch Bill State CRUD (Phase 4 Offline Parity)
+// ---------------------------------------------------------------------------
+
+function cloneWatchConfig(
+  raw?: Partial<WatchBillConfig> | null
+): Partial<WatchBillConfig> {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    return {};
+  }
+  const out: Partial<WatchBillConfig> = {};
+  if (typeof raw.legNumber === 'number' && Number.isFinite(raw.legNumber)) {
+    out.legNumber = raw.legNumber;
+  }
+  if (typeof raw.system === 'string') {
+    out.system = raw.system;
+  }
+  if (Array.isArray(raw.watchstanders)) {
+    out.watchstanders = raw.watchstanders.filter(
+      (n): n is string => typeof n === 'string'
+    );
+  }
+  if (typeof raw.doggedWatches === 'boolean') {
+    out.doggedWatches = raw.doggedWatches;
+  }
+  if (typeof raw.skipperFloat === 'boolean') {
+    out.skipperFloat = raw.skipperFloat;
+  }
+  if (
+    typeof raw.timezoneOffsetHours === 'number' &&
+    Number.isFinite(raw.timezoneOffsetHours)
+  ) {
+    out.timezoneOffsetHours =
+      raw.timezoneOffsetHours === 0 ? 0 : raw.timezoneOffsetHours;
+  }
+  if (typeof raw.includeMaybeCrew === 'boolean') {
+    out.includeMaybeCrew = raw.includeMaybeCrew;
+  }
+  if (
+    typeof raw.selectedWatchLegNumber === 'number' &&
+    Number.isFinite(raw.selectedWatchLegNumber)
+  ) {
+    out.selectedWatchLegNumber = raw.selectedWatchLegNumber;
+  }
+  return out;
+}
+
+function cloneChecklistItems(
+  raw?: Record<string, ChecklistItemStatus> | null
+): Record<string, ChecklistItemStatus> {
+  const out: Record<string, ChecklistItemStatus> = Object.create(null);
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    return { ...out };
+  }
+  for (const key of Object.keys(raw)) {
+    const trimmedKey = key.trim();
+    if (!trimmedKey || isReservedObjectKey(key) || isReservedObjectKey(trimmedKey)) {
+      continue;
+    }
+    const item = raw[key];
+    if (!item || typeof item !== 'object') continue;
+    out[key] = {
+      checked: Boolean(item.checked),
+      ...(item.checkedByHandle !== undefined
+        ? { checkedByHandle: item.checkedByHandle }
+        : {}),
+      ...(item.checkedAt !== undefined ? { checkedAt: item.checkedAt } : {}),
+      ...(item.note !== undefined ? { note: item.note } : {}),
+    };
+  }
+  return { ...out };
+}
+
+function cloneCustomReadinessItems(
+  raw?: readonly CustomReadinessItem[] | null
+): CustomReadinessItem[] {
+  if (!Array.isArray(raw)) return [];
+  return raw.map((item) => ({
+    id: item.id,
+    bucket: item.bucket,
+    title: item.title,
+    detail: item.detail,
+    ...(item.createdByHandle !== undefined
+      ? { createdByHandle: item.createdByHandle }
+      : {}),
+    ...(item.createdAt !== undefined ? { createdAt: item.createdAt } : {}),
+  }));
+}
+
+function cloneReadinessState(
+  row: FallbackVoyageReadinessState
+): FallbackVoyageReadinessState {
+  return {
+    id: row.id,
+    voyageId: row.voyageId,
+    legNumber: row.legNumber,
+    watchConfig: cloneWatchConfig(row.watchConfig),
+    checklistItems: cloneChecklistItems(row.checklistItems),
+    customItems: cloneCustomReadinessItems(row.customItems),
+    updatedByCrewId: row.updatedByCrewId,
+    updatedAt: row.updatedAt,
+  };
+}
+
+export function getFallbackVoyageReadiness(
+  voyageId: string,
+  legNumber: number = 0
+): FallbackVoyageReadinessState | null {
+  const store = getFallbackPlannerStore();
+  const targetVoyageId = normalizeVoyageId(voyageId);
+  const found = store.voyageReadinessStates.find(
+    (row) => row.voyageId === targetVoyageId && row.legNumber === legNumber
+  );
+  return found ? cloneReadinessState(found) : null;
+}
+
+export function listFallbackVoyageReadinessForVoyage(
+  voyageId: string
+): FallbackVoyageReadinessState[] {
+  const store = getFallbackPlannerStore();
+  const targetVoyageId = normalizeVoyageId(voyageId);
+  return store.voyageReadinessStates
+    .filter((row) => row.voyageId === targetVoyageId)
+    .sort((a, b) => a.legNumber - b.legNumber)
+    .map(cloneReadinessState);
+}
+
+export function upsertFallbackVoyageReadiness(input: {
+  voyageId: string;
+  legNumber: number;
+  watchConfig?: Partial<WatchBillConfig>;
+  checklistItems?: Record<string, ChecklistItemStatus>;
+  customItems?: CustomReadinessItem[];
+  updatedByCrewId?: string | null;
+}): FallbackVoyageReadinessState {
+  const store = getFallbackPlannerStore();
+  const targetVoyageId = normalizeVoyageId(input.voyageId);
+  const safeLeg = Math.max(0, Math.min(30, Math.round(input.legNumber)));
+  const now = new Date().toISOString();
+
+  const existing = store.voyageReadinessStates.find(
+    (row) => row.voyageId === targetVoyageId && row.legNumber === safeLeg
+  );
+
+  if (existing) {
+    if (input.watchConfig !== undefined) {
+      existing.watchConfig = cloneWatchConfig(input.watchConfig);
+    }
+    if (input.checklistItems !== undefined) {
+      existing.checklistItems = cloneChecklistItems(input.checklistItems);
+    }
+    if (input.customItems !== undefined) {
+      existing.customItems = cloneCustomReadinessItems(input.customItems);
+    }
+    if (input.updatedByCrewId !== undefined) {
+      existing.updatedByCrewId = input.updatedByCrewId;
+    }
+    existing.updatedAt = now;
+    return cloneReadinessState(existing);
+  }
+
+  const created: FallbackVoyageReadinessState = {
+    id: crypto.randomUUID(),
+    voyageId: targetVoyageId,
+    legNumber: safeLeg,
+    watchConfig: cloneWatchConfig(input.watchConfig ?? {}),
+    checklistItems: cloneChecklistItems(input.checklistItems ?? {}),
+    customItems: cloneCustomReadinessItems(input.customItems ?? []),
+    updatedByCrewId: input.updatedByCrewId ?? null,
+    updatedAt: now,
+  };
+  store.voyageReadinessStates.push(created);
+  return cloneReadinessState(created);
 }
