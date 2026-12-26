@@ -134,18 +134,31 @@ function mapFeedRow(row: Record<string, unknown>): TrackerFeedConfigRecord {
   };
 }
 
+const PUBLIC_SAFE_SYNC_STATUS_PATTERNS: readonly RegExp[] = [
+  /^Synced \d+ new fix\(es\), \d+ duplicate\(s\) skipped\.$/,
+  /^ok$/i,
+];
+
 export function redactTrackerSyncStatus(raw: string): string {
-  return raw
+  const sanitized = raw
     .replace(/https?:\/\/[^\s"'<>]+/gi, '[redacted-url]')
     .replace(/\?[^\s"'<>]+/g, '[redacted-query]')
     .replace(
-      /\b(?:userkey|apikey|api_key|token|secret|password|key|mmsi)=[^\s&;,"']+/gi,
+      /Authorization:\s*(?:Bearer|Basic|Token)\s+[^\s"'<>]+/gi,
+      '[redacted-auth]'
+    )
+    .replace(
+      /\b(?:Bearer|Basic)\s+[A-Za-z0-9._~+/=-]{6,}/gi,
+      '[redacted-auth]'
+    )
+    .replace(
+      /[a-z0-9_.-]*(?:userkey|apikey|api_key|token|secret|password|passwd|authorization|auth|key|mmsi)\s*[:=]\s*[^\s&;,"'<>]+/gi,
       '[redacted]'
     )
-    .replace(/\b\d{9}\b/g, '[redacted-mmsi]')
+    .replace(/(?<!\d)\d{9}(?!\d)/g, '[redacted-mmsi]')
     .replace(/\s+/g, ' ')
-    .trim()
-    .slice(0, 200);
+    .trim();
+  return Array.from(sanitized).slice(0, 200).join('');
 }
 
 export function sanitizeFeedConfigForPublic(
@@ -154,10 +167,12 @@ export function sanitizeFeedConfigForPublic(
   let publicStatus: string | null = null;
   if (config.lastSyncStatus) {
     const trimmed = config.lastSyncStatus.trim();
-    if (/^error\b/i.test(trimmed)) {
-      publicStatus = 'Sync error';
-    } else {
-      publicStatus = redactTrackerSyncStatus(trimmed) || 'ok';
+    if (trimmed.length > 0) {
+      publicStatus = PUBLIC_SAFE_SYNC_STATUS_PATTERNS.some((pattern) =>
+        pattern.test(trimmed)
+      )
+        ? trimmed
+        : 'Sync error';
     }
   }
   return {
@@ -511,7 +526,7 @@ export async function upsertTrackerFeedConfig(
     provider: TrackerFeedProvider;
     feedUrl?: string | null;
     vesselMmsi?: string | null;
-    activeVoyageId: string;
+    activeVoyageId?: string;
     enabled: boolean;
   },
   supabase: SupabaseClient | null
@@ -522,10 +537,12 @@ export async function upsertTrackerFeedConfig(
     try {
       const upsertPayload: Record<string, unknown> = {
         provider: input.provider,
-        active_voyage_id: input.activeVoyageId,
         enabled: input.enabled,
         updated_at: nowIso,
       };
+      if (input.activeVoyageId !== undefined) {
+        upsertPayload.active_voyage_id = input.activeVoyageId;
+      }
       if (input.feedUrl !== undefined) {
         upsertPayload.feed_url = input.feedUrl;
       }
@@ -564,7 +581,8 @@ export async function upsertTrackerFeedConfig(
       input.vesselMmsi !== undefined
         ? input.vesselMmsi
         : (prev?.vesselMmsi ?? null),
-    activeVoyageId: input.activeVoyageId,
+    activeVoyageId:
+      input.activeVoyageId ?? prev?.activeVoyageId ?? FLAGSHIP_VOYAGE_ID,
     enabled: input.enabled,
     lastSyncedAt: prev?.lastSyncedAt ?? null,
     lastSyncStatus: prev?.lastSyncStatus ?? null,

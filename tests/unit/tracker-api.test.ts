@@ -12,9 +12,12 @@ import {
 import { resetFallbackPlannerStore } from '@/lib/planner-store';
 import {
   getPassiveSyncDebugState,
+  redactTrackerSyncStatus,
   resetFallbackTrackerStoreForTests,
+  sanitizeFeedConfigForPublic,
   TRACKER_FORBIDDEN_PROTO_KEYS,
   triggerSingleFlightPassiveSync,
+  updateTrackerFeedSyncResult,
   upsertTrackerFeedConfig,
 } from '@/lib/tracker-store';
 import type { SupabaseClient } from '@supabase/supabase-js';
@@ -891,5 +894,324 @@ describe('Live Boat Tracker API Routes (/api/tracker/live, /positions, /sync)', 
 
     const debugState = getPassiveSyncDebugState();
     expect(debugState.inFlightKeys).not.toContain('passive:sync-throw-test');
+  });
+
+  it('redacts Bearer/Basic auth, compound secret keys, and mmsi_<9digits> AND enforces strict public status allowlist on GET /api/tracker/live', async () => {
+    const kevinCookie = await signup('kevin', 'Kevin Brown', '10.66.11.1');
+    process.env.CRON_SECRET = 'valid-cron-secret-token-2027';
+
+    const bearerRedacted = redactTrackerSyncStatus(
+      'Upstream 401 Authorization: Bearer sk_live_SUPER_SECRET_BEARER_TOKEN_42'
+    );
+    expect(bearerRedacted).not.toContain('sk_live_SUPER_SECRET_BEARER_TOKEN_42');
+    expect(bearerRedacted).toContain('[redacted-auth]');
+
+    const compoundRedacted = redactTrackerSyncStatus(
+      'Rejected api_key=MYKEY111 access_token=MYACCESSTOK222 client_secret=MYCLISEC333 auth_token:MYAUTH444'
+    );
+    expect(compoundRedacted).not.toContain('MYKEY111');
+    expect(compoundRedacted).not.toContain('MYACCESSTOK222');
+    expect(compoundRedacted).not.toContain('MYCLISEC333');
+    expect(compoundRedacted).not.toContain('MYAUTH444');
+
+    const mmsiRedacted = redactTrackerSyncStatus(
+      'AIS error MMSI=368000123 vessel 368000456 mmsi_368000789'
+    );
+    expect(mmsiRedacted).not.toContain('368000123');
+    expect(mmsiRedacted).not.toContain('368000456');
+    expect(mmsiRedacted).not.toContain('368000789');
+
+    // Configure Garmin feed and simulate non-error-prefixed status with secrets
+    await trackerSyncPATCH(
+      makeReq('/api/tracker/sync', {
+        method: 'PATCH',
+        cookie: kevinCookie,
+        body: {
+          provider: 'garmin-inreach',
+          feedUrl: 'https://share.garmin.com/Feed/Share/SVSurLaMerAllowlist',
+          activeVoyageId: 'sb-to-amalfi-2027',
+          enabled: true,
+        },
+        ip: '10.66.11.2',
+      })
+    );
+
+    await updateTrackerFeedSyncResult(
+      'garmin-inreach',
+      'Failed upstream: Authorization: Bearer PUBLIC_LEAK_BEARER_123 access_token=PUBLIC_LEAK_AT_456 mmsi_368000789',
+      null,
+      null
+    );
+
+    // Public GET /api/tracker/live MUST collapse arbitrary non-allowlisted strings to 'Sync error'
+    const liveRes = await trackerLiveGET(makeReq('/api/tracker/live'));
+    expect(liveRes.status).toBe(200);
+    const liveText = await liveRes.text();
+    expect(liveText).not.toContain('PUBLIC_LEAK_BEARER_123');
+    expect(liveText).not.toContain('PUBLIC_LEAK_AT_456');
+    expect(liveText).not.toContain('368000789');
+    expect(liveText).not.toContain('Failed upstream');
+    const liveJson = JSON.parse(liveText);
+    const garminPublic = liveJson.feeds.find(
+      (f: { provider: string }) => f.provider === 'garmin-inreach'
+    );
+    expect(garminPublic?.lastSyncStatus).toBe('Sync error');
+
+    // Skipper-only GET /api/tracker/sync returns redacted diagnostic detail without secrets
+    const skipperGet = await trackerSyncGET(
+      makeReq('/api/tracker/sync', { cookie: kevinCookie })
+    );
+    const skipperJson = await skipperGet.json();
+    const garminPrivate = skipperJson.feeds.find(
+      (f: { provider: string }) => f.provider === 'garmin-inreach'
+    );
+    expect(garminPrivate?.lastSyncStatus).toContain('[redacted-auth]');
+    expect(garminPrivate?.lastSyncStatus).toContain('[redacted]');
+    expect(garminPrivate?.lastSyncStatus).toContain('[redacted-mmsi]');
+    expect(garminPrivate?.lastSyncStatus).not.toContain('PUBLIC_LEAK_BEARER_123');
+    expect(garminPrivate?.lastSyncStatus).not.toContain('PUBLIC_LEAK_AT_456');
+    expect(garminPrivate?.lastSyncStatus).not.toContain('368000789');
+
+    // Safe allowlisted sync summaries pass through publicly
+    const safePublic = sanitizeFeedConfigForPublic({
+      id: 'cfg-1',
+      provider: 'garmin-inreach',
+      feedUrl: 'https://share.garmin.com/Feed/Share/Test',
+      vesselMmsi: null,
+      activeVoyageId: 'sb-to-amalfi-2027',
+      enabled: true,
+      lastSyncedAt: '2027-11-01T12:00:00.000Z',
+      lastSyncStatus: 'Synced 3 new fix(es), 1 duplicate(s) skipped.',
+      updatedAt: '2027-11-01T12:00:00.000Z',
+    });
+    expect(safePublic.lastSyncStatus).toBe(
+      'Synced 3 new fix(es), 1 duplicate(s) skipped.'
+    );
+  });
+
+  it('enforces Unicode code-point bounds and zero lone UTF-16 surrogates on linked voyage_dispatches', async () => {
+    const emojiSkipperCookie = await signup('kevin', '🌊', '10.66.12.1');
+
+    const hasLoneSurrogate = (str: string): boolean => {
+      for (let i = 0; i < str.length; i++) {
+        const code = str.charCodeAt(i);
+        if (code >= 0xd800 && code <= 0xdbff) {
+          const next = i + 1 < str.length ? str.charCodeAt(i + 1) : 0;
+          if (next < 0xdc00 || next > 0xdfff) return true;
+          i++;
+        } else if (code >= 0xdc00 && code <= 0xdfff) {
+          return true;
+        }
+      }
+      return false;
+    };
+
+    const cpLen = (str: string): number => Array.from(str).length;
+
+    const assertPgDispatchBounds = (dispatch: Record<string, unknown>) => {
+      const textFields: Array<[string, number, number]> = [
+        ['author', 2, 60],
+        ['role', 2, 60],
+        ['locationLabel', 3, 80],
+        ['formattedCoords', 5, 40],
+        ['title', 5, 120],
+        ['summary', 12, 260],
+        ['body', 20, 2000],
+        ['windTelemetry', 2, 40],
+        ['seaState', 2, 50],
+      ];
+      for (const [field, min, max] of textFields) {
+        const val = String(dispatch[field] ?? '');
+        expect(hasLoneSurrogate(val), `${field} must have zero lone surrogates`).toBe(false);
+        expect(cpLen(val), `${field} PG char_length >= ${min}`).toBeGreaterThanOrEqual(min);
+        expect(cpLen(val), `${field} PG char_length <= ${max}`).toBeLessThanOrEqual(max);
+      }
+    };
+
+    // 1. Boundary surrogate pair ("A".repeat(79) + "🌊") + 1-code-point emoji author
+    const res1 = await trackerPositionsPOST(
+      makeReq('/api/tracker/positions', {
+        method: 'POST',
+        cookie: emojiSkipperCookie,
+        body: {
+          lat: 34.1,
+          lon: -119.5,
+          locationLabel: `${'A'.repeat(79)}🌊`,
+          publishToLogbook: true,
+        },
+        ip: '10.66.12.2',
+      })
+    );
+    expect(res1.status).toBe(201);
+    const json1 = await res1.json();
+    expect(json1.dispatch).toBeDefined();
+    assertPgDispatchBounds(json1.dispatch);
+    expect(json1.dispatch.author).toBe('S/V Sur La Mer');
+    expect(json1.dispatch.locationLabel).toBe(`${'A'.repeat(79)}🌊`);
+
+    // 2. Emoji strings with UTF-16 length >= min but PG char_length < min
+    const res2 = await trackerPositionsPOST(
+      makeReq('/api/tracker/positions', {
+        method: 'POST',
+        cookie: emojiSkipperCookie,
+        body: {
+          lat: 33.9,
+          lon: -119.2,
+          locationLabel: '🌊🌊',
+          note: '🌊'.repeat(6),
+          logbookTitle: '🌊🌊🌊',
+          logbookSummary: '🌊'.repeat(6),
+          logbookBody: '🌊'.repeat(10),
+          seaState: '🌊',
+          publishToLogbook: true,
+        },
+        ip: '10.66.12.3',
+      })
+    );
+    expect(res2.status).toBe(201);
+    const json2 = await res2.json();
+    expect(json2.dispatch).toBeDefined();
+    assertPgDispatchBounds(json2.dispatch);
+    expect(json2.dispatch.locationLabel).toContain('At Sea');
+    expect(json2.dispatch.title).toContain('Position Check-In:');
+    expect(json2.dispatch.summary).toContain('Live position report');
+    expect(json2.dispatch.body).toContain('Logged at');
+    expect(json2.dispatch.seaState).toBe('Logged underway');
+  });
+
+  it('preserves activeVoyageId on partial PATCH /api/tracker/sync in both fallback and mocked Supabase modes', async () => {
+    const kevinCookie = await signup('kevin', 'Kevin Brown', '10.66.13.1');
+
+    const initPatch = await trackerSyncPATCH(
+      makeReq('/api/tracker/sync', {
+        method: 'PATCH',
+        cookie: kevinCookie,
+        body: {
+          provider: 'garmin-inreach',
+          feedUrl: 'https://share.garmin.com/Feed/Share/sur-la-mer',
+          vesselMmsi: '368000123',
+          activeVoyageId: 'sb-to-south-pacific',
+          enabled: true,
+        },
+        ip: '10.66.13.2',
+      })
+    );
+    expect(initPatch.status).toBe(200);
+
+    // Partial PATCH omitting activeVoyageId
+    const partialPatch = await trackerSyncPATCH(
+      makeReq('/api/tracker/sync', {
+        method: 'PATCH',
+        cookie: kevinCookie,
+        body: {
+          provider: 'garmin-inreach',
+          enabled: false,
+        },
+        ip: '10.66.13.3',
+      })
+    );
+    expect(partialPatch.status).toBe(200);
+
+    const skipperGet = await trackerSyncGET(
+      makeReq('/api/tracker/sync', { cookie: kevinCookie })
+    );
+    const skipperJson = await skipperGet.json();
+    const garmin = skipperJson.feeds.find(
+      (f: { provider: string }) => f.provider === 'garmin-inreach'
+    );
+    expect(garmin.enabled).toBe(false);
+    expect(garmin.activeVoyageId).toBe('sb-to-south-pacific');
+    expect(garmin.feedUrl).toBe('https://share.garmin.com/Feed/Share/sur-la-mer');
+    expect(garmin.vesselMmsi).toBe('368000123');
+
+    // Mocked Supabase upsert payload check: omitted activeVoyageId MUST NOT be in payload
+    const capturedPayloads: Record<string, unknown>[] = [];
+    const mockSupabase = {
+      from: () => ({
+        upsert: (payload: Record<string, unknown>) => {
+          capturedPayloads.push(payload);
+          return {
+            select: () => ({
+              single: async () => ({
+                data: {
+                  id: 'sb-row-partial',
+                  provider: payload.provider,
+                  feed_url: 'https://share.garmin.com/Feed/Share/sur-la-mer',
+                  vessel_mmsi: '368000123',
+                  active_voyage_id:
+                    'active_voyage_id' in payload
+                      ? payload.active_voyage_id
+                      : 'sb-to-south-pacific',
+                  enabled: payload.enabled,
+                  last_synced_at: null,
+                  last_sync_status: null,
+                  updated_at: payload.updated_at,
+                },
+                error: null,
+              }),
+            }),
+          };
+        },
+      }),
+    } as unknown as SupabaseClient;
+
+    const supaRes = await upsertTrackerFeedConfig(
+      { provider: 'garmin-inreach', enabled: false },
+      mockSupabase
+    );
+    expect(supaRes.fallback).toBe(false);
+    expect(capturedPayloads).toHaveLength(1);
+    expect('active_voyage_id' in capturedPayloads[0]).toBe(false);
+    expect(supaRes.config.activeVoyageId).toBe('sb-to-south-pacific');
+  });
+
+  it('rejects boolean and empty-string numeric coercion on cumulativeNM and barometerHpa in POST /api/logbook', async () => {
+    const basePayload = {
+      title: 'Numeric Coercion Guard Test',
+      author: 'Kevin Brown',
+      category: 'passage-log',
+      locationLabel: 'Santa Barbara Harbor',
+      formattedCoords: '34°24.4′N, 119°41.3′W',
+      cumulativeNM: 120,
+      windTelemetry: 'NW 12 kts',
+      seaState: '2 ft swell',
+      barometerHpa: 1018,
+      summary: 'Valid summary exceeding twelve characters cleanly.',
+      body: 'Valid body content exceeding twenty characters cleanly.',
+    };
+
+    const invalidCases = [
+      { cumulativeNM: false },
+      { cumulativeNM: true },
+      { cumulativeNM: '' },
+      { cumulativeNM: '   ' },
+      { barometerHpa: false },
+      { barometerHpa: true },
+    ];
+
+    let ipNum = 10;
+    for (const badFields of invalidCases) {
+      const res = await logbookPOST(
+        makeReq('/api/logbook', {
+          method: 'POST',
+          body: { ...basePayload, ...badFields },
+          ip: `10.66.14.${ipNum++}`,
+        })
+      );
+      expect(res.status, `Expected 400 for ${JSON.stringify(badFields)}`).toBe(400);
+    }
+
+    // Numeric string cumulativeNM and blank barometerHpa default still work cleanly
+    const validStringNumRes = await logbookPOST(
+      makeReq('/api/logbook', {
+        method: 'POST',
+        body: { ...basePayload, cumulativeNM: '120', barometerHpa: '' },
+        ip: '10.66.14.99',
+      })
+    );
+    expect(validStringNumRes.status).toBe(201);
+    const validJson = await validStringNumRes.json();
+    expect(validJson.dispatch.cumulativeNM).toBe(120);
+    expect(validJson.dispatch.barometerHpa).toBe(1016);
   });
 });

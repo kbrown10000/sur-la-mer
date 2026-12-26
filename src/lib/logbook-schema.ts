@@ -9,6 +9,16 @@ import {
 
 const CANONICAL_PORT_SLUG_SET = new Set<string>(CANONICAL_PORT_SLUGS);
 
+function preprocessRequiredNumber(val: unknown): unknown {
+  if (typeof val === 'number') return val;
+  if (typeof val === 'string') {
+    const trimmed = val.trim();
+    if (trimmed === '') return undefined;
+    return Number(trimmed);
+  }
+  return val;
+}
+
 function preprocessOptionalNumber(val: unknown): unknown {
   if (val === undefined || val === null) return undefined;
   if (typeof val === 'number') return val;
@@ -58,10 +68,14 @@ export const LogbookSubmissionSchema = z.object({
     .trim()
     .min(5, 'Coordinates are required (e.g. 34°24.4′N, 119°41.3′W)')
     .max(40, 'Coordinates must be 40 characters or fewer'),
-  cumulativeNM: z.coerce
-    .number()
-    .min(0, 'Cumulative NM cannot be negative')
-    .max(50000, 'Cumulative NM must be 50,000 or less'),
+  cumulativeNM: z.preprocess(
+    preprocessRequiredNumber,
+    z
+      .number()
+      .finite()
+      .min(0, 'Cumulative NM cannot be negative')
+      .max(50000, 'Cumulative NM must be 50,000 or less')
+  ),
   windTelemetry: z
     .string()
     .trim()
@@ -72,7 +86,10 @@ export const LogbookSubmissionSchema = z.object({
     .trim()
     .min(2, 'Sea state is required (e.g. 3 ft swell)')
     .max(50),
-  barometerHpa: z.coerce.number().min(940).max(1060).default(1016),
+  barometerHpa: z.preprocess(
+    preprocessOptionalNumber,
+    z.number().finite().min(940).max(1060).default(1016)
+  ),
   source: z.enum(DISPATCH_SOURCES).optional().default('Captain Desk'),
   summary: z
     .string()

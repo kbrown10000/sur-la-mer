@@ -144,6 +144,14 @@ function getClientIp(req: NextRequest): string {
   );
 }
 
+function codePointLength(value: string): number {
+  return Array.from(value).length;
+}
+
+function sliceCodePoints(value: string, max: number): string {
+  return Array.from(value).slice(0, max).join('');
+}
+
 function formatWindTelemetry(twsKts: number | null, twdDeg: number | null): string {
   if (twsKts === null) return 'Variable light airs';
   const roundedSpeed = Math.round(twsKts);
@@ -342,69 +350,92 @@ export async function POST(
           );
         }
       } else {
-        const formattedCoords = formatDDM(position.lat, position.lon).slice(0, 40);
-        const rawAuthor = (crew?.displayName || 'S/V Sur La Mer')
-          .trim()
-          .slice(0, 60)
-          .trim();
-        const authorName = rawAuthor.length >= 2 ? rawAuthor : 'S/V Sur La Mer';
-        const authorRole = (
-          crew?.isSkipper
+        const rawFormattedCoords = sliceCodePoints(
+          formatDDM(position.lat, position.lon).trim(),
+          40
+        ).trim();
+        const formattedCoords =
+          codePointLength(rawFormattedCoords) >= 5
+            ? rawFormattedCoords
+            : `${position.lat.toFixed(2)}, ${position.lon.toFixed(2)}`;
+
+        const rawAuthor = sliceCodePoints(
+          (crew?.displayName || 'S/V Sur La Mer').trim(),
+          60
+        ).trim();
+        const authorName =
+          codePointLength(rawAuthor) >= 2 ? rawAuthor : 'S/V Sur La Mer';
+
+        const rawRole = sliceCodePoints(
+          (crew?.isSkipper
             ? 'Skipper • S/V Sur La Mer'
             : 'Automated Vessel Telemetry'
-        ).slice(0, 60);
+          ).trim(),
+          60
+        ).trim();
+        const authorRole =
+          codePointLength(rawRole) >= 2
+            ? rawRole
+            : 'Automated Vessel Telemetry';
 
-        const defaultLoc = `At Sea (${formattedCoords})`.slice(0, 80);
+        const defaultLoc = sliceCodePoints(`At Sea (${formattedCoords})`, 80).trim();
         const rawLoc = (position.locationLabel ?? '').trim();
-        const slicedLoc = rawLoc.slice(0, 80).trim();
+        const slicedLoc = sliceCodePoints(rawLoc, 80).trim();
         const dispatchLocationLabel =
-          slicedLoc.length >= 3 ? slicedLoc : defaultLoc;
+          codePointLength(slicedLoc) >= 3 ? slicedLoc : defaultLoc;
 
-        const defaultTitle = `Position Check-In: ${dispatchLocationLabel}`.slice(
-          0,
+        const defaultTitle = sliceCodePoints(
+          `Position Check-In: ${dispatchLocationLabel}`,
           120
-        );
-        const rawTitle = (data.logbookTitle || defaultTitle)
-          .trim()
-          .slice(0, 120)
-          .trim();
-        const dispatchTitle = rawTitle.length >= 5 ? rawTitle : defaultTitle;
+        ).trim();
+        const rawTitle = sliceCodePoints(
+          (data.logbookTitle || defaultTitle).trim(),
+          120
+        ).trim();
+        const dispatchTitle =
+          codePointLength(rawTitle) >= 5 ? rawTitle : defaultTitle;
 
-        const fallbackSummary =
-          `Live position report from ${dispatchLocationLabel} (${position.vesselStatus}${position.sogKts !== null ? `, ${position.sogKts.toFixed(1)} kts SOG` : ''}).`.slice(
-            0,
-            260
-          );
-        const rawSummary = (
-          data.logbookSummary ||
-          (position.note && position.note.trim().length >= 12
-            ? position.note.trim()
-            : fallbackSummary)
-        )
-          .trim()
-          .slice(0, 260)
-          .trim();
+        const fallbackSummary = sliceCodePoints(
+          `Live position report from ${dispatchLocationLabel} (${position.vesselStatus}${position.sogKts !== null ? `, ${position.sogKts.toFixed(1)} kts SOG` : ''}).`,
+          260
+        ).trim();
+        const trimmedNote = (position.note ?? '').trim();
+        const rawSummary = sliceCodePoints(
+          (
+            data.logbookSummary ||
+            (codePointLength(trimmedNote) >= 12 ? trimmedNote : fallbackSummary)
+          ).trim(),
+          260
+        ).trim();
         const dispatchSummary =
-          rawSummary.length >= 12 ? rawSummary : fallbackSummary;
+          codePointLength(rawSummary) >= 12 ? rawSummary : fallbackSummary;
 
-        const fallbackBody =
-          `${position.note ? `${position.note.trim()} ` : ''}Logged at ${formattedCoords} (${position.vesselStatus}${position.sogKts !== null ? `, SOG ${position.sogKts.toFixed(1)} kts` : ''}${position.cogDeg !== null ? `, COG ${Math.round(position.cogDeg)}°T` : ''}).`.slice(
-            0,
-            2000
-          );
-        const rawBody = (data.logbookBody || fallbackBody)
-          .trim()
-          .slice(0, 2000)
-          .trim();
-        const dispatchBody = rawBody.length >= 20 ? rawBody : fallbackBody;
+        const fallbackBody = sliceCodePoints(
+          `${trimmedNote ? `${trimmedNote} ` : ''}Logged at ${formattedCoords} (${position.vesselStatus}${position.sogKts !== null ? `, SOG ${position.sogKts.toFixed(1)} kts` : ''}${position.cogDeg !== null ? `, COG ${Math.round(position.cogDeg)}°T` : ''}).`,
+          2000
+        ).trim();
+        const rawBody = sliceCodePoints(
+          (data.logbookBody || fallbackBody).trim(),
+          2000
+        ).trim();
+        const dispatchBody =
+          codePointLength(rawBody) >= 20 ? rawBody : fallbackBody;
 
-        const windTelemetry = formatWindTelemetry(
-          position.twsKts,
-          position.twdDeg
-        ).slice(0, 40);
-        const seaState = (data.seaState || 'Logged underway')
-          .trim()
-          .slice(0, 50);
+        const rawWindTelemetry = sliceCodePoints(
+          formatWindTelemetry(position.twsKts, position.twdDeg).trim(),
+          40
+        ).trim();
+        const windTelemetry =
+          codePointLength(rawWindTelemetry) >= 2
+            ? rawWindTelemetry
+            : 'Variable light airs';
+
+        const rawSeaState = sliceCodePoints(
+          (data.seaState || 'Logged underway').trim(),
+          50
+        ).trim();
+        const seaState =
+          codePointLength(rawSeaState) >= 2 ? rawSeaState : 'Logged underway';
         const dispatchCumulativeNM = Math.max(
           0,
           Math.min(12000, Math.round(data.cumulativeNM ?? 0))

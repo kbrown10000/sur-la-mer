@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
-import { FLAGSHIP_VOYAGE_ID } from '@/data/network/flagship-adapter';
 import { getCrewFromRequest } from '@/lib/crew-auth';
 import { parseVoyageIdParam } from '@/lib/planner-store';
 import { checkRateLimit, getSupabaseServerClient } from '@/lib/supabase/server';
@@ -8,6 +7,7 @@ import { validateTrackerFeedUrl } from '@/lib/tracker-feed-parser';
 import {
   getTrackerFeedConfigs,
   parseSafeTrackerJsonBody,
+  redactTrackerSyncStatus,
   sanitizeFeedConfigForPublic,
   syncConfiguredTrackerFeeds,
   upsertTrackerFeedConfig,
@@ -73,7 +73,9 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
         fallback,
         feeds: configs.map((cfg) => ({
           ...sanitizeFeedConfigForPublic(cfg),
-          lastSyncStatus: cfg.lastSyncStatus,
+          lastSyncStatus: cfg.lastSyncStatus
+            ? redactTrackerSyncStatus(cfg.lastSyncStatus)
+            : null,
           feedUrl: cfg.feedUrl,
           vesselMmsi: cfg.vesselMmsi,
         })),
@@ -165,14 +167,16 @@ export async function PATCH(req: NextRequest): Promise<NextResponse> {
     }
 
     const data = parsed.data;
-    const activeVoyageId = parseVoyageIdParam(
-      data.activeVoyageId ?? FLAGSHIP_VOYAGE_ID
-    );
-    if (activeVoyageId === 'invalid') {
-      return NextResponse.json(
-        { success: false, message: 'Invalid activeVoyageId.' },
-        { status: 400, headers: NO_STORE_HEADERS }
-      );
+    let activeVoyageId: string | undefined;
+    if (data.activeVoyageId !== undefined) {
+      const parsedVoyageId = parseVoyageIdParam(data.activeVoyageId);
+      if (parsedVoyageId === 'invalid') {
+        return NextResponse.json(
+          { success: false, message: 'Invalid activeVoyageId.' },
+          { status: 400, headers: NO_STORE_HEADERS }
+        );
+      }
+      activeVoyageId = parsedVoyageId;
     }
 
     let validatedFeedUrl: string | null | undefined = data.feedUrl;

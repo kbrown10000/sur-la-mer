@@ -888,7 +888,7 @@ export default function SatelliteGlobeMap({
     const map = mapRef.current;
     if (!map || !isMapLoaded) return;
 
-    if (isPlaying && !wasPlaying) {
+    if (isPlaying && !wasPlaying && !liveTrackerModeRef.current) {
       const activeScenario = scenarioTrackDataRef.current;
       const boatFeat = buildBoatFeatureGeoJSON(
         progressRef.current,

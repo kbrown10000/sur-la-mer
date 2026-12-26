@@ -240,35 +240,45 @@ function parseCourseDeg(raw: string | null | undefined): number | null {
   return Number(normalized.toFixed(1));
 }
 
+function isValidUtcCalendarDate(year: number, month: number, day: number): boolean {
+  if (year < 1970 || year > 2100 || month < 1 || month > 12 || day < 1 || day > 31) {
+    return false;
+  }
+  const ms = Date.UTC(year, month - 1, day);
+  if (!Number.isFinite(ms)) return false;
+  const dt = new Date(ms);
+  return (
+    dt.getUTCFullYear() === year &&
+    dt.getUTCMonth() === month - 1 &&
+    dt.getUTCDate() === day
+  );
+}
+
 /**
  * Parses both ISO timestamps and Garmin MapShare "Time UTC" strings
- * (e.g. "10/28/2027 3:15:00 PM" or "2027-10-28 15:15:00").
+ * (e.g. "10/28/2027 3:15:00 PM", "02/29/2028", or "2027-10-28 15:15:00").
  */
 export function parseTrackerTimestampIso(raw: string | null | undefined): string | null {
   if (!raw) return null;
   const trimmed = raw.trim();
   if (!trimmed) return null;
 
-  // Match Garmin MapShare US format: M/D/YYYY H:MM:SS AM|PM
+  // Match Garmin MapShare US format: M/D/YYYY with optional H:MM[:SS] [AM|PM]
   const garminUs = trimmed.match(
-    /^(\d{1,2})\/(\d{1,2})\/(\d{4})\s+(\d{1,2}):(\d{2})(?::(\d{2}))?\s*(AM|PM)?$/i
+    /^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:\s+(\d{1,2}):(\d{2})(?::(\d{2}))?\s*(AM|PM)?)?$/i
   );
   if (garminUs) {
     const month = Number(garminUs[1]);
     const day = Number(garminUs[2]);
     const year = Number(garminUs[3]);
-    const rawHour = Number(garminUs[4]);
-    const minute = Number(garminUs[5]);
+    const hasTime = garminUs[4] !== undefined;
+    const rawHour = hasTime ? Number(garminUs[4]) : 0;
+    const minute = hasTime ? Number(garminUs[5]) : 0;
     const second = garminUs[6] ? Number(garminUs[6]) : 0;
     const ampm = garminUs[7]?.toUpperCase();
 
     if (
-      month < 1 ||
-      month > 12 ||
-      day < 1 ||
-      day > 31 ||
-      year < 1970 ||
-      year > 2100 ||
+      !isValidUtcCalendarDate(year, month, day) ||
       minute < 0 ||
       minute > 59 ||
       second < 0 ||
@@ -277,10 +287,12 @@ export function parseTrackerTimestampIso(raw: string | null | undefined): string
       return null;
     }
 
-    if (ampm) {
-      if (rawHour < 1 || rawHour > 12) return null;
-    } else if (rawHour < 0 || rawHour > 23) {
-      return null;
+    if (hasTime) {
+      if (ampm) {
+        if (rawHour < 1 || rawHour > 12) return null;
+      } else if (rawHour < 0 || rawHour > 23) {
+        return null;
+      }
     }
 
     let hour = rawHour;
@@ -303,15 +315,67 @@ export function parseTrackerTimestampIso(raw: string | null | undefined): string
     return dt.toISOString();
   }
 
-  // Space-separated ISO without timezone -> treat as UTC
-  const bareIso = trimmed.match(
-    /^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?)$/
+  // Reject any other slash-prefixed US-like date rather than allowing lenient Date.parse rollover
+  if (/^\d{1,2}\/\d{1,2}\/\d{4}(?:$|\s)/.test(trimmed)) {
+    return null;
+  }
+
+  // Match ISO-like formats: YYYY-MM-DD with optional [T ]HH:MM[:SS[.sss]][Z|±HH:MM|±HHMM]
+  const isoLike = trimmed.match(
+    /^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2})(?::(\d{2})(?:\.(\d+))?)?(Z|[+-]\d{2}:?\d{2})?)?$/i
   );
-  if (bareIso) {
-    const ms = Date.parse(`${bareIso[1]}T${bareIso[2]}Z`);
-    if (Number.isFinite(ms)) {
-      return new Date(ms).toISOString();
+  if (isoLike) {
+    const year = Number(isoLike[1]);
+    const month = Number(isoLike[2]);
+    const day = Number(isoLike[3]);
+    if (!isValidUtcCalendarDate(year, month, day)) {
+      return null;
     }
+
+    if (isoLike[4] === undefined) {
+      return new Date(Date.UTC(year, month - 1, day)).toISOString();
+    }
+
+    const hour = Number(isoLike[4]);
+    const minute = Number(isoLike[5]);
+    const second = isoLike[6] ? Number(isoLike[6]) : 0;
+    if (
+      hour < 0 ||
+      hour > 23 ||
+      minute < 0 ||
+      minute > 59 ||
+      second < 0 ||
+      second > 59
+    ) {
+      return null;
+    }
+
+    const tz = isoLike[8];
+    let normalizedTz = 'Z';
+    if (tz) {
+      if (tz.toUpperCase() === 'Z') {
+        normalizedTz = 'Z';
+      } else {
+        const tzMatch = tz.match(/^([+-])(\d{2}):?(\d{2})$/);
+        if (!tzMatch) return null;
+        const tzHour = Number(tzMatch[2]);
+        const tzMin = Number(tzMatch[3]);
+        if (tzHour > 23 || tzMin > 59) return null;
+        normalizedTz = `${tzMatch[1]}${tzMatch[2]}:${tzMatch[3]}`;
+      }
+    }
+
+    const secPart = isoLike[6] ? `:${isoLike[6]}` : ':00';
+    const fracPart = isoLike[7] ? `.${isoLike[7]}` : '';
+    const canonicalIso = `${isoLike[1]}-${isoLike[2]}-${isoLike[3]}T${isoLike[4]}:${isoLike[5]}${secPart}${fracPart}${normalizedTz}`;
+    const ms = Date.parse(canonicalIso);
+    if (!Number.isFinite(ms)) return null;
+    return new Date(ms).toISOString();
+  }
+
+  // Reject any other ISO-date-prefixed string so malformed calendar dates never roll over via Date.parse
+  if (/^\d{4}-\d{1,2}-\d{1,2}(?:$|[T\s])/i.test(trimmed)) {
+    return null;
   }
 
   const parsedMs = Date.parse(trimmed);

@@ -540,4 +540,28 @@ describe('Tracker Feed Parser — Garmin KML, PredictWind, AIS, XXE, Streaming 2
       '2027-10-28T15:15:00.000Z'
     );
   });
+
+  it('rejects bare US and ISO calendar rollover dates while accepting valid leap-year and offset ISO timestamps', () => {
+    // 6 rollover cases that MUST return null
+    expect(parseTrackerTimestampIso('02/29/2027')).toBeNull();
+    expect(parseTrackerTimestampIso('02/30/2027')).toBeNull();
+    expect(parseTrackerTimestampIso('04/31/2027')).toBeNull();
+    expect(parseTrackerTimestampIso('2027-02-29T10:00:00Z')).toBeNull();
+    expect(parseTrackerTimestampIso('2027-02-30 10:00:00')).toBeNull();
+    expect(parseTrackerTimestampIso('2027-04-31T00:00:00Z')).toBeNull();
+
+    // Valid leap-year bare US date & ISO timestamps with Z and timezone offsets
+    expect(parseTrackerTimestampIso('02/29/2028')).toBe(
+      '2028-02-29T00:00:00.000Z'
+    );
+    expect(parseTrackerTimestampIso('2028-02-29T10:00:00Z')).toBe(
+      '2028-02-29T10:00:00.000Z'
+    );
+    expect(parseTrackerTimestampIso('2027-06-15T12:30:00-07:00')).toBe(
+      '2027-06-15T19:30:00.000Z'
+    );
+    expect(parseTrackerTimestampIso('2027-06-15T12:30:00+02:00')).toBe(
+      '2027-06-15T10:30:00.000Z'
+    );
+  });
 });
