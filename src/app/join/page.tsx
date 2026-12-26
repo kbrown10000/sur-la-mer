@@ -313,6 +313,8 @@ function JoinPortalContent() {
             newEntry={latestEntry}
             initialPortFilter={initialPortSlug}
             refreshKey={rosterRefreshKey}
+            voyageId={activeVoyageInfo?.id}
+            voyageTitle={activeVoyageInfo?.title}
           />
         </section>
 

@@ -119,6 +119,8 @@ export interface SavedPassagePlan {
 
 export interface AnchorageNoteRecord {
   id: string;
+  voyageId?: string;
+  corridorId?: string | null;
   anchorageId: string;
   legNumber: number;
   crewId: string;

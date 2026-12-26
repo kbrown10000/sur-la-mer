@@ -3,13 +3,29 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   BookmarkPlus,
+  Bot,
   Check,
+  Copy,
+  Flag,
+  Heart,
+  ShieldCheck,
+  Sparkles,
   Trash2,
   UserPlus,
   Users,
 } from 'lucide-react';
 import { useCrew } from '@/components/crew/CrewProvider';
+import HostedLegModal, {
+  type HostedLegOption,
+} from '@/components/join/HostedLegModal';
 import ChartSelect from '@/components/shared/ChartSelect';
+import VoyageCorridorNotesPanel, {
+  type CorridorNoteLegOption,
+} from '@/components/voyages/VoyageCorridorNotesPanel';
+import {
+  buildHostedLegShareMessage,
+  getLegHostThemeMeta,
+} from '@/data/leg-hosts';
 import { NAV_NODE_MAP } from '@/data/network/nodes';
 import { CURATED_VOYAGE_PRESETS } from '@/data/network/voyage-presets';
 import type {
@@ -17,6 +33,7 @@ import type {
   LegRegistrationRecord,
   LegRegistrationStatus,
 } from '@/types/crew';
+import type { LegHostRecord, LegHostsResponse } from '@/types/leg-hosts';
 import type { VoyageScenario, VoyageTimelineResult } from '@/types/routing';
 
 export interface VoyageCrewInterestPanelProps {
@@ -29,6 +46,20 @@ export interface VoyageCrewInterestPanelProps {
 const UUID_REGEX =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+/**
+ * Strips an unsaved `-custom` suffix ONLY when the base ID matches a known curated preset.
+ * Saved scenario UUIDs and `dyn-*` routes are returned unchanged.
+ */
+export function normalizeCrewVoyageId(scenarioId: string): string {
+  if (scenarioId.endsWith('-custom')) {
+    const base = scenarioId.slice(0, -'-custom'.length);
+    if (CURATED_VOYAGE_PRESETS.some((p) => p.id === base)) {
+      return base;
+    }
+  }
+  return scenarioId;
+}
+
 export default function VoyageCrewInterestPanel({
   scenario,
   timeline,
@@ -36,13 +67,23 @@ export default function VoyageCrewInterestPanel({
   onRequestSaveScenario,
 }: VoyageCrewInterestPanelProps) {
   const { crew, openAuthModal } = useCrew();
-  const isCurated = CURATED_VOYAGE_PRESETS.some((p) => p.id === scenario.id);
+  const effectiveVoyageId = useMemo(
+    () => normalizeCrewVoyageId(scenario.id),
+    [scenario.id]
+  );
+  const isCurated = CURATED_VOYAGE_PRESETS.some((p) => p.id === effectiveVoyageId);
   const canPersistRegistrations =
-    isCurated || isSavedScenario || UUID_REGEX.test(scenario.id);
+    isCurated || isSavedScenario || UUID_REGEX.test(effectiveVoyageId);
 
   const [registrations, setRegistrations] = useState<LegRegistrationRecord[]>([]);
+  const [legHosts, setLegHosts] = useState<LegHostRecord[]>([]);
   const [loading, setLoading] = useState(false);
   const [editingLeg, setEditingLeg] = useState<number | null>(null);
+  const [confirmingKey, setConfirmingKey] = useState<string | null>(null);
+  const [hostModalOpen, setHostModalOpen] = useState(false);
+  const [hostModalLeg, setHostModalLeg] = useState<number>(1);
+  const [copiedHostLeg, setCopiedHostLeg] = useState<number | null>(null);
+
   const [status, setStatus] = useState<LegRegistrationStatus>('in');
   const [role, setRole] = useState<LegParticipationRole>('sail_crew');
   const [partySize, setPartySize] = useState<number>(1);
@@ -52,35 +93,67 @@ export default function VoyageCrewInterestPanel({
     text?: string;
   }>({ kind: 'idle' });
 
-  const fetchRegs = useCallback(async () => {
-    if (!canPersistRegistrations) {
-      setRegistrations([]);
-      return;
-    }
-    setLoading(true);
-    try {
-      const res = await fetch(
-        `/api/legs/registrations?voyageId=${encodeURIComponent(scenario.id)}`,
-        { cache: 'no-store' }
-      );
-      if (res.ok) {
-        const data = await res.json();
-        if (Array.isArray(data?.registrations)) {
-          setRegistrations(data.registrations);
+  const fetchRegs = useCallback(
+    async (signal?: AbortSignal) => {
+      if (!canPersistRegistrations) {
+        setRegistrations([]);
+        return;
+      }
+      setLoading(true);
+      try {
+        const res = await fetch(
+          `/api/legs/registrations?voyageId=${encodeURIComponent(effectiveVoyageId)}`,
+          { cache: 'no-store', signal }
+        );
+        if (res.ok && !signal?.aborted) {
+          const data = await res.json();
+          if (Array.isArray(data?.registrations)) {
+            setRegistrations(data.registrations);
+          }
+        }
+      } catch {
+        // Ignore abort / offline errors gracefully
+      } finally {
+        if (!signal?.aborted) {
+          setLoading(false);
         }
       }
-    } catch {
-      // Ignore network/offline errors gracefully
-    } finally {
-      setLoading(false);
-    }
-  }, [canPersistRegistrations, scenario.id]);
+    },
+    [canPersistRegistrations, effectiveVoyageId]
+  );
+
+  const fetchHosts = useCallback(
+    async (signal?: AbortSignal) => {
+      if (!canPersistRegistrations) {
+        setLegHosts([]);
+        return;
+      }
+      try {
+        const res = await fetch(
+          `/api/legs/hosts?voyageId=${encodeURIComponent(effectiveVoyageId)}`,
+          { cache: 'no-store', signal }
+        );
+        if (res.ok && !signal?.aborted) {
+          const data = (await res.json()) as LegHostsResponse;
+          if (data.success && Array.isArray(data.hosts)) {
+            setLegHosts(data.hosts);
+          }
+        }
+      } catch {
+        // Ignore abort / offline errors gracefully
+      }
+    },
+    [canPersistRegistrations, effectiveVoyageId]
+  );
 
   useEffect(() => {
+    const controller = new AbortController();
     setEditingLeg(null);
     setFeedback({ kind: 'idle' });
-    fetchRegs();
-  }, [fetchRegs]);
+    void fetchRegs(controller.signal);
+    void fetchHosts(controller.signal);
+    return () => controller.abort();
+  }, [fetchRegs, fetchHosts]);
 
   const regsByLeg = useMemo(() => {
     const map = new Map<number, LegRegistrationRecord[]>();
@@ -91,6 +164,45 @@ export default function VoyageCrewInterestPanel({
     }
     return map;
   }, [registrations]);
+
+  const hostsByLeg = useMemo(() => {
+    const map = new Map<number, LegHostRecord>();
+    for (const host of legHosts) {
+      map.set(host.legNumber, host);
+    }
+    return map;
+  }, [legHosts]);
+
+  const hostedLegOptions: HostedLegOption[] = useMemo(
+    () =>
+      timeline.legs.map((leg) => {
+        const fromShort = NAV_NODE_MAP.get(leg.fromNodeId)?.shortName ?? leg.fromNodeId;
+        const toShort = NAV_NODE_MAP.get(leg.toNodeId)?.shortName ?? leg.toNodeId;
+        return {
+          legNumber: leg.legIndex + 1,
+          shortTitle: `${fromShort} → ${toShort}`,
+          windowLabel: leg.departDateIso.slice(0, 10),
+          corridorId: leg.edgeId,
+        };
+      }),
+    [timeline.legs]
+  );
+
+  const noteLegOptions: CorridorNoteLegOption[] = useMemo(
+    () =>
+      timeline.legs.map((leg) => {
+        const fromShort = NAV_NODE_MAP.get(leg.fromNodeId)?.shortName ?? leg.fromNodeId;
+        const toShort = NAV_NODE_MAP.get(leg.toNodeId)?.shortName ?? leg.toNodeId;
+        return {
+          legNumber: leg.legIndex + 1,
+          corridorId: leg.edgeId,
+          fromNodeId: leg.fromNodeId,
+          toNodeId: leg.toNodeId,
+          label: `${fromShort} → ${toShort}`,
+        };
+      }),
+    [timeline.legs]
+  );
 
   const openEditor = (legNumber: number) => {
     if (!crew) {
@@ -118,10 +230,10 @@ export default function VoyageCrewInterestPanel({
     setFeedback({ kind: 'saving' });
     try {
       const res = await fetch('/api/legs/registrations', {
-        method: 'POST',
+        method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          voyageId: scenario.id,
+          voyageId: effectiveVoyageId,
           corridorId,
           legNumber,
           status: status === 'confirmed' ? 'in' : status,
@@ -154,7 +266,7 @@ export default function VoyageCrewInterestPanel({
     setFeedback({ kind: 'saving' });
     try {
       const res = await fetch(
-        `/api/legs/registrations?voyageId=${encodeURIComponent(scenario.id)}&leg=${legNumber}`,
+        `/api/legs/registrations?voyageId=${encodeURIComponent(effectiveVoyageId)}&leg=${legNumber}`,
         { method: 'DELETE' }
       );
       if (res.ok) {
@@ -169,6 +281,60 @@ export default function VoyageCrewInterestPanel({
     }
   };
 
+  const handleSkipperToggleConfirm = async (reg: LegRegistrationRecord) => {
+    if (!crew?.isSkipper) return;
+    const key = `${reg.crewId}:${reg.legNumber}`;
+    setConfirmingKey(key);
+    setFeedback({ kind: 'idle' });
+    try {
+      const nextStatus: 'confirmed' | 'in' =
+        reg.status === 'confirmed' ? 'in' : 'confirmed';
+      const res = await fetch('/api/legs/registrations', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          voyageId: effectiveVoyageId,
+          crewId: reg.crewId,
+          legNumber: reg.legNumber,
+          status: nextStatus,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setFeedback({
+          kind: 'error',
+          text: data?.message || 'Could not update berth confirmation.',
+        });
+        return;
+      }
+      setFeedback({
+        kind: 'ok',
+        text:
+          nextStatus === 'confirmed'
+            ? `Confirmed ${reg.displayName}'s berth on Leg ${reg.legNumber}.`
+            : `Moved ${reg.displayName} back to In on Leg ${reg.legNumber}.`,
+      });
+      await fetchRegs();
+    } catch {
+      setFeedback({ kind: 'error', text: 'Network error updating confirmation.' });
+    } finally {
+      setConfirmingKey(null);
+    }
+  };
+
+  const handleCopyHostedLegInvite = async (host: LegHostRecord, legLabel: string) => {
+    const origin =
+      typeof window !== 'undefined' ? window.location.origin : undefined;
+    const text = buildHostedLegShareMessage(host, origin, legLabel);
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedHostLeg(host.legNumber);
+      setTimeout(() => setCopiedHostLeg(null), 2200);
+    } catch {
+      setCopiedHostLeg(null);
+    }
+  };
+
   if (!canPersistRegistrations) {
     return (
       <div className="rounded-xl border border-[#C39F58]/70 bg-[#F2F4E7]/75 p-6 text-center space-y-3">
@@ -177,7 +343,7 @@ export default function VoyageCrewInterestPanel({
           Save This Custom Route to Open Crew Sign-Ups
         </h3>
         <p className="text-xs text-[#2D4E5E] max-w-lg mx-auto leading-relaxed">
-          All 5 curated presets and saved crew scenarios support live per-leg crew registrations backed by Supabase. Save this variant or custom port pair to collect crew interest leg-by-leg.
+          All 9 curated global voyages and saved crew scenarios support live per-leg crew registrations, hosted legs, and corridor notes backed by Supabase. Save this variant or custom port pair to collect crew interest leg-by-leg.
         </p>
         <button
           type="button"
@@ -192,14 +358,14 @@ export default function VoyageCrewInterestPanel({
   }
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <p className="font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-[#8C6B2C]">
-            LIVE MULTI-VOYAGE LEG REGISTRATIONS ({registrations.length} TOTAL)
+        <div className="min-w-0">
+          <p className="font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-[#8C6B2C] tabular-nums">
+            LIVE MULTI-VOYAGE LEG REGISTRATIONS ({registrations.length} TOTAL &bull; {legHosts.length} HOSTED)
           </p>
           <p className="text-xs text-[#2D4E5E]">
-            Scoped to <code className="font-mono text-[#09384E]">{scenario.id}</code> — sign up as offshore sailing crew or harbor visitor without affecting the flagship Amalfi roster.
+            Scoped to <code className="font-mono text-[#09384E]">{effectiveVoyageId}</code> — sign up as offshore sailing crew, sponsor a leg for your circle, or log corridor anchorage notes.
           </p>
         </div>
         {loading && (
@@ -227,20 +393,22 @@ export default function VoyageCrewInterestPanel({
         {timeline.legs.map((leg) => {
           const legNumber = leg.legIndex + 1;
           const legRegs = regsByLeg.get(legNumber) ?? [];
+          const legHost = hostsByLeg.get(legNumber);
           const myReg = crew
             ? legRegs.find((r) => r.crewId === crew.id)
             : undefined;
           const fromShort = NAV_NODE_MAP.get(leg.fromNodeId)?.shortName ?? leg.fromNodeId;
           const toShort = NAV_NODE_MAP.get(leg.toNodeId)?.shortName ?? leg.toNodeId;
+          const legLabel = `${fromShort} → ${toShort} · ${leg.departDateIso.slice(0, 10)}`;
           const isEditing = editingLeg === legNumber;
 
           return (
             <div
               key={`${legNumber}-${leg.edgeId}`}
-              className="rounded-xl border border-[#D4D7C5] bg-[#FAFBF4] p-4"
+              className="rounded-xl border border-[#D4D7C5] bg-[#FAFBF4] p-4 space-y-3"
             >
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div className="min-w-0">
+              <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+                <div className="min-w-0 space-y-2">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="font-mono text-[11px] font-bold uppercase text-[#8C6B2C] tabular-nums">
                       Leg {String(legNumber).padStart(2, '0')}
@@ -253,60 +421,162 @@ export default function VoyageCrewInterestPanel({
                     </span>
                   </div>
 
-                  {legRegs.length > 0 ? (
-                    <div className="mt-2 flex flex-wrap gap-1.5">
-                      {legRegs.map((reg) => (
-                        <span
-                          key={reg.id}
-                          className="inline-flex items-center gap-1.5 rounded-full border border-[#D4D7C5] bg-[#F2F4E7] px-2.5 py-0.5 font-mono text-[10px] font-bold text-[#09384E]"
+                  {legHost && (
+                    <div
+                      className={`rounded-lg border px-3 py-2 flex flex-wrap items-center justify-between gap-2 ${
+                        legHost.theme === 'colleagues-bots'
+                          ? 'border-[#1B576E] bg-[#09384E] text-[#FAFBF4]'
+                          : 'border-[#C8B484] bg-[#E3F0F0] text-[#09384E]'
+                      }`}
+                    >
+                      <div className="min-w-0 space-y-0.5">
+                        <div
+                          className={`inline-flex items-center gap-1.5 font-mono text-[10px] font-bold uppercase tracking-[0.12em] ${
+                            legHost.theme === 'colleagues-bots'
+                              ? 'text-[#C39F58]'
+                              : 'text-[#6E521F]'
+                          }`}
                         >
+                          {legHost.theme === 'colleagues-bots' && (
+                            <Bot className="h-3 w-3" aria-hidden="true" />
+                          )}
+                          {legHost.theme === 'family' && (
+                            <Heart className="h-3 w-3" aria-hidden="true" />
+                          )}
+                          {legHost.theme === 'friends' && (
+                            <Users className="h-3 w-3" aria-hidden="true" />
+                          )}
+                          {legHost.theme === 'celebration' && (
+                            <Sparkles className="h-3 w-3" aria-hidden="true" />
+                          )}
+                          <span>{getLegHostThemeMeta(legHost.theme).badgeLabel}</span>
+                        </div>
+                        <div className="text-xs font-bold">
+                          {legHost.title}{' '}
                           <span
-                            className="h-2 w-2 rounded-full"
-                            style={{ backgroundColor: reg.avatarColor || '#1B576E' }}
-                            aria-hidden="true"
-                          />
-                          <span>
-                            {reg.displayName} ({reg.status}
-                            {reg.partySize > 1 ? ` · ×${reg.partySize}` : ''})
+                            className={`font-normal ${
+                              legHost.theme === 'colleagues-bots'
+                                ? 'text-[#CBE3E6]'
+                                : 'text-[#2D4E5E]'
+                            }`}
+                          >
+                            &mdash; {legHost.hostName}
                           </span>
-                        </span>
-                      ))}
+                        </div>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => void handleCopyHostedLegInvite(legHost, legLabel)}
+                        className={`inline-flex min-h-[34px] shrink-0 items-center gap-1 rounded-full border px-2.5 py-1 font-mono text-[10px] font-bold uppercase tracking-[0.08em] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E] ${
+                          legHost.theme === 'colleagues-bots'
+                            ? 'border-[#C39F58]/70 bg-[#062535] text-[#C39F58] hover:bg-[#1B576E] hover:text-[#FAFBF4]'
+                            : 'border-[#09384E]/30 bg-[#FAFBF4] text-[#09384E] hover:bg-[#09384E] hover:text-[#FAFBF4]'
+                        }`}
+                      >
+                        {copiedHostLeg === legHost.legNumber ? (
+                          <>
+                            <Check className="h-3 w-3" aria-hidden="true" />
+                            <span>Copied</span>
+                          </>
+                        ) : (
+                          <>
+                            <Copy className="h-3 w-3" aria-hidden="true" />
+                            <span>Invite</span>
+                          </>
+                        )}
+                      </button>
+                    </div>
+                  )}
+
+                  {legRegs.length > 0 ? (
+                    <div className="flex flex-wrap gap-1.5">
+                      {legRegs.map((reg) => {
+                        const confirmKey = `${reg.crewId}:${reg.legNumber}`;
+                        return (
+                          <span
+                            key={reg.id}
+                            className="inline-flex items-center gap-1.5 rounded-full border border-[#D4D7C5] bg-[#F2F4E7] px-2.5 py-1 font-mono text-[10px] font-bold text-[#09384E]"
+                          >
+                            <span
+                              className="h-2 w-2 rounded-full shrink-0"
+                              style={{ backgroundColor: reg.avatarColor || '#1B576E' }}
+                              aria-hidden="true"
+                            />
+                            <span className="tabular-nums">
+                              {reg.displayName} ({reg.status}
+                              {reg.partySize > 1 ? ` · ×${reg.partySize}` : ''})
+                            </span>
+                            {crew?.isSkipper && (
+                              <button
+                                type="button"
+                                disabled={confirmingKey === confirmKey}
+                                onClick={() => void handleSkipperToggleConfirm(reg)}
+                                className={`ml-1 inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-mono text-[9px] font-bold uppercase transition-colors disabled:opacity-50 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E] ${
+                                  reg.status === 'confirmed'
+                                    ? 'bg-[#1B7A5E] text-[#FAFBF4] hover:bg-[#145F49]'
+                                    : 'border border-[#C8B484] bg-[#FAFBF4] text-[#09384E] hover:bg-[#09384E] hover:text-[#FAFBF4]'
+                                }`}
+                              >
+                                <ShieldCheck className="h-2.5 w-2.5" aria-hidden="true" />
+                                <span>
+                                  {reg.status === 'confirmed' ? 'Confirmed' : 'Confirm'}
+                                </span>
+                              </button>
+                            )}
+                          </span>
+                        );
+                      })}
                     </div>
                   ) : (
-                    <p className="mt-1 font-mono text-[10px] text-[#53717F]">
+                    <p className="font-mono text-[10px] text-[#53717F]">
                       No crew signed up yet — first berth open.
                     </p>
                   )}
                 </div>
 
-                <button
-                  type="button"
-                  aria-pressed={Boolean(myReg)}
-                  onClick={() => (isEditing ? setEditingLeg(null) : openEditor(legNumber))}
-                  className={`inline-flex min-h-[38px] shrink-0 items-center gap-1.5 rounded-full border px-4 py-1.5 font-mono text-[11px] font-bold uppercase tracking-[0.08em] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E] cursor-pointer ${
-                    myReg
-                      ? 'border-[#1B7A5E] bg-[#1B7A5E] text-[#FAFBF4] hover:bg-[#145F49] shadow-sm'
-                      : 'border-[#B08B4B] bg-[#F2F4E7] text-[#09384E] hover:bg-[#E3F0F0]'
-                  }`}
-                >
-                  {myReg ? (
-                    <>
-                      <Check className="h-3.5 w-3.5" aria-hidden="true" />
-                      <span>Update</span>
-                    </>
-                  ) : (
-                    <>
-                      <UserPlus className="h-3.5 w-3.5 text-[#8C6B2C]" aria-hidden="true" />
-                      <span>Join Leg</span>
-                    </>
-                  )}
-                </button>
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setHostModalLeg(legNumber);
+                      setHostModalOpen(true);
+                    }}
+                    className="inline-flex min-h-[38px] items-center gap-1.5 rounded-full border border-[#D4D7C5] bg-[#F2F4E7] px-3.5 py-1.5 font-mono text-[10px] font-bold uppercase tracking-[0.08em] text-[#09384E] hover:bg-[#E3F0F0] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E] cursor-pointer"
+                  >
+                    <Flag className="h-3 w-3 text-[#D84F29]" aria-hidden="true" />
+                    <span>{legHost ? 'Update Host' : 'Host This Leg'}</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    aria-pressed={Boolean(myReg)}
+                    onClick={() => (isEditing ? setEditingLeg(null) : openEditor(legNumber))}
+                    className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-full border px-4 py-1.5 font-mono text-[11px] font-bold uppercase tracking-[0.08em] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E] cursor-pointer ${
+                      myReg
+                        ? 'border-[#1B7A5E] bg-[#1B7A5E] text-[#FAFBF4] hover:bg-[#145F49] shadow-sm'
+                        : 'border-[#B08B4B] bg-[#F2F4E7] text-[#09384E] hover:bg-[#E3F0F0]'
+                    }`}
+                  >
+                    {myReg ? (
+                      <>
+                        <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>Update</span>
+                      </>
+                    ) : (
+                      <>
+                        <UserPlus className="h-3.5 w-3.5 text-[#8C6B2C]" aria-hidden="true" />
+                        <span>Join Leg</span>
+                      </>
+                    )}
+                  </button>
+                </div>
               </div>
 
               {isEditing && crew && (
                 <form
                   onSubmit={(e) => handleSave(e, legNumber, leg.edgeId)}
-                  className="mt-3 pt-3 border-t border-[#D4D7C5] grid grid-cols-1 sm:grid-cols-4 gap-3 text-xs"
+                  className="pt-3 border-t border-[#D4D7C5] grid grid-cols-1 sm:grid-cols-4 gap-3 text-xs"
                 >
                   <div>
                     <label
@@ -363,7 +633,7 @@ export default function VoyageCrewInterestPanel({
                       onChange={(e) =>
                         setPartySize(Math.max(1, Math.min(6, Number(e.target.value) || 1)))
                       }
-                      className="w-full rounded-lg border border-[#D4D7C5] bg-[#F2F4E7] px-2.5 py-2 font-mono text-[#09384E] tabular-nums focus:border-[#1B576E] focus:outline-none focus:ring-2 focus:ring-[#1B576E]/25"
+                      className="w-full rounded-lg border border-[#D4D7C5] bg-[#F2F4E7] px-2.5 py-2 font-mono text-[#09384E] tabular-nums focus-visible:border-[#1B576E] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E]/25"
                     />
                   </div>
 
@@ -381,7 +651,7 @@ export default function VoyageCrewInterestPanel({
                       value={note}
                       onChange={(e) => setNote(e.target.value)}
                       placeholder="Watch prefs, flights…"
-                      className="w-full rounded-lg border border-[#D4D7C5] bg-[#F2F4E7] px-2.5 py-2 text-[#09384E] focus:border-[#1B576E] focus:outline-none focus:ring-2 focus:ring-[#1B576E]/25"
+                      className="w-full rounded-lg border border-[#D4D7C5] bg-[#F2F4E7] px-2.5 py-2 text-[#09384E] focus-visible:border-[#1B576E] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E]/25"
                     />
                   </div>
 
@@ -390,7 +660,7 @@ export default function VoyageCrewInterestPanel({
                       <button
                         type="button"
                         onClick={() => handleWithdraw(legNumber)}
-                        className="inline-flex items-center gap-1 font-mono text-[11px] font-bold text-[#D84F29] hover:underline cursor-pointer"
+                        className="inline-flex items-center gap-1 font-mono text-[11px] font-bold text-[#D84F29] hover:underline cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D84F29] rounded"
                       >
                         <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                         <span>Remove My Signup</span>
@@ -404,14 +674,14 @@ export default function VoyageCrewInterestPanel({
                       <button
                         type="button"
                         onClick={() => setEditingLeg(null)}
-                        className="rounded-full border border-[#D4D7C5] bg-[#F2F4E7] px-4 py-1.5 font-mono text-[11px] font-bold uppercase text-[#2D4E5E] cursor-pointer"
+                        className="rounded-full border border-[#D4D7C5] bg-[#F2F4E7] px-4 py-1.5 font-mono text-[11px] font-bold uppercase text-[#2D4E5E] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E]"
                       >
                         Cancel
                       </button>
                       <button
                         type="submit"
                         disabled={feedback.kind === 'saving'}
-                        className="rounded-full bg-[#D84F29] hover:bg-[#BD3F1D] disabled:opacity-50 px-5 py-1.5 font-mono text-[11px] font-bold uppercase text-white cursor-pointer"
+                        className="rounded-full bg-[#D84F29] hover:bg-[#BD3F1D] disabled:opacity-50 px-5 py-1.5 font-mono text-[11px] font-bold uppercase text-white cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D84F29] focus-visible:ring-offset-2"
                       >
                         {feedback.kind === 'saving' ? 'Saving…' : 'Save Signup'}
                       </button>
@@ -423,6 +693,30 @@ export default function VoyageCrewInterestPanel({
           );
         })}
       </div>
+
+      {/* Embedded Crew Corridor & Anchorage Notes Thread */}
+      <VoyageCorridorNotesPanel
+        voyageId={effectiveVoyageId}
+        legs={noteLegOptions}
+      />
+
+      {/* Multi-Voyage Hosted Leg Modal */}
+      <HostedLegModal
+        open={hostModalOpen}
+        initialLegNumber={hostModalLeg}
+        existingHostsByLeg={hostsByLeg}
+        voyageId={effectiveVoyageId}
+        voyageTitle={scenario.shortTitle ?? scenario.title}
+        legOptions={hostedLegOptions}
+        onClose={() => setHostModalOpen(false)}
+        onHostedSuccess={(newHost) => {
+          setLegHosts((prev) => {
+            const next = prev.filter((h) => h.legNumber !== newHost.legNumber);
+            return [...next, newHost].sort((a, b) => a.legNumber - b.legNumber);
+          });
+          void fetchHosts();
+        }}
+      />
     </div>
   );
 }

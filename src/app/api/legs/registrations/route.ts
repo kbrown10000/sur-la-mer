@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
+import { CORRIDOR_EDGE_MAP } from '@/data/network/corridors';
 import type {
   LegParticipationRole,
   LegRegistrationRecord,
@@ -95,7 +96,7 @@ export async function GET(
       let query = supabase
         .from('leg_registrations')
         .select(
-          'id, crew_id, leg_number, status, participation_role, party_size, note, updated_at'
+          'id, voyage_id, corridor_id, crew_id, leg_number, status, participation_role, party_size, note, updated_at'
         )
         .eq('voyage_id', voyageId)
         .order('updated_at', { ascending: false });
@@ -183,6 +184,11 @@ export async function GET(
           }
           const rec: LegRegistrationRecord = {
             id: row.id,
+            voyageId:
+              typeof row.voyage_id === 'string' && row.voyage_id.trim().length > 0
+                ? row.voyage_id.trim()
+                : voyageId,
+            corridorId: row.corridor_id ? String(row.corridor_id) : null,
             crewId: row.crew_id,
             handle: crewInfo.handle,
             displayName: crewInfo.displayName,
@@ -225,6 +231,8 @@ export async function GET(
       }
       const rec: LegRegistrationRecord = {
         id: row.id,
+        voyageId: row.voyageId || voyageId,
+        corridorId: row.corridorId ?? null,
         crewId: row.crewId,
         handle: account.handle,
         displayName: account.displayName,
@@ -323,8 +331,20 @@ export async function PUT(
       );
     }
 
+    const corridorId = rawCorridorId?.trim() || null;
+    if (corridorId && !CORRIDOR_EDGE_MAP.has(corridorId)) {
+      return NextResponse.json(
+        {
+          success: false,
+          message: 'Unknown corridorId.',
+          errors: { corridorId: ['Corridor identifier was not recognized.'] },
+        },
+        { status: 400, headers: NO_STORE_HEADERS }
+      );
+    }
+
     const supabase = getSupabaseServerClient();
-    const maxLegs = await resolveVoyageMaxLegs(voyageId, supabase);
+    const maxLegs = await resolveVoyageMaxLegs(voyageId, supabase, corridorId);
     if (legNumber > maxLegs) {
       return NextResponse.json(
         {
@@ -337,8 +357,6 @@ export async function PUT(
         { status: 400, headers: NO_STORE_HEADERS }
       );
     }
-
-    const corridorId = rawCorridorId?.trim() || null;
 
     if (supabase) {
       if (status === 'confirmed' && !caller.isSkipper) {
@@ -440,6 +458,8 @@ export async function PUT(
 
       const registration: LegRegistrationRecord = {
         id: upserted.id,
+        voyageId,
+        corridorId,
         crewId: caller.id,
         handle: caller.handle,
         displayName: caller.displayName,
@@ -493,6 +513,8 @@ export async function PUT(
     const savedPrivateNote = getFallbackPrivateNote(caller.id);
     const registration: LegRegistrationRecord = {
       id: saved.id,
+      voyageId: saved.voyageId || voyageId,
+      corridorId: saved.corridorId ?? corridorId,
       crewId: caller.id,
       handle: caller.handle,
       displayName: caller.displayName,

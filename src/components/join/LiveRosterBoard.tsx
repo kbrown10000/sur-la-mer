@@ -1,8 +1,12 @@
 'use client';
 
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { RosterEntry, RosterListResponse } from '@/types/rsvp';
 import { CANONICAL_PORTS } from '@/data/ports';
+import { CORRIDOR_EDGE_MAP } from '@/data/network/corridors';
+import { FLAGSHIP_VOYAGE_ID } from '@/data/network/flagship-adapter';
+import { NAV_NODE_MAP } from '@/data/network/nodes';
+import { resolveKnownVoyageById } from '@/data/network/voyage-presets';
 import { CanonicalPortSlug } from '@/types/ports';
 import { PARTICIPATION_LABELS, EXPERIENCE_LABELS } from '@/lib/rsvp-schema';
 import {
@@ -20,13 +24,28 @@ interface LiveRosterBoardProps {
   newEntry?: RosterEntry | null;
   initialPortFilter?: CanonicalPortSlug | null;
   refreshKey?: number;
+  voyageId?: string | null;
+  voyageTitle?: string | null;
 }
 
 export default function LiveRosterBoard({
   newEntry,
   initialPortFilter,
   refreshKey,
+  voyageId,
+  voyageTitle,
 }: LiveRosterBoardProps) {
+  const hasNonFlagshipVoyage = Boolean(
+    voyageId && voyageId.trim().length > 0 && voyageId !== FLAGSHIP_VOYAGE_ID
+  );
+  const [manifestScope, setManifestScope] = useState<'active' | 'flagship'>('active');
+
+  const effectiveVoyageId =
+    hasNonFlagshipVoyage && manifestScope === 'active'
+      ? voyageId!.trim()
+      : FLAGSHIP_VOYAGE_ID;
+  const isFlagshipScope = effectiveVoyageId === FLAGSHIP_VOYAGE_ID;
+
   const [entries, setEntries] = useState<RosterEntry[]>([]);
   const [loading, setLoading] = useState(true);
   const [isDemoMode, setIsDemoMode] = useState(false);
@@ -37,48 +56,128 @@ export default function LiveRosterBoard({
   const [selectedStatus, setSelectedStatus] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState('');
 
-  const fetchRoster = async () => {
-    try {
-      setRefreshing(true);
-      const res = await fetch('/api/roster', { cache: 'no-store' });
-      if (res.ok) {
-        const data: RosterListResponse = await res.json();
-        if (data.success && Array.isArray(data.entries)) {
-          setEntries(data.entries);
-          setIsDemoMode(Boolean(data.fallback));
+  // Reset scope to active voyage whenever the user switches voyages in the board above
+  useEffect(() => {
+    setManifestScope('active');
+  }, [voyageId]);
+
+  // Reset selectedPort filter whenever the active manifest voyage scope changes
+  useEffect(() => {
+    if (isFlagshipScope && initialPortFilter) {
+      setSelectedPort(initialPortFilter);
+    } else {
+      setSelectedPort('all');
+    }
+  }, [effectiveVoyageId, isFlagshipScope, initialPortFilter]);
+
+  const fetchRoster = useCallback(
+    async (signal?: AbortSignal) => {
+      try {
+        setRefreshing(true);
+        const url = isFlagshipScope
+          ? '/api/roster'
+          : `/api/roster?voyageId=${encodeURIComponent(effectiveVoyageId)}`;
+        const res = await fetch(url, { cache: 'no-store', signal });
+        if (res.ok && !signal?.aborted) {
+          const data: RosterListResponse = await res.json();
+          if (data.success && Array.isArray(data.entries)) {
+            setEntries(data.entries);
+            setIsDemoMode(Boolean(data.fallback));
+          }
+        }
+      } catch (err) {
+        if (!signal?.aborted) {
+          console.warn('Failed to load live roster:', err);
+        }
+      } finally {
+        if (!signal?.aborted) {
+          setLoading(false);
+          setRefreshing(false);
         }
       }
-    } catch (err) {
-      console.warn('Failed to load live roster:', err);
-    } finally {
-      setLoading(false);
-      setRefreshing(false);
+    },
+    [effectiveVoyageId, isFlagshipScope]
+  );
+
+  useEffect(() => {
+    const controller = new AbortController();
+    void fetchRoster(controller.signal);
+    return () => controller.abort();
+  }, [fetchRoster, refreshKey]);
+
+  // Only prepend classic flagship RSVP entries when inspecting the Flagship manifest
+  useEffect(() => {
+    if (newEntry && isFlagshipScope) {
+      setEntries((prev) =>
+        prev.some((e) => e.id === newEntry.id) ? prev : [newEntry, ...prev]
+      );
     }
-  };
-
-  useEffect(() => {
-    fetchRoster();
-  }, [refreshKey]);
-
-  useEffect(() => {
-    if (initialPortFilter) setSelectedPort(initialPortFilter);
-  }, [initialPortFilter]);
-
-  useEffect(() => {
-    if (newEntry) {
-      setEntries((prev) => (prev.some((e) => e.id === newEntry.id) ? prev : [newEntry, ...prev]));
-    }
-  }, [newEntry]);
+  }, [newEntry, isFlagshipScope]);
 
   const portNameMap = useMemo(() => {
     const map = new Map<string, string>();
-    for (const p of CANONICAL_PORTS) map.set(p.slug, p.shortName);
+    for (const p of CANONICAL_PORTS) {
+      map.set(p.slug, p.shortName);
+    }
+    for (const [nodeId, node] of NAV_NODE_MAP.entries()) {
+      if (!map.has(nodeId)) {
+        map.set(nodeId, node.shortName);
+      }
+    }
     return map;
   }, []);
 
+  const stopFilterOptions = useMemo(() => {
+    if (isFlagshipScope) {
+      return CANONICAL_PORTS.map((p) => ({
+        slug: p.slug as string,
+        label: `#${p.orderNumber} ${p.shortName}`,
+      }));
+    }
+
+    const orderedSlugs: string[] = [];
+    const seen = new Set<string>();
+    const addSlug = (slug: string) => {
+      if (!slug || seen.has(slug)) return;
+      seen.add(slug);
+      orderedSlugs.push(slug);
+    };
+
+    const knownScenario = resolveKnownVoyageById(effectiveVoyageId);
+    if (knownScenario) {
+      for (const ref of knownScenario.corridorRefs) {
+        const edge = CORRIDOR_EDGE_MAP.get(ref.edgeId);
+        if (edge) {
+          const destId = ref.direction === 'forward' ? edge.toNodeId : edge.fromNodeId;
+          addSlug(destId);
+        }
+      }
+    }
+
+    for (const entry of entries) {
+      for (const slug of entry.port_slugs) {
+        addSlug(slug);
+      }
+    }
+
+    return orderedSlugs.map((slug, idx) => ({
+      slug,
+      label: `#${idx + 1} ${portNameMap.get(slug) || slug}`,
+    }));
+  }, [isFlagshipScope, effectiveVoyageId, entries, portNameMap]);
+
+  const totalStopsDenominator = isFlagshipScope
+    ? CANONICAL_PORTS.length
+    : Math.max(stopFilterOptions.length, 1);
+
   const filteredEntries = useMemo(() => {
     return entries.filter((entry) => {
-      if (selectedPort !== 'all' && !entry.port_slugs.includes(selectedPort as CanonicalPortSlug)) return false;
+      if (
+        selectedPort !== 'all' &&
+        !entry.port_slugs.includes(selectedPort as CanonicalPortSlug)
+      ) {
+        return false;
+      }
       if (selectedRole !== 'all' && entry.participation_type !== selectedRole) return false;
       if (selectedStatus !== 'all' && entry.status !== selectedStatus) return false;
       if (searchQuery.trim()) {
@@ -96,10 +195,20 @@ export default function LiveRosterBoard({
 
   const metrics = useMemo(() => {
     const totalPeople = entries.reduce((acc, curr) => acc + (curr.party_size || 1), 0);
-    const oceanCrew = entries.filter((e) => e.participation_type === 'sail_leg' || e.participation_type === 'both').length;
-    const portGuests = entries.filter((e) => e.participation_type === 'port_visit' || e.participation_type === 'both').length;
+    const oceanCrew = entries.filter(
+      (e) => e.participation_type === 'sail_leg' || e.participation_type === 'both'
+    ).length;
+    const portGuests = entries.filter(
+      (e) => e.participation_type === 'port_visit' || e.participation_type === 'both'
+    ).length;
     const coveredPorts = new Set(entries.flatMap((e) => e.port_slugs)).size;
-    return { totalPeople, totalEntries: entries.length, oceanCrew, portGuests, coveredPorts };
+    return {
+      totalPeople,
+      totalEntries: entries.length,
+      oceanCrew,
+      portGuests,
+      coveredPorts,
+    };
   }, [entries]);
 
   const formatDate = (isoString?: string) => {
@@ -118,10 +227,14 @@ export default function LiveRosterBoard({
   return (
     <div className="rounded-2xl border border-[#D4D7C5] bg-[#FAFBF4] p-6 sm:p-8 shadow-sm">
       <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 border-b border-[#E5E7D8] pb-5 mb-6">
-        <div>
-          <div className="flex items-center gap-2 font-mono text-xs font-bold uppercase text-[#1B7A5E]">
-            <span className="h-2 w-2 rounded-full bg-[#1B7A5E]" />
-            <span>Live Ship&apos;s Manifest</span>
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-2 font-mono text-xs font-bold uppercase text-[#1B7A5E]">
+            <span className="h-2 w-2 rounded-full bg-[#1B7A5E]" aria-hidden="true" />
+            <span>
+              {isFlagshipScope
+                ? "Live Ship's Manifest · Flagship Amalfi"
+                : `Live Voyage Manifest · ${voyageTitle || effectiveVoyageId}`}
+            </span>
             {isDemoMode && (
               <span className="rounded bg-[#F2F4E7] border border-[#C8B484] px-2 py-0.5 text-[10px] text-[#8C6B2C]">
                 Session Seed Mode
@@ -132,26 +245,63 @@ export default function LiveRosterBoard({
             PUBLIC VOYAGE ROSTER
           </h3>
           <p className="text-xs text-[#2D4E5E] mt-0.5">
-            Who&apos;s sailing and meeting us across all 12 milestones. Personal contact info is never displayed.
+            {isFlagshipScope
+              ? "Who's sailing and meeting us across all 12 flagship milestones. Personal contact info is never displayed."
+              : `Crew signed up across ${voyageTitle || effectiveVoyageId} (${stopFilterOptions.length || 'route'} stops). Personal contact info is never displayed.`}
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={fetchRoster}
-          disabled={refreshing}
-          className="self-start md:self-auto inline-flex items-center gap-2 rounded-full border border-[#C8CBB8] bg-[#F2F4E7] px-4 py-2 text-xs font-bold text-[#09384E] hover:bg-[#09384E] hover:text-[#FAFBF4] transition-colors disabled:opacity-50"
-        >
-          <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? 'animate-spin' : ''}`} />
-          <span>Refresh Manifest</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-2 self-start md:self-auto">
+          {hasNonFlagshipVoyage && (
+            <div
+              role="group"
+              aria-label="Choose manifest voyage scope"
+              className="inline-flex items-center rounded-full border border-[#D4D7C5] bg-[#F2F4E7] p-1"
+            >
+              <button
+                type="button"
+                aria-pressed={manifestScope === 'active'}
+                onClick={() => setManifestScope('active')}
+                className={`min-h-[34px] rounded-full px-3 py-1 font-mono text-[10px] font-bold uppercase tracking-[0.06em] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E] ${
+                  manifestScope === 'active'
+                    ? 'bg-[#09384E] text-[#FAFBF4] shadow-sm'
+                    : 'text-[#2D4E5E] hover:bg-[#E3F0F0]'
+                }`}
+              >
+                Active Voyage
+              </button>
+              <button
+                type="button"
+                aria-pressed={manifestScope === 'flagship'}
+                onClick={() => setManifestScope('flagship')}
+                className={`min-h-[34px] rounded-full px-3 py-1 font-mono text-[10px] font-bold uppercase tracking-[0.06em] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E] ${
+                  manifestScope === 'flagship'
+                    ? 'bg-[#09384E] text-[#FAFBF4] shadow-sm'
+                    : 'text-[#2D4E5E] hover:bg-[#E3F0F0]'
+                }`}
+              >
+                Flagship Manifest
+              </button>
+            </div>
+          )}
+
+          <button
+            type="button"
+            onClick={() => void fetchRoster()}
+            disabled={refreshing}
+            className="inline-flex min-h-[40px] items-center gap-2 rounded-full border border-[#C8CBB8] bg-[#F2F4E7] px-4 py-2 text-xs font-bold text-[#09384E] hover:bg-[#09384E] hover:text-[#FAFBF4] transition-colors disabled:opacity-50 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E]"
+          >
+            <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? 'animate-spin' : ''}`} aria-hidden="true" />
+            <span>Refresh Manifest</span>
+          </button>
+        </div>
       </div>
 
       {/* Metrics Strip */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-6">
         <div className="rounded-xl border border-[#D4D7C5] bg-[#F2F4E7] p-3.5">
           <div className="font-mono text-[10px] uppercase text-[#53717F] flex items-center gap-1.5">
-            <Users className="h-3.5 w-3.5 text-[#1B576E]" />
+            <Users className="h-3.5 w-3.5 text-[#1B576E]" aria-hidden="true" />
             <span>Berths Claimed</span>
           </div>
           <div className="mt-1 font-display text-2xl text-[#09384E] tabular-nums">
@@ -161,55 +311,65 @@ export default function LiveRosterBoard({
         </div>
         <div className="rounded-xl border border-[#D4D7C5] bg-[#F2F4E7] p-3.5">
           <div className="font-mono text-[10px] uppercase text-[#53717F] flex items-center gap-1.5">
-            <Sailboat className="h-3.5 w-3.5 text-[#1B576E]" />
+            <Sailboat className="h-3.5 w-3.5 text-[#1B576E]" aria-hidden="true" />
             <span>Offshore Crew</span>
           </div>
           <div className="mt-1 font-display text-2xl text-[#1B576E] tabular-nums">{metrics.oceanCrew}</div>
         </div>
         <div className="rounded-xl border border-[#D4D7C5] bg-[#F2F4E7] p-3.5">
           <div className="font-mono text-[10px] uppercase text-[#53717F] flex items-center gap-1.5">
-            <Anchor className="h-3.5 w-3.5 text-[#1B7A5E]" />
+            <Anchor className="h-3.5 w-3.5 text-[#1B7A5E]" aria-hidden="true" />
             <span>Harbor Guests</span>
           </div>
           <div className="mt-1 font-display text-2xl text-[#1B7A5E] tabular-nums">{metrics.portGuests}</div>
         </div>
         <div className="rounded-xl border border-[#D4D7C5] bg-[#F2F4E7] p-3.5">
           <div className="font-mono text-[10px] uppercase text-[#53717F] flex items-center gap-1.5">
-            <Compass className="h-3.5 w-3.5 text-[#8C6B2C]" />
-            <span>Milestones Covered</span>
+            <Compass className="h-3.5 w-3.5 text-[#8C6B2C]" aria-hidden="true" />
+            <span>{isFlagshipScope ? 'Milestones Covered' : 'Stops Covered'}</span>
           </div>
-          <div className="mt-1 font-display text-2xl text-[#D84F29] tabular-nums">{metrics.coveredPorts} / 12</div>
+          <div className="mt-1 font-display text-2xl text-[#D84F29] tabular-nums">
+            {metrics.coveredPorts} / {totalStopsDenominator}
+          </div>
         </div>
       </div>
 
       {/* Filters */}
       <div className="flex flex-col md:flex-row gap-3 mb-6">
         <div className="relative flex-1">
-          <Search className="absolute left-3.5 top-2.5 h-4 w-4 text-[#53717F]" />
+          <Search className="absolute left-3.5 top-2.5 h-4 w-4 text-[#53717F]" aria-hidden="true" />
           <input
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search by name, hype note, or milestone..."
+            placeholder={
+              isFlagshipScope
+                ? 'Search by name, hype note, or milestone…'
+                : 'Search by name, crew note, or stop…'
+            }
             className="w-full rounded-lg border border-[#D4D7C5] bg-[#F2F4E7] pl-10 pr-4 py-2 text-xs text-[#09384E] placeholder:text-[#78929E] focus:border-[#09384E] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E]/35"
           />
         </div>
         <label htmlFor="roster-filter-port" className="sr-only">
-          Filter by milestone
+          {isFlagshipScope ? 'Filter by milestone' : 'Filter by voyage stop'}
         </label>
         <ChartSelect
           id="roster-filter-port"
-          aria-label="Filter by milestone"
+          aria-label={isFlagshipScope ? 'Filter by milestone' : 'Filter by voyage stop'}
           selectSize="sm"
           wrapperClassName="w-full md:w-52"
           active={selectedPort !== 'all'}
           value={selectedPort}
           onChange={(e) => setSelectedPort(e.target.value)}
         >
-          <option value="all">All 12 Milestones</option>
-          {CANONICAL_PORTS.map((p) => (
-            <option key={p.slug} value={p.slug}>
-              #{p.orderNumber} {p.shortName}
+          <option value="all">
+            {isFlagshipScope
+              ? 'All 12 Milestones'
+              : `All ${stopFilterOptions.length} Route Stops`}
+          </option>
+          {stopFilterOptions.map((opt) => (
+            <option key={opt.slug} value={opt.slug}>
+              {opt.label}
             </option>
           ))}
         </ChartSelect>
@@ -252,14 +412,16 @@ export default function LiveRosterBoard({
       {/* Roster Grid */}
       {loading ? (
         <div className="py-12 text-center text-[#53717F] font-mono text-xs">
-          Loading live vessel manifest...
+          Loading live vessel manifest…
         </div>
       ) : filteredEntries.length === 0 ? (
         <div className="rounded-xl border border-dashed border-[#C8CBB8] py-12 px-4 text-center">
-          <Sailboat className="mx-auto h-8 w-8 text-[#8C6B2C] mb-2" />
+          <Sailboat className="mx-auto h-8 w-8 text-[#8C6B2C] mb-2" aria-hidden="true" />
           <p className="text-sm font-bold text-[#09384E]">No matching voyagers yet</p>
           <p className="text-xs text-[#53717F] mt-1">
-            Be the first to claim a berth on this milestone using the form above!
+            {isFlagshipScope
+              ? 'Be the first to claim a berth on this milestone using the form above!'
+              : `Be the first crew member to claim a leg on ${voyageTitle || effectiveVoyageId} using the leg board above!`}
           </p>
         </div>
       ) : (

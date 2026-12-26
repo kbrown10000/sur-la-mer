@@ -25,12 +25,23 @@ import type {
   LegHostRecord,
   LegHostTheme,
 } from '@/types/leg-hosts';
+import { FLAGSHIP_VOYAGE_ID } from '@/data/network/flagship-adapter';
 import ChartSelect from '@/components/shared/ChartSelect';
+
+export interface HostedLegOption {
+  legNumber: number;
+  shortTitle: string;
+  windowLabel: string;
+  corridorId?: string | null;
+}
 
 interface HostedLegModalProps {
   open: boolean;
   initialLegNumber: number;
   existingHostsByLeg: Map<number, LegHostRecord>;
+  voyageId?: string;
+  voyageTitle?: string;
+  legOptions?: HostedLegOption[];
   onClose: () => void;
   onHostedSuccess: (host: LegHostRecord) => void;
 }
@@ -39,10 +50,24 @@ export default function HostedLegModal({
   open,
   initialLegNumber,
   existingHostsByLeg,
+  voyageId,
+  voyageTitle,
+  legOptions,
   onClose,
   onHostedSuccess,
 }: HostedLegModalProps) {
   const { crew } = useCrew();
+  const effectiveVoyageId = voyageId?.trim() || FLAGSHIP_VOYAGE_ID;
+  const resolvedLegOptions: HostedLegOption[] =
+    legOptions && legOptions.length > 0
+      ? legOptions
+      : SAILOR_PASSAGES.map((p) => ({
+          legNumber: p.legNumber,
+          shortTitle: p.shortTitle,
+          windowLabel: p.plannedWindowLabel,
+          corridorId: null,
+        }));
+
   const [legNumber, setLegNumber] = useState<number>(initialLegNumber);
   const [theme, setTheme] = useState<LegHostTheme>('family');
   const [hostName, setHostName] = useState('');
@@ -58,11 +83,14 @@ export default function HostedLegModal({
 
   useEffect(() => {
     if (!open) return;
-    setLegNumber(initialLegNumber);
+    const validLeg = resolvedLegOptions.some((o) => o.legNumber === initialLegNumber)
+      ? initialLegNumber
+      : (resolvedLegOptions[0]?.legNumber ?? 1);
+    setLegNumber(validLeg);
     setSavedHost(null);
     setErrorMessage(null);
     setCopied(false);
-  }, [open, initialLegNumber]);
+  }, [open, initialLegNumber, effectiveVoyageId, resolvedLegOptions.length]);
 
   useEffect(() => {
     if (crew && !hostName) {
@@ -87,6 +115,7 @@ export default function HostedLegModal({
   if (!open) return null;
 
   const existingHost = existingHostsByLeg.get(legNumber);
+  const selectedLegOption = resolvedLegOptions.find((o) => o.legNumber === legNumber);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -98,6 +127,8 @@ export default function HostedLegModal({
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
+          voyageId: effectiveVoyageId,
+          corridorId: selectedLegOption?.corridorId ?? null,
           legNumber,
           hostName,
           email,
@@ -133,7 +164,13 @@ export default function HostedLegModal({
     if (!savedHost) return;
     const origin =
       typeof window !== 'undefined' ? window.location.origin : undefined;
-    const text = buildHostedLegShareMessage(savedHost, origin);
+    const savedOption = resolvedLegOptions.find(
+      (o) => o.legNumber === savedHost.legNumber
+    );
+    const legLabel = savedOption
+      ? `${savedOption.shortTitle} · ${savedOption.windowLabel}`
+      : undefined;
+    const text = buildHostedLegShareMessage(savedHost, origin, legLabel);
     try {
       await navigator.clipboard.writeText(text);
       setCopied(true);
@@ -152,26 +189,33 @@ export default function HostedLegModal({
       onClick={onClose}
     >
       <div
-        className="relative max-h-[90dvh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-[#C8B484] bg-[#FAFBF4] text-[#09384E] shadow-2xl"
+        className="relative max-h-[90dvh] w-full max-w-2xl overflow-y-auto overscroll-contain rounded-2xl border border-[#C8B484] bg-[#FAFBF4] text-[#09384E] shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="sticky top-0 z-10 flex items-center justify-between border-b border-[#D4D7C5] bg-[#F2F4E7]/95 px-5 py-4 backdrop-blur-sm">
-          <div className="flex items-center gap-2">
-            <Flag className="h-4 w-4 text-[#D84F29]" />
-            <h2
-              id="hosted-leg-modal-title"
-              className="font-display text-2xl tracking-[0.05em] text-[#09384E] leading-none uppercase"
-            >
-              SPONSOR / HOST A VOYAGE LEG
-            </h2>
+          <div className="flex items-center gap-2 min-w-0">
+            <Flag className="h-4 w-4 text-[#D84F29] shrink-0" aria-hidden="true" />
+            <div className="min-w-0">
+              <h2
+                id="hosted-leg-modal-title"
+                className="font-display text-2xl tracking-[0.05em] text-[#09384E] leading-none uppercase"
+              >
+                SPONSOR / HOST A VOYAGE LEG
+              </h2>
+              {voyageTitle && (
+                <p className="mt-0.5 font-mono text-[10px] font-bold uppercase tracking-[0.12em] text-[#8C6B2C] truncate">
+                  {voyageTitle}
+                </p>
+              )}
+            </div>
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close host leg modal"
-            className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-[#D4D7C5] bg-[#FAFBF4] text-[#09384E] hover:bg-[#E3F0F0]"
+            className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[#D4D7C5] bg-[#FAFBF4] text-[#09384E] hover:bg-[#E3F0F0] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E]"
           >
-            <X className="h-4 w-4" />
+            <X className="h-4 w-4" aria-hidden="true" />
           </button>
         </div>
 
@@ -180,12 +224,12 @@ export default function HostedLegModal({
             <div
               role="status"
               aria-live="polite"
-              className="rounded-2xl border-2 border-[#C39F58] bg-[#09384E] p-6 text-[#EDF1ED] space-y-4"
+              className="rounded-2xl border border-[#C39F58] bg-[#09384E] p-6 text-[#EDF1ED] space-y-4"
             >
               <div className="flex items-start gap-3">
-                <CheckCircle2 className="h-6 w-6 text-[#C39F58] shrink-0 mt-0.5" />
+                <CheckCircle2 className="h-6 w-6 text-[#C39F58] shrink-0 mt-0.5" aria-hidden="true" />
                 <div>
-                  <div className="font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-[#C39F58]">
+                  <div className="font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-[#C39F58] tabular-nums">
                     LEG {String(savedHost.legNumber).padStart(2, '0')} HOST LIVE ON THE BOARD
                   </div>
                   <h3 className="font-serif text-2xl font-bold text-[#FAFBF4] mt-1">
@@ -203,16 +247,16 @@ export default function HostedLegModal({
                 <button
                   type="button"
                   onClick={handleCopyInvite}
-                  className="inline-flex min-h-[42px] items-center gap-2 rounded-full bg-[#D84F29] px-5 py-2.5 font-mono text-xs font-bold uppercase tracking-[0.12em] text-[#FAFBF4] hover:bg-[#BD3F1D]"
+                  className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-[#D84F29] px-5 py-2.5 font-mono text-xs font-bold uppercase tracking-[0.12em] text-[#FAFBF4] hover:bg-[#BD3F1D] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D84F29] focus-visible:ring-offset-2"
                 >
                   {copied ? (
                     <>
-                      <Check className="h-4 w-4" />
+                      <Check className="h-4 w-4" aria-hidden="true" />
                       <span>Invite Copied!</span>
                     </>
                   ) : (
                     <>
-                      <Copy className="h-4 w-4" />
+                      <Copy className="h-4 w-4" aria-hidden="true" />
                       <span>Copy Circle Invite Text</span>
                     </>
                   )}
@@ -221,7 +265,7 @@ export default function HostedLegModal({
                 <button
                   type="button"
                   onClick={onClose}
-                  className="inline-flex min-h-[42px] items-center rounded-full border border-[#1B576E] bg-[#062535] px-4 py-2.5 font-mono text-xs font-bold uppercase tracking-[0.12em] text-[#CBE3E6] hover:text-[#FAFBF4]"
+                  className="inline-flex min-h-[44px] items-center rounded-full border border-[#1B576E] bg-[#062535] px-4 py-2.5 font-mono text-xs font-bold uppercase tracking-[0.12em] text-[#CBE3E6] hover:text-[#FAFBF4] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C39F58]"
                 >
                   Back to Leg Board
                 </button>
@@ -260,12 +304,12 @@ export default function HostedLegModal({
                   value={legNumber}
                   onChange={(e) => setLegNumber(Number(e.target.value))}
                 >
-                  {SAILOR_PASSAGES.map((p) => {
-                    const taken = existingHostsByLeg.get(p.legNumber);
+                  {resolvedLegOptions.map((opt) => {
+                    const taken = existingHostsByLeg.get(opt.legNumber);
                     return (
-                      <option key={p.legNumber} value={p.legNumber}>
-                        Leg {String(p.legNumber).padStart(2, '0')} &middot; {p.shortTitle} (
-                        {p.plannedWindowLabel})
+                      <option key={opt.legNumber} value={opt.legNumber}>
+                        Leg {String(opt.legNumber).padStart(2, '0')} &middot; {opt.shortTitle} (
+                        {opt.windowLabel})
                         {taken ? ` — Currently: ${taken.title}` : ' — Open to Host'}
                       </option>
                     );
@@ -401,7 +445,7 @@ export default function HostedLegModal({
               </label>
 
               <p className="flex items-center gap-1.5 text-[11px] text-[#53717F]">
-                <Lock className="h-3.5 w-3.5 text-[#1B7A5E] shrink-0" />
+                <Lock className="h-3.5 w-3.5 text-[#1B7A5E] shrink-0" aria-hidden="true" />
                 <span>Your email stays strictly private with Jeff &amp; Kevin—never shown publicly.</span>
               </p>
 
@@ -410,7 +454,7 @@ export default function HostedLegModal({
                   role="alert"
                   className="flex items-start gap-2 rounded-xl border border-[#D84F29] bg-[#D84F29]/10 p-3 text-xs font-semibold text-[#BD3F1D]"
                 >
-                  <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
+                  <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" aria-hidden="true" />
                   <span>{errorMessage}</span>
                 </div>
               )}
@@ -419,17 +463,17 @@ export default function HostedLegModal({
                 <button
                   type="button"
                   onClick={onClose}
-                  className="rounded-full border border-[#D4D7C5] bg-[#F2F4E7] px-4 py-2.5 font-mono text-xs font-bold uppercase tracking-[0.12em] text-[#09384E] hover:bg-[#E3F0F0]"
+                  className="min-h-[44px] rounded-full border border-[#D4D7C5] bg-[#F2F4E7] px-4 py-2.5 font-mono text-xs font-bold uppercase tracking-[0.12em] text-[#09384E] hover:bg-[#E3F0F0] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E]"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-[#D84F29] px-6 py-2.5 font-mono text-xs font-bold uppercase tracking-[0.12em] text-[#FAFBF4] shadow-sm hover:bg-[#BD3F1D] disabled:opacity-60"
+                  className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-[#D84F29] px-6 py-2.5 font-mono text-xs font-bold uppercase tracking-[0.12em] text-[#FAFBF4] shadow-sm hover:bg-[#BD3F1D] disabled:opacity-60 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D84F29] focus-visible:ring-offset-2"
                 >
-                  <Flag className="h-4 w-4" />
-                  <span>{submitting ? 'Claiming Host Slot...' : `Host Leg ${legNumber}`}</span>
+                  <Flag className="h-4 w-4" aria-hidden="true" />
+                  <span>{submitting ? 'Claiming Host Slot…' : `Host Leg ${legNumber}`}</span>
                 </button>
               </div>
             </form>

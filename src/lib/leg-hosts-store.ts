@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import { z } from 'zod';
 import { getSupabaseServerClient } from '@/lib/supabase/server';
 import { SEEDED_LEG_HOSTS } from '@/data/leg-hosts';
+import { FLAGSHIP_VOYAGE_ID } from '@/data/network/flagship-adapter';
 import { sanitizePlainText } from '@/data/store-products';
 import type { LegHostRecord, LegHostTheme, LegHostsResponse } from '@/types/leg-hosts';
 
@@ -13,7 +14,9 @@ const HOST_THEMES = [
 ] as const satisfies readonly LegHostTheme[];
 
 export const LegHostSubmissionSchema = z.object({
-  legNumber: z.number().int().min(1, 'Leg must be between 1 and 11').max(11, 'Leg must be between 1 and 11'),
+  voyageId: z.string().trim().max(120).optional(),
+  corridorId: z.string().trim().max(120).nullable().optional(),
+  legNumber: z.number().int().min(1, 'Leg must be 1 or greater'),
   hostName: z
     .string()
     .transform((v) => sanitizePlainText(v, 60))
@@ -45,14 +48,18 @@ interface PrivateLegHostContact {
 
 declare global {
   // eslint-disable-next-line no-var
-  var __surLaMerLegHosts: Map<number, LegHostRecord> | undefined;
+  var __surLaMerLegHosts: Map<string, LegHostRecord> | undefined;
   // eslint-disable-next-line no-var
   var __surLaMerLegHostContacts: Map<string, PrivateLegHostContact> | undefined;
 }
 
-function getFallbackHostMap(): Map<number, LegHostRecord> {
+function hostMapKey(voyageId: string, legNumber: number): string {
+  return `${voyageId}:${legNumber}`;
+}
+
+function getFallbackHostMap(): Map<string, LegHostRecord> {
   if (!globalThis.__surLaMerLegHosts) {
-    globalThis.__surLaMerLegHosts = new Map<number, LegHostRecord>();
+    globalThis.__surLaMerLegHosts = new Map<string, LegHostRecord>();
   }
   return globalThis.__surLaMerLegHosts;
 }
@@ -65,34 +72,76 @@ function getFallbackContactMap(): Map<string, PrivateLegHostContact> {
 }
 
 export function resetFallbackLegHostsForTests(): void {
-  globalThis.__surLaMerLegHosts = new Map<number, LegHostRecord>();
+  globalThis.__surLaMerLegHosts = new Map<string, LegHostRecord>();
   globalThis.__surLaMerLegHostContacts = new Map<string, PrivateLegHostContact>();
 }
 
-function mergeWithSeeded(liveHosts: LegHostRecord[]): LegHostRecord[] {
-  const byLeg = new Map<number, LegHostRecord>();
-  for (const seeded of SEEDED_LEG_HOSTS) {
-    byLeg.set(seeded.legNumber, seeded);
+function mergeWithSeeded(
+  liveHosts: LegHostRecord[],
+  includeSeeded: boolean
+): LegHostRecord[] {
+  const byKey = new Map<string, LegHostRecord>();
+  if (includeSeeded) {
+    for (const seeded of SEEDED_LEG_HOSTS) {
+      byKey.set(hostMapKey(seeded.voyageId || FLAGSHIP_VOYAGE_ID, seeded.legNumber), seeded);
+    }
   }
   for (const live of liveHosts) {
-    byLeg.set(live.legNumber, live);
+    const vId = live.voyageId || FLAGSHIP_VOYAGE_ID;
+    byKey.set(hostMapKey(vId, live.legNumber), {
+      ...live,
+      voyageId: vId,
+    });
   }
-  return Array.from(byLeg.values()).sort((a, b) => a.legNumber - b.legNumber);
+  return Array.from(byKey.values()).sort((a, b) => {
+    if (a.voyageId !== b.voyageId) {
+      return a.voyageId.localeCompare(b.voyageId);
+    }
+    return a.legNumber - b.legNumber;
+  });
 }
 
-export async function getLegHosts(): Promise<LegHostsResponse> {
+export function getFallbackHostedLegCountsByVoyage(): Record<string, number> {
+  const merged = mergeWithSeeded(Array.from(getFallbackHostMap().values()), true);
+  const counts: Record<string, number> = {};
+  for (const host of merged) {
+    const vId = host.voyageId || FLAGSHIP_VOYAGE_ID;
+    counts[vId] = (counts[vId] ?? 0) + 1;
+  }
+  return counts;
+}
+
+export async function getLegHosts(
+  voyageId: string = FLAGSHIP_VOYAGE_ID
+): Promise<LegHostsResponse> {
+  const normalized = voyageId.trim() || FLAGSHIP_VOYAGE_ID;
+  const isAll = normalized === 'all';
+  const includeSeeded = isAll || normalized === FLAGSHIP_VOYAGE_ID;
   const supabase = getSupabaseServerClient();
 
   if (supabase) {
     try {
-      const { data, error } = await supabase
+      let query = supabase
         .from('leg_hosts')
-        .select('id, leg_number, host_name, theme, title, tagline, bots_at_work_summary, created_at')
+        .select(
+          'id, voyage_id, corridor_id, leg_number, host_name, theme, title, tagline, bots_at_work_summary, created_at'
+        )
         .order('leg_number', { ascending: true });
+
+      if (!isAll) {
+        query = query.eq('voyage_id', normalized);
+      }
+
+      const { data, error } = await query;
 
       if (!error && Array.isArray(data)) {
         const live: LegHostRecord[] = data.map((row) => ({
           id: String(row.id),
+          voyageId:
+            typeof row.voyage_id === 'string' && row.voyage_id.trim().length > 0
+              ? row.voyage_id.trim()
+              : FLAGSHIP_VOYAGE_ID,
+          corridorId: row.corridor_id ? String(row.corridor_id) : null,
           legNumber: Number(row.leg_number),
           hostName: String(row.host_name),
           theme: row.theme as LegHostTheme,
@@ -104,7 +153,7 @@ export async function getLegHosts(): Promise<LegHostsResponse> {
 
         return {
           success: true,
-          hosts: mergeWithSeeded(live),
+          hosts: mergeWithSeeded(live, includeSeeded),
           source: 'supabase',
         };
       }
@@ -113,16 +162,26 @@ export async function getLegHosts(): Promise<LegHostsResponse> {
     }
   }
 
+  const allLocal = Array.from(getFallbackHostMap().values());
+  const filteredLocal = isAll
+    ? allLocal
+    : allLocal.filter((h) => (h.voyageId || FLAGSHIP_VOYAGE_ID) === normalized);
+
   return {
     success: true,
-    hosts: mergeWithSeeded(Array.from(getFallbackHostMap().values())),
+    hosts: mergeWithSeeded(filteredLocal, includeSeeded),
     source: 'fallback',
   };
 }
 
 export async function upsertLegHost(
-  input: ValidatedLegHostSubmission
+  input: ValidatedLegHostSubmission & {
+    voyageId?: string;
+    corridorId?: string | null;
+  }
 ): Promise<{ host: LegHostRecord; source: 'supabase' | 'fallback' }> {
+  const voyageId = input.voyageId?.trim() || FLAGSHIP_VOYAGE_ID;
+  const corridorId = input.corridorId?.trim() || null;
   const createdAt = new Date().toISOString();
   const botsSummary =
     input.theme === 'colleagues-bots'
@@ -136,6 +195,8 @@ export async function upsertLegHost(
         .from('leg_hosts')
         .upsert(
           {
+            voyage_id: voyageId,
+            corridor_id: corridorId,
             leg_number: input.legNumber,
             host_name: input.hostName,
             theme: input.theme,
@@ -143,9 +204,11 @@ export async function upsertLegHost(
             tagline: input.tagline,
             bots_at_work_summary: botsSummary,
           },
-          { onConflict: 'leg_number' }
+          { onConflict: 'voyage_id,leg_number' }
         )
-        .select('id, leg_number, host_name, theme, title, tagline, bots_at_work_summary, created_at')
+        .select(
+          'id, voyage_id, corridor_id, leg_number, host_name, theme, title, tagline, bots_at_work_summary, created_at'
+        )
         .single();
 
       if (!error && data) {
@@ -166,6 +229,11 @@ export async function upsertLegHost(
         return {
           host: {
             id: String(data.id),
+            voyageId:
+              typeof data.voyage_id === 'string' && data.voyage_id.trim().length > 0
+                ? data.voyage_id.trim()
+                : voyageId,
+            corridorId: data.corridor_id ? String(data.corridor_id) : corridorId,
             legNumber: Number(data.leg_number),
             hostName: String(data.host_name),
             theme: data.theme as LegHostTheme,
@@ -187,6 +255,8 @@ export async function upsertLegHost(
   const id = `local-host-${crypto.randomUUID()}`;
   const record: LegHostRecord = {
     id,
+    voyageId,
+    corridorId,
     legNumber: input.legNumber,
     hostName: input.hostName,
     theme: input.theme,
@@ -196,7 +266,7 @@ export async function upsertLegHost(
     createdAt,
   };
 
-  getFallbackHostMap().set(input.legNumber, record);
+  getFallbackHostMap().set(hostMapKey(voyageId, input.legNumber), record);
   getFallbackContactMap().set(id, {
     legHostId: id,
     email: input.email,

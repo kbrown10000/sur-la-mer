@@ -29,7 +29,9 @@ import {
   Users,
 } from 'lucide-react';
 import { useCrew } from '@/components/crew/CrewProvider';
-import HostedLegModal from '@/components/join/HostedLegModal';
+import HostedLegModal, {
+  type HostedLegOption,
+} from '@/components/join/HostedLegModal';
 import HostedLegsSpotlight from '@/components/join/HostedLegsSpotlight';
 import {
   SEEDED_LEG_HOSTS,
@@ -249,17 +251,24 @@ export default function CasualLegSignupBoard({
     return options;
   }, [activeVoyageId, savedScenarios]);
 
-  const highlightedLegNumber = useMemo(
-    () =>
-      isFlagshipActive
-        ? resolveHighlightedLegNumber(initialPortSlug, initialLegParam)
-        : null,
-    [isFlagshipActive, initialPortSlug, initialLegParam]
-  );
+  const highlightedLegNumber = useMemo(() => {
+    if (isFlagshipActive) {
+      return resolveHighlightedLegNumber(initialPortSlug, initialLegParam);
+    }
+    if (initialLegParam && /^\d+$/.test(initialLegParam)) {
+      const n = Number(initialLegParam);
+      if (n >= 1 && n <= Math.max(1, alternateLegs.length)) {
+        return n;
+      }
+    }
+    return null;
+  }, [isFlagshipActive, initialPortSlug, initialLegParam, alternateLegs.length]);
 
   const [registrations, setRegistrations] = useState<LegRegistrationRecord[]>([]);
   const [loadingRegs, setLoadingRegs] = useState(true);
-  const [legHosts, setLegHosts] = useState<LegHostRecord[]>(SEEDED_LEG_HOSTS);
+  const [legHosts, setLegHosts] = useState<LegHostRecord[]>(() =>
+    isFlagshipActive ? SEEDED_LEG_HOSTS : []
+  );
   const [hostModalOpen, setHostModalOpen] = useState(false);
   const [hostModalLeg, setHostModalLeg] = useState<number>(1);
   const [copiedHostLeg, setCopiedHostLeg] = useState<number | null>(null);
@@ -301,42 +310,56 @@ export default function CasualLegSignupBoard({
     return () => controller.abort();
   }, []);
 
-  const loadRegistrations = useCallback(async () => {
-    try {
-      setLoadingRegs(true);
-      const res = await fetch(
-        `/api/legs/registrations?voyageId=${encodeURIComponent(effectiveVoyageId)}`,
-        { cache: 'no-store' }
-      );
-      if (!res.ok) return;
-      const data = (await res.json()) as LegRegistrationsResponse;
-      if (data.success && Array.isArray(data.registrations)) {
-        setRegistrations(data.registrations);
+  const loadRegistrations = useCallback(
+    async (signal?: AbortSignal) => {
+      try {
+        setLoadingRegs(true);
+        const res = await fetch(
+          `/api/legs/registrations?voyageId=${encodeURIComponent(effectiveVoyageId)}`,
+          { cache: 'no-store', signal }
+        );
+        if (!res.ok || signal?.aborted) return;
+        const data = (await res.json()) as LegRegistrationsResponse;
+        if (!signal?.aborted && data.success && Array.isArray(data.registrations)) {
+          setRegistrations(data.registrations);
+        }
+      } catch {
+        // Keep current registrations on transient error or abort
+      } finally {
+        if (!signal?.aborted) {
+          setLoadingRegs(false);
+        }
       }
-    } catch {
-      // Keep current registrations on transient error
-    } finally {
-      setLoadingRegs(false);
-    }
-  }, [effectiveVoyageId]);
+    },
+    [effectiveVoyageId]
+  );
 
-  const loadLegHosts = useCallback(async () => {
-    try {
-      const res = await fetch('/api/legs/hosts', { cache: 'no-store' });
-      if (!res.ok) return;
-      const data = (await res.json()) as LegHostsResponse;
-      if (data.success && Array.isArray(data.hosts)) {
-        setLegHosts(data.hosts);
+  const loadLegHosts = useCallback(
+    async (signal?: AbortSignal) => {
+      try {
+        const res = await fetch(
+          `/api/legs/hosts?voyageId=${encodeURIComponent(effectiveVoyageId)}`,
+          { cache: 'no-store', signal }
+        );
+        if (!res.ok || signal?.aborted) return;
+        const data = (await res.json()) as LegHostsResponse;
+        if (!signal?.aborted && data.success && Array.isArray(data.hosts)) {
+          setLegHosts(data.hosts);
+        }
+      } catch {
+        // Keep current leg hosts on transient error or abort
       }
-    } catch {
-      // Keep seeded leg hosts on transient error
-    }
-  }, []);
+    },
+    [effectiveVoyageId]
+  );
 
   useEffect(() => {
-    void loadRegistrations();
-    void loadLegHosts();
-  }, [loadRegistrations, loadLegHosts, crew?.id]);
+    const controller = new AbortController();
+    setLegHosts(isFlagshipActive ? SEEDED_LEG_HOSTS : []);
+    void loadRegistrations(controller.signal);
+    void loadLegHosts(controller.signal);
+    return () => controller.abort();
+  }, [loadRegistrations, loadLegHosts, isFlagshipActive, crew?.id]);
 
   const hostsByLeg = useMemo(() => {
     const map = new Map<number, LegHostRecord>();
@@ -346,18 +369,45 @@ export default function CasualLegSignupBoard({
     return map;
   }, [legHosts]);
 
+  const activeVoyageShortTitle = useMemo(
+    () => getAlternateRouteStory(activeScenario).shortTitle,
+    [activeScenario]
+  );
+
+  const activeHostedLegOptions: HostedLegOption[] = useMemo(() => {
+    if (isFlagshipActive) {
+      return SAILOR_PASSAGES.map((p) => ({
+        legNumber: p.legNumber,
+        shortTitle: p.shortTitle,
+        windowLabel: p.plannedWindowLabel,
+        corridorId: null,
+      }));
+    }
+    return alternateLegs.map((leg) => ({
+      legNumber: leg.legNumber,
+      shortTitle: leg.shortTitle,
+      windowLabel: `${leg.departDateLabel} – ${leg.arriveDateLabel}`,
+      corridorId: leg.corridorId,
+    }));
+  }, [isFlagshipActive, alternateLegs]);
+
+  const activeLegLabelsByNumber = useMemo(() => {
+    const map = new Map<number, string>();
+    for (const opt of activeHostedLegOptions) {
+      map.set(opt.legNumber, `${opt.shortTitle} · ${opt.windowLabel}`);
+    }
+    return map;
+  }, [activeHostedLegOptions]);
+
   const handleOpenHostModal = (targetLeg: number) => {
     setHostModalLeg(targetLeg);
     setHostModalOpen(true);
   };
 
   const handleJumpToLeg = (targetLeg: number) => {
-    if (!isFlagshipActive) {
-      setActiveVoyageId(FLAGSHIP_VOYAGE_ID);
-      setDraftsByLeg({});
-      setFeedback(null);
+    if (isFlagshipActive) {
+      setSectorFilter('all');
     }
-    setSectorFilter('all');
     setExpandedLeg(targetLeg);
     setTimeout(() => {
       const el = document.getElementById(`leg-card-${targetLeg}`);
@@ -367,9 +417,13 @@ export default function CasualLegSignupBoard({
     }, 80);
   };
 
-  const handleCopyHostedLegInvite = async (host: LegHostRecord) => {
+  const handleCopyHostedLegInvite = async (host: LegHostRecord, legLabel?: string) => {
     const origin = typeof window !== 'undefined' ? window.location.origin : undefined;
-    const text = buildHostedLegShareMessage(host, origin);
+    const text = buildHostedLegShareMessage(
+      host,
+      origin,
+      legLabel ?? activeLegLabelsByNumber.get(host.legNumber)
+    );
     try {
       await navigator.clipboard.writeText(text);
       setCopiedHostLeg(host.legNumber);
@@ -1397,6 +1451,7 @@ export default function CasualLegSignupBoard({
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         {alternateLegs.map((leg) => {
           const legRegs = regsByLeg.get(leg.legNumber) ?? [];
+          const legHost = hostsByLeg.get(leg.legNumber);
           const myReg = myRegsByLeg.get(leg.legNumber);
           const isExpanded = expandedLeg === leg.legNumber;
           const isBusy = busyLeg === leg.legNumber;
@@ -1404,6 +1459,7 @@ export default function CasualLegSignupBoard({
           const isInOrConfirmed =
             myReg?.status === 'in' || myReg?.status === 'confirmed';
           const isMaybe = myReg?.status === 'maybe';
+          const legShareLabel = `${leg.shortTitle} · ${leg.departDateLabel} – ${leg.arriveDateLabel}`;
 
           const verdictClass =
             leg.verdict === 'PASS'
@@ -1421,7 +1477,8 @@ export default function CasualLegSignupBoard({
           return (
             <React.Fragment key={`${activeScenario.id}-${leg.legNumber}-${leg.corridorId}`}>
               <article
-                className={`flex flex-col justify-between rounded-2xl border bg-[#FAFBF4] p-4 shadow-sm transition-colors ${
+                id={`leg-card-${leg.legNumber}`}
+                className={`scroll-mt-[calc(var(--nav-height)+24px)] flex flex-col justify-between rounded-2xl border bg-[#FAFBF4] p-4 shadow-sm transition-colors ${
                   myReg ? 'border-[#1B576E]' : 'border-[#D4D7C5]'
                 }`}
               >
@@ -1474,6 +1531,107 @@ export default function CasualLegSignupBoard({
                       </div>
                     </div>
                   </div>
+
+                  {/* Hosted / Sponsored Leg Banner OR Open Host Trigger */}
+                  {legHost ? (
+                    <div
+                      className={`rounded-xl border p-3 space-y-2 ${
+                        legHost.theme === 'colleagues-bots'
+                          ? 'border-[#1B576E] bg-[#09384E] text-[#EDF1ED]'
+                          : 'border-[#C8B484] bg-[#E3F0F0] text-[#09384E]'
+                      }`}
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span
+                          className={`inline-flex items-center gap-1.5 font-mono text-[10px] font-bold uppercase tracking-[0.14em] ${
+                            legHost.theme === 'colleagues-bots'
+                              ? 'text-[#C39F58]'
+                              : 'text-[#8C6B2C]'
+                          }`}
+                        >
+                          {legHost.theme === 'colleagues-bots' && (
+                            <Bot className="h-3.5 w-3.5" aria-hidden="true" />
+                          )}
+                          {legHost.theme === 'family' && (
+                            <Heart className="h-3.5 w-3.5" aria-hidden="true" />
+                          )}
+                          {legHost.theme === 'friends' && (
+                            <Users className="h-3.5 w-3.5" aria-hidden="true" />
+                          )}
+                          {legHost.theme === 'celebration' && (
+                            <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                          )}
+                          <span>{getLegHostThemeMeta(legHost.theme).badgeLabel}</span>
+                        </span>
+
+                        <button
+                          type="button"
+                          onClick={() => void handleCopyHostedLegInvite(legHost, legShareLabel)}
+                          className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 font-mono text-[10px] font-bold uppercase tracking-[0.1em] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E] ${
+                            legHost.theme === 'colleagues-bots'
+                              ? 'border-[#C39F58]/70 bg-[#062535] text-[#C39F58] hover:bg-[#1B576E] hover:text-[#FAFBF4]'
+                              : 'border-[#09384E]/30 bg-[#FAFBF4] text-[#09384E] hover:bg-[#09384E] hover:text-[#FAFBF4]'
+                          }`}
+                        >
+                          {copiedHostLeg === legHost.legNumber ? (
+                            <>
+                              <Check className="h-3 w-3" aria-hidden="true" />
+                              <span>Invite Copied!</span>
+                            </>
+                          ) : (
+                            <>
+                              <Copy className="h-3 w-3" aria-hidden="true" />
+                              <span>Copy Circle Invite</span>
+                            </>
+                          )}
+                        </button>
+                      </div>
+
+                      <div>
+                        <div
+                          className={`text-sm font-bold leading-snug ${
+                            legHost.theme === 'colleagues-bots'
+                              ? 'text-[#FAFBF4]'
+                              : 'text-[#09384E]'
+                          }`}
+                        >
+                          {legHost.title}
+                        </div>
+                        <div
+                          className={`font-mono text-[10px] mt-0.5 ${
+                            legHost.theme === 'colleagues-bots'
+                              ? 'text-[#A5CED4]'
+                              : 'text-[#1B576E]'
+                          }`}
+                        >
+                          Anchored by {legHost.hostName}
+                        </div>
+                        <p
+                          className={`text-xs mt-1.5 leading-relaxed ${
+                            legHost.theme === 'colleagues-bots'
+                              ? 'text-[#CBE3E6]'
+                              : 'text-[#2D4E5E]'
+                          }`}
+                        >
+                          {legHost.tagline}
+                        </p>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="flex items-center justify-between gap-2 rounded-xl border border-dashed border-[#C8B484] bg-[#F2F4E7]/70 px-3 py-2">
+                      <span className="font-mono text-[10px] font-semibold text-[#53717F]">
+                        Open for a Family, Friends, or Colleague Leg Host
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => handleOpenHostModal(leg.legNumber)}
+                        className="inline-flex shrink-0 items-center gap-1 rounded-full border border-[#B08B4B] bg-[#FAFBF4] px-2.5 py-1 font-mono text-[10px] font-bold uppercase tracking-[0.08em] text-[#09384E] hover:bg-[#09384E] hover:text-[#FAFBF4] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E]"
+                      >
+                        <Flag className="h-3 w-3 text-[#D84F29]" aria-hidden="true" />
+                        <span>Host This Leg</span>
+                      </button>
+                    </div>
+                  )}
 
                   {/* Crew Eyeing This Alternate Leg */}
                   <div className="rounded-xl border border-[#E5E7D8] bg-[#F2F4E7] p-3 space-y-2">
@@ -1897,7 +2055,10 @@ export default function CasualLegSignupBoard({
                     </button>
                     <button
                       type="button"
-                      onClick={loadRegistrations}
+                      onClick={() => {
+                        void loadRegistrations();
+                        void loadLegHosts();
+                      }}
                       disabled={loadingRegs}
                       className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full border border-[#D4D7C5] bg-[#FAFBF4] px-3.5 py-2 text-xs font-semibold text-[#1B576E] hover:bg-[#E3F0F0] transition-colors disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E] focus-visible:ring-offset-1"
                     >
@@ -1988,16 +2149,18 @@ export default function CasualLegSignupBoard({
             )}
           </div>
 
-          {/* Compact Hosted / Sponsored Legs + Flagship "Bots at Work" Spotlight */}
-          {isFlagshipActive && (
-            <div className="[&>section]:!grid-cols-1 [&>section]:!gap-4 [&>section>div]:!col-span-1 [&>section>div]:!p-4 [&_h2]:!text-xl [&_h3]:!text-2xl">
-              <HostedLegsSpotlight
-                hosts={legHosts}
-                onOpenHostModal={handleOpenHostModal}
-                onJumpToLeg={handleJumpToLeg}
-              />
-            </div>
-          )}
+          {/* Compact Hosted / Sponsored Legs Spotlight — Live Across ALL Voyages */}
+          <div className="[&>section]:!grid-cols-1 [&>section]:!gap-4 [&>section>div]:!col-span-1 [&>section>div]:!p-4 [&_h2]:!text-xl [&_h3]:!text-2xl">
+            <HostedLegsSpotlight
+              hosts={legHosts}
+              totalLegsCount={activeHostedLegOptions.length}
+              voyageTitle={activeVoyageShortTitle}
+              isFlagship={isFlagshipActive}
+              legLabelsByNumber={activeLegLabelsByNumber}
+              onOpenHostModal={handleOpenHostModal}
+              onJumpToLeg={handleJumpToLeg}
+            />
+          </div>
         </aside>
       </div>
 
@@ -2006,6 +2169,9 @@ export default function CasualLegSignupBoard({
         open={hostModalOpen}
         initialLegNumber={hostModalLeg}
         existingHostsByLeg={hostsByLeg}
+        voyageId={effectiveVoyageId}
+        voyageTitle={activeVoyageShortTitle}
+        legOptions={activeHostedLegOptions}
         onClose={() => setHostModalOpen(false)}
         onHostedSuccess={(newHost) => {
           setLegHosts((prev) => {

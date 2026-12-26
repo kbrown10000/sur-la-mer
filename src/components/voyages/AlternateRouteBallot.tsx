@@ -5,7 +5,10 @@ import Link from 'next/link';
 import {
   Anchor,
   ArrowRight,
+  Award,
   Check,
+  Flag,
+  ListOrdered,
   MessageSquare,
   Share2,
   Star,
@@ -139,6 +142,22 @@ export interface AlternateRouteBallotProps {
 }
 
 type BallotFilter = 'all' | 'curated' | 'crew';
+type BallotSortMode = 'ranked' | 'curated';
+
+/**
+ * Composite momentum score used to rank voyages on the "Vote on Our Next Voyage" leaderboard.
+ */
+export function computeVoyageMomentumScore(
+  tally?: VoyageRouteTally | null
+): number {
+  if (!tally) return 0;
+  return (
+    tally.topPickCount * 3 +
+    tally.wouldJoinCount +
+    tally.legSignupCrewCount * 2 +
+    (tally.hostedLegCount ?? 0) * 2
+  );
+}
 
 interface BallotEntry {
   id: string;
@@ -174,6 +193,7 @@ export default function AlternateRouteBallot({
   onCopyRouteLink,
 }: AlternateRouteBallotProps) {
   const [filter, setFilter] = useState<BallotFilter>('all');
+  const [sortMode, setSortMode] = useState<BallotSortMode>('ranked');
   const [regionFilter, setRegionFilter] = useState<VoyageRegionFilterId>('all');
   const [pitchOpenId, setPitchOpenId] = useState<string | null>(null);
   const [pitchName, setPitchName] = useState<string>(() =>
@@ -256,26 +276,49 @@ export default function AlternateRouteBallot({
       ? 'all'
       : regionFilter;
 
-  const entries: BallotEntry[] = useMemo(() => {
+  const filteredEntries: BallotEntry[] = useMemo(() => {
     if (effectiveRegionFilter === 'all') return sourceEntries;
     return sourceEntries.filter((entry) => entry.region === effectiveRegionFilter);
   }, [sourceEntries, effectiveRegionFilter]);
 
-  // Identify single leader when at least one vote exists
+  const rankedEntries: BallotEntry[] = useMemo(() => {
+    return [...filteredEntries]
+      .map((entry, idx) => ({
+        entry,
+        idx,
+        score: computeVoyageMomentumScore(tallies[entry.id]),
+        topPicks: tallies[entry.id]?.topPickCount ?? 0,
+      }))
+      .sort((a, b) => {
+        if (b.score !== a.score) return b.score - a.score;
+        if (b.topPicks !== a.topPicks) return b.topPicks - a.topPicks;
+        return a.idx - b.idx;
+      })
+      .map((item) => item.entry);
+  }, [filteredEntries, tallies]);
+
+  const entries: BallotEntry[] = useMemo(
+    () => (sortMode === 'ranked' ? rankedEntries : filteredEntries),
+    [sortMode, rankedEntries, filteredEntries]
+  );
+
+  const rankById = useMemo(() => {
+    const map = new Map<string, number>();
+    rankedEntries.forEach((entry, index) => {
+      map.set(entry.id, index + 1);
+    });
+    return map;
+  }, [rankedEntries]);
+
+  // Identify single leader when at least one momentum point exists
   const leaderId = useMemo(() => {
-    let bestId: string | null = null;
-    let bestScore = 0;
-    for (const entry of entries) {
-      const t = tallies[entry.id];
-      if (!t) continue;
-      const score = t.topPickCount * 3 + t.wouldJoinCount + t.legSignupCrewCount * 2;
-      if (score > bestScore) {
-        bestScore = score;
-        bestId = entry.id;
-      }
-    }
-    return bestId;
-  }, [entries, tallies]);
+    const top = rankedEntries[0];
+    if (!top) return null;
+    const score = computeVoyageMomentumScore(tallies[top.id]);
+    return score > 0 ? top.id : null;
+  }, [rankedEntries, tallies]);
+
+  const topThreePodium = useMemo(() => rankedEntries.slice(0, 3), [rankedEntries]);
 
   const handleToggleTopPick = (voyageId: string) => {
     const current = myVotes[voyageId];
@@ -338,17 +381,17 @@ export default function AlternateRouteBallot({
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-3">
         <div>
           <p className="font-mono text-[11px] font-bold uppercase tracking-[0.18em] text-[#8C6B2C]">
-            CHOOSE YOUR EXPEDITION &bull; LIVE CREW &amp; FAMILY BALLOT
+            VOTE ON OUR NEXT VOYAGE &bull; LIVE CREW &amp; FAMILY LEADERBOARD
           </p>
           <h2 className="mt-1 font-serif font-bold text-2xl sm:text-3xl tracking-tight text-[#09384E] leading-tight">
             Vote on Alternate Routes or Pick the Flagship
           </h2>
           <p className="mt-1 text-xs sm:text-sm text-[#2D4E5E] max-w-2xl">
-            Pick one <strong>#1 Pick</strong> and mark <strong>I&apos;d Join</strong> on every route you would actually sail or fly into. No login required to vote.
+            Pick one <strong>#1 Pick</strong> and mark <strong>I&apos;d Join</strong> on every route you would actually sail or fly into. Leaderboard momentum blends #1 picks, crew votes, leg sign-ups, and hosted legs.
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3 shrink-0">
+        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
           <div className="inline-flex items-center gap-3 rounded-xl border border-[#D4D7C5] bg-[#F2F4E7] px-3.5 py-2 font-mono text-[11px] text-[#09384E] tabular-nums">
             <span className="inline-flex items-center gap-1.5">
               <Users className="h-3.5 w-3.5 text-[#1B576E]" aria-hidden="true" />
@@ -365,6 +408,43 @@ export default function AlternateRouteBallot({
               <strong>{totalTopPicks}</strong>{' '}
               <span className="text-[#53717F]">#1 picks</span>
             </span>
+          </div>
+
+          {/* Ranked Leaderboard vs Curated Order Toggle */}
+          <div
+            role="group"
+            aria-label="Sort expedition ballot"
+            className="inline-flex items-center rounded-full border border-[#D4D7C5] bg-[#F2F4E7] p-1"
+          >
+            <button
+              type="button"
+              aria-pressed={sortMode === 'ranked'}
+              onClick={() => setSortMode('ranked')}
+              className={`inline-flex min-h-[34px] items-center gap-1.5 rounded-full px-3 py-1 font-mono text-[10px] font-bold uppercase tracking-[0.08em] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E] ${
+                sortMode === 'ranked'
+                  ? 'bg-[#09384E] text-[#FAFBF4] shadow-sm'
+                  : 'text-[#2D4E5E] hover:bg-[#E3F0F0]'
+              }`}
+            >
+              <Trophy
+                className={`h-3 w-3 ${sortMode === 'ranked' ? 'text-[#C39F58]' : 'text-[#8C6B2C]'}`}
+                aria-hidden="true"
+              />
+              <span>Ranked Leaderboard</span>
+            </button>
+            <button
+              type="button"
+              aria-pressed={sortMode === 'curated'}
+              onClick={() => setSortMode('curated')}
+              className={`inline-flex min-h-[34px] items-center gap-1.5 rounded-full px-3 py-1 font-mono text-[10px] font-bold uppercase tracking-[0.08em] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E] ${
+                sortMode === 'curated'
+                  ? 'bg-[#09384E] text-[#FAFBF4] shadow-sm'
+                  : 'text-[#2D4E5E] hover:bg-[#E3F0F0]'
+              }`}
+            >
+              <ListOrdered className="h-3 w-3" aria-hidden="true" />
+              <span>Curated Order</span>
+            </button>
           </div>
 
           {savedScenarios.length > 0 && (
@@ -398,6 +478,101 @@ export default function AlternateRouteBallot({
           )}
         </div>
       </div>
+
+      {/* Top-3 Podium Summary Strip */}
+      {topThreePodium.length >= 3 && (
+        <div
+          aria-label="Top 3 voyage leaderboard podium"
+          className="grid grid-cols-1 md:grid-cols-3 gap-3"
+        >
+          {topThreePodium.map((entry, idx) => {
+            const rank = idx + 1;
+            const story = getAlternateRouteStory(entry.scenario, namingMode);
+            const tally = tallies[entry.id];
+            const score = computeVoyageMomentumScore(tally);
+            const isFirst = rank === 1;
+            const isSelected = activeScenarioId === entry.id;
+
+            return (
+              <button
+                key={`podium-${entry.id}`}
+                type="button"
+                aria-pressed={isSelected}
+                onClick={() => {
+                  if (entry.kind === 'curated' && entry.preset) {
+                    onSelectPreset(entry.preset);
+                  } else if (entry.kind === 'crew' && entry.saved) {
+                    onSelectSavedScenario(entry.saved);
+                  }
+                }}
+                className={`rounded-2xl border p-4 text-left transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E] focus-visible:ring-offset-2 ${
+                  isFirst
+                    ? 'border-[#1B576E] bg-[#09384E] text-[#FAFBF4] shadow-sm hover:bg-[#0B435D]'
+                    : isSelected
+                      ? 'border-[#09384E] bg-[#E3F0F0]/60 text-[#09384E] ring-1 ring-[#09384E]'
+                      : 'border-[#D4D7C5] bg-[#FAFBF4] text-[#09384E] hover:border-[#8C6B2C]'
+                }`}
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span
+                      className={`font-display text-3xl leading-none tabular-nums ${
+                        isFirst ? 'text-[#C39F58]' : 'text-[#8C6B2C]'
+                      }`}
+                    >
+                      #{rank}
+                    </span>
+                    <div className="min-w-0">
+                      <div
+                        className={`font-mono text-[10px] font-bold uppercase tracking-[0.14em] ${
+                          isFirst ? 'text-[#C39F58]' : 'text-[#8C6B2C]'
+                        }`}
+                      >
+                        {isFirst ? 'Current Leader' : rank === 2 ? 'Runner-Up' : 'Third Place'}
+                      </div>
+                      <div
+                        className={`font-serif font-bold text-sm sm:text-base leading-snug truncate ${
+                          isFirst ? 'text-[#FAFBF4]' : 'text-[#09384E]'
+                        }`}
+                      >
+                        {story.shortTitle}
+                      </div>
+                    </div>
+                  </div>
+                  <span
+                    className={`inline-flex shrink-0 items-center gap-1 rounded-md border px-2 py-0.5 font-mono text-[10px] font-bold tabular-nums ${
+                      isFirst
+                        ? 'border-[#C39F58]/60 bg-[#05202E] text-[#C39F58]'
+                        : 'border-[#D4D7C5] bg-[#F2F4E7] text-[#09384E]'
+                    }`}
+                  >
+                    {isFirst ? (
+                      <Trophy className="h-3 w-3" aria-hidden="true" />
+                    ) : (
+                      <Award className="h-3 w-3 text-[#8C6B2C]" aria-hidden="true" />
+                    )}
+                    <span>{score} pts</span>
+                  </span>
+                </div>
+
+                <div
+                  className={`mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-[10px] tabular-nums ${
+                    isFirst ? 'text-[#CBE3E6]' : 'text-[#53717F]'
+                  }`}
+                >
+                  <span>{tally?.topPickCount ?? 0} #1 picks</span>
+                  <span>&bull;</span>
+                  <span>{tally?.wouldJoinCount ?? 0} join</span>
+                  <span>&bull;</span>
+                  <span>{tally?.legSignupCrewCount ?? 0} crew</span>
+                  <span>&bull;</span>
+                  <span>{tally?.hostedLegCount ?? 0} hosted</span>
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      )}
 
       {/* Region Filter Chip Bar (defaults to 'All' so all presets stay visible on load; empty regions auto-hide until populated) */}
       {visibleRegionChips.length > 1 && (
@@ -459,6 +634,7 @@ export default function AlternateRouteBallot({
           const story = getAlternateRouteStory(entry.scenario, namingMode);
           const isSelected = activeScenarioId === entry.id;
           const isLeader = leaderId === entry.id;
+          const rank = rankById.get(entry.id);
           const myTier = myVotes[entry.id];
           const isBusy = busyVoyageId === entry.id;
           const tally = tallies[entry.id] ?? {
@@ -468,6 +644,8 @@ export default function AlternateRouteBallot({
             totalBackers: 0,
             legSignupCrewCount: 0,
             legSignupBerths: 0,
+            hostedLegCount: 0,
+            anchorageNoteCount: 0,
             recentEndorsements: [],
           };
           const noteEndorsements = tally.recentEndorsements
@@ -504,10 +682,15 @@ export default function AlternateRouteBallot({
                         : story.badgeLabel}
                     </span>
                     <div className="flex flex-wrap items-center justify-end gap-1.5">
+                      {sortMode === 'ranked' && rank !== undefined && !isLeader && (
+                        <span className="inline-flex items-center rounded-md border border-[#FAFBF4]/30 bg-[#062535]/80 px-2 py-0.5 font-mono text-[10px] font-bold uppercase text-[#FAFBF4] tabular-nums">
+                          #{rank}
+                        </span>
+                      )}
                       {isLeader && (
-                        <span className="inline-flex items-center gap-1 rounded-md border border-[#C39F58] bg-[#09384E] px-2 py-0.5 font-mono text-[10px] font-bold uppercase tracking-[0.08em] text-[#FAFBF4]">
+                        <span className="inline-flex items-center gap-1 rounded-md border border-[#C39F58] bg-[#09384E] px-2 py-0.5 font-mono text-[10px] font-bold uppercase tracking-[0.08em] text-[#FAFBF4] tabular-nums">
                           <Trophy className="h-3 w-3 text-[#C39F58]" aria-hidden="true" />
-                          <span>Most Backed</span>
+                          <span>#1 Most Backed</span>
                         </span>
                       )}
                       {isSelected && (
@@ -586,12 +769,12 @@ export default function AlternateRouteBallot({
                   </div>
 
                   {/* Live Tabular Momentum Row */}
-                  <div className="grid grid-cols-3 gap-2 rounded-xl border border-[#D4D7C5] bg-[#F2F4E7]/80 px-3 py-2 text-center font-mono tabular-nums">
+                  <div className="grid grid-cols-4 gap-1.5 rounded-xl border border-[#D4D7C5] bg-[#F2F4E7]/80 px-2.5 py-2 text-center font-mono tabular-nums">
                     <div>
                       <div className="text-sm font-bold text-[#09384E]">
                         {tally.topPickCount}
                       </div>
-                      <div className="text-[10px] uppercase text-[#53717F]">
+                      <div className="text-[9px] uppercase text-[#53717F]">
                         #1 Picks
                       </div>
                     </div>
@@ -599,16 +782,25 @@ export default function AlternateRouteBallot({
                       <div className="text-sm font-bold text-[#1B7A5E]">
                         {tally.wouldJoinCount}
                       </div>
-                      <div className="text-[10px] uppercase text-[#53717F]">
+                      <div className="text-[9px] uppercase text-[#53717F]">
                         I&apos;d Join
                       </div>
                     </div>
-                    <div>
+                    <div className="border-r border-[#D4D7C5]">
                       <div className="text-sm font-bold text-[#1B576E]">
                         {tally.legSignupCrewCount}
                       </div>
-                      <div className="text-[10px] uppercase text-[#53717F]">
+                      <div className="text-[9px] uppercase text-[#53717F]">
                         On Legs
+                      </div>
+                    </div>
+                    <div>
+                      <div className="inline-flex items-center justify-center gap-0.5 text-sm font-bold text-[#8C6B2C]">
+                        <Flag className="h-3 w-3 shrink-0" aria-hidden="true" />
+                        <span>{tally.hostedLegCount ?? 0}</span>
+                      </div>
+                      <div className="text-[9px] uppercase text-[#53717F]">
+                        Hosted
                       </div>
                     </div>
                   </div>
