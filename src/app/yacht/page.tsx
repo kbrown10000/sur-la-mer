@@ -83,18 +83,18 @@ export default function YachtCommandDeckPage() {
     <div className="min-h-screen bg-[#F2F4E7] text-[#09384E]">
       {/* Band 1: Asymmetric Sunlit Hydrographic Flagship Hero (Exterior & Cockpit — zero overlap with Below Deck) */}
       <section className="relative overflow-hidden bg-[#FAFBF4] chart-grid-bg border-b border-[#D4D7C5]">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 lg:py-14">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 lg:py-8">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-center">
             {/* Left Editorial Column */}
-            <div className="lg:col-span-5 space-y-5 min-w-0">
-              <div className="space-y-2.5">
+            <div className="lg:col-span-5 space-y-3.5 min-w-0">
+              <div className="space-y-2">
                 <p className="font-mono text-[11px] font-bold uppercase tracking-[0.18em] text-[#8C6B2C]">
                   FLAGSHIP DOSSIER · PHILIPPE BRIAND NAVAL ARCHITECTURE
                 </p>
-                <h1 className="font-serif font-bold text-5xl sm:text-6xl lg:text-7xl tracking-[0.02em] text-[#09384E] leading-[0.95] uppercase text-balance">
+                <h1 className="font-serif font-bold text-4xl sm:text-5xl lg:text-6xl tracking-[0.02em] text-[#09384E] leading-[0.95] uppercase text-balance">
                   S/V SUR LA MER
                 </h1>
-                <p className="text-lg sm:text-xl text-[#1B576E] font-semibold leading-snug">
+                <p className="text-base sm:text-lg text-[#1B576E] font-semibold leading-snug">
                   Jeanneau Sun Odyssey 49 — 3-Cabin Bluewater Owner Version
                 </p>
               </div>
@@ -134,7 +134,7 @@ export default function YachtCommandDeckPage() {
               {/* Primary Tall Portrait: S/V Sur La Mer Hull in Santa Barbara Harbor */}
               <a
                 href="#deck-plan"
-                className="group relative col-span-12 sm:col-span-7 block overflow-hidden rounded-2xl border border-[#D4D7C5] bg-[#09384E] aspect-[4/5] sm:aspect-auto sm:h-[420px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D84F29] focus-visible:ring-offset-2"
+                className="group relative col-span-12 sm:col-span-7 block overflow-hidden rounded-2xl border border-[#D4D7C5] bg-[#09384E] aspect-[4/5] sm:aspect-auto sm:h-[360px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D84F29] focus-visible:ring-offset-2"
               >
                 <img
                   src={slipPhoto.src}
@@ -157,7 +157,7 @@ export default function YachtCommandDeckPage() {
               <div className="col-span-12 sm:col-span-5 grid grid-cols-2 sm:grid-cols-1 gap-3">
                 <a
                   href="#polar-speeds"
-                  className="group relative block overflow-hidden rounded-2xl border border-[#D4D7C5] bg-[#09384E] aspect-[4/3] sm:aspect-auto sm:h-[204px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D84F29] focus-visible:ring-offset-2"
+                  className="group relative block overflow-hidden rounded-2xl border border-[#D4D7C5] bg-[#09384E] aspect-[4/3] sm:aspect-auto sm:h-[174px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D84F29] focus-visible:ring-offset-2"
                 >
                   <img
                     src="/images/store/lookbook/spinnaker-56763.jpg"
@@ -178,7 +178,7 @@ export default function YachtCommandDeckPage() {
 
                 <a
                   href="#photo-dossier"
-                  className="group relative block overflow-hidden rounded-2xl border border-[#D4D7C5] bg-[#09384E] aspect-[4/3] sm:aspect-auto sm:h-[204px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D84F29] focus-visible:ring-offset-2"
+                  className="group relative block overflow-hidden rounded-2xl border border-[#D4D7C5] bg-[#09384E] aspect-[4/3] sm:aspect-auto sm:h-[174px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D84F29] focus-visible:ring-offset-2"
                 >
                   <img
                     src="/images/store/lookbook/twin-helms-santa-barbara.jpg"
@@ -205,8 +205,8 @@ export default function YachtCommandDeckPage() {
       {/* Band 2: Full-Bleed Deep Pelagic Navy Telemetry & Specs Ribbon */}
       <section aria-label="Vessel Principal Dimensions and Telemetry" className="bg-[#09384E] text-[#FAFBF4]">
         <div className="brass-latitude-ruler" />
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
             <div className="rounded-xl border border-[#1B576E] bg-[#062535] p-3.5">
               <span className="font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-[#C39F58] block">
                 Length Overall
@@ -308,8 +308,8 @@ export default function YachtCommandDeckPage() {
       </nav>
 
       {/* Band 4: Dedicated "Life Below Deck · Main Saloon" Feature Spread (ONLY appearance of saloon-below-deck.jpg) */}
-      <section id="below-deck" className="scroll-mt-32 bg-[#FAFBF4] border-b border-[#D4D7C5]">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 lg:py-16 space-y-8">
+      <section id="below-deck" className="scroll-mt-[calc(var(--nav-height)+60px)] bg-[#FAFBF4] border-b border-[#D4D7C5]">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 lg:py-10 space-y-6">
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
             <div className="space-y-1.5">
               <p className="font-mono text-[11px] font-bold uppercase tracking-[0.18em] text-[#8C6B2C]">
@@ -382,8 +382,8 @@ export default function YachtCommandDeckPage() {
       </section>
 
       {/* Band 5: 3-Cabin Architectural Deck Cutaway (Directly connects to the saloon photo above) */}
-      <section id="deck-plan" className="scroll-mt-32 bg-[#E3F0F0]/55 border-b border-[#D4D7C5]">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 lg:py-16 space-y-6">
+      <section id="deck-plan" className="scroll-mt-[calc(var(--nav-height)+60px)] bg-[#E3F0F0]/55 border-b border-[#D4D7C5]">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 lg:py-10 space-y-5">
           <div className="space-y-1">
             <p className="font-mono text-[11px] font-bold uppercase tracking-[0.18em] text-[#8C6B2C]">
               02 · ARCHITECTURAL CUTAWAY · INTERACTIVE COMPARTMENTS
@@ -397,8 +397,8 @@ export default function YachtCommandDeckPage() {
       </section>
 
       {/* Band 6: Remaining 8 Unique Vessel Photos (excludes saloon & slip already shown above) */}
-      <section id="photo-dossier" className="scroll-mt-32 bg-[#F2F4E7]">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 lg:py-16">
+      <section id="photo-dossier" className="scroll-mt-[calc(var(--nav-height)+60px)] bg-[#F2F4E7]">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 lg:py-10">
           <VesselPhotoGallery
             variant="yacht"
             excludeIds={['saloon-below-deck', 'sur-la-mer-slip']}
@@ -407,8 +407,8 @@ export default function YachtCommandDeckPage() {
       </section>
 
       {/* Band 7: VPP Polar Speed Curves */}
-      <section id="polar-speeds" className="scroll-mt-32 bg-[#E3F0F0]/55 border-y border-[#D4D7C5]">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 lg:py-16 space-y-6">
+      <section id="polar-speeds" className="scroll-mt-[calc(var(--nav-height)+60px)] bg-[#E3F0F0]/55 border-y border-[#D4D7C5]">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 lg:py-10 space-y-5">
           <div className="space-y-1">
             <p className="font-mono text-[11px] font-bold uppercase tracking-[0.18em] text-[#8C6B2C]">
               04 · VPP PERFORMANCE ENVELOPE · TARGET BOAT SPEEDS
@@ -422,8 +422,8 @@ export default function YachtCommandDeckPage() {
       </section>
 
       {/* Band 8: Offshore Systems & Spares Checklist */}
-      <section id="systems-checklist" className="scroll-mt-32 bg-[#F2F4E7]">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 lg:py-16 space-y-6">
+      <section id="systems-checklist" className="scroll-mt-[calc(var(--nav-height)+60px)] bg-[#F2F4E7]">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 lg:py-10 space-y-5">
           <div className="space-y-1">
             <p className="font-mono text-[11px] font-bold uppercase tracking-[0.18em] text-[#8C6B2C]">
               05 · BLUEWATER REFIT · REDUNDANCY &amp; SPARES
@@ -437,8 +437,8 @@ export default function YachtCommandDeckPage() {
       </section>
 
       {/* Band 9: Passage Provisioning Calculator */}
-      <section id="provisioning-calc" className="scroll-mt-32 bg-[#E3F0F0]/55 border-y border-[#D4D7C5]">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 lg:py-16 space-y-6">
+      <section id="provisioning-calc" className="scroll-mt-[calc(var(--nav-height)+60px)] bg-[#E3F0F0]/55 border-y border-[#D4D7C5]">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 lg:py-10 space-y-5">
           <div className="space-y-1">
             <p className="font-mono text-[11px] font-bold uppercase tracking-[0.18em] text-[#8C6B2C]">
               06 · OCEAN LOGISTICS · FUEL, WATER &amp; GALLEY MATH
@@ -452,8 +452,8 @@ export default function YachtCommandDeckPage() {
       </section>
 
       {/* Band 10: Pelagic Navy Berth Reservation Banner */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 lg:py-20">
-        <div className="bg-[#09384E] text-[#FAFBF4] border border-[#1B576E] rounded-2xl p-8 lg:p-10 relative overflow-hidden">
+      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 lg:py-10">
+        <div className="bg-[#09384E] text-[#FAFBF4] border border-[#1B576E] rounded-2xl p-6 lg:p-8 relative overflow-hidden">
           <div className="brass-latitude-ruler absolute inset-x-0 top-0" />
           <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 relative z-10">
             <div className="max-w-2xl space-y-3">

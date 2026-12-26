@@ -114,7 +114,7 @@ export default function HomePage() {
 
       {/* 3. FIND YOUR LANE: OFFSHORE SALT VS. HARBOR RENDEZVOUS + EXPERIENCE MATCHER */}
       <section className="bg-[#E3F0F0]/55 border-b border-[#CBE3E6]">
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-14 sm:py-20 space-y-16 sm:space-y-20">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-10 sm:py-14 space-y-10 sm:space-y-12">
           <DualPitchSection />
           <ExperienceMatcher />
         </div>
@@ -125,7 +125,7 @@ export default function HomePage() {
 
       {/* 4. 12 MAJOR MILESTONES TIMELINE & SEASONAL METEOROLOGY BAND */}
       <section className="chart-grid-bg border-b border-[#D4D7C5]">
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-14 sm:py-20 space-y-8">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-10 sm:py-14 space-y-8">
           <TelemetryHUD
             progress={progress}
             activePortIndex={activePortIndex}
@@ -164,7 +164,7 @@ export default function HomePage() {
 
       {/* 5. LIVE SHIP'S MANIFEST & BERTH AVAILABILITY */}
       <section className="bg-[#F2F4E7]">
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-14 sm:py-20">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-10 sm:py-14">
           <LiveRosterStrip />
         </div>
       </section>

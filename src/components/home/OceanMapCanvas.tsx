@@ -118,7 +118,7 @@ export default function OceanMapCanvas({
         className={`relative w-full overflow-hidden ${
           compactHeight
             ? 'h-[320px] sm:h-[400px]'
-            : 'h-[320px] sm:h-[440px] lg:h-[515px]'
+            : 'h-[320px] sm:h-[400px] lg:h-[clamp(380px,calc(100dvh-235px),510px)]'
         } ${mapMode === 'flat' ? 'rounded-2xl border border-[#B08B4B] shadow-lg' : ''}`}
       >
         {/* Subtle Atmospheric Radial Wash Behind 3D Globe */}
@@ -169,26 +169,26 @@ export default function OceanMapCanvas({
             type="button"
             onClick={() => setMapMode('globe')}
             aria-pressed={mapMode === 'globe'}
-            className={`inline-flex items-center gap-1.5 rounded-full px-3 sm:px-3.5 py-1.5 font-display text-[13px] sm:text-[15px] tracking-[0.08em] transition-all ${
+            className={`inline-flex items-center gap-1.5 rounded-full px-3 sm:px-3.5 py-1.5 font-display text-[13px] sm:text-[15px] tracking-[0.08em] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D84F29] focus-visible:ring-offset-1 ${
               mapMode === 'globe'
                 ? 'bg-[#09384E] text-[#FAFBF4] shadow-sm'
                 : 'text-[#09384E]/80 hover:text-[#09384E]'
             }`}
           >
-            <Globe className="h-3.5 w-3.5" />
+            <Globe className="h-3.5 w-3.5" aria-hidden="true" />
             <span>3D GLOBE</span>
           </button>
           <button
             type="button"
             onClick={() => setMapMode('flat')}
             aria-pressed={mapMode === 'flat'}
-            className={`inline-flex items-center gap-1.5 rounded-full px-3 sm:px-3.5 py-1.5 font-display text-[13px] sm:text-[15px] tracking-[0.08em] transition-all ${
+            className={`inline-flex items-center gap-1.5 rounded-full px-3 sm:px-3.5 py-1.5 font-display text-[13px] sm:text-[15px] tracking-[0.08em] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D84F29] focus-visible:ring-offset-1 ${
               mapMode === 'flat'
                 ? 'bg-[#09384E] text-[#FAFBF4] shadow-sm'
                 : 'text-[#09384E]/80 hover:text-[#09384E]'
             }`}
           >
-            <MapIcon className="h-3.5 w-3.5" />
+            <MapIcon className="h-3.5 w-3.5" aria-hidden="true" />
             <span>FLAT CHART</span>
           </button>
         </div>

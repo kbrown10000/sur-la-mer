@@ -1,12 +1,11 @@
 'use client';
 
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useCallback, useMemo } from 'react';
 import { useSearchParams } from 'next/navigation';
 import {
   WhaleSpeciesId,
   WhaleTheaterId,
   WHALE_SPECIES_IDS,
-  WHALE_THEATER_IDS,
 } from '@/types/whales';
 import {
   WHALE_SPECIES,
@@ -17,7 +16,8 @@ import WhaleAtlasMap from './WhaleAtlasMap';
 import WhaleSightingDossier from './WhaleSightingDossier';
 import WhaleCalendarMatrix from './WhaleCalendarMatrix';
 import WhaleSpeciesCards from './WhaleSpeciesCards';
-import { Compass, Filter, MapPin, Layers, RotateCcw } from 'lucide-react';
+import ChartSelect from '@/components/shared/ChartSelect';
+import { Filter, RotateCcw } from 'lucide-react';
 
 /**
  * Main Client Orchestrator for Whales of the Voyage Atlas.
@@ -128,6 +128,13 @@ export default function WhaleAtlasClient() {
     updateURL(speciesId, zoneId);
   };
 
+  const handleResetFilters = () => {
+    setSelectedSpecies('all');
+    setSelectedTheaterId(null);
+    setSelectedZoneId(null);
+    updateURL('all', null);
+  };
+
   const selectedZone = selectedZoneId
     ? WHALE_ZONES.find((z) => z.id === selectedZoneId) || null
     : null;
@@ -136,30 +143,47 @@ export default function WhaleAtlasClient() {
     ? WHALE_THEATERS.find((t) => t.id === selectedTheaterId) || null
     : null;
 
+  const filteredZoneCount = useMemo(() => {
+    return WHALE_ZONES.filter((z) => {
+      const matchesSpecies =
+        selectedSpecies === 'all' ||
+        z.speciesPresence.some((p) => p.speciesId === selectedSpecies);
+      const matchesTheater =
+        selectedTheaterId === null || z.theaterId === selectedTheaterId;
+      return matchesSpecies && matchesTheater;
+    }).length;
+  }, [selectedSpecies, selectedTheaterId]);
+
+  const hasActiveFilter = selectedSpecies !== 'all' || selectedTheaterId !== null;
+
   return (
     <div className="w-full">
-      {/* Interactive Controls Bar: Species Filter Rail & Theater Selectors */}
-      <div className="bg-[#FAFBF4] border-b border-[#D4D7C5] sticky top-[var(--nav-height)] z-30 shadow-sm">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 flex flex-col gap-3">
-          {/* Top Row: Species Chips */}
-          <div className="flex items-center gap-2 overflow-x-auto pb-1 sm:pb-0 no-scrollbar">
-            <div className="flex items-center gap-1.5 font-mono text-[11px] font-bold uppercase tracking-wider text-[#8C6B2C] mr-1 flex-shrink-0">
+      {/* Compact Single-Row Sticky Controls Toolbar: Species Rail + Theater ChartSelect + Summary */}
+      <div className="bg-[#FAFBF4]/95 backdrop-blur-sm border-b border-[#D4D7C5] sticky top-[var(--nav-height)] z-30 shadow-sm">
+        <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-6 xl:px-8 py-2 flex flex-col xl:flex-row xl:items-center xl:justify-between gap-2">
+          {/* Left: Species Chips in Horizontal Scroll Rail */}
+          <div
+            role="group"
+            aria-label="Filter whale atlas by species"
+            className="flex items-center gap-1.5 overflow-x-auto no-scrollbar min-w-0 flex-1"
+          >
+            <div className="flex items-center gap-1 font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-[#8C6B2C] mr-0.5 flex-shrink-0">
               <Filter className="w-3.5 h-3.5" aria-hidden="true" />
-              <span className="hidden sm:inline">Species:</span>
+              <span className="hidden sm:inline">Species</span>
             </div>
 
             <button
               type="button"
               aria-pressed={selectedSpecies === 'all'}
               onClick={() => handleSelectSpecies('all')}
-              className={`px-3 py-1.5 rounded-full font-mono text-xs uppercase tracking-wider font-bold transition-all flex-shrink-0 flex items-center gap-1.5 ${
+              className={`px-2.5 py-1 rounded-full font-mono text-[11px] uppercase tracking-wider transition-colors flex-shrink-0 inline-flex items-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D84F29] focus-visible:ring-offset-1 ${
                 selectedSpecies === 'all'
-                  ? 'bg-[#09384E] text-[#FAFBF4] shadow-sm'
-                  : 'bg-[#F2F4E7] text-[#2D4E5E] border border-[#D4D7C5] hover:bg-[#E3F0F0]'
+                  ? 'bg-[#09384E] border border-[#09384E] text-[#FAFBF4] font-bold shadow-sm'
+                  : 'bg-[#FAFBF4] border border-[#D4D7C5] text-[#2D4E5E] font-semibold hover:bg-[#E3F0F0] hover:border-[#1B576E] hover:text-[#09384E]'
               }`}
             >
-              <span>All Cetaceans</span>
-              <span className="text-[10px] opacity-75 tabular-nums">(7)</span>
+              <span>All</span>
+              <span className="text-[10px] opacity-80 tabular-nums">(7)</span>
             </button>
 
             {WHALE_SPECIES.map((sp) => {
@@ -174,75 +198,88 @@ export default function WhaleAtlasClient() {
                   type="button"
                   aria-pressed={isSelected}
                   onClick={() => handleSelectSpecies(sp.id)}
-                  className={`px-3 py-1.5 rounded-full font-mono text-xs uppercase tracking-wider font-bold transition-all flex-shrink-0 flex items-center gap-1.5 ${
+                  className={`px-2.5 py-1 rounded-full font-mono text-[11px] uppercase tracking-wider transition-colors flex-shrink-0 inline-flex items-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D84F29] focus-visible:ring-offset-1 ${
                     isSelected
-                      ? 'bg-[#09384E] text-[#FAFBF4] shadow-sm'
-                      : 'bg-[#F2F4E7] text-[#2D4E5E] border border-[#D4D7C5] hover:bg-[#E3F0F0]'
+                      ? 'bg-[#09384E] border border-[#09384E] text-[#FAFBF4] font-bold shadow-sm'
+                      : 'bg-[#FAFBF4] border border-[#D4D7C5] text-[#2D4E5E] font-semibold hover:bg-[#E3F0F0] hover:border-[#1B576E] hover:text-[#09384E]'
                   }`}
                 >
                   <span
-                    className="w-2.5 h-2.5 rounded-full flex-shrink-0"
+                    className="w-2 h-2 rounded-full flex-shrink-0"
                     style={{ backgroundColor: sp.color }}
                     aria-hidden="true"
                   />
                   <span>{sp.commonName}</span>
-                  <span className="text-[10px] opacity-75 tabular-nums">({zoneCount})</span>
+                  <span className="text-[10px] opacity-80 tabular-nums">({zoneCount})</span>
                 </button>
               );
             })}
           </div>
 
-          {/* Bottom Row: 5 Whale Theaters */}
-          <div className="flex items-center justify-between gap-2 pt-2 border-t border-[#D4D7C5]/60 overflow-x-auto pb-1 sm:pb-0 no-scrollbar">
-            <div className="flex items-center gap-2 flex-shrink-0">
-              <div className="flex items-center gap-1.5 font-mono text-[11px] font-bold uppercase tracking-wider text-[#8C6B2C] mr-1 flex-shrink-0">
-                <Layers className="w-3.5 h-3.5" aria-hidden="true" />
-                <span className="hidden sm:inline">Theaters:</span>
-              </div>
-
-              <button
-                type="button"
-                aria-pressed={selectedTheaterId === null}
-                onClick={() => handleSelectTheater(null)}
-                className={`px-2.5 py-1 rounded-lg font-mono text-[11px] uppercase tracking-wider font-bold transition-all flex items-center gap-1 flex-shrink-0 ${
-                  selectedTheaterId === null
-                    ? 'bg-[#1B576E] text-[#FAFBF4]'
-                    : 'bg-[#FAFBF4] text-[#53717F] hover:text-[#09384E] border border-[#D4D7C5]'
-                }`}
+          {/* Right: Compact Theater ChartSelect + Active Summary + Clear Controls */}
+          <div className="flex flex-wrap xl:flex-nowrap items-center gap-2 shrink-0 xl:pl-3 xl:border-l xl:border-[#D4D7C5]/80">
+            <div className="flex items-center gap-1.5">
+              <label
+                htmlFor="whale-theater-select"
+                className="font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-[#8C6B2C] whitespace-nowrap"
               >
-                <span>Full Voyage</span>
-              </button>
-
-              {WHALE_THEATERS.map((theater) => {
-                const isSelected = selectedTheaterId === theater.id;
-
-                return (
-                  <button
-                    key={theater.id}
-                    type="button"
-                    aria-pressed={isSelected}
-                    onClick={() => handleSelectTheater(theater.id)}
-                    className={`px-2.5 py-1 rounded-lg font-mono text-[11px] uppercase tracking-wider font-bold transition-all flex-shrink-0 flex items-center gap-1.5 ${
-                      isSelected
-                        ? 'bg-[#1B576E] text-[#FAFBF4]'
-                        : 'bg-[#FAFBF4] text-[#2D4E5E] border border-[#D4D7C5] hover:bg-[#E3F0F0]'
-                    }`}
-                  >
-                    <MapPin className="w-3 h-3 text-[#B08B4B]" aria-hidden="true" />
-                    <span>{theater.shortName}</span>
-                  </button>
-                );
-              })}
+                Theater
+              </label>
+              <ChartSelect
+                id="whale-theater-select"
+                aria-label="Filter by regional whale theater"
+                selectSize="sm"
+                active={selectedTheaterId !== null}
+                value={selectedTheaterId ?? ''}
+                onChange={(e) =>
+                  handleSelectTheater((e.target.value || null) as WhaleTheaterId | null)
+                }
+                wrapperClassName="w-[188px] sm:w-[205px]"
+                className="py-1.5 text-[11px] font-mono uppercase tracking-wider rounded-lg"
+              >
+                <option value="">Full Voyage (5)</option>
+                {WHALE_THEATERS.map((theater) => (
+                  <option key={theater.id} value={theater.id}>
+                    {theater.shortName}
+                  </option>
+                ))}
+              </ChartSelect>
             </div>
+
+            <span
+              aria-live="polite"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-[#F2F4E7] border border-[#D4D7C5] px-2.5 py-1 font-mono text-[10.5px] text-[#2D4E5E] whitespace-nowrap tabular-nums"
+            >
+              <strong className="text-[#09384E]">{filteredZoneCount}</strong>
+              <span>{filteredZoneCount === 1 ? 'zone' : 'zones'}</span>
+              {selectedZone && (
+                <>
+                  <span className="text-[#B08B4B]" aria-hidden="true">&middot;</span>
+                  <span className="font-bold text-[#09384E] max-w-[130px] truncate">
+                    {selectedZone.name}
+                  </span>
+                </>
+              )}
+            </span>
 
             {selectedZoneId && (
               <button
                 type="button"
                 onClick={handleClearZone}
-                className="font-mono text-[11px] text-[#8C6B2C] hover:text-[#09384E] flex items-center gap-1 flex-shrink-0 underline pl-2"
+                className="inline-flex items-center gap-1 rounded-lg border border-[#8C6B2C]/50 bg-[#FAFBF4] px-2.5 py-1 font-mono text-[10.5px] font-bold uppercase tracking-wider text-[#6E521F] hover:bg-[#E8EBD8] hover:text-[#09384E] transition-colors flex-shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D84F29]"
               >
-                <RotateCcw className="w-3 h-3" />
+                <RotateCcw className="w-3 h-3" aria-hidden="true" />
                 <span>Clear Zone Pin</span>
+              </button>
+            )}
+
+            {hasActiveFilter && (
+              <button
+                type="button"
+                onClick={handleResetFilters}
+                className="inline-flex items-center gap-1 rounded-lg border border-[#D4D7C5] bg-[#FAFBF4] px-2 py-1 font-mono text-[10.5px] font-bold uppercase tracking-wider text-[#1B576E] hover:bg-[#E3F0F0] hover:text-[#09384E] transition-colors flex-shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D84F29]"
+              >
+                <span>Reset</span>
               </button>
             )}
           </div>
@@ -250,8 +287,8 @@ export default function WhaleAtlasClient() {
       </div>
 
       {/* Main Map & Dossier Container */}
-      <section className="py-8 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
+      <section className="py-5 px-4 sm:px-6 lg:px-6 xl:px-8 max-w-[1440px] mx-auto">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
           {/* Map Viewport (8 Columns on Desktop) */}
           <div className="lg:col-span-8 flex flex-col">
             <WhaleAtlasMap

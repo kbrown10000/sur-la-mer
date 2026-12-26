@@ -150,43 +150,43 @@ export default async function PortDetailPage({ params, searchParams }: PageProps
         </div>
       </div>
 
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-8 space-y-10">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-4 space-y-6">
         {/* Bespoke Milestone Header Card */}
         <div className="rounded-2xl border border-[#D4D7C5] bg-[#FAFBF4] overflow-hidden shadow-sm">
           <div
-            className="h-2.5 w-full"
+            className="h-2 w-full"
             style={{
               backgroundImage: `linear-gradient(to right, ${port.palette.primary}, ${port.palette.secondary}, ${port.palette.accent})`,
             }}
           />
-          <div className="p-6 sm:p-8 lg:p-10 flex flex-col lg:flex-row items-center lg:items-start justify-between gap-8">
+          <div className="p-4 sm:p-5 lg:p-6 flex flex-col lg:flex-row items-center lg:items-start justify-between gap-5">
             <div className="shrink-0 flex flex-col items-center">
-              <PassportStampSVG slug={port.slug} size={186} />
-              <span className="mt-2 font-mono text-[10px] text-[#53717F] uppercase tracking-wider">
+              <PassportStampSVG slug={port.slug} size={140} />
+              <span className="mt-1.5 font-mono text-[10px] text-[#53717F] uppercase tracking-wider">
                 Official Milestone Stamp
               </span>
             </div>
 
-            <div className="flex-1 text-center lg:text-left space-y-4">
+            <div className="flex-1 min-w-0 text-center lg:text-left space-y-2.5">
               <div className="flex flex-wrap items-center justify-center lg:justify-start gap-2 font-mono text-xs">
-                <span className="px-2.5 py-1 rounded-md bg-[#09384E] text-[#FAFBF4] font-bold">
+                <span className="px-2.5 py-0.5 rounded-md bg-[#09384E] text-[#FAFBF4] font-bold">
                   MILESTONE {port.orderNumber}
                 </span>
-                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-[#F2F4E7] border border-[#D4D7C5] text-[#09384E]">
-                  <MapPin className="w-3 h-3 text-[#D84F29]" />
+                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md bg-[#F2F4E7] border border-[#D4D7C5] text-[#09384E] tabular-nums">
+                  <MapPin className="w-3 h-3 text-[#D84F29]" aria-hidden="true" />
                   <span>{port.coordinates.formatted}</span>
                 </span>
-                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-[#E3F0F0] border border-[#A5CED4] text-[#09384E] font-semibold">
-                  <Calendar className="w-3 h-3 text-[#1B576E]" />
+                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md bg-[#E3F0F0] border border-[#A5CED4] text-[#09384E] font-semibold">
+                  <Calendar className="w-3 h-3 text-[#1B576E]" aria-hidden="true" />
                   <span>{port.arrivalWindow}</span>
                 </span>
               </div>
 
               <div>
-                <h1 className="font-serif font-bold text-4xl sm:text-5xl lg:text-6xl tracking-tight text-[#09384E] leading-tight">
+                <h1 className="font-serif font-bold text-3xl sm:text-4xl lg:text-5xl tracking-tight text-[#09384E] leading-tight">
                   {port.name}
                 </h1>
-                <p className="font-mono text-xs sm:text-sm font-bold text-[#1B576E] mt-1.5">
+                <p className="font-mono text-xs sm:text-sm font-bold text-[#1B576E] mt-1">
                   {port.region}
                 </p>
               </div>
@@ -195,31 +195,31 @@ export default async function PortDetailPage({ params, searchParams }: PageProps
                 {port.tagline}
               </p>
 
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-2 text-xs text-left">
-                <div className="rounded-xl border border-[#D4D7C5] bg-[#F2F4E7] p-3">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1 text-xs text-left">
+                <div className="rounded-xl border border-[#D4D7C5] bg-[#F2F4E7] p-2.5">
                   <div className="flex items-center gap-1 text-[#53717F] mb-0.5">
-                    <Wind className="w-3 h-3 text-[#1B576E]" />
+                    <Wind className="w-3 h-3 text-[#1B576E]" aria-hidden="true" />
                     <span className="text-[10px] font-mono uppercase">Prevailing Wind</span>
                   </div>
-                  <span className="font-bold text-[#09384E] font-mono truncate block">{port.prevailingWind}</span>
+                  <span className="font-bold text-[#09384E] font-mono tabular-nums truncate block">{port.prevailingWind}</span>
                 </div>
-                <div className="rounded-xl border border-[#D4D7C5] bg-[#F2F4E7] p-3">
+                <div className="rounded-xl border border-[#D4D7C5] bg-[#F2F4E7] p-2.5">
                   <div className="flex items-center gap-1 text-[#53717F] mb-0.5">
-                    <Waves className="w-3 h-3 text-[#1B576E]" />
+                    <Waves className="w-3 h-3 text-[#1B576E]" aria-hidden="true" />
                     <span className="text-[10px] font-mono uppercase">Sea State</span>
                   </div>
                   <span className="font-bold text-[#09384E] truncate block">{port.seaState}</span>
                 </div>
-                <div className="rounded-xl border border-[#D4D7C5] bg-[#F2F4E7] p-3">
+                <div className="rounded-xl border border-[#D4D7C5] bg-[#F2F4E7] p-2.5">
                   <div className="flex items-center gap-1 text-[#53717F] mb-0.5">
-                    <Thermometer className="w-3 h-3 text-[#8C6B2C]" />
+                    <Thermometer className="w-3 h-3 text-[#8C6B2C]" aria-hidden="true" />
                     <span className="text-[10px] font-mono uppercase">Water / Air</span>
                   </div>
-                  <span className="font-bold text-[#09384E] font-mono">{port.waterAirTemp}</span>
+                  <span className="font-bold text-[#09384E] font-mono tabular-nums">{port.waterAirTemp}</span>
                 </div>
-                <div className="rounded-xl border border-[#D4D7C5] bg-[#F2F4E7] p-3">
+                <div className="rounded-xl border border-[#D4D7C5] bg-[#F2F4E7] p-2.5">
                   <div className="flex items-center gap-1 text-[#53717F] mb-0.5">
-                    <Calendar className="w-3 h-3 text-[#1B7A5E]" />
+                    <Calendar className="w-3 h-3 text-[#1B7A5E]" aria-hidden="true" />
                     <span className="text-[10px] font-mono uppercase">Harbor Stay</span>
                   </div>
                   <span className="font-bold text-[#09384E] truncate block">{port.recommendedStay}</span>
@@ -228,12 +228,12 @@ export default async function PortDetailPage({ params, searchParams }: PageProps
             </div>
 
             {/* Quick Berth Claim Panel */}
-            <div className="w-full lg:w-72 rounded-2xl bg-[#09384E] text-[#EDF1ED] p-5 flex flex-col justify-between text-center lg:text-left shrink-0 space-y-4">
-              <div className="space-y-2">
+            <div className="w-full lg:w-64 rounded-2xl bg-[#09384E] text-[#EDF1ED] p-4 flex flex-col justify-between text-center lg:text-left shrink-0 space-y-2.5">
+              <div className="space-y-1.5">
                 <div className="font-mono text-[11px] font-bold uppercase tracking-wider text-[#C39F58]">
                   Berths Open &bull; {port.arrivalWindow}
                 </div>
-                <h3 className="font-serif font-bold text-2xl tracking-tight text-[#FAFBF4]">
+                <h3 className="font-serif font-bold text-xl tracking-tight text-[#FAFBF4] leading-snug">
                   JOIN US IN {port.shortName.toUpperCase()}
                 </h3>
                 <p className="text-xs text-[#CBE3E6] leading-relaxed">
@@ -242,9 +242,9 @@ export default async function PortDetailPage({ params, searchParams }: PageProps
               </div>
               <Link
                 href={`/join?port=${port.slug}`}
-                className="w-full inline-flex items-center justify-center gap-2 px-5 py-3 rounded-full font-bold text-[#FAFBF4] bg-[#D84F29] hover:bg-[#BD3F1D] transition-colors text-xs uppercase tracking-wider"
+                className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-full font-bold text-[#FAFBF4] bg-[#D84F29] hover:bg-[#BD3F1D] transition-colors text-xs uppercase tracking-wider focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D84F29] focus-visible:ring-offset-2 focus-visible:ring-offset-[#09384E]"
               >
-                <UserPlus className="w-4 h-4" />
+                <UserPlus className="w-4 h-4" aria-hidden="true" />
                 <span>Claim Berth Now</span>
               </Link>
             </div>
@@ -252,9 +252,9 @@ export default async function PortDetailPage({ params, searchParams }: PageProps
         </div>
 
         {/* Why Regret Missing + Signature Libation */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          <div className="md:col-span-2 rounded-2xl border border-[#D4D7C5] bg-[#FAFBF4] p-6 flex items-start gap-4 shadow-sm">
-            <Quote className="w-7 h-7 text-[#B08B4B] shrink-0 mt-1" />
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div className="md:col-span-2 rounded-2xl border border-[#D4D7C5] bg-[#FAFBF4] p-4 flex items-start gap-3 shadow-sm">
+            <Quote className="w-6 h-6 text-[#B08B4B] shrink-0 mt-0.5" aria-hidden="true" />
             <div>
               <span className="text-xs font-mono uppercase text-[#8C6B2C] tracking-wider font-bold block mb-1">
                 Why You&apos;d Regret Missing {port.shortName}
@@ -265,26 +265,29 @@ export default async function PortDetailPage({ params, searchParams }: PageProps
             </div>
           </div>
 
-          <div className="rounded-2xl border border-[#D4D7C5] bg-[#FAFBF4] p-6 flex items-start gap-4 shadow-sm">
-            <GlassWater className="w-7 h-7 text-[#1B576E] shrink-0 mt-0.5" />
-            <div className="space-y-2">
+          <div className="rounded-2xl border border-[#D4D7C5] bg-[#FAFBF4] p-4 flex items-start gap-3 shadow-sm">
+            <GlassWater className="w-6 h-6 text-[#1B576E] shrink-0 mt-0.5" aria-hidden="true" />
+            <div className="space-y-1.5">
               <span className="text-xs font-mono uppercase text-[#1B576E] tracking-wider font-bold block">
                 Harbor Signature Libation
               </span>
               <p className="text-sm font-bold text-[#09384E]">{port.signatureDrink}</p>
               <Link
                 href={`/sundowners?port=${port.slug}#drink-locker`}
-                className="inline-flex items-center gap-1 font-mono text-[11px] font-bold uppercase tracking-wider text-[#8C6B2C] hover:text-[#D84F29] transition-colors"
+                className="inline-flex items-center gap-1 font-mono text-[11px] font-bold uppercase tracking-wider text-[#8C6B2C] hover:text-[#D84F29] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D84F29] focus-visible:ring-offset-1 rounded"
               >
                 <span>Cockpit Sundowner Etiquette &amp; Locker</span>
-                <ArrowRight className="w-3 h-3" />
+                <ArrowRight className="w-3 h-3" aria-hidden="true" />
               </Link>
             </div>
           </div>
         </div>
 
         {/* Section Tabs */}
-        <div className="border-b border-[#C9CDBB] pb-4 flex items-center gap-2 overflow-x-auto no-scrollbar">
+        <nav
+          aria-label="Milestone dossier views"
+          className="border-b border-[#C9CDBB] pb-3 flex items-center gap-2 overflow-x-auto no-scrollbar"
+        >
           {[
             { id: 'all', href: `/ports/${port.slug}`, label: 'Full Milestone Dossier', icon: Layers },
             { id: 'anchorages', href: `/ports/${port.slug}?tab=anchorages`, label: `Anchorages (${port.anchorages.length})`, icon: Anchor },
@@ -298,27 +301,28 @@ export default async function PortDetailPage({ params, searchParams }: PageProps
                 key={tab.id}
                 href={tab.href}
                 scroll={false}
-                className={`inline-flex min-h-[42px] items-center gap-2 px-4 py-2.5 rounded-lg text-xs font-bold whitespace-nowrap transition-colors ${
+                aria-current={active ? 'page' : undefined}
+                className={`inline-flex min-h-[38px] items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-bold whitespace-nowrap transition-colors border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D84F29] focus-visible:ring-offset-1 ${
                   active
-                    ? 'bg-[#09384E] text-[#FAFBF4]'
-                    : 'bg-[#FAFBF4] text-[#2D4E5E] hover:text-[#09384E] border border-[#D4D7C5]'
+                    ? 'bg-[#09384E] border-[#09384E] text-[#FAFBF4] shadow-sm'
+                    : 'bg-[#FAFBF4] border-[#D4D7C5] text-[#2D4E5E] hover:bg-[#E3F0F0] hover:border-[#1B576E] hover:text-[#09384E]'
                 }`}
               >
-                <Icon className="w-4 h-4" />
+                <Icon className="w-4 h-4" aria-hidden="true" />
                 <span>{tab.label}</span>
               </Link>
             );
           })}
-        </div>
+        </nav>
 
         {/* Anchorages Section */}
         {(activeTab === 'all' || activeTab === 'anchorages') && (
-          <section id="anchorages" className="space-y-5">
+          <section id="anchorages" className="scroll-mt-[calc(var(--nav-height)+56px)] space-y-5">
             <div className="flex items-end justify-between">
               <h2 className="font-serif font-bold text-2xl sm:text-3xl lg:text-4xl tracking-tight text-[#09384E]">
                 WHERE S/V SUR LA MER DROPS ANCHOR IN {port.shortName.toUpperCase()}
               </h2>
-              <span className="font-mono text-xs text-[#53717F] hidden sm:block">
+              <span className="font-mono text-xs text-[#53717F] hidden sm:block tabular-nums">
                 {port.anchorages.length} Verified Havens
               </span>
             </div>
@@ -382,7 +386,7 @@ export default async function PortDetailPage({ params, searchParams }: PageProps
 
         {/* Sailor Dossier */}
         {(activeTab === 'all' || activeTab === 'sailor') && (
-          <section id="sailor-dossier" className="space-y-5 pt-6 border-t border-[#C9CDBB]">
+          <section id="sailor-dossier" className="scroll-mt-[calc(var(--nav-height)+56px)] space-y-5 pt-6 border-t border-[#C9CDBB]">
             <h2 className="font-serif font-bold text-2xl sm:text-3xl lg:text-4xl tracking-tight text-[#09384E]">
               SAILOR TECHNICAL PLAYBOOK FOR {port.shortName.toUpperCase()}
             </h2>
@@ -392,7 +396,7 @@ export default async function PortDetailPage({ params, searchParams }: PageProps
 
         {/* Family, Festivals, Dining & Harborfront Stays */}
         {(activeTab === 'all' || activeTab === 'family') && (
-          <section id="family-guide" className="space-y-5 pt-6 border-t border-[#C9CDBB]">
+          <section id="family-guide" className="scroll-mt-[calc(var(--nav-height)+56px)] space-y-5 pt-6 border-t border-[#C9CDBB]">
             <h2 className="font-serif font-bold text-2xl sm:text-3xl lg:text-4xl tracking-tight text-[#09384E]">
               DINING, FESTIVALS, INSIDER TIPS &amp; WATERFRONT STAYS IN {port.shortName.toUpperCase()}
             </h2>

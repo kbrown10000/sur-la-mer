@@ -74,7 +74,7 @@ function HarborPostmarkStamp({
       type="button"
       onClick={onClick}
       aria-pressed={active}
-      className={`group relative flex h-[74px] w-[74px] sm:h-[84px] sm:w-[84px] shrink-0 snap-center flex-col items-center justify-center rounded-full border-2 text-center transition-all hover:scale-105 ${
+      className={`group relative flex h-[64px] w-[64px] xl:h-[72px] xl:w-[72px] shrink-0 snap-center flex-col items-center justify-center rounded-full border-2 text-center transition-[transform,border-color,background-color] hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5CC8F] focus-visible:ring-offset-2 focus-visible:ring-offset-[#09384E] ${
         active
           ? 'border-[#E56540] bg-[#062535] shadow-lg ring-2 ring-[#E56540]/40'
           : 'border-[#A5CED4]/75 bg-[#09384E]/80 hover:border-[#C39F58]'
@@ -86,12 +86,12 @@ function HarborPostmarkStamp({
         style={{ borderColor: active ? '#E56540' : 'rgba(203, 227, 230, 0.5)' }}
       />
       <span
-        className="font-display text-[12px] sm:text-[14px] leading-tight tracking-[0.06em] px-2"
+        className="font-display text-[11px] xl:text-[13px] leading-tight tracking-[0.05em] px-1.5"
         style={{ color: active ? '#E56540' : accent }}
       >
         {title}
       </span>
-      <span className="mt-0.5 font-mono text-[8px] uppercase tracking-[0.14em] text-[#A5CED4]">
+      <span className="mt-0.5 font-mono text-[7.5px] xl:text-[8px] uppercase tracking-[0.12em] text-[#A5CED4]">
         {sub}
       </span>
     </button>
@@ -149,14 +149,14 @@ export default function HeroSection({
       </svg>
 
       {/* Main Split Viewport: Left Calm Editorial + Right Monumental 3D Globe */}
-      <div className="mx-auto grid max-w-7xl grid-cols-1 lg:grid-cols-12 items-center gap-5 lg:gap-4 px-4 sm:px-6 lg:px-8 pt-6 pb-5 lg:py-4">
+      <div className="mx-auto grid max-w-7xl grid-cols-1 lg:grid-cols-12 items-center gap-5 lg:gap-4 px-4 sm:px-6 lg:px-8 pt-4 pb-3 lg:py-2.5">
         {/* LEFT COLUMN: Human Hook + Focused Milestone Selector Card */}
-        <div className="relative z-10 lg:col-span-5 space-y-5 lg:py-6">
-          <div className="space-y-2.5">
+        <div className="relative z-10 lg:col-span-5 space-y-3.5 lg:py-2">
+          <div className="space-y-2">
             <p className="font-mono text-[11px] font-bold uppercase tracking-[0.16em] text-[#8C6B2C]">
               OCT 2027 &ndash; AUG 2028 &bull; 12 MILESTONES &bull; 110 ANCHORAGES
             </p>
-            <h1 className="font-serif font-bold text-[34px] sm:text-[46px] xl:text-[52px] leading-[1.03] tracking-[-0.01em] text-[#09384E]">
+            <h1 className="font-serif font-bold text-[32px] sm:text-[42px] xl:text-[48px] leading-[1.02] tracking-[-0.01em] text-[#09384E]">
               MOVE THE BLUE DOT
               <br />
               9,350 NM TO ITALY
@@ -167,7 +167,7 @@ export default function HeroSection({
           </div>
 
           {/* Focused Milestone Selector Card */}
-          <div className="max-w-[400px] rounded-2xl border border-[#D4D7C5] bg-[#FAFBF4] p-4 sm:p-5 shadow-[0_14px_34px_rgba(9,56,78,0.1)] space-y-3.5">
+          <div className="max-w-[400px] rounded-2xl border border-[#D4D7C5] bg-[#FAFBF4] p-3.5 sm:p-4 shadow-[0_14px_34px_rgba(9,56,78,0.1)] space-y-2.5">
             <div className="flex items-center justify-between gap-2 border-b border-[#E5E7D8] pb-2">
               <span className="font-mono text-[10px] sm:text-[11px] font-bold uppercase tracking-[0.1em] text-[#53717F]">
                 Active Milestone
@@ -178,7 +178,7 @@ export default function HeroSection({
             </div>
 
             {/* Live Tabular Coordinates Readout */}
-            <div className="font-display text-[28px] sm:text-[36px] leading-none tracking-[0.04em] text-[#09384E] tabular-nums">
+            <div className="font-display text-[26px] sm:text-[32px] leading-none tracking-[0.04em] text-[#09384E] tabular-nums">
               {coords.latStr}
               <span className="mx-1.5 sm:mx-2 text-[#B08B4B]">&middot;</span>
               {coords.lonStr}
@@ -240,14 +240,14 @@ export default function HeroSection({
             <div className="flex flex-col sm:flex-row gap-2 pt-0.5">
               <Link
                 href={`/join?port=${activeSlug}`}
-                className="flex flex-1 min-h-[44px] items-center justify-center rounded-full bg-[#D84F29] px-5 py-2.5 text-sm font-bold tracking-tight text-[#FAFBF4] shadow-sm transition-all hover:bg-[#BD3F1D] active:scale-[0.99] whitespace-nowrap text-center"
+                className="flex flex-1 min-h-[44px] items-center justify-center rounded-full bg-[#D84F29] px-5 py-2.5 text-sm font-bold tracking-tight text-[#FAFBF4] shadow-sm transition-[background-color,transform] hover:bg-[#BD3F1D] active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D84F29] focus-visible:ring-offset-2 whitespace-nowrap text-center"
               >
                 Reserve Your Spot
               </Link>
               <button
                 type="button"
                 onClick={onTogglePlay}
-                className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-full border border-[#09384E] bg-[#09384E] px-4 py-2.5 text-xs font-bold text-[#FAFBF4] hover:bg-[#0E465F] transition-colors shrink-0 whitespace-nowrap"
+                className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-full border border-[#09384E] bg-[#09384E] px-4 py-2.5 text-xs font-bold text-[#FAFBF4] hover:bg-[#0E465F] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E] focus-visible:ring-offset-2 shrink-0 whitespace-nowrap"
               >
                 {isPlaying ? <Pause className="h-3.5 w-3.5 shrink-0" /> : <Play className="h-3.5 w-3.5 shrink-0" />}
                 <span>{isPlaying ? 'Pause' : 'Sail Route'}</span>
@@ -282,9 +282,9 @@ export default function HeroSection({
 
       {/* BOTTOM DEEP PELAGIC-NAVY TELEMETRY & CLICKABLE HARBOR POSTMARK STAMPS BAR */}
       <div className="relative z-20 border-t-2 border-[#B08B4B] bg-[#09384E] text-[#FAFBF4]">
-        <div className="mx-auto flex max-w-7xl flex-col lg:flex-row items-center justify-between gap-3.5 px-4 sm:px-6 lg:px-8 py-3.5">
+        <div className="mx-auto flex max-w-7xl flex-col lg:flex-row items-center justify-between gap-2.5 px-4 sm:px-6 lg:px-8 py-2">
           {/* Condensed Tabular Telemetry Readout */}
-          <div className="flex flex-wrap items-center justify-center lg:justify-start gap-x-3.5 gap-y-1 font-display text-[22px] sm:text-[30px] tracking-[0.06em] tabular-nums">
+          <div className="flex flex-wrap items-center justify-center lg:justify-start gap-x-3.5 gap-y-1 font-display text-[20px] sm:text-[26px] tracking-[0.06em] tabular-nums">
             <span>
               {activeLeg.windDir} {activeLeg.windMin}&ndash;{activeLeg.windMax} KTS
             </span>
@@ -295,7 +295,7 @@ export default function HeroSection({
           </div>
 
           {/* Clickable Engraved Harbor Postmark Stamps */}
-          <div className="flex max-w-full items-center gap-3 sm:gap-4 overflow-x-auto no-scrollbar snap-x snap-mandatory py-1 px-1">
+          <div className="flex max-w-full items-center gap-2.5 sm:gap-3.5 overflow-x-auto no-scrollbar snap-x snap-mandatory py-0.5 px-1">
             {FEATURED_STAMPS.map((stamp) => (
               <HarborPostmarkStamp
                 key={stamp.title}

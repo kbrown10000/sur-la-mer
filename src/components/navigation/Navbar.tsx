@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useState, useEffect, useRef } from 'react';
-import { Menu, X, ChevronDown, UserCircle2, Mic } from 'lucide-react';
+import { Menu, X, ChevronDown, UserCircle2, Mic, Check } from 'lucide-react';
 import { useCrew } from '@/components/crew/CrewProvider';
 import { dispatchCockpitCompanionEvent } from '@/components/shared/CockpitCompanionDock';
 
@@ -77,12 +77,12 @@ type DropdownKey = 'route' | 'guides' | null;
 function CompassRoseMark() {
   return (
     <svg
-      width="38"
-      height="38"
+      width="32"
+      height="32"
       viewBox="0 0 40 40"
       fill="none"
       aria-hidden="true"
-      className="h-8 w-8 sm:h-[38px] sm:w-[38px] shrink-0 transition-transform duration-500 group-hover:rotate-45"
+      className="h-7 w-7 sm:h-8 sm:w-8 shrink-0 transition-transform duration-500 group-hover:rotate-45"
     >
       <circle cx="20" cy="20" r="16.5" stroke="#987B48" strokeWidth="1.4" />
       <circle cx="20" cy="20" r="13" stroke="#B08B4B" strokeWidth="0.9" strokeDasharray="2 2" />
@@ -166,26 +166,27 @@ export default function Navbar() {
 
   return (
     <header className="sticky top-0 z-50 w-full bg-[#F5F4E8]/95 backdrop-blur-md print:hidden">
-      <div className="mx-auto flex h-[68px] max-w-7xl items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
+      <div className="mx-auto flex h-[56px] max-w-7xl items-center justify-between gap-2.5 px-4 sm:px-6 lg:px-8">
         {/* Brand Emblem + Engraved Wordmark */}
         <Link
           href="/"
-          className="group flex items-center gap-2 sm:gap-3 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E] focus-visible:ring-offset-2 shrink-0"
+          className="group flex items-center gap-2 sm:gap-2.5 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E] focus-visible:ring-offset-2 shrink-0"
         >
           <CompassRoseMark />
           <div className="flex flex-col leading-none">
-            <span className="font-display text-[20px] sm:text-[26px] tracking-[0.06em] text-[#09384E] leading-none whitespace-nowrap">
+            <span className="font-display text-[19px] sm:text-[23px] tracking-[0.06em] text-[#09384E] leading-none whitespace-nowrap">
               S/V SUR LA MER
             </span>
-            <span className="font-mono text-[10px] font-medium uppercase tracking-[0.14em] text-[#53717F] mt-0.5 hidden sm:block">
+            <span className="font-mono text-[9.5px] font-medium uppercase tracking-[0.14em] text-[#53717F] mt-0.5 hidden sm:block">
               Jeanneau 49 &bull; 9,350 NM
             </span>
           </div>
         </Link>
 
-        {/* Desktop Nav Links (4 Clean Journeys) & Signal-Buoy Coral CTA */}
-        <div ref={navContainerRef} className="hidden lg:flex items-center gap-6">
-          <nav className="flex items-center gap-6" aria-label="Primary navigation">
+        {/* Desktop Nav Links & Signal-Buoy Coral CTA */}
+        <div ref={navContainerRef} className="hidden lg:flex items-center gap-2.5 xl:gap-3.5">
+          {/* Compact Desktop Navigation (1024px–1279px) */}
+          <nav className="flex xl:hidden items-center gap-1.5" aria-label="Primary navigation">
             {/* Group 1: The Route Dropdown */}
             <div className="relative">
               <button
@@ -195,17 +196,18 @@ export default function Navbar() {
                 }
                 aria-expanded={openDropdown === 'route'}
                 aria-haspopup="menu"
-                className={`relative inline-flex items-center gap-1 py-1.5 text-[14px] font-semibold tracking-tight transition-colors whitespace-nowrap ${
+                className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-[13px] tracking-tight transition-colors whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E] focus-visible:ring-offset-2 ${
                   isRouteGroupActive
-                    ? 'text-[#09384E] after:absolute after:left-0 after:right-0 after:-bottom-0.5 after:h-[2.5px] after:bg-[#D84F29] after:rounded-full'
-                    : 'text-[#2D4E5E] hover:text-[#09384E]'
+                    ? 'bg-[#09384E] text-[#FAFBF4] font-bold shadow-sm'
+                    : 'font-semibold text-[#2D4E5E] hover:bg-[#E3F0F0] hover:text-[#09384E]'
                 }`}
               >
                 <span>The Route</span>
                 <ChevronDown
-                  className={`h-3.5 w-3.5 text-[#8C6B2C] transition-transform duration-200 ${
-                    openDropdown === 'route' ? 'rotate-180' : ''
-                  }`}
+                  className={`h-3.5 w-3.5 transition-transform duration-200 ${
+                    isRouteGroupActive ? 'text-[#E5CC8F]' : 'text-[#8C6B2C]'
+                  } ${openDropdown === 'route' ? 'rotate-180' : ''}`}
+                  aria-hidden="true"
                 />
               </button>
 
@@ -213,7 +215,7 @@ export default function Navbar() {
                 <div
                   role="menu"
                   aria-label="The Route menu"
-                  className="absolute left-0 top-full mt-3 w-72 rounded-2xl border border-[#C8B484] bg-[#FAFBF4] p-2 shadow-[0_16px_38px_rgba(9,56,78,0.16)] z-50"
+                  className="absolute left-0 top-full mt-2.5 w-72 rounded-2xl border border-[#C8B484] bg-[#FAFBF4] p-2 shadow-[0_16px_38px_rgba(9,56,78,0.16)] z-50"
                 >
                   {ROUTE_LINKS.map((item) => {
                     const active = isActive(item.href);
@@ -222,21 +224,27 @@ export default function Navbar() {
                         key={item.href}
                         href={item.href}
                         role="menuitem"
+                        aria-current={active ? 'page' : undefined}
                         onClick={() => setOpenDropdown(null)}
-                        className={`block rounded-xl px-3.5 py-2.5 transition-colors ${
+                        className={`flex items-start justify-between gap-2 rounded-xl px-3.5 py-2.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E] ${
                           active
                             ? 'bg-[#09384E] text-[#FAFBF4]'
                             : 'text-[#09384E] hover:bg-[#E3F0F0]'
                         }`}
                       >
-                        <div className="text-sm font-bold leading-snug">{item.label}</div>
-                        <div
-                          className={`text-xs mt-0.5 leading-snug ${
-                            active ? 'text-[#CBE3E6]' : 'text-[#53717F]'
-                          }`}
-                        >
-                          {item.description}
+                        <div className="min-w-0">
+                          <div className="text-sm font-bold leading-snug">{item.label}</div>
+                          <div
+                            className={`text-xs mt-0.5 leading-snug ${
+                              active ? 'text-[#CBE3E6]' : 'text-[#53717F]'
+                            }`}
+                          >
+                            {item.description}
+                          </div>
                         </div>
+                        {active && (
+                          <Check className="h-4 w-4 shrink-0 text-[#E5CC8F] mt-0.5" aria-hidden="true" />
+                        )}
                       </Link>
                     );
                   })}
@@ -247,10 +255,11 @@ export default function Navbar() {
             {/* Direct Link: The Yacht */}
             <Link
               href="/yacht"
-              className={`relative py-1.5 text-[14px] font-semibold tracking-tight transition-colors whitespace-nowrap ${
+              aria-current={isActive('/yacht') ? 'page' : undefined}
+              className={`rounded-lg px-2.5 py-1.5 text-[13px] tracking-tight transition-colors whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E] focus-visible:ring-offset-2 ${
                 isActive('/yacht')
-                  ? 'text-[#09384E] after:absolute after:left-0 after:right-0 after:-bottom-0.5 after:h-[2.5px] after:bg-[#D84F29] after:rounded-full'
-                  : 'text-[#2D4E5E] hover:text-[#09384E]'
+                  ? 'bg-[#09384E] text-[#FAFBF4] font-bold shadow-sm'
+                  : 'font-semibold text-[#2D4E5E] hover:bg-[#E3F0F0] hover:text-[#09384E]'
               }`}
             >
               The Yacht
@@ -265,17 +274,18 @@ export default function Navbar() {
                 }
                 aria-expanded={openDropdown === 'guides'}
                 aria-haspopup="menu"
-                className={`relative inline-flex items-center gap-1 py-1.5 text-[14px] font-semibold tracking-tight transition-colors whitespace-nowrap ${
+                className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-[13px] tracking-tight transition-colors whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E] focus-visible:ring-offset-2 ${
                   isGuideGroupActive
-                    ? 'text-[#09384E] after:absolute after:left-0 after:right-0 after:-bottom-0.5 after:h-[2.5px] after:bg-[#D84F29] after:rounded-full'
-                    : 'text-[#2D4E5E] hover:text-[#09384E]'
+                    ? 'bg-[#09384E] text-[#FAFBF4] font-bold shadow-sm'
+                    : 'font-semibold text-[#2D4E5E] hover:bg-[#E3F0F0] hover:text-[#09384E]'
                 }`}
               >
                 <span>Life &amp; Guides</span>
                 <ChevronDown
-                  className={`h-3.5 w-3.5 text-[#8C6B2C] transition-transform duration-200 ${
-                    openDropdown === 'guides' ? 'rotate-180' : ''
-                  }`}
+                  className={`h-3.5 w-3.5 transition-transform duration-200 ${
+                    isGuideGroupActive ? 'text-[#E5CC8F]' : 'text-[#8C6B2C]'
+                  } ${openDropdown === 'guides' ? 'rotate-180' : ''}`}
+                  aria-hidden="true"
                 />
               </button>
 
@@ -283,7 +293,7 @@ export default function Navbar() {
                 <div
                   role="menu"
                   aria-label="Life and Guides menu"
-                  className="absolute right-0 top-full mt-3 w-72 rounded-2xl border border-[#C8B484] bg-[#FAFBF4] p-2 shadow-[0_16px_38px_rgba(9,56,78,0.16)] z-50"
+                  className="absolute right-0 top-full mt-2.5 w-72 rounded-2xl border border-[#C8B484] bg-[#FAFBF4] p-2 shadow-[0_16px_38px_rgba(9,56,78,0.16)] z-50"
                 >
                   {GUIDE_LINKS.map((item) => {
                     const active = isActive(item.href);
@@ -292,21 +302,27 @@ export default function Navbar() {
                         key={item.href}
                         href={item.href}
                         role="menuitem"
+                        aria-current={active ? 'page' : undefined}
                         onClick={() => setOpenDropdown(null)}
-                        className={`block rounded-xl px-3.5 py-2.5 transition-colors ${
+                        className={`flex items-start justify-between gap-2 rounded-xl px-3.5 py-2.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E] ${
                           active
                             ? 'bg-[#09384E] text-[#FAFBF4]'
                             : 'text-[#09384E] hover:bg-[#E3F0F0]'
                         }`}
                       >
-                        <div className="text-sm font-bold leading-snug">{item.label}</div>
-                        <div
-                          className={`text-xs mt-0.5 leading-snug ${
-                            active ? 'text-[#CBE3E6]' : 'text-[#53717F]'
-                          }`}
-                        >
-                          {item.description}
+                        <div className="min-w-0">
+                          <div className="text-sm font-bold leading-snug">{item.label}</div>
+                          <div
+                            className={`text-xs mt-0.5 leading-snug ${
+                              active ? 'text-[#CBE3E6]' : 'text-[#53717F]'
+                            }`}
+                          >
+                            {item.description}
+                          </div>
                         </div>
+                        {active && (
+                          <Check className="h-4 w-4 shrink-0 text-[#E5CC8F] mt-0.5" aria-hidden="true" />
+                        )}
                       </Link>
                     );
                   })}
@@ -317,63 +333,218 @@ export default function Navbar() {
             {/* Direct Link: Logbook */}
             <Link
               href="/logbook"
-              className={`relative py-1.5 text-[14px] font-semibold tracking-tight transition-colors whitespace-nowrap ${
+              aria-current={isActive('/logbook') ? 'page' : undefined}
+              className={`rounded-lg px-2.5 py-1.5 text-[13px] tracking-tight transition-colors whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E] focus-visible:ring-offset-2 ${
                 isActive('/logbook')
-                  ? 'text-[#09384E] after:absolute after:left-0 after:right-0 after:-bottom-0.5 after:h-[2.5px] after:bg-[#D84F29] after:rounded-full'
-                  : 'text-[#2D4E5E] hover:text-[#09384E]'
+                  ? 'bg-[#09384E] text-[#FAFBF4] font-bold shadow-sm'
+                  : 'font-semibold text-[#2D4E5E] hover:bg-[#E3F0F0] hover:text-[#09384E]'
               }`}
             >
               Logbook
             </Link>
           </nav>
 
-          <button
-            type="button"
-            onClick={() => {
-              setOpenDropdown(null);
-              dispatchCockpitCompanionEvent({ tab: 'voice' });
-            }}
-            aria-label="Open Voice Guide"
-            className="inline-flex items-center gap-1.5 rounded-full border border-[#1B576E]/30 bg-[#E3F0F0] px-3 py-2 text-[13px] font-semibold text-[#09384E] shadow-sm transition-colors hover:bg-[#CBE3E6] whitespace-nowrap"
-          >
-            <Mic className="h-4 w-4 text-[#1B576E]" aria-hidden="true" />
-            <span>Voice</span>
-          </button>
+          {/* Unpacked Laptop Navigation (1280px+): 5 Direct 1-Click Workspaces + More */}
+          <nav className="hidden xl:flex items-center gap-1" aria-label="Primary navigation">
+            <Link
+              href="/"
+              aria-current={isActive('/') ? 'page' : undefined}
+              className={`px-2.5 py-1.5 rounded-lg text-[13px] transition-colors whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E] focus-visible:ring-offset-2 ${
+                isActive('/')
+                  ? 'bg-[#09384E] text-[#FAFBF4] font-bold shadow-sm'
+                  : 'font-semibold text-[#2D4E5E] hover:bg-[#E3F0F0] hover:text-[#09384E]'
+              }`}
+            >
+              Globe
+            </Link>
+            <Link
+              href="/ports"
+              aria-current={isActive('/ports') ? 'page' : undefined}
+              className={`px-2.5 py-1.5 rounded-lg text-[13px] transition-colors whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E] focus-visible:ring-offset-2 ${
+                isActive('/ports')
+                  ? 'bg-[#09384E] text-[#FAFBF4] font-bold shadow-sm'
+                  : 'font-semibold text-[#2D4E5E] hover:bg-[#E3F0F0] hover:text-[#09384E]'
+              }`}
+            >
+              12 Milestones
+            </Link>
+            <Link
+              href="/passages"
+              aria-current={isActive('/passages') ? 'page' : undefined}
+              className={`px-2.5 py-1.5 rounded-lg text-[13px] transition-colors whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E] focus-visible:ring-offset-2 ${
+                isActive('/passages')
+                  ? 'bg-[#09384E] text-[#FAFBF4] font-bold shadow-sm'
+                  : 'font-semibold text-[#2D4E5E] hover:bg-[#E3F0F0] hover:text-[#09384E]'
+              }`}
+            >
+              Passages
+            </Link>
+            <Link
+              href="/voyages"
+              aria-current={isActive('/voyages') ? 'page' : undefined}
+              className={`px-2.5 py-1.5 rounded-lg text-[13px] transition-colors whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E] focus-visible:ring-offset-2 ${
+                isActive('/voyages')
+                  ? 'bg-[#09384E] text-[#FAFBF4] font-bold shadow-sm'
+                  : 'font-semibold text-[#2D4E5E] hover:bg-[#E3F0F0] hover:text-[#09384E]'
+              }`}
+            >
+              Route Studio
+            </Link>
+            <Link
+              href="/yacht"
+              aria-current={isActive('/yacht') ? 'page' : undefined}
+              className={`px-2.5 py-1.5 rounded-lg text-[13px] transition-colors whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E] focus-visible:ring-offset-2 ${
+                isActive('/yacht')
+                  ? 'bg-[#09384E] text-[#FAFBF4] font-bold shadow-sm'
+                  : 'font-semibold text-[#2D4E5E] hover:bg-[#E3F0F0] hover:text-[#09384E]'
+              }`}
+            >
+              The Yacht
+            </Link>
 
-          <button
-            type="button"
-            onClick={() => {
-              setOpenDropdown(null);
-              openAuthModal({ mode: crew ? 'account' : 'login' });
-            }}
-            aria-label={crew ? `Open crew account for @${crew.handle}` : 'Crew Sign-In'}
-            className="inline-flex items-center gap-2 rounded-full border border-[#C8B484] bg-[#FAFBF4] px-3.5 py-2 text-[13px] font-semibold text-[#09384E] shadow-sm transition-colors hover:bg-[#E3F0F0] whitespace-nowrap"
-          >
-            {crew ? (
-              <>
-                <span
-                  className="inline-block h-2.5 w-2.5 rounded-full shrink-0"
-                  style={{ backgroundColor: crew.avatarColor || '#1B576E' }}
+            {/* 6th Item: More Dropdown (Logbook + Life & Guides) */}
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() =>
+                  setOpenDropdown((prev) => (prev === 'guides' ? null : 'guides'))
+                }
+                aria-expanded={openDropdown === 'guides'}
+                aria-haspopup="menu"
+                className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[13px] transition-colors whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E] focus-visible:ring-offset-2 ${
+                  isGuideGroupActive || isActive('/logbook')
+                    ? 'bg-[#09384E] text-[#FAFBF4] font-bold shadow-sm'
+                    : 'font-semibold text-[#2D4E5E] hover:bg-[#E3F0F0] hover:text-[#09384E]'
+                }`}
+              >
+                <span>More</span>
+                <ChevronDown
+                  className={`h-3.5 w-3.5 transition-transform duration-200 ${
+                    isGuideGroupActive || isActive('/logbook')
+                      ? 'text-[#E5CC8F]'
+                      : 'text-[#8C6B2C]'
+                  } ${openDropdown === 'guides' ? 'rotate-180' : ''}`}
                   aria-hidden="true"
                 />
-                <span className="font-mono text-xs font-bold text-[#09384E]">
-                  @{crew.handle}
-                </span>
-              </>
-            ) : (
-              <>
-                <UserCircle2 className="h-4 w-4 text-[#1B576E]" />
-                <span>Crew Sign-In</span>
-              </>
-            )}
-          </button>
+              </button>
 
-          <Link
-            href="/join"
-            className="inline-flex items-center justify-center rounded-full bg-[#D84F29] px-5 py-2.5 text-[14px] font-bold tracking-tight text-[#FAFBF4] shadow-sm transition-all hover:bg-[#BD3F1D] hover:-translate-y-0.5 active:translate-y-0 whitespace-nowrap"
-          >
-            Claim a Berth
-          </Link>
+              {openDropdown === 'guides' && (
+                <div
+                  role="menu"
+                  aria-label="More expedition sections"
+                  className="absolute right-0 top-full mt-2.5 w-72 rounded-2xl border border-[#C8B484] bg-[#FAFBF4] p-2 shadow-[0_16px_38px_rgba(9,56,78,0.16)] z-50"
+                >
+                  <Link
+                    href="/logbook"
+                    role="menuitem"
+                    aria-current={isActive('/logbook') ? 'page' : undefined}
+                    onClick={() => setOpenDropdown(null)}
+                    className={`flex items-start justify-between gap-2 rounded-xl px-3.5 py-2.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E] ${
+                      isActive('/logbook')
+                        ? 'bg-[#09384E] text-[#FAFBF4]'
+                        : 'text-[#09384E] hover:bg-[#E3F0F0]'
+                    }`}
+                  >
+                    <div className="min-w-0">
+                      <div className="text-sm font-bold leading-snug">Logbook</div>
+                      <div
+                        className={`text-xs mt-0.5 leading-snug ${
+                          isActive('/logbook') ? 'text-[#CBE3E6]' : 'text-[#53717F]'
+                        }`}
+                      >
+                        Departure countdown, calendar &amp; dispatches
+                      </div>
+                    </div>
+                    {isActive('/logbook') && (
+                      <Check className="h-4 w-4 shrink-0 text-[#E5CC8F] mt-0.5" aria-hidden="true" />
+                    )}
+                  </Link>
+                  {GUIDE_LINKS.map((item) => {
+                    const active = isActive(item.href);
+                    return (
+                      <Link
+                        key={item.href}
+                        href={item.href}
+                        role="menuitem"
+                        aria-current={active ? 'page' : undefined}
+                        onClick={() => setOpenDropdown(null)}
+                        className={`flex items-start justify-between gap-2 rounded-xl px-3.5 py-2.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E] ${
+                          active
+                            ? 'bg-[#09384E] text-[#FAFBF4]'
+                            : 'text-[#09384E] hover:bg-[#E3F0F0]'
+                        }`}
+                      >
+                        <div className="min-w-0">
+                          <div className="text-sm font-bold leading-snug">{item.label}</div>
+                          <div
+                            className={`text-xs mt-0.5 leading-snug ${
+                              active ? 'text-[#CBE3E6]' : 'text-[#53717F]'
+                            }`}
+                          >
+                            {item.description}
+                          </div>
+                        </div>
+                        {active && (
+                          <Check className="h-4 w-4 shrink-0 text-[#E5CC8F] mt-0.5" aria-hidden="true" />
+                        )}
+                      </Link>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          </nav>
+
+          {/* Compact Utility Cluster */}
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => {
+                setOpenDropdown(null);
+                dispatchCockpitCompanionEvent({ tab: 'voice' });
+              }}
+              aria-label="Open Voice Guide"
+              className="inline-flex items-center gap-1.5 rounded-full border border-[#1B576E]/30 bg-[#E3F0F0] px-2.5 py-1.5 text-[12.5px] font-semibold text-[#09384E] shadow-sm transition-colors hover:bg-[#CBE3E6] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E] focus-visible:ring-offset-2 whitespace-nowrap"
+            >
+              <Mic className="h-3.5 w-3.5 text-[#1B576E]" aria-hidden="true" />
+              <span>Voice</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setOpenDropdown(null);
+                openAuthModal({ mode: crew ? 'account' : 'login' });
+              }}
+              aria-label={crew ? `Open crew account for @${crew.handle}` : 'Crew Sign-In'}
+              className="inline-flex items-center gap-1.5 rounded-full border border-[#C8B484] bg-[#FAFBF4] px-3 py-1.5 text-[12.5px] font-semibold text-[#09384E] shadow-sm transition-colors hover:bg-[#E3F0F0] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E] focus-visible:ring-offset-2 whitespace-nowrap"
+            >
+              {crew ? (
+                <>
+                  <span
+                    className="inline-block h-2.5 w-2.5 rounded-full shrink-0"
+                    style={{ backgroundColor: crew.avatarColor || '#1B576E' }}
+                    aria-hidden="true"
+                  />
+                  <span className="font-mono text-xs font-bold text-[#09384E]">
+                    @{crew.handle}
+                  </span>
+                </>
+              ) : (
+                <>
+                  <UserCircle2 className="h-3.5 w-3.5 text-[#1B576E]" aria-hidden="true" />
+                  <span>Crew Sign-In</span>
+                </>
+              )}
+            </button>
+
+            <Link
+              href="/join"
+              className="inline-flex items-center justify-center rounded-full bg-[#D84F29] px-4 py-2 text-[13px] font-bold tracking-tight text-[#FAFBF4] shadow-sm transition-[background-color,transform] hover:bg-[#BD3F1D] hover:-translate-y-0.5 active:translate-y-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D84F29] focus-visible:ring-offset-2 whitespace-nowrap"
+            >
+              Claim a Berth
+            </Link>
+          </div>
         </div>
 
         {/* Mobile & Tablet Menu Controls */}
@@ -404,13 +575,13 @@ export default function Navbar() {
       {mobileMenuOpen && (
         <>
           <div
-            className="fixed inset-0 top-[84px] z-40 bg-black/25 backdrop-blur-[2px] lg:hidden"
+            className="fixed inset-0 top-[var(--nav-height)] z-40 bg-black/25 backdrop-blur-[2px] lg:hidden"
             onClick={() => setMobileMenuOpen(false)}
             aria-hidden="true"
           />
           <div
             id="mobile-navigation-menu"
-            className="relative z-50 max-h-[calc(100dvh-84px)] overflow-y-auto overscroll-contain border-b-2 border-[#987B48] bg-[#FAFBF4] px-4 py-4 lg:hidden shadow-xl"
+            className="relative z-50 max-h-[calc(100dvh-var(--nav-height))] overflow-y-auto overscroll-contain border-b-2 border-[#987B48] bg-[#FAFBF4] px-4 py-4 lg:hidden shadow-xl"
           >
             <nav className="flex flex-col space-y-4" aria-label="Mobile navigation">
               {/* Group: The Route */}
@@ -424,6 +595,7 @@ export default function Navbar() {
                     <Link
                       key={link.href}
                       href={link.href}
+                      aria-current={active ? 'page' : undefined}
                       onClick={() => setMobileMenuOpen(false)}
                       className={`flex min-h-[44px] flex-col justify-center rounded-xl px-3.5 py-2.5 transition-colors ${
                         active
@@ -455,6 +627,7 @@ export default function Navbar() {
                     <Link
                       key={link.href}
                       href={link.href}
+                      aria-current={active ? 'page' : undefined}
                       onClick={() => setMobileMenuOpen(false)}
                       className={`flex min-h-[44px] flex-col justify-center rounded-xl px-3.5 py-2.5 transition-colors ${
                         active
@@ -486,6 +659,7 @@ export default function Navbar() {
                     <Link
                       key={link.href}
                       href={link.href}
+                      aria-current={active ? 'page' : undefined}
                       onClick={() => setMobileMenuOpen(false)}
                       className={`flex min-h-[44px] flex-col justify-center rounded-xl px-3.5 py-2.5 transition-colors ${
                         active

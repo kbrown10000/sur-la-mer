@@ -71,27 +71,48 @@ function JoinPortalContent() {
     <div className="min-h-screen chart-grid-bg text-[#09384E] pb-16">
       {/* Compact Conversion-First Header Band */}
       <section className="border-b border-[#C9CDBB] bg-[#FAFBF4]">
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-7 sm:py-10 space-y-4">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-4 sm:py-5 space-y-3">
           <Link
             href="/"
-            className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#1B576E] hover:text-[#D84F29] transition-colors"
+            className="inline-flex items-center gap-1.5 rounded text-xs font-semibold text-[#1B576E] hover:text-[#D84F29] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E] focus-visible:ring-offset-2"
           >
-            <ArrowLeft className="h-3.5 w-3.5" />
+            <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
             <span>Back to 3D Globe &amp; Passage Chart</span>
           </Link>
 
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-8 items-end">
-            <div className="lg:col-span-8 space-y-2.5">
-              <h1 className="font-serif font-bold text-4xl sm:text-5xl lg:text-6xl tracking-tight text-[#09384E] leading-[1.05]">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-6 items-center">
+            <div className="lg:col-span-7 space-y-2.5 min-w-0">
+              <h1 className="font-serif font-bold text-3xl sm:text-4xl lg:text-[42px] tracking-tight text-[#09384E] leading-[1.06]">
                 CLAIM YOUR BERTH ON S/V SUR LA MER
               </h1>
-              <p className="text-sm sm:text-base text-[#2D4E5E] max-w-2xl leading-relaxed">
+              <p className="text-sm text-[#2D4E5E] max-w-2xl leading-relaxed">
                 Join Jeff Burton &amp; Kevin Brown on an offshore watch or fly in for harbor weeks across our 12 major milestones&mdash;or switch expeditions below to claim legs on an alternate route.
               </p>
 
+              <div className="flex flex-wrap items-center gap-2.5 pt-0.5">
+                <div className="inline-flex items-center gap-2 rounded-xl border border-[#D4D7C5] bg-[#F2F4E7] px-3 py-1.5">
+                  <span className="font-mono text-[10px] font-bold uppercase tracking-[0.12em] text-[#53717F]">
+                    Departure
+                  </span>
+                  <span className="font-display text-lg leading-none text-[#09384E] tabular-nums">
+                    OCT 2027
+                  </span>
+                  <span className="text-[11px] text-[#53717F]">Santa Barbara, CA</span>
+                </div>
+                <div className="inline-flex items-center gap-2 rounded-xl border border-[#D4D7C5] bg-[#F2F4E7] px-3 py-1.5">
+                  <span className="font-mono text-[10px] font-bold uppercase tracking-[0.12em] text-[#53717F]">
+                    Grand Finale
+                  </span>
+                  <span className="font-display text-lg leading-none text-[#D84F29] tabular-nums">
+                    JUL&ndash;AUG 2028
+                  </span>
+                  <span className="text-[11px] text-[#53717F]">Capri &amp; Amalfi Coast</span>
+                </div>
+              </div>
+
               {selectedPortData && (
                 <div className="inline-flex flex-wrap items-center gap-2 rounded-xl border border-[#C8B484] bg-[#F2F4E7] px-3.5 py-2 text-xs font-mono text-[#09384E]">
-                  <Compass className="h-4 w-4 text-[#D84F29]" />
+                  <Compass className="h-4 w-4 text-[#D84F29]" aria-hidden="true" />
                   <span>
                     Pre-selected Milestone #{selectedPortData.orderNumber}:{' '}
                     <strong>{selectedPortData.name}</strong> ({selectedPortData.arrivalWindow})
@@ -107,7 +128,7 @@ function JoinPortalContent() {
                   </span>
                   <Link
                     href={`/voyages?scenario=${encodeURIComponent(activeVoyageInfo.id)}#route-ballot`}
-                    className="font-mono text-[11px] font-bold text-[#1B576E] underline decoration-[#C39F58] underline-offset-4 hover:text-[#D84F29] transition-colors"
+                    className="rounded font-mono text-[11px] font-bold text-[#1B576E] underline decoration-[#C39F58] underline-offset-4 hover:text-[#D84F29] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E]"
                   >
                     Compare Routes &amp; Vote
                   </Link>
@@ -115,39 +136,26 @@ function JoinPortalContent() {
               )}
             </div>
 
-            <div className="lg:col-span-4 grid grid-cols-2 gap-3">
-              <div className="rounded-xl border border-[#D4D7C5] bg-[#F2F4E7] p-3">
-                <div className="font-mono text-[10px] uppercase text-[#53717F]">Departure</div>
-                <div className="font-display text-2xl text-[#09384E] mt-0.5">OCT 2027</div>
-                <div className="text-[11px] text-[#53717F]">Santa Barbara, CA</div>
-              </div>
-              <div className="rounded-xl border border-[#D4D7C5] bg-[#F2F4E7] p-3">
-                <div className="font-mono text-[10px] uppercase text-[#53717F]">Grand Finale</div>
-                <div className="font-display text-2xl text-[#D84F29] mt-0.5">JUL&ndash;AUG 2028</div>
-                <div className="text-[11px] text-[#53717F]">Capri &amp; Amalfi Coast</div>
-              </div>
+            <div className="lg:col-span-5 min-w-0">
+              <KevinInviteQuote
+                variant="join"
+                sharePath={
+                  initialPortSlug
+                    ? `/join?port=${encodeURIComponent(initialPortSlug)}`
+                    : legParam
+                      ? `/join?leg=${encodeURIComponent(legParam)}`
+                      : voyageParam
+                        ? `/join?voyage=${encodeURIComponent(voyageParam)}`
+                        : undefined
+                }
+              />
             </div>
-          </div>
-
-          <div className="pt-4 border-t border-[#E5E7D8]">
-            <KevinInviteQuote
-              variant="join"
-              sharePath={
-                initialPortSlug
-                  ? `/join?port=${encodeURIComponent(initialPortSlug)}`
-                  : legParam
-                    ? `/join?leg=${encodeURIComponent(legParam)}`
-                    : voyageParam
-                      ? `/join?voyage=${encodeURIComponent(voyageParam)}`
-                      : undefined
-              }
-            />
           </div>
         </div>
       </section>
 
       {/* Main Content — Casual Friends & Family Leg Signup First Above the Fold */}
-      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 pt-8 sm:pt-10 space-y-12">
+      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 pt-4 sm:pt-5 space-y-10">
         {/* 1. Primary Action: Casual Crew Leg Signup Board */}
         <CasualLegSignupBoard
           initialPortSlug={initialPortSlug}
@@ -160,7 +168,7 @@ function JoinPortalContent() {
 
         {/* 1b. Collapsible Classic Boarding Pass Note Form (No Crew Handle Needed) */}
         <details className="group rounded-2xl border border-[#D4D7C5] bg-[#FAFBF4] shadow-sm">
-          <summary className="flex cursor-pointer list-none items-center justify-between gap-4 px-5 py-4 sm:px-6">
+          <summary className="flex cursor-pointer list-none items-center justify-between gap-4 rounded-2xl px-5 py-4 sm:px-6 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E] focus-visible:ring-inset">
             <div>
               <div className="font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-[#8C6B2C]">
                 QUICK NOTE WITHOUT A HANDLE
@@ -174,7 +182,7 @@ function JoinPortalContent() {
             </div>
             <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-[#D4D7C5] bg-[#F2F4E7] px-3.5 py-1.5 font-mono text-[11px] font-bold text-[#09384E] group-open:bg-[#09384E] group-open:text-[#FAFBF4] transition-colors">
               <span>Open Form</span>
-              <ChevronDown className="h-3.5 w-3.5 transition-transform group-open:rotate-180" />
+              <ChevronDown className="h-3.5 w-3.5 transition-transform group-open:rotate-180" aria-hidden="true" />
             </span>
           </summary>
           <div className="border-t border-[#E5E7D8] p-4 sm:p-6">
@@ -275,10 +283,10 @@ function JoinPortalContent() {
         <div className="rounded-2xl border border-[#D4D7C5] bg-[#E3F0F0] p-5 sm:p-6 flex flex-col md:flex-row md:items-center justify-between gap-4 shadow-sm">
           <div className="flex items-start gap-3.5">
             <div className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-[#CBE3E6] bg-[#FAFBF4] text-[#8C6B2C] shrink-0 mt-0.5">
-              <Sun className="h-5 w-5" />
+              <Sun className="h-5 w-5" aria-hidden="true" />
             </div>
             <div className="space-y-1">
-              <p className="font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-[#8C6B2C]">
+              <p className="font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-[#6E521F]">
                 FIRST TIME AT ANCHOR? KNOW THE COCKPIT VIBE
               </p>
               <h2 className="font-serif font-bold text-base sm:text-lg text-[#09384E] leading-snug">
@@ -292,15 +300,15 @@ function JoinPortalContent() {
 
           <Link
             href="/sundowners"
-            className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full border border-[#09384E] bg-[#09384E] px-5 py-2.5 font-mono text-xs font-bold uppercase tracking-[0.12em] text-[#FAFBF4] hover:bg-[#1B576E] transition-colors shrink-0"
+            className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full border border-[#09384E] bg-[#09384E] px-5 py-2.5 font-mono text-xs font-bold uppercase tracking-[0.12em] text-[#FAFBF4] hover:bg-[#1B576E] transition-colors shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#09384E] focus-visible:ring-offset-2"
           >
             <span>Explore Sundowners Guide</span>
-            <ArrowRight className="h-3.5 w-3.5" />
+            <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
           </Link>
         </div>
 
         {/* 5. Live Public Ship's Manifest */}
-        <section id="live-manifest-section" className="scroll-mt-24">
+        <section id="live-manifest-section" className="scroll-mt-[calc(var(--nav-height)+24px)]">
           <LiveRosterBoard
             newEntry={latestEntry}
             initialPortFilter={initialPortSlug}
@@ -311,7 +319,7 @@ function JoinPortalContent() {
         {/* 6. Sunlit Vellum Bottom Reference Strip (Avoids Double-Navy Stacking Above Footer) */}
         <div className="rounded-2xl border border-[#C8B484] bg-[#FAFBF4] p-6 sm:p-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 shadow-sm">
           <div className="flex items-start sm:items-center gap-3">
-            <Anchor className="h-6 w-6 text-[#8C6B2C] shrink-0 mt-0.5 sm:mt-0" />
+            <Anchor className="h-6 w-6 text-[#8C6B2C] shrink-0 mt-0.5 sm:mt-0" aria-hidden="true" />
             <div className="text-sm text-[#2D4E5E]">
               <strong className="text-[#09384E]">Still picking your favorite milestone?</strong>{' '}
               <span>Compare all 12 ports, arrival festivals, and waterfront stays side by side.</span>
@@ -320,16 +328,16 @@ function JoinPortalContent() {
           <div className="flex flex-wrap items-center gap-2.5 shrink-0">
             <Link
               href="/ports"
-              className="inline-flex min-h-[42px] items-center gap-1.5 rounded-full border border-[#D4D7C5] bg-[#F2F4E7] px-4 py-2 text-xs font-bold text-[#09384E] hover:bg-[#E3F0F0] transition-colors"
+              className="inline-flex min-h-[42px] items-center gap-1.5 rounded-full border border-[#D4D7C5] bg-[#F2F4E7] px-4 py-2 text-xs font-bold text-[#09384E] hover:bg-[#E3F0F0] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E] focus-visible:ring-offset-2"
             >
-              <Calendar className="h-3.5 w-3.5 text-[#1B576E]" />
+              <Calendar className="h-3.5 w-3.5 text-[#1B576E]" aria-hidden="true" />
               <span>Browse 12 Milestones</span>
             </Link>
             <Link
               href="/yacht"
-              className="inline-flex min-h-[42px] items-center gap-1.5 rounded-full bg-[#09384E] px-4 py-2 text-xs font-bold text-[#FAFBF4] hover:bg-[#1B576E] transition-colors"
+              className="inline-flex min-h-[42px] items-center gap-1.5 rounded-full bg-[#09384E] px-4 py-2 text-xs font-bold text-[#FAFBF4] hover:bg-[#1B576E] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#09384E] focus-visible:ring-offset-2"
             >
-              <CheckCircle2 className="h-3.5 w-3.5 text-[#C39F58]" />
+              <CheckCircle2 className="h-3.5 w-3.5 text-[#C39F58]" aria-hidden="true" />
               <span>Tour Jeanneau 49</span>
             </Link>
           </div>

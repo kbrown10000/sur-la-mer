@@ -771,346 +771,165 @@ export default function CasualLegSignupBoard({
   return (
     <section
       aria-label="Friends and family leg signup board"
-      className="space-y-6"
+      className="space-y-4"
     >
-      {/* Top Crew Status & Private Skipper Note Bar */}
-      <div className="rounded-2xl border border-[#C8B484] bg-[#FAFBF4] p-5 sm:p-6 shadow-sm space-y-5">
-        <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
-          <div className="space-y-1.5">
-            <div className="inline-flex items-center gap-2 font-mono text-[11px] font-bold uppercase tracking-[0.16em] text-[#8C6B2C]">
-              <Compass className="h-4 w-4" />
-              <span>CASUAL FRIENDS &amp; FAMILY LEG SIGNUP</span>
-            </div>
-
-            {crewLoading ? (
-              <h2 className="font-serif font-bold text-2xl sm:text-3xl text-[#09384E]">
-                Checking your crew quarters...
-              </h2>
-            ) : crew ? (
-              <div className="flex flex-wrap items-center gap-3">
-                <span
-                  className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[#FAFBF4] font-display text-lg tracking-wider text-[#FAFBF4] shadow-sm"
-                  style={{ backgroundColor: crew.avatarColor || '#1B576E' }}
-                  aria-hidden="true"
-                >
-                  {getInitials(crew.displayName, crew.handle)}
-                </span>
-                <div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <h2 className="font-serif font-bold text-2xl sm:text-3xl text-[#09384E] leading-tight">
-                      Ahoy, {crew.displayName}
-                    </h2>
-                    <span className="font-mono text-xs font-bold text-[#1B576E]">
-                      @{crew.handle}
-                    </span>
-                    {crew.isSkipper && (
-                      <span className="inline-flex items-center gap-1 rounded-full border border-[#C39F58] bg-[#09384E] px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase tracking-[0.12em] text-[#C39F58]">
-                        <ShieldCheck className="h-3 w-3" />
-                        Skipper
-                      </span>
-                    )}
-                  </div>
-                  <p className="text-xs sm:text-sm text-[#2D4E5E] mt-0.5">
-                    {myLegNumbers.length > 0 ? (
-                      <>
-                        You&apos;re eyeing{' '}
-                        <strong className="font-mono text-[#09384E] tabular-nums">
-                          {myLegNumbers.length}{' '}
-                          {myLegNumbers.length === 1 ? 'leg' : 'legs'}
-                        </strong>{' '}
-                        (
-                        {myLegNumbers.map((n) => `Leg ${n}`).join(', ')}
-                        ). Tap any leg card below to tweak your status, role, or party size.
-                      </>
-                    ) : (
-                      <>
-                        No legs claimed yet &mdash; tap <strong>In!</strong> or{' '}
-                        <strong>Maybe</strong> on any of the {isFlagshipActive ? '11' : alternateLegs.length} legs below. No email or phone required.
-                      </>
-                    )}
-                  </p>
-                </div>
-              </div>
-            ) : (
-              <div>
-                <h2 className="font-serif font-bold text-2xl sm:text-3xl text-[#09384E] leading-tight">
-                  Pick the legs you&apos;re eyeing &mdash; zero formal paperwork
-                </h2>
-                <p className="text-xs sm:text-sm text-[#2D4E5E] mt-1 max-w-2xl leading-relaxed">
-                  Just grab a quick handle with the boat code texted by Kevin or Jeff, then click{' '}
-                  <strong>In!</strong> or <strong>Maybe</strong> on any stretch from Santa Barbara to the Amalfi Coast. Your handle also unlocks saving anchorage routes and voting on coves.
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+        {/* Left Primary Column: Expedition Route Switcher + Sector Filter + 2-Col Leg Cards */}
+        <div className="lg:col-span-8 space-y-4 min-w-0">
+          {/* Expedition Route Switcher (Flagship + Alternate Routes + Crew-Pitched) */}
+          <div className="rounded-2xl border border-[#D4D7C5] bg-[#FAFBF4] p-4 space-y-2.5 shadow-sm">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div className="min-w-0">
+                <p className="font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-[#8C6B2C]">
+                  SELECT EXPEDITION ROUTE
+                </p>
+                <p className="text-xs text-[#2D4E5E] mt-0.5">
+                  Sign-ups are tracked separately per voyage so you can raise your hand on Italy <strong>and</strong> any alternate route you&apos;d join.
                 </p>
               </div>
-            )}
-          </div>
-
-          {/* Right Auth Action Controls */}
-          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-            {crew ? (
-              <>
-                <button
-                  type="button"
-                  onClick={() => openAuthModal({ mode: 'account' })}
-                  className="inline-flex min-h-[42px] items-center gap-2 rounded-full border border-[#C8B484] bg-[#F2F4E7] px-4 py-2 text-xs font-bold text-[#09384E] hover:bg-[#E3F0F0] transition-colors"
-                >
-                  <Anchor className="h-3.5 w-3.5 text-[#8C6B2C]" />
-                  <span>{crew.isSkipper ? 'Crew Card & Skipper Tools' : 'My Crew Card'}</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={loadRegistrations}
-                  disabled={loadingRegs}
-                  className="inline-flex min-h-[42px] items-center gap-1.5 rounded-full border border-[#D4D7C5] bg-[#FAFBF4] px-3.5 py-2 text-xs font-semibold text-[#1B576E] hover:bg-[#E3F0F0] transition-colors disabled:opacity-50"
-                >
-                  <RefreshCw className={`h-3.5 w-3.5 ${loadingRegs ? 'animate-spin' : ''}`} />
-                  <span>Sync</span>
-                </button>
-              </>
-            ) : (
-              <>
-                <button
-                  type="button"
-                  onClick={() => openAuthModal({ mode: 'signup' })}
-                  className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full bg-[#D84F29] px-5 py-2.5 text-xs sm:text-sm font-bold text-[#FAFBF4] shadow-sm hover:bg-[#BD3F1D] transition-colors"
-                >
-                  <UserPlus className="h-4 w-4" />
-                  <span>Sign In or Join with Boat Invite Code</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => openAuthModal({ mode: 'login' })}
-                  className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-full border border-[#D4D7C5] bg-[#F2F4E7] px-4 py-2.5 text-xs font-bold text-[#09384E] hover:bg-[#E3F0F0] transition-colors"
-                >
-                  <LogIn className="h-3.5 w-3.5 text-[#1B576E]" />
-                  <span>Sign In</span>
-                </button>
-              </>
-            )}
-          </div>
-        </div>
-
-        {/* Signed-In Optional Private Note to Skippers */}
-        {crew && (
-          <div className="border-t border-[#E5E7D8] pt-4">
-            <label
-              htmlFor="casual-private-skipper-note"
-              className="flex flex-wrap items-center gap-2 font-mono text-[11px] font-bold uppercase tracking-[0.12em] text-[#53717F] mb-1.5"
-            >
-              <Lock className="h-3.5 w-3.5 text-[#1B7A5E]" />
-              <span>Private note to Kevin &amp; Jeff (or best way to reach me) &mdash; Optional</span>
-            </label>
-            <div className="flex flex-col sm:flex-row gap-2.5">
-              <input
-                id="casual-private-skipper-note"
-                type="text"
-                maxLength={400}
-                value={privateNoteDraft}
-                onChange={(e) => setPrivateNoteDraft(e.target.value)}
-                placeholder="Optional: text me on WhatsApp, flying in from Denver, dietary quirks, flexible dates..."
-                className="flex-1 rounded-xl border border-[#D4D7C5] bg-[#F2F4E7] px-3.5 py-2.5 text-xs sm:text-sm text-[#09384E] placeholder:text-[#78929E] focus:border-[#09384E] focus:bg-[#FAFBF4] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E]/35"
-              />
-              <button
-                type="button"
-                disabled={savingPrivateNote || myLegNumbers.length === 0}
-                onClick={handleSavePrivateNote}
-                className="inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-full border border-[#09384E] bg-[#09384E] px-4 py-2 text-xs font-bold text-[#FAFBF4] hover:bg-[#1B576E] transition-colors disabled:opacity-50 shrink-0"
+              <Link
+                href={`/voyages?scenario=${encodeURIComponent(activeScenario.id)}#route-ballot`}
+                className="inline-flex min-h-[38px] shrink-0 items-center gap-1.5 rounded-full border border-[#B08B4B] bg-[#F2F4E7] px-3.5 py-1.5 font-mono text-[11px] font-bold uppercase tracking-[0.06em] text-[#09384E] hover:bg-[#E3F0F0] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E] focus-visible:ring-offset-1"
               >
-                <Check className="h-3.5 w-3.5 text-[#C39F58]" />
-                <span>{savingPrivateNote ? 'Saving...' : 'Save Private Note'}</span>
-              </button>
+                <Compass className="h-3.5 w-3.5 text-[#8C6B2C]" aria-hidden="true" />
+                <span>Compare Routes &amp; Vote</span>
+              </Link>
             </div>
-            <p className="mt-1.5 text-[11px] text-[#53717F]">
-              Visible only to you and the skippers (never shown publicly).{' '}
-              {myLegNumbers.length === 0 && (
-                <span>Tap In! or Maybe on any leg below first, then click Save Private Note.</span>
-              )}
-            </p>
-          </div>
-        )}
 
-        {/* Feedback Banner */}
-        {feedback && (
-          <div
-            role={feedback.type === 'error' ? 'alert' : 'status'}
-            aria-live="polite"
-            className={`flex items-start gap-2 rounded-xl border px-3.5 py-2.5 text-xs font-medium ${
-              feedback.type === 'success'
-                ? 'border-[#1B7A5E]/40 bg-[#1B7A5E]/10 text-[#11523E]'
-                : 'border-[#D84F29]/40 bg-[#D84F29]/10 text-[#9B2F12]'
-            }`}
-          >
-            {feedback.type === 'success' ? (
-              <CheckCircle2 className="h-4 w-4 shrink-0 mt-0.5" />
+            <div className="flex flex-wrap gap-2">
+              {switcherOptions.map((opt) => {
+                const selected = activeScenario.id === opt.id;
+                const tally = routeTallies[opt.id];
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    aria-pressed={selected}
+                    onClick={() => handleSelectVoyage(opt.id)}
+                    className={`inline-flex min-h-[38px] flex-wrap items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs font-bold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E] focus-visible:ring-offset-1 ${
+                      selected
+                        ? 'border-[#09384E] bg-[#09384E] text-[#FAFBF4] shadow-sm'
+                        : 'border-[#D4D7C5] bg-[#F2F4E7] text-[#09384E] hover:border-[#1B576E] hover:bg-[#E3F0F0]'
+                    }`}
+                  >
+                    <span>{opt.label}</span>
+                    {opt.isFlagship && (
+                      <span
+                        className={`rounded-md px-1.5 py-0.5 font-mono text-[9px] uppercase tracking-[0.08em] ${
+                          selected
+                            ? 'bg-[#C39F58]/25 text-[#E5CC8F]'
+                            : 'bg-[#FAFBF4] text-[#8C6B2C]'
+                        }`}
+                      >
+                        Flagship
+                      </span>
+                    )}
+                    {tally && (tally.totalBackers > 0 || tally.legSignupCrewCount > 0) && (
+                      <span
+                        className={`inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 font-mono text-[10px] tabular-nums ${
+                          selected
+                            ? 'bg-[#FAFBF4]/15 text-[#CBE3E6]'
+                            : 'bg-[#FAFBF4] text-[#1B576E]'
+                        }`}
+                      >
+                        <Star className="h-2.5 w-2.5" aria-hidden="true" />
+                        <span>
+                          {tally.topPickCount} &bull; {tally.legSignupCrewCount} crew
+                        </span>
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Filter & Summary Row */}
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
+            {isFlagshipActive ? (
+              <div className="flex flex-wrap items-center gap-1.5">
+                {SECTOR_TABS.map((tab) => {
+                  const active = sectorFilter === tab.id;
+                  return (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => setSectorFilter(tab.id)}
+                      className={`rounded-full px-3.5 py-1.5 text-xs font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E] focus-visible:ring-offset-1 ${
+                        active
+                          ? 'border border-[#09384E] bg-[#09384E] text-[#FAFBF4] shadow-sm'
+                          : 'border border-[#D4D7C5] bg-[#FAFBF4] text-[#2D4E5E] hover:border-[#1B576E] hover:bg-[#E3F0F0] hover:text-[#09384E]'
+                      }`}
+                    >
+                      {tab.label}
+                    </button>
+                  );
+                })}
+              </div>
             ) : (
-              <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
-            )}
-            <span>{feedback.text}</span>
-          </div>
-        )}
-      </div>
-
-      {/* Expedition Route Switcher (Flagship + Alternate Routes + Crew-Pitched) */}
-      <div className="rounded-2xl border border-[#D4D7C5] bg-[#FAFBF4] p-4 sm:p-5 space-y-3">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-          <div>
-            <p className="font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-[#8C6B2C]">
-              SELECT EXPEDITION ROUTE
-            </p>
-            <p className="text-xs text-[#2D4E5E] mt-0.5">
-              Sign-ups are tracked separately per voyage so you can raise your hand on Italy <strong>and</strong> any alternate route you&apos;d join.
-            </p>
-          </div>
-          <Link
-            href={`/voyages?scenario=${encodeURIComponent(activeScenario.id)}#route-ballot`}
-            className="inline-flex min-h-[38px] shrink-0 items-center gap-1.5 rounded-full border border-[#B08B4B] bg-[#F2F4E7] px-3.5 py-1.5 font-mono text-[11px] font-bold uppercase tracking-[0.06em] text-[#09384E] hover:bg-[#E3F0F0] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E]"
-          >
-            <Compass className="h-3.5 w-3.5 text-[#8C6B2C]" aria-hidden="true" />
-            <span>Compare Routes &amp; Vote</span>
-          </Link>
-        </div>
-
-        <div className="flex flex-wrap gap-2">
-          {switcherOptions.map((opt) => {
-            const selected = activeScenario.id === opt.id;
-            const tally = routeTallies[opt.id];
-            return (
-              <button
-                key={opt.id}
-                type="button"
-                aria-pressed={selected}
-                onClick={() => handleSelectVoyage(opt.id)}
-                className={`inline-flex min-h-[40px] flex-wrap items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs font-bold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E] ${
-                  selected
-                    ? 'border-[#09384E] bg-[#09384E] text-[#FAFBF4]'
-                    : 'border-[#D4D7C5] bg-[#F2F4E7] text-[#09384E] hover:bg-[#E3F0F0]'
-                }`}
-              >
-                <span>{opt.label}</span>
-                {opt.isFlagship && (
-                  <span
-                    className={`rounded-md px-1.5 py-0.5 font-mono text-[9px] uppercase tracking-[0.08em] ${
-                      selected
-                        ? 'bg-[#C39F58]/25 text-[#C39F58]'
-                        : 'bg-[#FAFBF4] text-[#8C6B2C]'
-                    }`}
-                  >
-                    Flagship
-                  </span>
-                )}
-                {tally && (tally.totalBackers > 0 || tally.legSignupCrewCount > 0) && (
-                  <span
-                    className={`inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 font-mono text-[10px] tabular-nums ${
-                      selected
-                        ? 'bg-[#FAFBF4]/15 text-[#CBE3E6]'
-                        : 'bg-[#FAFBF4] text-[#1B576E]'
-                    }`}
-                  >
-                    <Star className="h-2.5 w-2.5" aria-hidden="true" />
-                    <span>
-                      {tally.topPickCount} &bull; {tally.legSignupCrewCount} crew
-                    </span>
-                  </span>
-                )}
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* Hosted / Sponsored Legs + Flagship "Bots at Work" Colleague Leg Spotlight */}
-      {isFlagshipActive && (
-        <HostedLegsSpotlight
-          hosts={legHosts}
-          onOpenHostModal={handleOpenHostModal}
-          onJumpToLeg={handleJumpToLeg}
-        />
-      )}
-
-      {/* Filter & Summary Row */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-        {isFlagshipActive ? (
-          <div className="flex flex-wrap items-center gap-1.5">
-            {SECTOR_TABS.map((tab) => {
-              const active = sectorFilter === tab.id;
-              return (
-                <button
-                  key={tab.id}
-                  type="button"
-                  onClick={() => setSectorFilter(tab.id)}
-                  className={`rounded-full px-3.5 py-1.5 text-xs font-bold transition-colors ${
-                    active
-                      ? 'bg-[#09384E] text-[#FAFBF4] shadow-sm'
-                      : 'border border-[#D4D7C5] bg-[#FAFBF4] text-[#2D4E5E] hover:bg-[#E3F0F0] hover:text-[#09384E]'
-                  }`}
-                >
-                  {tab.label}
-                </button>
-              );
-            })}
-          </div>
-        ) : (
-          <div className="flex flex-wrap items-center gap-2 font-mono text-xs text-[#2D4E5E] tabular-nums">
-            <span className="font-bold text-[#09384E]">
-              {alternateLegs.length} legs
-            </span>
-            {adaptedAlternateData && (
-              <>
-                <span className="text-[#D4D7C5]" aria-hidden="true">&bull;</span>
-                <span>{adaptedAlternateData.timeline.totalDistanceNM.toLocaleString()} NM</span>
-                <span className="text-[#D4D7C5]" aria-hidden="true">&bull;</span>
-                <span>{adaptedAlternateData.timeline.totalUnderwayDays} sea days</span>
-                {adaptedAlternateData.timeline.totalLocks > 0 && (
+              <div className="flex flex-wrap items-center gap-2 font-mono text-xs text-[#2D4E5E] tabular-nums">
+                <span className="font-bold text-[#09384E]">
+                  {alternateLegs.length} legs
+                </span>
+                {adaptedAlternateData && (
                   <>
                     <span className="text-[#D4D7C5]" aria-hidden="true">&bull;</span>
-                    <span>{adaptedAlternateData.timeline.totalLocks} locks</span>
+                    <span>{adaptedAlternateData.timeline.totalDistanceNM.toLocaleString()} NM</span>
+                    <span className="text-[#D4D7C5]" aria-hidden="true">&bull;</span>
+                    <span>{adaptedAlternateData.timeline.totalUnderwayDays} sea days</span>
+                    {adaptedAlternateData.timeline.totalLocks > 0 && (
+                      <>
+                        <span className="text-[#D4D7C5]" aria-hidden="true">&bull;</span>
+                        <span>{adaptedAlternateData.timeline.totalLocks} locks</span>
+                      </>
+                    )}
                   </>
                 )}
-              </>
+              </div>
             )}
+
+            <div className="flex items-center gap-3 font-mono text-[11px] text-[#53717F] tabular-nums">
+              <span className="inline-flex items-center gap-1.5">
+                <Users className="h-3.5 w-3.5 text-[#1B576E]" aria-hidden="true" />
+                <span>
+                  <strong className="text-[#09384E]">{registrations.length}</strong> crew leg picks (
+                  <strong className="text-[#09384E]">{totalInterestedBerths}</strong> berths)
+                </span>
+              </span>
+            </div>
           </div>
-        )}
 
-        <div className="flex items-center gap-3 font-mono text-[11px] text-[#53717F] tabular-nums">
-          <span className="inline-flex items-center gap-1.5">
-            <Users className="h-3.5 w-3.5 text-[#1B576E]" />
-            <span>
-              <strong className="text-[#09384E]">{registrations.length}</strong> crew leg picks (
-              <strong className="text-[#09384E]">{totalInterestedBerths}</strong> berths)
-            </span>
-          </span>
-        </div>
-      </div>
+          {/* 11 Interactive Flagship Leg Cards OR Adapted Alternate-Route Leg Cards */}
+          {isFlagshipActive ? (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {visiblePassages.map((passage) => {
+              const legRegs = regsByLeg.get(passage.legNumber) ?? [];
+              const myReg = myRegsByLeg.get(passage.legNumber);
+              const legHost = hostsByLeg.get(passage.legNumber);
+              const isHighlighted = highlightedLegNumber === passage.legNumber;
+              const isExpanded = expandedLeg === passage.legNumber;
+              const isBusy = busyLeg === passage.legNumber;
+              const draft = getDraftForLeg(passage.legNumber);
 
-      {/* 11 Interactive Flagship Leg Cards OR Adapted Alternate-Route Leg Cards */}
-      {isFlagshipActive ? (
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-5">
-        {visiblePassages.map((passage) => {
-          const legRegs = regsByLeg.get(passage.legNumber) ?? [];
-          const myReg = myRegsByLeg.get(passage.legNumber);
-          const legHost = hostsByLeg.get(passage.legNumber);
-          const isHighlighted = highlightedLegNumber === passage.legNumber;
-          const isExpanded = expandedLeg === passage.legNumber;
-          const isBusy = busyLeg === passage.legNumber;
-          const draft = getDraftForLeg(passage.legNumber);
+              const isInOrConfirmed =
+                myReg?.status === 'in' || myReg?.status === 'confirmed';
+              const isMaybe = myReg?.status === 'maybe';
 
-          const isInOrConfirmed =
-            myReg?.status === 'in' || myReg?.status === 'confirmed';
-          const isMaybe = myReg?.status === 'maybe';
-
-          return (
-            <article
-              key={passage.id}
-              id={`leg-card-${passage.legNumber}`}
-              className={`flex flex-col justify-between rounded-2xl border bg-[#FAFBF4] p-5 shadow-sm transition-all ${
-                isHighlighted
-                  ? 'border-[#C8B484] ring-2 ring-[#D84F29]/35'
-                  : legHost?.theme === 'colleagues-bots'
-                    ? 'border-[#1B576E] ring-1 ring-[#C39F58]/50'
-                    : myReg
-                      ? 'border-[#1B576E]'
-                      : 'border-[#D4D7C5]'
-              }`}
-            >
+              return (
+                <article
+                  key={passage.id}
+                  id={`leg-card-${passage.legNumber}`}
+                  className={`flex flex-col justify-between rounded-2xl border bg-[#FAFBF4] p-4 shadow-sm transition-[border-color,box-shadow] ${
+                    isHighlighted
+                      ? 'border-[#C8B484] ring-2 ring-[#D84F29]/35'
+                      : legHost?.theme === 'colleagues-bots'
+                        ? 'border-[#1B576E] ring-1 ring-[#C39F58]/50'
+                        : myReg
+                          ? 'border-[#1B576E]'
+                          : 'border-[#D4D7C5]'
+                  }`}
+                >
               <div className="space-y-4">
                 {/* Card Top Header */}
                 <div className="flex items-start justify-between gap-3">
@@ -1369,14 +1188,15 @@ export default function CasualLegSignupBoard({
                   <button
                     type="button"
                     disabled={isBusy}
+                    aria-pressed={isInOrConfirmed}
                     onClick={() => handleQuickStatusClick(passage, 'in')}
-                    className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-bold transition-colors disabled:opacity-50 ${
+                    className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-bold transition-colors disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D84F29] focus-visible:ring-offset-1 ${
                       isInOrConfirmed
                         ? 'bg-[#1B7A5E] text-[#FAFBF4] shadow-sm'
                         : 'bg-[#D84F29] text-[#FAFBF4] hover:bg-[#BD3F1D] shadow-sm'
                     }`}
                   >
-                    <Check className="h-3.5 w-3.5" />
+                    <Check className="h-3.5 w-3.5" aria-hidden="true" />
                     <span>
                       {myReg?.status === 'confirmed' ? 'Confirmed!' : 'In!'}
                     </span>
@@ -1385,10 +1205,11 @@ export default function CasualLegSignupBoard({
                   <button
                     type="button"
                     disabled={isBusy}
+                    aria-pressed={isMaybe}
                     onClick={() => handleQuickStatusClick(passage, 'maybe')}
-                    className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-bold transition-colors disabled:opacity-50 ${
+                    className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-bold transition-colors disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E] focus-visible:ring-offset-1 ${
                       isMaybe
-                        ? 'bg-[#8C6B2C] text-[#FAFBF4] shadow-sm'
+                        ? 'bg-[#6E521F] text-[#FAFBF4] shadow-sm'
                         : 'border border-[#C8B484] bg-[#F2F4E7] text-[#09384E] hover:bg-[#E3F0F0]'
                     }`}
                   >
@@ -1401,28 +1222,29 @@ export default function CasualLegSignupBoard({
                       disabled={isBusy}
                       onClick={() => handleClearLeg(passage.legNumber)}
                       aria-label={`Clear my signup for Leg ${passage.legNumber}`}
-                      className="inline-flex min-h-[38px] items-center gap-1 rounded-full border border-[#D4D7C5] bg-[#FAFBF4] px-3 py-1.5 text-xs font-semibold text-[#53717F] hover:border-[#D84F29] hover:text-[#D84F29] transition-colors disabled:opacity-50"
+                      className="inline-flex min-h-[38px] items-center gap-1 rounded-full border border-[#D4D7C5] bg-[#FAFBF4] px-3 py-1.5 text-xs font-semibold text-[#53717F] hover:border-[#D84F29] hover:text-[#D84F29] transition-colors disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D84F29] focus-visible:ring-offset-1"
                     >
-                      <Trash2 className="h-3.5 w-3.5" />
+                      <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                       <span>Clear</span>
                     </button>
                   )}
 
                   <button
                     type="button"
+                    aria-expanded={isExpanded}
                     onClick={() =>
                       setExpandedLeg((prev) =>
                         prev === passage.legNumber ? null : passage.legNumber
                       )
                     }
-                    className="ml-auto inline-flex min-h-[38px] items-center gap-1 rounded-full border border-[#D4D7C5] bg-[#F2F4E7] px-3 py-1.5 text-[11px] font-bold text-[#1B576E] hover:bg-[#E3F0F0] transition-colors"
+                    className="ml-auto inline-flex min-h-[38px] items-center gap-1 rounded-full border border-[#D4D7C5] bg-[#F2F4E7] px-3 py-1.5 text-[11px] font-bold text-[#1B576E] hover:bg-[#E3F0F0] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E] focus-visible:ring-offset-1"
                   >
-                    <SlidersHorizontal className="h-3 w-3" />
+                    <SlidersHorizontal className="h-3 w-3" aria-hidden="true" />
                     <span>{myReg ? 'Edit Role & Note' : 'Role & Note'}</span>
                     {isExpanded ? (
-                      <ChevronUp className="h-3.5 w-3.5" />
+                      <ChevronUp className="h-3.5 w-3.5" aria-hidden="true" />
                     ) : (
-                      <ChevronDown className="h-3.5 w-3.5" />
+                      <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
                     )}
                   </button>
                 </div>
@@ -1441,12 +1263,13 @@ export default function CasualLegSignupBoard({
                             <button
                               key={opt.value}
                               type="button"
+                              aria-pressed={selected}
                               onClick={() =>
                                 updateDraftForLeg(passage.legNumber, {
                                   participationRole: opt.value,
                                 })
                               }
-                              className={`rounded-lg px-2 py-2 text-[11px] font-bold transition-colors ${
+                              className={`rounded-lg px-2 py-2 text-[11px] font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E] ${
                                 selected
                                   ? 'bg-[#09384E] text-[#FAFBF4] shadow-sm'
                                   : 'border border-[#D4D7C5] bg-[#FAFBF4] text-[#09384E] hover:bg-[#E3F0F0]'
@@ -1468,10 +1291,11 @@ export default function CasualLegSignupBoard({
                           <button
                             key={size}
                             type="button"
+                            aria-pressed={draft.partySize === size}
                             onClick={() =>
                               updateDraftForLeg(passage.legNumber, { partySize: size })
                             }
-                            className={`h-8 w-8 rounded-lg font-mono text-xs font-bold tabular-nums transition-colors ${
+                            className={`h-8 w-8 rounded-lg font-mono text-xs font-bold tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E] ${
                               draft.partySize === size
                                 ? 'bg-[#09384E] text-[#FAFBF4]'
                                 : 'border border-[#D4D7C5] bg-[#FAFBF4] text-[#09384E] hover:bg-[#E3F0F0]'
@@ -1570,7 +1394,7 @@ export default function CasualLegSignupBoard({
         })}
       </div>
       ) : (
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-5">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         {alternateLegs.map((leg) => {
           const legRegs = regsByLeg.get(leg.legNumber) ?? [];
           const myReg = myRegsByLeg.get(leg.legNumber);
@@ -1597,7 +1421,7 @@ export default function CasualLegSignupBoard({
           return (
             <React.Fragment key={`${activeScenario.id}-${leg.legNumber}-${leg.corridorId}`}>
               <article
-                className={`flex flex-col justify-between rounded-2xl border bg-[#FAFBF4] p-5 shadow-sm transition-colors ${
+                className={`flex flex-col justify-between rounded-2xl border bg-[#FAFBF4] p-4 shadow-sm transition-colors ${
                   myReg ? 'border-[#1B576E]' : 'border-[#D4D7C5]'
                 }`}
               >
@@ -1756,8 +1580,9 @@ export default function CasualLegSignupBoard({
                     <button
                       type="button"
                       disabled={isBusy}
+                      aria-pressed={isInOrConfirmed}
                       onClick={() => handleQuickAlternateStatusClick(leg, 'in')}
-                      className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-bold transition-colors disabled:opacity-50 cursor-pointer ${
+                      className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-bold transition-colors disabled:opacity-50 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D84F29] focus-visible:ring-offset-1 ${
                         isInOrConfirmed
                           ? 'bg-[#1B7A5E] text-[#FAFBF4] shadow-sm'
                           : 'bg-[#D84F29] text-[#FAFBF4] hover:bg-[#BD3F1D] shadow-sm'
@@ -1772,10 +1597,11 @@ export default function CasualLegSignupBoard({
                     <button
                       type="button"
                       disabled={isBusy}
+                      aria-pressed={isMaybe}
                       onClick={() => handleQuickAlternateStatusClick(leg, 'maybe')}
-                      className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-bold transition-colors disabled:opacity-50 cursor-pointer ${
+                      className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-bold transition-colors disabled:opacity-50 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E] focus-visible:ring-offset-1 ${
                         isMaybe
-                          ? 'bg-[#8C6B2C] text-[#FAFBF4] shadow-sm'
+                          ? 'bg-[#6E521F] text-[#FAFBF4] shadow-sm'
                           : 'border border-[#C8B484] bg-[#F2F4E7] text-[#09384E] hover:bg-[#E3F0F0]'
                       }`}
                     >
@@ -1788,7 +1614,7 @@ export default function CasualLegSignupBoard({
                         disabled={isBusy}
                         onClick={() => handleClearLeg(leg.legNumber)}
                         aria-label={`Clear my signup for Leg ${leg.legNumber}`}
-                        className="inline-flex min-h-[40px] items-center gap-1 rounded-full border border-[#D4D7C5] bg-[#FAFBF4] px-3 py-1.5 text-xs font-semibold text-[#53717F] hover:border-[#D84F29] hover:text-[#D84F29] transition-colors disabled:opacity-50 cursor-pointer"
+                        className="inline-flex min-h-[38px] items-center gap-1 rounded-full border border-[#D4D7C5] bg-[#FAFBF4] px-3 py-1.5 text-xs font-semibold text-[#53717F] hover:border-[#D84F29] hover:text-[#D84F29] transition-colors disabled:opacity-50 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D84F29] focus-visible:ring-offset-1"
                       >
                         <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                         <span>Clear</span>
@@ -1797,12 +1623,13 @@ export default function CasualLegSignupBoard({
 
                     <button
                       type="button"
+                      aria-expanded={isExpanded}
                       onClick={() =>
                         setExpandedLeg((prev) =>
                           prev === leg.legNumber ? null : leg.legNumber
                         )
                       }
-                      className="ml-auto inline-flex min-h-[40px] items-center gap-1 rounded-full border border-[#D4D7C5] bg-[#F2F4E7] px-3 py-1.5 text-[11px] font-bold text-[#1B576E] hover:bg-[#E3F0F0] transition-colors cursor-pointer"
+                      className="ml-auto inline-flex min-h-[38px] items-center gap-1 rounded-full border border-[#D4D7C5] bg-[#F2F4E7] px-3 py-1.5 text-[11px] font-bold text-[#1B576E] hover:bg-[#E3F0F0] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E] focus-visible:ring-offset-1"
                     >
                       <SlidersHorizontal className="h-3 w-3" aria-hidden="true" />
                       <span>{myReg ? 'Edit Role & Note' : 'Role & Note'}</span>
@@ -1828,12 +1655,13 @@ export default function CasualLegSignupBoard({
                               <button
                                 key={opt.value}
                                 type="button"
+                                aria-pressed={selected}
                                 onClick={() =>
                                   updateDraftForLeg(leg.legNumber, {
                                     participationRole: opt.value,
                                   })
                                 }
-                                className={`rounded-lg px-2 py-2 text-[11px] font-bold transition-colors cursor-pointer ${
+                                className={`rounded-lg px-2 py-2 text-[11px] font-bold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E] ${
                                   selected
                                     ? 'bg-[#09384E] text-[#FAFBF4] shadow-sm'
                                     : 'border border-[#D4D7C5] bg-[#FAFBF4] text-[#09384E] hover:bg-[#E3F0F0]'
@@ -1855,10 +1683,11 @@ export default function CasualLegSignupBoard({
                             <button
                               key={size}
                               type="button"
+                              aria-pressed={draft.partySize === size}
                               onClick={() =>
                                 updateDraftForLeg(leg.legNumber, { partySize: size })
                               }
-                              className={`h-8 w-8 rounded-lg font-mono text-xs font-bold tabular-nums transition-colors cursor-pointer ${
+                              className={`h-8 w-8 rounded-lg font-mono text-xs font-bold tabular-nums transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E] ${
                                 draft.partySize === size
                                   ? 'bg-[#09384E] text-[#FAFBF4]'
                                   : 'border border-[#D4D7C5] bg-[#FAFBF4] text-[#09384E] hover:bg-[#E3F0F0]'
@@ -1978,6 +1807,199 @@ export default function CasualLegSignupBoard({
         })}
       </div>
       )}
+        </div>
+
+        {/* Right Sticky Rail: Crew Quarters Sign-In Card + Private Skipper Note + Compact Hosted Legs Spotlight */}
+        <aside
+          aria-label="Crew quarters and hosted legs"
+          className="lg:col-span-4 lg:sticky lg:top-[calc(var(--nav-height)+16px)] space-y-4 min-w-0"
+        >
+          {/* Crew Status & Private Skipper Note Card */}
+          <div className="rounded-2xl border border-[#C8B484] bg-[#FAFBF4] p-4 shadow-sm space-y-4">
+            <div className="space-y-3">
+              <div className="inline-flex items-center gap-2 font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-[#8C6B2C]">
+                <Compass className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>CASUAL FRIENDS &amp; FAMILY LEG SIGNUP</span>
+              </div>
+
+              {crewLoading ? (
+                <h2 className="font-serif font-bold text-xl sm:text-2xl text-[#09384E]">
+                  Checking your crew quarters…
+                </h2>
+              ) : crew ? (
+                <div className="flex items-start gap-3">
+                  <span
+                    className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[#FAFBF4] font-display text-lg tracking-wider text-[#FAFBF4] shadow-sm"
+                    style={{ backgroundColor: crew.avatarColor || '#1B576E' }}
+                    aria-hidden="true"
+                  >
+                    {getInitials(crew.displayName, crew.handle)}
+                  </span>
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h2 className="font-serif font-bold text-xl text-[#09384E] leading-tight">
+                        Ahoy, {crew.displayName}
+                      </h2>
+                      <span className="font-mono text-xs font-bold text-[#1B576E]">
+                        @{crew.handle}
+                      </span>
+                      {crew.isSkipper && (
+                        <span className="inline-flex items-center gap-1 rounded-full border border-[#C39F58] bg-[#09384E] px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase tracking-[0.12em] text-[#C39F58]">
+                          <ShieldCheck className="h-3 w-3" aria-hidden="true" />
+                          Skipper
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-xs text-[#2D4E5E] mt-1 leading-relaxed">
+                      {myLegNumbers.length > 0 ? (
+                        <>
+                          You&apos;re eyeing{' '}
+                          <strong className="font-mono text-[#09384E] tabular-nums">
+                            {myLegNumbers.length}{' '}
+                            {myLegNumbers.length === 1 ? 'leg' : 'legs'}
+                          </strong>{' '}
+                          (
+                          {myLegNumbers.map((n) => `Leg ${n}`).join(', ')}
+                          ). Tap any leg card to tweak your status, role, or party size.
+                        </>
+                      ) : (
+                        <>
+                          No legs claimed yet &mdash; tap <strong>In!</strong> or{' '}
+                          <strong>Maybe</strong> on any of the {isFlagshipActive ? '11' : alternateLegs.length} legs. No email or phone required.
+                        </>
+                      )}
+                    </p>
+                  </div>
+                </div>
+              ) : (
+                <div>
+                  <h2 className="font-serif font-bold text-xl sm:text-2xl text-[#09384E] leading-tight">
+                    Pick the legs you&apos;re eyeing &mdash; zero formal paperwork
+                  </h2>
+                  <p className="text-xs text-[#2D4E5E] mt-1.5 leading-relaxed">
+                    Grab a quick handle with the boat code texted by Kevin or Jeff, then click{' '}
+                    <strong>In!</strong> or <strong>Maybe</strong> on any stretch from Santa Barbara to the Amalfi Coast. Your handle also unlocks saving anchorage routes and voting on coves.
+                  </p>
+                </div>
+              )}
+
+              {/* Auth Action Controls */}
+              <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                {crew ? (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => openAuthModal({ mode: 'account' })}
+                      className="inline-flex min-h-[40px] items-center gap-2 rounded-full border border-[#C8B484] bg-[#F2F4E7] px-3.5 py-2 text-xs font-bold text-[#09384E] hover:bg-[#E3F0F0] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E] focus-visible:ring-offset-1"
+                    >
+                      <Anchor className="h-3.5 w-3.5 text-[#8C6B2C]" aria-hidden="true" />
+                      <span>{crew.isSkipper ? 'Crew Card & Skipper Tools' : 'My Crew Card'}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={loadRegistrations}
+                      disabled={loadingRegs}
+                      className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full border border-[#D4D7C5] bg-[#FAFBF4] px-3.5 py-2 text-xs font-semibold text-[#1B576E] hover:bg-[#E3F0F0] transition-colors disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E] focus-visible:ring-offset-1"
+                    >
+                      <RefreshCw className={`h-3.5 w-3.5 ${loadingRegs ? 'animate-spin' : ''}`} aria-hidden="true" />
+                      <span>Sync</span>
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => openAuthModal({ mode: 'signup' })}
+                      className="inline-flex min-h-[42px] w-full items-center justify-center gap-2 rounded-full bg-[#D84F29] px-4 py-2.5 text-xs font-bold text-[#FAFBF4] shadow-sm hover:bg-[#BD3F1D] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D84F29] focus-visible:ring-offset-2"
+                    >
+                      <UserPlus className="h-4 w-4 shrink-0" aria-hidden="true" />
+                      <span>Sign In or Join with Boat Invite Code</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => openAuthModal({ mode: 'login' })}
+                      className="inline-flex min-h-[40px] w-full items-center justify-center gap-1.5 rounded-full border border-[#D4D7C5] bg-[#F2F4E7] px-4 py-2 text-xs font-bold text-[#09384E] hover:bg-[#E3F0F0] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E] focus-visible:ring-offset-1"
+                    >
+                      <LogIn className="h-3.5 w-3.5 text-[#1B576E]" aria-hidden="true" />
+                      <span>Sign In</span>
+                    </button>
+                  </>
+                )}
+              </div>
+            </div>
+
+            {/* Signed-In Optional Private Note to Skippers */}
+            {crew && (
+              <div className="border-t border-[#E5E7D8] pt-3.5">
+                <label
+                  htmlFor="casual-private-skipper-note"
+                  className="flex flex-wrap items-center gap-1.5 font-mono text-[10px] font-bold uppercase tracking-[0.12em] text-[#53717F] mb-1.5"
+                >
+                  <Lock className="h-3.5 w-3.5 text-[#1B7A5E] shrink-0" aria-hidden="true" />
+                  <span>Private note to Kevin &amp; Jeff &mdash; Optional</span>
+                </label>
+                <div className="flex flex-col gap-2">
+                  <input
+                    id="casual-private-skipper-note"
+                    type="text"
+                    maxLength={400}
+                    value={privateNoteDraft}
+                    onChange={(e) => setPrivateNoteDraft(e.target.value)}
+                    placeholder="WhatsApp, flying from Denver, flexible dates..."
+                    className="w-full rounded-xl border border-[#D4D7C5] bg-[#F2F4E7] px-3 py-2 text-xs text-[#09384E] placeholder:text-[#78929E] focus:border-[#09384E] focus:bg-[#FAFBF4] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E]/35"
+                  />
+                  <button
+                    type="button"
+                    disabled={savingPrivateNote || myLegNumbers.length === 0}
+                    onClick={handleSavePrivateNote}
+                    className="inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-full border border-[#09384E] bg-[#09384E] px-4 py-1.5 text-xs font-bold text-[#FAFBF4] hover:bg-[#1B576E] transition-colors disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#09384E] focus-visible:ring-offset-1"
+                  >
+                    <Check className="h-3.5 w-3.5 text-[#C39F58]" aria-hidden="true" />
+                    <span>{savingPrivateNote ? 'Saving…' : 'Save Private Note'}</span>
+                  </button>
+                </div>
+                <p className="mt-1.5 text-[11px] text-[#53717F] leading-snug">
+                  Visible only to you and the skippers (never shown publicly).{' '}
+                  {myLegNumbers.length === 0 && (
+                    <span>Tap In! or Maybe on any leg first, then click Save Private Note.</span>
+                  )}
+                </p>
+              </div>
+            )}
+
+            {/* Feedback Banner */}
+            {feedback && (
+              <div
+                role={feedback.type === 'error' ? 'alert' : 'status'}
+                aria-live="polite"
+                className={`flex items-start gap-2 rounded-xl border px-3 py-2 text-xs font-medium ${
+                  feedback.type === 'success'
+                    ? 'border-[#1B7A5E]/40 bg-[#1B7A5E]/10 text-[#11523E]'
+                    : 'border-[#D84F29]/40 bg-[#D84F29]/10 text-[#9B2F12]'
+                }`}
+              >
+                {feedback.type === 'success' ? (
+                  <CheckCircle2 className="h-4 w-4 shrink-0 mt-0.5" aria-hidden="true" />
+                ) : (
+                  <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" aria-hidden="true" />
+                )}
+                <span>{feedback.text}</span>
+              </div>
+            )}
+          </div>
+
+          {/* Compact Hosted / Sponsored Legs + Flagship "Bots at Work" Spotlight */}
+          {isFlagshipActive && (
+            <div className="[&>section]:!grid-cols-1 [&>section]:!gap-4 [&>section>div]:!col-span-1 [&>section>div]:!p-4 [&_h2]:!text-xl [&_h3]:!text-2xl">
+              <HostedLegsSpotlight
+                hosts={legHosts}
+                onOpenHostModal={handleOpenHostModal}
+                onJumpToLeg={handleJumpToLeg}
+              />
+            </div>
+          )}
+        </aside>
+      </div>
 
       {/* Interactive Sponsor / Host a Leg Modal */}
       <HostedLegModal
