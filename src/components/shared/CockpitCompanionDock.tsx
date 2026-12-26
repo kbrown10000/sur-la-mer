@@ -640,17 +640,26 @@ export default function CockpitCompanionDock() {
 
                 {/* Setlist Picker */}
                 <div className="space-y-1.5">
-                  <div className="flex items-center justify-between">
+                  <div className="flex items-center justify-between gap-2">
                     <p className="font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-[#8C6B2C]">
                       9,350 NM BUFFETT SETLIST
                     </p>
-                    <Link
-                      href="/sundowners#cockpit-jukebox"
-                      onClick={() => setIsOpen(false)}
-                      className="font-mono text-[10px] font-bold uppercase tracking-[0.12em] text-[#1B576E] underline underline-offset-2 hover:text-[#D84F29]"
-                    >
-                      Full Jukebox
-                    </Link>
+                    <div className="flex items-center gap-3">
+                      <Link
+                        href="/sundowners#cockpit-arcade"
+                        onClick={() => setIsOpen(false)}
+                        className="font-mono text-[10px] font-bold uppercase tracking-[0.12em] text-[#8C6B2C] underline underline-offset-2 hover:text-[#D84F29]"
+                      >
+                        Cockpit Arcade
+                      </Link>
+                      <Link
+                        href="/sundowners#cockpit-jukebox"
+                        onClick={() => setIsOpen(false)}
+                        className="font-mono text-[10px] font-bold uppercase tracking-[0.12em] text-[#1B576E] underline underline-offset-2 hover:text-[#D84F29]"
+                      >
+                        Full Jukebox
+                      </Link>
+                    </div>
                   </div>
 
                   <ul className="space-y-1">
