@@ -136,6 +136,7 @@ export interface AlternateRouteBallotProps {
   ) => Promise<void>;
   onRemoveVote: (voyageId: string) => Promise<void>;
   onCopyRouteLink: (voyageId: string) => Promise<void>;
+  onInspectOnMap?: () => void;
 }
 
 type BallotFilter = 'all' | 'curated' | 'crew';
@@ -172,6 +173,7 @@ export default function AlternateRouteBallot({
   onVote,
   onRemoveVote,
   onCopyRouteLink,
+  onInspectOnMap,
 }: AlternateRouteBallotProps) {
   const [filter, setFilter] = useState<BallotFilter>('all');
   const [regionFilter, setRegionFilter] = useState<VoyageRegionFilterId>('all');
@@ -333,7 +335,7 @@ export default function AlternateRouteBallot({
   };
 
   return (
-    <div id="route-ballot" className="scroll-mt-24 space-y-4">
+    <div className="space-y-4">
       {/* Ballot Header Row */}
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-3">
         <div>
@@ -685,7 +687,7 @@ export default function AlternateRouteBallot({
                   </button>
                 </div>
 
-                <div className="flex items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <button
                     type="button"
                     onClick={() => handleOpenPitch(entry.id)}
@@ -695,14 +697,32 @@ export default function AlternateRouteBallot({
                     <span>{isPitchOpen ? 'Close pitch note' : 'Add a 1-line pitch'}</span>
                   </button>
 
-                  <Link
-                    href={`/join?voyage=${encodeURIComponent(entry.id)}`}
-                    className="inline-flex min-h-[36px] items-center gap-1 text-[11px] font-bold text-[#09384E] hover:text-[#D84F29] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D84F29] rounded"
-                  >
-                    <Anchor className="h-3.5 w-3.5 text-[#8C6B2C]" aria-hidden="true" />
-                    <span>Claim Legs</span>
-                    <ArrowRight className="h-3 w-3" aria-hidden="true" />
-                  </Link>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (entry.kind === 'curated' && entry.preset) {
+                          onSelectPreset(entry.preset);
+                        } else if (entry.kind === 'crew' && entry.saved) {
+                          onSelectSavedScenario(entry.saved);
+                        }
+                        onInspectOnMap?.();
+                      }}
+                      className="inline-flex min-h-[36px] items-center gap-1 rounded-full border border-[#09384E] bg-[#09384E] px-3 py-1 font-mono text-[10px] font-bold uppercase tracking-[0.08em] text-[#FAFBF4] hover:bg-[#1B576E] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D84F29] focus-visible:ring-offset-1"
+                    >
+                      <span>Inspect on Map</span>
+                      <ArrowRight className="h-3 w-3 text-[#C39F58]" aria-hidden="true" />
+                    </button>
+
+                    <Link
+                      href={`/join?voyage=${encodeURIComponent(entry.id)}`}
+                      className="inline-flex min-h-[36px] items-center gap-1 text-[11px] font-bold text-[#09384E] hover:text-[#D84F29] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D84F29] rounded"
+                    >
+                      <Anchor className="h-3.5 w-3.5 text-[#8C6B2C]" aria-hidden="true" />
+                      <span>Claim Legs</span>
+                      <ArrowRight className="h-3 w-3" aria-hidden="true" />
+                    </Link>
+                  </div>
                 </div>
 
                 {isPitchOpen && (

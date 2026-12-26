@@ -56,7 +56,7 @@ function PlaybooksContent() {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
           <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
             <div>
-              <p className="font-mono text-[11px] font-bold uppercase tracking-[0.2em] text-[#8C6B2C] mb-1.5">
+              <p className="font-mono text-[11px] font-bold uppercase tracking-[0.2em] text-[#6E521F] mb-1.5">
                 OFFSHORE SEAMANSHIP PROTOCOLS &amp; PILOT MANUALS
               </p>
               <h1 className="font-display text-4xl sm:text-5xl lg:text-6xl tracking-[0.04em] text-[#09384E] leading-[0.95] uppercase">

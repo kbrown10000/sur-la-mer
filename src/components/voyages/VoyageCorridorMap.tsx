@@ -1834,7 +1834,7 @@ export default function VoyageCorridorMap({
       </div>
 
       {/* Interactive Map Canvas OR Static SVG Hydrographic Fallback */}
-      <div className="relative h-[420px] sm:h-[480px] w-full bg-[#E3F0F0]">
+      <div className="relative h-[380px] sm:h-[420px] lg:h-[clamp(420px,calc(100dvh-250px),540px)] w-full bg-[#E3F0F0]">
         {pinDropMode && (
           <div
             role="status"

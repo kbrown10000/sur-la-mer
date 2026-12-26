@@ -1,9 +1,10 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
   Anchor,
+  ArrowLeft,
   ArrowUpRight,
   Check,
   Compass,
@@ -78,11 +79,30 @@ export default function AnchorageInspectorDrawer({
   onClose,
 }: AnchorageInspectorDrawerProps) {
   const { crew } = useCrew();
+  const closeButtonRef = useRef<HTMLButtonElement | null>(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+
   const [copiedCoords, setCopiedCoords] = useState(false);
   const [noteBody, setNoteBody] = useState('');
   const [postingNote, setPostingNote] = useState(false);
   const [deletingNoteId, setDeletingNoteId] = useState<string | null>(null);
   const [deletingPin, setDeletingPin] = useState(false);
+
+  useEffect(() => {
+    closeButtonRef.current?.focus();
+  }, []);
+
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        onCloseRef.current();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, []);
 
   const canDeletePin =
     stop.tier === 'custom' &&
@@ -146,87 +166,100 @@ export default function AnchorageInspectorDrawer({
 
   return (
     <div
+      role="region"
       aria-label={`Anchorage details for ${stop.name}`}
-      className={`border rounded-2xl p-4 sm:p-5 shadow-sm space-y-4 ${
+      className={`border rounded-2xl p-3.5 sm:p-4 shadow-sm space-y-3.5 ${
         stop.isFamilyDestination
           ? 'bg-[#FFFDF9] border-[#BE185D]/45 ring-1 ring-[#C39F58]/30'
           : 'bg-[#FAFBF4] border-[#C8B484]'
       }`}
     >
-      {/* Header */}
-      <div className="flex items-start justify-between gap-3">
-        <div className="space-y-1 min-w-0">
-          <div className="flex flex-wrap items-center gap-2">
-            <span
-              className={`font-mono text-[10px] font-bold uppercase tracking-[0.18em] ${
-                stop.isFamilyDestination ? 'text-[#BE185D]' : 'text-[#8C6B2C]'
-              }`}
-            >
-              {tierLabel} &middot;{' '}
-              <span className="tabular-nums">{stop.milepostNM} NM</span>
-            </span>
-            {stop.isFamilyDestination && (
-              <span className="font-mono text-[9px] font-bold uppercase px-2 py-0.5 rounded-full bg-[#BE185D] text-[#FAFBF4]">
-                ♥ Family Stop
-              </span>
-            )}
-            {stop.isDeparturePort && (
-              <span className="font-mono text-[9px] font-bold uppercase px-2 py-0.5 rounded-full bg-[#09384E] text-[#FAFBF4]">
-                Departure Port
-              </span>
-            )}
-            {stop.isBonusSideTrip && (
-              <span className="font-mono text-[9px] font-bold uppercase px-2 py-0.5 rounded-full bg-[#C39F58]/25 text-[#8C6B2C]">
-                Bonus Side Trip
-              </span>
-            )}
-            {stop.vibeBadge && (
-              <span className="font-mono text-[9px] font-bold uppercase px-2 py-0.5 rounded-full bg-[#E3F0F0] text-[#1B576E]">
-                {stop.vibeBadge}
-              </span>
-            )}
-          </div>
-
-          <h3 className="font-serif text-xl sm:text-2xl font-bold text-[#09384E] leading-tight">
-            {stop.name}
-          </h3>
-
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[#53717F]">
-            <span>
-              {stop.zoneLabel} &middot; {stop.country}
-            </span>
-            <span className="inline-flex items-center gap-1 font-mono text-[11px] text-[#1B576E] tabular-nums">
-              <MapPin className="w-3 h-3 text-[#8C6B2C]" />
-              {stop.formattedCoords}
-            </span>
-            <button
-              type="button"
-              onClick={() => void handleCopyCoords()}
-              className="inline-flex items-center gap-1 font-mono text-[10px] font-bold uppercase tracking-wider text-[#1B576E] hover:text-[#09384E] cursor-pointer"
-            >
-              {copiedCoords ? (
-                <>
-                  <Check className="w-3 h-3 text-[#1B7A5E]" />
-                  <span className="text-[#1B7A5E]">Copied</span>
-                </>
-              ) : (
-                <>
-                  <Copy className="w-3 h-3" />
-                  <span>Copy Coords</span>
-                </>
-              )}
-            </button>
-          </div>
-        </div>
+      {/* Top Slide-Over Navigation Bar */}
+      <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-[#D4D7C5]">
+        <button
+          ref={closeButtonRef}
+          type="button"
+          onClick={onClose}
+          className="inline-flex min-h-[34px] items-center gap-1.5 rounded-full border border-[#09384E] bg-[#09384E] px-3 py-1 font-mono text-[11px] font-bold uppercase tracking-[0.08em] text-[#FAFBF4] shadow-sm transition-colors hover:bg-[#1B576E] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D84F29] focus-visible:ring-offset-1 cursor-pointer"
+        >
+          <ArrowLeft className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+          <span>Back to Stop Ledger</span>
+        </button>
 
         <button
           type="button"
           onClick={onClose}
           aria-label="Close stop inspector"
-          className="p-1.5 rounded-lg border border-[#D4D7C5] bg-[#F2F4E7] hover:bg-[#E3F0F0] text-[#09384E] transition-colors cursor-pointer shrink-0"
+          className="p-1.5 rounded-lg border border-[#D4D7C5] bg-[#F2F4E7] hover:bg-[#E3F0F0] text-[#09384E] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D84F29] focus-visible:ring-offset-1 cursor-pointer shrink-0"
         >
-          <X className="w-4 h-4" />
+          <X className="w-4 h-4" aria-hidden="true" />
         </button>
+      </div>
+
+      {/* Header */}
+      <div className="space-y-1 min-w-0">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span
+            className={`font-mono text-[10px] font-bold uppercase tracking-[0.16em] ${
+              stop.isFamilyDestination ? 'text-[#BE185D]' : 'text-[#8C6B2C]'
+            }`}
+          >
+            {tierLabel} &middot;{' '}
+            <span className="tabular-nums">{stop.milepostNM} NM</span>
+          </span>
+          {stop.isFamilyDestination && (
+            <span className="inline-flex items-center gap-1 font-mono text-[9px] font-bold uppercase px-2 py-0.5 rounded-full bg-[#BE185D] text-[#FAFBF4]">
+              <Heart className="w-2.5 h-2.5 fill-current" aria-hidden="true" />
+              <span>Family Stop</span>
+            </span>
+          )}
+          {stop.isDeparturePort && (
+            <span className="font-mono text-[9px] font-bold uppercase px-2 py-0.5 rounded-full bg-[#09384E] text-[#FAFBF4]">
+              Departure Port
+            </span>
+          )}
+          {stop.isBonusSideTrip && (
+            <span className="font-mono text-[9px] font-bold uppercase px-2 py-0.5 rounded-full bg-[#C39F58]/25 text-[#8C6B2C]">
+              Bonus Side Trip
+            </span>
+          )}
+          {stop.vibeBadge && (
+            <span className="font-mono text-[9px] font-bold uppercase px-2 py-0.5 rounded-full bg-[#E3F0F0] text-[#1B576E]">
+              {stop.vibeBadge}
+            </span>
+          )}
+        </div>
+
+        <h3 className="font-serif text-xl font-bold text-[#09384E] leading-tight">
+          {stop.name}
+        </h3>
+
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[#53717F]">
+          <span>
+            {stop.zoneLabel} &middot; {stop.country}
+          </span>
+          <span className="inline-flex items-center gap-1 font-mono text-[11px] text-[#1B576E] tabular-nums">
+            <MapPin className="w-3 h-3 text-[#8C6B2C]" aria-hidden="true" />
+            {stop.formattedCoords}
+          </span>
+          <button
+            type="button"
+            onClick={() => void handleCopyCoords()}
+            className="inline-flex items-center gap-1 rounded font-mono text-[10px] font-bold uppercase tracking-wider text-[#1B576E] hover:text-[#09384E] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D84F29] cursor-pointer"
+          >
+            {copiedCoords ? (
+              <>
+                <Check className="w-3 h-3 text-[#1B7A5E]" aria-hidden="true" />
+                <span className="text-[#1B7A5E]">Copied</span>
+              </>
+            ) : (
+              <>
+                <Copy className="w-3 h-3" aria-hidden="true" />
+                <span>Copy Coords</span>
+              </>
+            )}
+          </button>
+        </div>
       </div>
 
       {/* Primary Route & Vote Action Bar */}
@@ -338,9 +371,9 @@ export default function AnchorageInspectorDrawer({
 
       {/* Featured Stop or Special Family Destination Rich Pilot Dossier vs. Light/Custom Summary */}
       {stop.tier === 'featured' || stop.isFamilyDestination ? (
-        <div className="grid grid-cols-1 md:grid-cols-12 gap-4 pt-1">
+        <div className="space-y-3 pt-1">
           {stop.imageUrl && (
-            <div className="md:col-span-5 space-y-1.5">
+            <div className="space-y-1.5">
               <div className="relative rounded-xl overflow-hidden border border-[#D4D7C5] bg-[#09384E] aspect-[16/10]">
                 <img
                   src={stop.imageUrl}
@@ -356,13 +389,9 @@ export default function AnchorageInspectorDrawer({
             </div>
           )}
 
-          <div
-            className={`${
-              stop.imageUrl ? 'md:col-span-7' : 'md:col-span-12'
-            } space-y-3`}
-          >
+          <div className="space-y-3">
             {/* Telemetry Pills */}
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            <div className="grid grid-cols-2 gap-2">
               <div className="rounded-lg bg-[#F2F4E7] border border-[#D4D7C5] p-2">
                 <div className="font-mono text-[9px] uppercase tracking-wider text-[#53717F] flex items-center gap-1">
                   <Anchor className="w-3 h-3 text-[#1B576E]" />
@@ -561,24 +590,25 @@ export default function AnchorageInspectorDrawer({
         <form onSubmit={handleNoteSubmit} className="flex items-center gap-2">
           <input
             type="text"
+            aria-label={`Add a crew tip or note for ${stop.shortName}`}
             minLength={2}
             maxLength={360}
             value={noteBody}
             onChange={(e) => setNoteBody(e.target.value)}
             placeholder={
               crew
-                ? `Add a tip or note for ${stop.shortName}...`
-                : 'Add a crew tip (prompts quick crew sign-in)...'
+                ? `Add a tip or note for ${stop.shortName}…`
+                : 'Add a crew tip (prompts quick crew sign-in)…'
             }
-            className="flex-1 rounded-full border border-[#D4D7C5] bg-[#FAFBF4] px-3.5 py-2 text-xs text-[#09384E] placeholder:text-[#53717F]/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E]/35 focus:border-[#1B576E]"
+            className="flex-1 min-w-0 rounded-full border border-[#D4D7C5] bg-[#FAFBF4] px-3.5 py-2 text-xs text-[#09384E] placeholder:text-[#53717F]/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E]/35 focus:border-[#1B576E]"
           />
           <button
             type="submit"
             disabled={postingNote || noteBody.trim().length < 2}
-            className="min-h-[36px] px-4 py-1.5 rounded-full bg-[#09384E] hover:bg-[#1B576E] text-[#FAFBF4] font-mono text-[11px] font-bold uppercase tracking-wider inline-flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50"
+            className="min-h-[36px] px-4 py-1.5 rounded-full bg-[#09384E] hover:bg-[#1B576E] text-[#FAFBF4] font-mono text-[11px] font-bold uppercase tracking-wider inline-flex items-center gap-1.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D84F29] focus-visible:ring-offset-1 cursor-pointer disabled:opacity-50"
           >
-            <Send className="w-3 h-3" />
-            <span>{postingNote ? 'Posting...' : 'Post'}</span>
+            <Send className="w-3 h-3" aria-hidden="true" />
+            <span>{postingNote ? 'Posting…' : 'Post'}</span>
           </button>
         </form>
       </div>

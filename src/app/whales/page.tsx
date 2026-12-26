@@ -55,7 +55,7 @@ export default function WhalesPage() {
           <div className="grid grid-cols-1 lg:grid-cols-12 items-center gap-4 lg:gap-6">
             <div className="lg:col-span-8 min-w-0">
               {/* Plain-Text Kicker Rule: bare text in burnished brass */}
-              <p className="font-mono text-[11px] uppercase tracking-[0.16em] text-[#8C6B2C] mb-1.5 font-bold">
+              <p className="font-mono text-[11px] uppercase tracking-[0.16em] text-[#6E521F] mb-1.5 font-bold">
                 PELAGIC CETACEAN RECONNAISSANCE &middot; 9,350 NM CROSSING
               </p>
 
@@ -106,7 +106,7 @@ export default function WhalesPage() {
       {/* 4. Responsible Whale Seamanship & Watchstanding Band */}
       <section className="py-16 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto border-t border-[#D4D7C5]">
         <div className="max-w-4xl mx-auto mb-10 text-center">
-          <p className="font-mono text-xs uppercase tracking-widest text-[#8C6B2C] mb-2 font-bold">
+          <p className="font-mono text-xs uppercase tracking-widest text-[#6E521F] mb-2 font-bold">
             ETHICAL BLUEWATER NAVIGATION
           </p>
           <h2 className="font-display text-3xl sm:text-4xl text-[#09384E] uppercase tracking-wide">
@@ -205,7 +205,7 @@ export default function WhalesPage() {
       {/* 4. Sunlit Seafoam Closing CTA Band (Clean separation above Dark-Navy Footer) */}
       <section className="py-14 px-4 sm:px-6 lg:px-8 bg-[#E3F0F0] text-[#09384E] border-t border-[#CBE3E6]">
         <div className="max-w-4xl mx-auto text-center">
-          <p className="font-mono text-xs uppercase tracking-widest text-[#8C6B2C] mb-2 font-bold">
+          <p className="font-mono text-xs uppercase tracking-widest text-[#6E521F] mb-2 font-bold">
             CROSS WITH THE BLUE DOT EXPEDITION
           </p>
           <h2 className="font-display text-3xl sm:text-5xl text-[#09384E] uppercase tracking-wide mb-4">

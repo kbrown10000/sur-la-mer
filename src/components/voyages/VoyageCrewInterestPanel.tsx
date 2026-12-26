@@ -363,7 +363,7 @@ export default function VoyageCrewInterestPanel({
                       onChange={(e) =>
                         setPartySize(Math.max(1, Math.min(6, Number(e.target.value) || 1)))
                       }
-                      className="w-full rounded-lg border border-[#D4D7C5] bg-[#F2F4E7] px-2.5 py-2 font-mono text-[#09384E] tabular-nums focus:border-[#1B576E] focus:outline-none focus:ring-2 focus:ring-[#1B576E]/25"
+                      className="w-full rounded-lg border border-[#D4D7C5] bg-[#F2F4E7] px-2.5 py-2 font-mono text-[#09384E] tabular-nums focus:border-[#1B576E] focus-visible:outline-none focus:ring-2 focus:ring-[#1B576E]/25"
                     />
                   </div>
 
@@ -381,7 +381,7 @@ export default function VoyageCrewInterestPanel({
                       value={note}
                       onChange={(e) => setNote(e.target.value)}
                       placeholder="Watch prefs, flights…"
-                      className="w-full rounded-lg border border-[#D4D7C5] bg-[#F2F4E7] px-2.5 py-2 text-[#09384E] focus:border-[#1B576E] focus:outline-none focus:ring-2 focus:ring-[#1B576E]/25"
+                      className="w-full rounded-lg border border-[#D4D7C5] bg-[#F2F4E7] px-2.5 py-2 text-[#09384E] focus:border-[#1B576E] focus-visible:outline-none focus:ring-2 focus:ring-[#1B576E]/25"
                     />
                   </div>
 

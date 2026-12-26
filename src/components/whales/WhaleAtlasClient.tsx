@@ -17,6 +17,10 @@ import WhaleSightingDossier from './WhaleSightingDossier';
 import WhaleCalendarMatrix from './WhaleCalendarMatrix';
 import WhaleSpeciesCards from './WhaleSpeciesCards';
 import ChartSelect from '@/components/shared/ChartSelect';
+import {
+  ActiveSelectionBar,
+  type ActiveSelectionChip,
+} from '@/components/shared/ActiveSelectionBar';
 import { Filter, RotateCcw } from 'lucide-react';
 
 /**
@@ -154,7 +158,35 @@ export default function WhaleAtlasClient() {
     }).length;
   }, [selectedSpecies, selectedTheaterId]);
 
-  const hasActiveFilter = selectedSpecies !== 'all' || selectedTheaterId !== null;
+  const selectedSpeciesObj = selectedSpecies !== 'all'
+    ? WHALE_SPECIES.find((sp) => sp.id === selectedSpecies) || null
+    : null;
+
+  const hasAnySelection =
+    selectedSpecies !== 'all' || selectedTheaterId !== null || selectedZoneId !== null;
+
+  const activeSelectionChips = useMemo<ActiveSelectionChip[]>(() => {
+    const chips: ActiveSelectionChip[] = [
+      {
+        label: 'Theater',
+        value: selectedTheater ? selectedTheater.shortName : 'Full Voyage (5)',
+        tone: selectedTheater ? 'pelagic' : 'default',
+      },
+      {
+        label: 'Coverage',
+        value: `${filteredZoneCount} ${filteredZoneCount === 1 ? 'Zone' : 'Zones'}`,
+        tone: 'reef',
+      },
+    ];
+    if (selectedZone) {
+      chips.push({
+        label: 'Zone',
+        value: selectedZone.name,
+        tone: 'brass',
+      });
+    }
+    return chips;
+  }, [selectedTheater, filteredZoneCount, selectedZone]);
 
   return (
     <div className="w-full">
@@ -216,7 +248,7 @@ export default function WhaleAtlasClient() {
             })}
           </div>
 
-          {/* Right: Compact Theater ChartSelect + Active Summary + Clear Controls */}
+          {/* Right: Compact Theater ChartSelect */}
           <div className="flex flex-wrap xl:flex-nowrap items-center gap-2 shrink-0 xl:pl-3 xl:border-l xl:border-[#D4D7C5]/80">
             <div className="flex items-center gap-1.5">
               <label
@@ -245,46 +277,31 @@ export default function WhaleAtlasClient() {
                 ))}
               </ChartSelect>
             </div>
-
-            <span
-              aria-live="polite"
-              className="inline-flex items-center gap-1.5 rounded-lg bg-[#F2F4E7] border border-[#D4D7C5] px-2.5 py-1 font-mono text-[10.5px] text-[#2D4E5E] whitespace-nowrap tabular-nums"
-            >
-              <strong className="text-[#09384E]">{filteredZoneCount}</strong>
-              <span>{filteredZoneCount === 1 ? 'zone' : 'zones'}</span>
-              {selectedZone && (
-                <>
-                  <span className="text-[#B08B4B]" aria-hidden="true">&middot;</span>
-                  <span className="font-bold text-[#09384E] max-w-[130px] truncate">
-                    {selectedZone.name}
-                  </span>
-                </>
-              )}
-            </span>
-
-            {selectedZoneId && (
-              <button
-                type="button"
-                onClick={handleClearZone}
-                className="inline-flex items-center gap-1 rounded-lg border border-[#8C6B2C]/50 bg-[#FAFBF4] px-2.5 py-1 font-mono text-[10.5px] font-bold uppercase tracking-wider text-[#6E521F] hover:bg-[#E8EBD8] hover:text-[#09384E] transition-colors flex-shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D84F29]"
-              >
-                <RotateCcw className="w-3 h-3" aria-hidden="true" />
-                <span>Clear Zone Pin</span>
-              </button>
-            )}
-
-            {hasActiveFilter && (
-              <button
-                type="button"
-                onClick={handleResetFilters}
-                className="inline-flex items-center gap-1 rounded-lg border border-[#D4D7C5] bg-[#FAFBF4] px-2 py-1 font-mono text-[10.5px] font-bold uppercase tracking-wider text-[#1B576E] hover:bg-[#E3F0F0] hover:text-[#09384E] transition-colors flex-shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D84F29]"
-              >
-                <span>Reset</span>
-              </button>
-            )}
           </div>
         </div>
       </div>
+
+      {/* Active Selection Context Strip (non-sticky to preserve laptop viewport height) */}
+      <ActiveSelectionBar
+        kicker="WHALE ATLAS"
+        title={selectedSpeciesObj ? selectedSpeciesObj.commonName : 'All Cetacean Species'}
+        chips={activeSelectionChips}
+        onReset={hasAnySelection ? handleResetFilters : undefined}
+        resetLabel="Reset Filters"
+        maxWidthClass="max-w-[1440px]"
+        actions={
+          selectedZoneId ? (
+            <button
+              type="button"
+              onClick={handleClearZone}
+              className="inline-flex min-h-[30px] items-center gap-1 rounded-lg border border-[#8C6B2C]/50 bg-[#FAFBF4] px-2.5 py-1 font-mono text-[11px] font-bold uppercase tracking-wider text-[#6E521F] hover:bg-[#E8EBD8] hover:text-[#09384E] transition-colors flex-shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D84F29] focus-visible:ring-offset-1"
+            >
+              <RotateCcw className="w-3 h-3" aria-hidden="true" />
+              <span>Clear Zone Pin</span>
+            </button>
+          ) : undefined
+        }
+      />
 
       {/* Main Map & Dossier Container */}
       <section className="py-5 px-4 sm:px-6 lg:px-6 xl:px-8 max-w-[1440px] mx-auto">

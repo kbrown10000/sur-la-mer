@@ -161,7 +161,7 @@ export default function FlagshipDropHero({
                 <button
                   type="button"
                   onClick={() => onQuickInspect(strawHat)}
-                  className="group relative h-24 w-28 shrink-0 overflow-hidden rounded-xl border border-[#D4D7C5] bg-[#FAFBF4] focus:outline-none focus:ring-2 focus:ring-[#D84F29]"
+                  className="group relative h-24 w-28 shrink-0 overflow-hidden rounded-xl border border-[#D4D7C5] bg-[#FAFBF4] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D84F29]"
                   aria-label={`Inspect ${strawHat.name}`}
                 >
                   <img
