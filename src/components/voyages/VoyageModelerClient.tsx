@@ -23,6 +23,7 @@ import {
 } from 'lucide-react';
 import { useCrew } from '@/components/crew/CrewProvider';
 import AlternateRouteBallot from '@/components/voyages/AlternateRouteBallot';
+import AnchorageDetailModal from '@/components/voyages/AnchorageDetailModal';
 import CorridorLegInspector from '@/components/voyages/CorridorLegInspector';
 import CorridorPlaybookPanel from '@/components/voyages/CorridorPlaybookPanel';
 import CrewScenarioLibraryCard, {
@@ -76,7 +77,10 @@ import {
   parsePersonaParam,
 } from '@/lib/persona-pacing';
 import { computeVoyageRegulatoryLedger } from '@/lib/regulatory-ledger';
-import { getCorridorAnchorageCatalog } from '@/lib/voyage-customizer';
+import {
+  getCorridorAnchorageCatalog,
+  type CorridorAnchorageCatalogItem,
+} from '@/lib/voyage-customizer';
 import {
   buildVoyageDossierUrl,
   isTransientDossierScenarioId,
@@ -580,12 +584,14 @@ export default function VoyageModelerClient() {
     text: string;
   } | null>(null);
 
-  // Stop customizer custom anchorages & chart pin-drop state
+  // Stop customizer custom anchorages, chart pin-drop & anchorage inspection modal state
   const [customAnchorages, setCustomAnchorages] = useState<PlannerAnchorage[]>([]);
   const [pinDropMode, setPinDropMode] = useState<boolean>(false);
   const [pickedCoords, setPickedCoords] = useState<{ lat: number; lon: number } | null>(
     null
   );
+  const [inspectedStop, setInspectedStop] =
+    useState<CorridorAnchorageCatalogItem | null>(null);
 
   const vessel = useMemo(() => getVesselProfileByKey(vesselKey), [vesselKey]);
 
@@ -1044,7 +1050,7 @@ export default function VoyageModelerClient() {
     return () => controller.abort();
   }, [baseVoyageId, activeCorridorIdsKey]);
 
-  // Build selected intermediate stop markers for VoyageCorridorMap
+  // Build enriched selected intermediate stop markers for VoyageCorridorMap & AnchorageDetailModal
   const selectedIntermediateStops: SelectedIntermediateStopMarker[] = useMemo(() => {
     const markers: SelectedIntermediateStopMarker[] = [];
     const seen = new Set<string>();
@@ -1065,10 +1071,9 @@ export default function VoyageModelerClient() {
         if (!selectedSet.has(item.id) || seen.has(item.id)) continue;
         seen.add(item.id);
         markers.push({
-          id: item.id,
-          name: item.shortName || item.name,
-          lat: item.lat,
-          lon: item.lon,
+          ...item,
+          name: item.name || item.shortName,
+          shortName: item.shortName || item.name,
         });
       }
     }
@@ -2341,6 +2346,7 @@ export default function VoyageModelerClient() {
               selectedIntermediateStops={selectedIntermediateStops}
               pinDropMode={pinDropMode}
               onMapClickPin={(lat, lon) => setPickedCoords({ lat, lon })}
+              onInspectStop={setInspectedStop}
             />
           </div>
 
@@ -2557,6 +2563,7 @@ export default function VoyageModelerClient() {
                 onClearPickedCoords={() => setPickedCoords(null)}
                 selectedLegIndex={selectedLegIndex}
                 onSelectLeg={setSelectedLegIndex}
+                onInspectStop={setInspectedStop}
               />
             )}
             {deepDiveTab === 'playbooks' && (
@@ -2628,6 +2635,11 @@ export default function VoyageModelerClient() {
           onOpenDossier={handleOpenPrintableDossier}
         />
       </div>
+
+      <AnchorageDetailModal
+        stop={inspectedStop}
+        onClose={() => setInspectedStop(null)}
+      />
     </div>
   );
 }

@@ -40,6 +40,11 @@ import {
   hasWebGL2Support,
   MAPLIBRE_WORKER_URL,
 } from '@/lib/maplibre-style';
+import {
+  evaluateAnchorageSuitability,
+  extractBottomLabel,
+  inferAnchorageProfile,
+} from '@/lib/anchorage-suitability';
 import { escapeXml, formatDDM } from '@/lib/nautical-gpx';
 import {
   buildCurrentArrowsGeoJSON,
@@ -53,6 +58,8 @@ import {
   type SeasonalGateFeatureProperties,
   type SeasonalHazardFeatureProperties,
 } from '@/lib/voyage-chart-overlays';
+import type { CorridorAnchorageCatalogItem } from '@/lib/voyage-customizer';
+import type { AnchorageVesselFitMetadata } from '@/types/anchorage-profile';
 import type { PlannerAnchorage } from '@/types/planner';
 import type {
   CorridorEdge,
@@ -71,11 +78,30 @@ import type {
   Point,
 } from 'geojson';
 
-export interface SelectedIntermediateStopMarker {
+export interface SelectedIntermediateStopMarker extends AnchorageVesselFitMetadata {
   id: string;
+  corridorId?: string;
   name: string;
+  shortName?: string;
   lat: number;
   lon: number;
+  depthFt?: number;
+  holding?: string;
+  shelter?: string;
+  note?: string;
+  vhfChannel?: string;
+  dinghyAndLanding?: string;
+  experienceStory?: string;
+  skipperTip?: string;
+  recommendedStay?: string;
+  imageUrl?: string;
+  imageAlt?: string;
+  imageCredit?: string;
+  isFuelStop?: boolean;
+  source?: CorridorAnchorageCatalogItem['source'];
+  createdByHandle?: string;
+  createdByCrewId?: string;
+  legNumber?: number;
 }
 
 export interface VoyageCorridorMapProps {
@@ -92,6 +118,7 @@ export interface VoyageCorridorMapProps {
   selectedIntermediateStops?: SelectedIntermediateStopMarker[];
   pinDropMode?: boolean;
   onMapClickPin?: (lat: number, lon: number) => void;
+  onInspectStop?: (stop: CorridorAnchorageCatalogItem) => void;
 }
 
 type MapMode = '3d-globe' | '2d-nautical';
@@ -501,6 +528,7 @@ export default function VoyageCorridorMap({
   selectedIntermediateStops,
   pinDropMode = false,
   onMapClickPin,
+  onInspectStop,
 }: VoyageCorridorMapProps) {
   const scrubberId = useId();
   const mobileLayersTrayId = useId();
@@ -614,6 +642,76 @@ export default function VoyageCorridorMap({
     [customAnchorages, selectedIntermediateStops]
   );
 
+  // Enriched lookup map for safe DOM popups and Inspect Anchorage modal launch
+  const pinStopById = useMemo(() => {
+    const map = new Map<string, CorridorAnchorageCatalogItem>();
+    for (const stop of selectedIntermediateStops ?? []) {
+      map.set(stop.id, {
+        ...stop,
+        corridorId: stop.corridorId ?? '',
+        shortName: stop.shortName ?? stop.name,
+        isFuelStop: Boolean(stop.isFuelStop),
+        source: stop.source ?? 'corridor-curated',
+      });
+    }
+    for (const pin of customAnchorages ?? []) {
+      if (map.has(pin.id)) continue;
+      map.set(pin.id, {
+        id: pin.id,
+        corridorId: pin.corridorId ?? '',
+        name: pin.name,
+        shortName: pin.shortName || pin.name,
+        lat: pin.lat,
+        lon: pin.lon,
+        depthFt: pin.depthFt,
+        holding: pin.holding,
+        shelter: pin.shelterQuality,
+        note: pin.subtitle,
+        vhfChannel: pin.vhfChannel,
+        dinghyAndLanding: pin.dinghyAndLanding,
+        experienceStory: pin.experienceStory,
+        skipperTip: pin.skipperTip,
+        recommendedStay: pin.recommendedStay,
+        imageUrl: pin.imageUrl,
+        imageAlt: pin.imageAlt,
+        imageCredit: pin.imageCredit,
+        anchorageProfile: pin.anchorageProfile,
+        maritimeCharacter: pin.maritimeCharacter,
+        bottomType: pin.bottomType,
+        controllingDepthMlwFt: pin.controllingDepthMlwFt,
+        anchoringDepthRangeFt: pin.anchoringDepthRangeFt,
+        tidalRangeFt: pin.tidalRangeFt,
+        airDraftLimitFt: pin.airDraftLimitFt,
+        maxLoaFt: pin.maxLoaFt,
+        entranceWidthFt: pin.entranceWidthFt,
+        hasAlternateUnobstructedApproach: pin.hasAlternateUnobstructedApproach,
+        alternateApproachNote: pin.alternateApproachNote,
+        shiftingBarHazard: pin.shiftingBarHazard,
+        isFreshwaterOrTurbid: pin.isFreshwaterOrTurbid,
+        watermakerSafe: pin.watermakerSafe,
+        mooringPolicy: pin.mooringPolicy,
+        innerBasinNoGo: pin.innerBasinNoGo,
+        innerBasinNoGoReason: pin.innerBasinNoGoReason,
+        protectedFrom: pin.protectedFrom,
+        exposedTo: pin.exposedTo,
+        swingRoom: pin.swingRoom,
+        swingRoomNote: pin.swingRoomNote,
+        approachDifficulty: pin.approachDifficulty,
+        dinghyLandingType: pin.dinghyLandingType,
+        shoreServices: pin.shoreServices,
+        permitOrRestriction: pin.permitOrRestriction,
+        photoFallback: pin.photoFallback,
+        canonicalPlaceId: pin.canonicalPlaceId,
+        isFuelStop: false,
+        source: 'custom-pin',
+        createdByHandle: pin.createdByHandle,
+        createdByCrewId: pin.createdByCrewId,
+        legNumber: pin.legNumber,
+      });
+    }
+    return map;
+  }, [selectedIntermediateStops, customAnchorages]);
+
   // Climatology & Seasonal Gate Overlay GeoJSONs (pure, memoized)
   const scenarioEdges = useMemo(() => {
     const edges: CorridorEdge[] = [];
@@ -652,6 +750,7 @@ export default function VoyageCorridorMap({
   const blockedDataRef = useRef(blockedCorridorsData);
   const markersDataRef = useRef(markersData);
   const customPinsDataRef = useRef(customPinsData);
+  const pinStopByIdRef = useRef(pinStopById);
   const hazardsDataRef = useRef(hazardsData);
   const seasonalGatesDataRef = useRef(seasonalGatesData);
   const currentsDataRef = useRef(currentsData);
@@ -661,6 +760,7 @@ export default function VoyageCorridorMap({
   const onSelectLegRef = useRef(onSelectLeg);
   const pinDropModeRef = useRef(pinDropMode);
   const onMapClickPinRef = useRef(onMapClickPin);
+  const onInspectStopRef = useRef(onInspectStop);
   const showWindRef = useRef(showWind);
   const showCurrentsRef = useRef(showCurrents);
   const showHazardsRef = useRef(showHazards);
@@ -671,6 +771,7 @@ export default function VoyageCorridorMap({
   blockedDataRef.current = blockedCorridorsData;
   markersDataRef.current = markersData;
   customPinsDataRef.current = customPinsData;
+  pinStopByIdRef.current = pinStopById;
   hazardsDataRef.current = hazardsData;
   seasonalGatesDataRef.current = seasonalGatesData;
   currentsDataRef.current = currentsData;
@@ -680,6 +781,7 @@ export default function VoyageCorridorMap({
   onSelectLegRef.current = onSelectLeg;
   pinDropModeRef.current = pinDropMode;
   onMapClickPinRef.current = onMapClickPin;
+  onInspectStopRef.current = onInspectStop;
   showWindRef.current = showWind;
   showCurrentsRef.current = showCurrents;
   showHazardsRef.current = showHazards;
@@ -1086,21 +1188,100 @@ export default function VoyageCorridorMap({
           if (!feat || feat.geometry.type !== 'Point') return;
           const props = feat.properties as unknown as CustomPinProperties;
           const coords = feat.geometry.coordinates as [number, number];
+          const fullStop = pinStopByIdRef.current.get(props.id) ?? null;
 
           popupRef.current?.remove();
-          const html = `
-            <div class="p-3 max-w-[260px] text-[#09384E]">
-              <div class="font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-[#1B7A5E]">${escapeXml(props.subtitle)} &bull; ${escapeXml(props.coordsLabel)}</div>
-              <div class="font-bold text-sm mt-0.5 leading-snug">${escapeXml(props.name)}</div>
-            </div>
-          `;
+
+          // Build popup strictly via DOM nodes + textContent (safe DOM construction)
+          const popupContainer = document.createElement('div');
+          popupContainer.className = 'p-3 max-w-[260px] text-[#09384E] space-y-2';
+
+          // Strict local-path validation before rendering any thumbnail
+          if (
+            fullStop &&
+            typeof fullStop.imageUrl === 'string' &&
+            fullStop.imageUrl.startsWith('/images/') &&
+            fullStop.photoFallback !== '3D_COVE_FALLBACK'
+          ) {
+            const imgWrap = document.createElement('div');
+            imgWrap.className =
+              'overflow-hidden rounded-lg border border-[#D4D7C5] bg-[#09384E] aspect-[16/10]';
+            const imgEl = document.createElement('img');
+            imgEl.src = fullStop.imageUrl;
+            imgEl.alt = fullStop.imageAlt || fullStop.name;
+            imgEl.loading = 'lazy';
+            imgEl.decoding = 'async';
+            imgEl.className = 'h-full w-full object-cover';
+            imgWrap.appendChild(imgEl);
+            popupContainer.appendChild(imgWrap);
+          }
+
+          const kicker = document.createElement('div');
+          kicker.className =
+            'font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-[#145F49] tabular-nums';
+          kicker.textContent = `${props.subtitle} · ${props.coordsLabel}`;
+          popupContainer.appendChild(kicker);
+
+          const titleEl = document.createElement('div');
+          titleEl.className = 'font-bold text-sm leading-snug text-[#09384E]';
+          titleEl.textContent = fullStop?.name || props.name;
+          popupContainer.appendChild(titleEl);
+
+          if (fullStop) {
+            const profile = inferAnchorageProfile(fullStop);
+            const depthVal = fullStop.controllingDepthMlwFt ?? fullStop.depthFt;
+            const bottomText = extractBottomLabel(
+              fullStop.holding,
+              fullStop.bottomType
+            );
+            const metaParts: string[] = [];
+            if (depthVal !== undefined) metaParts.push(`${depthVal} ft MLW`);
+            if (profile !== 'offshore-waypoint') metaParts.push(bottomText);
+            if (metaParts.length > 0) {
+              const metaLine = document.createElement('div');
+              metaLine.className =
+                'font-mono text-[10px] text-[#53717F] tabular-nums';
+              metaLine.textContent = metaParts.join(' · ');
+              popupContainer.appendChild(metaLine);
+            }
+
+            if (profile !== 'offshore-waypoint') {
+              const fit = evaluateAnchorageSuitability(fullStop);
+              const fitBadge = document.createElement('div');
+              const toneClass =
+                fit.tone === 'coral'
+                  ? 'border-[#D84F29]/45 bg-[#D84F29]/10 text-[#BD3F1D]'
+                  : fit.tone === 'brass'
+                    ? 'border-[#8C6B2C]/45 bg-[#C39F58]/20 text-[#6E521F]'
+                    : fit.tone === 'pelagic'
+                      ? 'border-[#1B576E]/40 bg-[#E3F0F0] text-[#09384E]'
+                      : 'border-[#1B7A5E]/40 bg-[#1B7A5E]/10 text-[#145F49]';
+              fitBadge.className = `inline-flex items-center rounded-md border px-2 py-0.5 font-mono text-[9px] font-bold uppercase tracking-wider ${toneClass}`;
+              fitBadge.textContent = fit.label;
+              popupContainer.appendChild(fitBadge);
+            }
+
+            if (onInspectStopRef.current) {
+              const inspectBtn = document.createElement('button');
+              inspectBtn.type = 'button';
+              inspectBtn.className =
+                'mt-1 inline-flex min-h-[36px] w-full items-center justify-center rounded-full bg-[#09384E] hover:bg-[#1B576E] px-3 py-1.5 font-mono text-[10px] font-bold uppercase tracking-[0.1em] text-[#FAFBF4] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E] focus-visible:ring-offset-2';
+              inspectBtn.textContent = 'Inspect Anchorage';
+              inspectBtn.addEventListener('click', () => {
+                popupRef.current?.remove();
+                onInspectStopRef.current?.(fullStop);
+              });
+              popupContainer.appendChild(inspectBtn);
+            }
+          }
+
           popupRef.current = new maplibregl.Popup({
             className: 'chartroom-map-popup',
             maxWidth: '280px',
             offset: 10,
           })
             .setLngLat(coords)
-            .setHTML(html)
+            .setDOMContent(popupContainer)
             .addTo(map);
         });
 
