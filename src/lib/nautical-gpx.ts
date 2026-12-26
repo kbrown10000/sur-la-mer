@@ -1,4 +1,5 @@
 import { NETWORK_PORT_DOSSIER_MAP } from '@/data/network/port-dossiers';
+import { getLegAnchorageCatalog } from '@/lib/route-builder';
 import { calculateDistanceNM, calculateBearing } from '@/lib/voyage-math';
 import {
   ApproachLeg,
@@ -570,6 +571,7 @@ function getSafeStopNights(
 
 function resolveLegIntermediateStops(
   leg: ResolvedGpxLeg,
+  scenarioId: string,
   customAnchorages?: readonly PlannerAnchorage[]
 ): ResolvedIntermediateGpxStop[] {
   const selectedIds = new Set(
@@ -589,16 +591,65 @@ function resolveLegIntermediateStops(
     });
   };
 
-  // 1. Selected curated port-dossier anchorages
   if (selectedIds.size > 0) {
-    const destDossier = NETWORK_PORT_DOSSIER_MAP.get(leg.toNodeId);
-    if (destDossier?.anchorages) {
+    // 1. Selected flagship coastal catalog anchorages
+    if (
+      typeof leg.edge.legacyLegNumber === 'number' &&
+      leg.edge.legacyLegNumber >= 1
+    ) {
+      const flagshipCatalog = getLegAnchorageCatalog(leg.edge.legacyLegNumber);
+      for (const stop of flagshipCatalog) {
+        if (stop.isDeparturePort) continue;
+        if (!selectedIds.has(stop.id)) continue;
+        if (!Number.isFinite(stop.lat) || !Number.isFinite(stop.lon)) continue;
+        const clampedLat = clampCoordinate(stop.lat, -90, 90);
+        const clampedLon = clampCoordinate(stop.lon, -180, 180);
+        const nights = getSafeStopNights(leg.intermediateNightsByStop, stop.id);
+        const descParts = [
+          formatDDM(clampedLat, clampedLon),
+          `Flagship Anchorage (${leg.edge.name})`,
+        ];
+        if (typeof stop.depthFt === 'number' && Number.isFinite(stop.depthFt)) {
+          descParts.push(`Depth ${stop.depthFt} ft`);
+        }
+        if (stop.shelterQuality) {
+          descParts.push(`Shelter: ${stop.shelterQuality}`);
+        }
+        if (stop.subtitle) {
+          descParts.push(stop.subtitle);
+        }
+        if (nights > 0) {
+          descParts.push(`${nights} planned night${nights === 1 ? '' : 's'}`);
+        }
+        pushStop({
+          id: stop.id,
+          name: stop.name,
+          lat: clampedLat,
+          lon: clampedLon,
+          sym: 'Anchorage',
+          desc: descParts.join(' | '),
+          nights,
+        });
+      }
+    }
+
+    // 2. Selected curated port-dossier anchorages (match leg.toNodeId and fallback edge.toNodeId for reversed corridors)
+    const dossierNodeIds =
+      leg.edge.toNodeId !== leg.toNodeId
+        ? [leg.toNodeId, leg.edge.toNodeId]
+        : [leg.toNodeId];
+    for (const dossierNodeId of dossierNodeIds) {
+      const destDossier = NETWORK_PORT_DOSSIER_MAP.get(dossierNodeId);
+      if (!destDossier?.anchorages) continue;
       for (const spot of destDossier.anchorages) {
-        const stopId = `dossier-${leg.toNodeId}-${slugifyGpxStop(spot.name)}`;
+        if (!Number.isFinite(spot.lat) || !Number.isFinite(spot.lon)) continue;
+        const stopId = `dossier-${dossierNodeId}-${slugifyGpxStop(spot.name)}`;
         if (!selectedIds.has(stopId)) continue;
+        const clampedLat = clampCoordinate(spot.lat, -90, 90);
+        const clampedLon = clampCoordinate(spot.lon, -180, 180);
         const nights = getSafeStopNights(leg.intermediateNightsByStop, stopId);
         const descParts = [
-          formatDDM(spot.lat, spot.lon),
+          formatDDM(clampedLat, clampedLon),
           `Intermediate Anchorage (${leg.edge.name})`,
         ];
         if (Number.isFinite(spot.depthFt)) descParts.push(`Depth ${spot.depthFt} ft`);
@@ -607,8 +658,8 @@ function resolveLegIntermediateStops(
         pushStop({
           id: stopId,
           name: spot.name,
-          lat: spot.lat,
-          lon: spot.lon,
+          lat: clampedLat,
+          lon: clampedLon,
           sym: 'Anchorage',
           desc: descParts.join(' | '),
           nights,
@@ -616,7 +667,7 @@ function resolveLegIntermediateStops(
       }
     }
 
-    // 2. Selected intermediate fuel stops
+    // 3. Selected intermediate fuel stops
     const fuelStops = leg.edge.intermediateFuelStops ?? [];
     fuelStops.forEach((label, idx) => {
       const clean = label.trim();
@@ -626,17 +677,19 @@ function resolveLegIntermediateStops(
       const frac = (idx + 1) / (fuelStops.length + 1);
       const pt = interpolatePolylinePoint(leg.orderedWaypoints, frac);
       if (!pt) return;
+      const clampedLat = clampCoordinate(pt[1], -90, 90);
+      const clampedLon = clampCoordinate(pt[0], -180, 180);
       const nights = getSafeStopNights(leg.intermediateNightsByStop, stopId);
       const descParts = [
-        formatDDM(pt[1], pt[0]),
+        formatDDM(clampedLat, clampedLon),
         `Selected Intermediate Fuel Stop (${leg.edge.name})`,
       ];
       if (nights > 0) descParts.push(`${nights} planned night${nights === 1 ? '' : 's'}`);
       pushStop({
         id: stopId,
         name: `${clean} (Fuel Stop)`,
-        lat: pt[1],
-        lon: pt[0],
+        lat: clampedLat,
+        lon: clampedLon,
         sym: 'Fuel',
         desc: descParts.join(' | '),
         nights,
@@ -644,21 +697,29 @@ function resolveLegIntermediateStops(
     });
   }
 
-  // 3. Matching crew custom pins
+  // 4. Matching crew custom pins
   if (Array.isArray(customAnchorages) && customAnchorages.length > 0) {
     const legNum = leg.legIndex + 1;
+    const baseScenarioId = scenarioId.replace(/-custom$/, '');
     for (const pin of customAnchorages) {
       if (!Number.isFinite(pin.lat) || !Number.isFinite(pin.lon)) continue;
       const matchesCorridor = pin.corridorId === leg.edge.id;
+      const matchesScenarioVoyage =
+        !pin.voyageId ||
+        pin.voyageId === scenarioId ||
+        pin.voyageId === baseScenarioId;
       const matchesLegacy =
         !pin.corridorId &&
+        matchesScenarioVoyage &&
         (pin.legNumber === leg.edge.legacyLegNumber || pin.legNumber === legNum);
       const explicitlySelected = selectedIds.has(pin.id);
       if (!matchesCorridor && !matchesLegacy && !explicitlySelected) continue;
 
+      const clampedLat = clampCoordinate(pin.lat, -90, 90);
+      const clampedLon = clampCoordinate(pin.lon, -180, 180);
       const nights = getSafeStopNights(leg.intermediateNightsByStop, pin.id);
       const descParts = [
-        formatDDM(pin.lat, pin.lon),
+        formatDDM(clampedLat, clampedLon),
         `Crew Custom Stop (${leg.edge.name})`,
       ];
       if (typeof pin.depthFt === 'number' && Number.isFinite(pin.depthFt)) {
@@ -679,8 +740,8 @@ function resolveLegIntermediateStops(
       pushStop({
         id: pin.id,
         name: pin.name,
-        lat: pin.lat,
-        lon: pin.lon,
+        lat: clampedLat,
+        lon: clampedLon,
         sym: 'Anchorage',
         desc: descParts.join(' | '),
         nights,
@@ -1069,7 +1130,7 @@ export function generateMultiLegVoyageGpx(
     });
 
     // Toggled curated intermediate anchorages & crew-pinned custom stops
-    const activeIntermediate = resolveLegIntermediateStops(leg, customAnchorages);
+    const activeIntermediate = resolveLegIntermediateStops(leg, scenario.id, customAnchorages);
     if (activeIntermediate.length > 0) {
       legCustomStops.set(leg.legIndex, activeIntermediate);
       for (const stop of activeIntermediate) {
@@ -1346,7 +1407,7 @@ export function generateMultiLegFloatPlanText(
     if (leg.edge.intermediateFuelStops && leg.edge.intermediateFuelStops.length > 0) {
       out.push(`  Fuel Stops: ${leg.edge.intermediateFuelStops.join(', ')}`);
     }
-    const intermediateStops = resolveLegIntermediateStops(leg, customAnchorages);
+    const intermediateStops = resolveLegIntermediateStops(leg, scenario.id, customAnchorages);
     if (intermediateStops.length > 0) {
       const stopLabels = intermediateStops.map(
         (s) =>

@@ -18,6 +18,7 @@ import { NAV_NODES, NAV_NODE_MAP } from '@/data/network/nodes';
 import { SUR_LA_MER_ENVELOPE } from '@/data/yacht-specs';
 import { computeVoyageTimeline } from '@/lib/layover-engine';
 import { computeVoyageRegulatoryLedger } from '@/lib/regulatory-ledger';
+import { getCorridorAnchorageCatalog } from '@/lib/voyage-customizer';
 import type { CorridorEdge, NavNode, VoyageScenario } from '@/types/routing';
 
 describe('Multi-Leg GPX 1.1 & Float Plan Exporter', () => {
@@ -661,5 +662,169 @@ describe('Multi-Leg GPX 1.1 & Float Plan Exporter', () => {
     expect(customFloatPlan).toContain('Intermediate & Custom Stops:');
     expect(customFloatPlan).toContain('Morrisburg Quiet Bight');
     expect(customFloatPlan).toContain('Cornwall (Fuel Stop)');
+  });
+
+  it('exports toggled flagship-catalog stops and reversed-corridor port-dossier stops into GPX <wpt>/<rtept> and Float Plan', () => {
+    const flagship = CURATED_VOYAGE_PRESETS.find(
+      (p) => p.id === 'sb-to-amalfi-2027'
+    )!;
+    const leg0Edge = CORRIDOR_EDGE_MAP.get(flagship.corridorRefs[0].edgeId)!;
+    const leg0Catalog = getCorridorAnchorageCatalog(leg0Edge, []);
+    const flagshipStop = leg0Catalog.find((c) => c.source === 'flagship-catalog')!;
+    expect(flagshipStop).toBeDefined();
+
+    const flagshipWithStop: VoyageScenario = {
+      ...flagship,
+      corridorRefs: flagship.corridorRefs.map((ref, idx) =>
+        idx === 0
+          ? {
+              ...ref,
+              selectedAnchorageIds: [flagshipStop.id],
+              intermediateNightsByStop: { [flagshipStop.id]: 2 },
+            }
+          : ref
+      ),
+    };
+
+    const flagshipGpx = generateMultiLegVoyageGpx(
+      flagshipWithStop,
+      CORRIDOR_EDGE_MAP,
+      NAV_NODE_MAP,
+      SUR_LA_MER_ENVELOPE,
+      fixedDate
+    );
+    const wptPart = flagshipGpx.slice(
+      flagshipGpx.indexOf('<wpt '),
+      flagshipGpx.indexOf('<rte>')
+    );
+    const rtePart = flagshipGpx.slice(
+      flagshipGpx.indexOf('<rte>'),
+      flagshipGpx.indexOf('<extensions>')
+    );
+    expect(wptPart).toContain(flagshipStop.name);
+    expect(rtePart).toContain(flagshipStop.name);
+
+    const flagshipFp = generateMultiLegFloatPlanText(
+      flagshipWithStop,
+      CORRIDOR_EDGE_MAP,
+      NAV_NODE_MAP,
+      SUR_LA_MER_ENVELOPE
+    );
+    expect(flagshipFp).toContain(flagshipStop.name);
+    expect(flagshipFp).toContain('2n');
+
+    // Reversed corridor: Toronto -> Kingston (direction: 'reverse' on kingston-to-toronto)
+    const revEdge = CORRIDOR_EDGE_MAP.get('kingston-to-toronto')!;
+    const revCatalog = getCorridorAnchorageCatalog(revEdge, [], 'kingston');
+    const revDossierStop = revCatalog.find((c) => c.source === 'port-dossier')!;
+    expect(revDossierStop).toBeDefined();
+    expect(revDossierStop.id).toMatch(/^dossier-kingston-/);
+
+    const reverseScenario: VoyageScenario = {
+      id: 'toronto-to-kingston-rev-dossier',
+      slug: 'toronto-to-kingston-rev-dossier',
+      title: 'Toronto -> Kingston Return with Anchorage',
+      tagline: 'Reversed corridor dossier stop test',
+      vesselProfileId: SUR_LA_MER_ENVELOPE.id,
+      originNodeId: 'toronto',
+      destinationNodeId: 'kingston',
+      defaultStartDateIso: '2028-08-15',
+      corridorRefs: [
+        {
+          edgeId: 'kingston-to-toronto',
+          direction: 'reverse',
+          anchorNightsAtDest: 1,
+          selectedAnchorageIds: [revDossierStop.id],
+          intermediateNightsByStop: { [revDossierStop.id]: 1 },
+        },
+      ],
+      layovers: [],
+      bounds: { lonMin: -80, lonMax: -76, latMin: 43, latMax: 44.5 },
+    };
+
+    const revGpx = generateMultiLegVoyageGpx(
+      reverseScenario,
+      CORRIDOR_EDGE_MAP,
+      NAV_NODE_MAP,
+      SUR_LA_MER_ENVELOPE,
+      fixedDate
+    );
+    const revWpt = revGpx.slice(revGpx.indexOf('<wpt '), revGpx.indexOf('<rte>'));
+    const revRte = revGpx.slice(revGpx.indexOf('<rte>'), revGpx.indexOf('<extensions>'));
+    expect(revWpt).toContain(revDossierStop.name);
+    expect(revRte).toContain(revDossierStop.name);
+
+    const revFp = generateMultiLegFloatPlanText(
+      reverseScenario,
+      CORRIDOR_EDGE_MAP,
+      NAV_NODE_MAP,
+      SUR_LA_MER_ENVELOPE
+    );
+    expect(revFp).toContain(revDossierStop.name);
+  });
+
+  it('isolates foreign-voyage legacy pins without corridorId and clamps out-of-range custom pin coordinates before formatting DDM', () => {
+    const foreignLegacyPin = {
+      id: 'foreign-legacy-sb-pin',
+      voyageId: 'sb-to-amalfi-2027',
+      corridorId: null,
+      legNumber: 1,
+      tier: 'custom' as const,
+      kind: 'anchorage' as const,
+      name: 'Santa Cruz Painted Cave Foreign Pin',
+      shortName: 'Painted Cave',
+      lat: 34.07,
+      lon: -119.83,
+      formattedCoords: "34°04.20'N, 119°49.80'W",
+      milepostNM: 22,
+      zoneLabel: 'Crew Custom Pin',
+      country: 'USA',
+    };
+
+    const oobPin = {
+      id: 'oob-seaway-pin',
+      voyageId: VOYAGE_B1_SCENARIO.id,
+      corridorId: 'montreal-to-kingston-seaway',
+      legNumber: 6,
+      tier: 'custom' as const,
+      kind: 'anchorage' as const,
+      name: 'Out Of Range Test Pin',
+      shortName: 'OOB Pin',
+      lat: 120.5,
+      lon: -250.25,
+      formattedCoords: "120°30.00'N, 250°15.00'W",
+      milepostNM: 50,
+      zoneLabel: 'Crew Custom Pin',
+      country: 'Canada',
+    };
+
+    const b1Gpx = generateMultiLegVoyageGpx(
+      VOYAGE_B1_SCENARIO,
+      CORRIDOR_EDGE_MAP,
+      NAV_NODE_MAP,
+      SUR_LA_MER_ENVELOPE,
+      fixedDate,
+      [foreignLegacyPin, oobPin]
+    );
+    expect(b1Gpx).not.toContain('Santa Cruz Painted Cave Foreign Pin');
+    expect(b1Gpx).toContain('Out Of Range Test Pin');
+    expect(b1Gpx).toContain('lat="90" lon="-180"');
+    expect(b1Gpx).toContain("90°00.00&apos;N, 180°00.00&apos;W");
+    expect(b1Gpx).not.toContain('120°30.00');
+    expect(b1Gpx).not.toContain('250°15.00');
+
+    const b1Fp = generateMultiLegFloatPlanText(
+      VOYAGE_B1_SCENARIO,
+      CORRIDOR_EDGE_MAP,
+      NAV_NODE_MAP,
+      SUR_LA_MER_ENVELOPE,
+      undefined,
+      undefined,
+      [foreignLegacyPin, oobPin]
+    );
+    expect(b1Fp).not.toContain('Santa Cruz Painted Cave Foreign Pin');
+    expect(b1Fp).toContain('Out Of Range Test Pin');
+    expect(b1Fp).toContain("90°00.00'N, 180°00.00'W");
+    expect(b1Fp).not.toContain('120°30.00');
   });
 });

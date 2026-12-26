@@ -148,6 +148,13 @@ export default function StopCustomizerPanel({
     onClearPickedCoords,
   ]);
 
+  // Reset crosshair pin-drop mode whenever StopCustomizerPanel unmounts
+  useEffect(() => {
+    return () => {
+      onTogglePinDropMode(false);
+    };
+  }, [onTogglePinDropMode]);
+
   // Live domain recalculations
   const lockDeadlines = useMemo(
     () => computeLockDeadlineHeadroom(scenario, timeline, CORRIDOR_EDGE_MAP),
@@ -317,8 +324,10 @@ export default function StopCustomizerPanel({
     }
 
     const cleanName = pinName.trim();
-    const latNum = Number(pinLat);
-    const lonNum = Number(pinLon);
+    const latTrimmed = pinLat.trim();
+    const lonTrimmed = pinLon.trim();
+    const latNum = latTrimmed === '' ? Number.NaN : Number(latTrimmed);
+    const lonNum = lonTrimmed === '' ? Number.NaN : Number(lonTrimmed);
     const depthNum = pinDepthFt.trim() ? Math.round(Number(pinDepthFt)) : null;
 
     if (cleanName.length < 2) {
@@ -345,7 +354,7 @@ export default function StopCustomizerPanel({
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          voyageId: scenario.id,
+          voyageId: scenario.id.replace(/-custom$/, ''),
           corridorId,
           legNumber: legIndex + 1,
           name: cleanName,
@@ -644,7 +653,11 @@ export default function StopCustomizerPanel({
           const isExpanded = expandedLegIndex === leg.legIndex;
           const legDeadlines = deadlinesByLeg.get(leg.legIndex) ?? [];
           const legFuel = fuelByLeg.get(leg.legIndex);
-          const catalog = getCorridorAnchorageCatalog(edge, customAnchorages);
+          const catalog = getCorridorAnchorageCatalog(
+            edge,
+            customAnchorages,
+            leg.toNodeId
+          );
           const selectedStopSet = new Set(ref.selectedAnchorageIds ?? []);
           const selectedCount = catalog.filter((item) =>
             selectedStopSet.has(item.id)
@@ -970,7 +983,7 @@ export default function StopCustomizerPanel({
                             setPinFormOpenForLeg(null);
                             onTogglePinDropMode(false);
                           }}
-                          className="min-h-[44px] sm:min-h-[36px] rounded-full border border-[#D4D7C5] bg-[#F2F4E7] hover:bg-[#E3F0F0] px-4 py-1.5 font-mono text-[11px] font-bold uppercase text-[#2D4E5E] cursor-pointer"
+                          className="min-h-[44px] sm:min-h-[36px] rounded-full border border-[#D4D7C5] bg-[#F2F4E7] hover:bg-[#E3F0F0] px-4 py-1.5 font-mono text-[11px] font-bold uppercase text-[#2D4E5E] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E]"
                         >
                           Cancel
                         </button>
@@ -1083,7 +1096,7 @@ export default function StopCustomizerPanel({
                                           stopNights - 1
                                         )
                                       }
-                                      className="inline-flex min-h-[44px] min-w-[44px] sm:min-h-[30px] sm:min-w-[30px] items-center justify-center rounded-lg border border-[#D4D7C5] bg-[#F2F4E7] text-[#09384E] hover:bg-[#E3F0F0] disabled:opacity-40 cursor-pointer"
+                                      className="inline-flex min-h-[44px] min-w-[44px] sm:min-h-[30px] sm:min-w-[30px] items-center justify-center rounded-lg border border-[#D4D7C5] bg-[#F2F4E7] text-[#09384E] hover:bg-[#E3F0F0] disabled:opacity-40 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E]"
                                     >
                                       <Minus className="h-3 w-3" aria-hidden="true" />
                                     </button>
@@ -1101,7 +1114,7 @@ export default function StopCustomizerPanel({
                                           stopNights + 1
                                         )
                                       }
-                                      className="inline-flex min-h-[44px] min-w-[44px] sm:min-h-[30px] sm:min-w-[30px] items-center justify-center rounded-lg border border-[#D4D7C5] bg-[#F2F4E7] text-[#09384E] hover:bg-[#E3F0F0] cursor-pointer"
+                                      className="inline-flex min-h-[44px] min-w-[44px] sm:min-h-[30px] sm:min-w-[30px] items-center justify-center rounded-lg border border-[#D4D7C5] bg-[#F2F4E7] text-[#09384E] hover:bg-[#E3F0F0] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E]"
                                     >
                                       <Plus className="h-3 w-3" aria-hidden="true" />
                                     </button>
@@ -1123,7 +1136,7 @@ export default function StopCustomizerPanel({
                                               leg.legIndex
                                             )
                                           }
-                                          className="min-h-[44px] sm:min-h-[30px] rounded-full bg-[#D84F29] hover:bg-[#BD3F1D] px-3 py-1 font-mono text-[10px] font-bold uppercase text-white cursor-pointer"
+                                          className="min-h-[44px] sm:min-h-[30px] rounded-full bg-[#D84F29] hover:bg-[#BD3F1D] px-3 py-1 font-mono text-[10px] font-bold uppercase text-white cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D84F29]"
                                         >
                                           {deletingPinId === stop.id
                                             ? 'Removing…'
@@ -1134,7 +1147,7 @@ export default function StopCustomizerPanel({
                                           onClick={() =>
                                             setConfirmDeletePinId(null)
                                           }
-                                          className="min-h-[44px] sm:min-h-[30px] rounded-full border border-[#D4D7C5] bg-[#F2F4E7] px-2.5 py-1 font-mono text-[10px] font-bold text-[#53717F] cursor-pointer"
+                                          className="min-h-[44px] sm:min-h-[30px] rounded-full border border-[#D4D7C5] bg-[#F2F4E7] px-2.5 py-1 font-mono text-[10px] font-bold text-[#53717F] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E]"
                                         >
                                           Cancel
                                         </button>
@@ -1146,7 +1159,7 @@ export default function StopCustomizerPanel({
                                         onClick={() =>
                                           setConfirmDeletePinId(stop.id)
                                         }
-                                        className="inline-flex min-h-[44px] sm:min-h-[30px] items-center gap-1 rounded-full border border-[#D4D7C5] bg-[#FAFBF4] hover:border-[#D84F29] hover:text-[#BD3F1D] px-2.5 py-1 font-mono text-[10px] font-bold text-[#53717F] transition-colors cursor-pointer"
+                                        className="inline-flex min-h-[44px] sm:min-h-[30px] items-center gap-1 rounded-full border border-[#D4D7C5] bg-[#FAFBF4] hover:border-[#D84F29] hover:text-[#BD3F1D] px-2.5 py-1 font-mono text-[10px] font-bold text-[#53717F] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E]"
                                       >
                                         <Trash2
                                           className="h-3 w-3"

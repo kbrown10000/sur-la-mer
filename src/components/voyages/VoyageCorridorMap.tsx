@@ -1127,8 +1127,13 @@ export default function VoyageCorridorMap({
         });
 
         const handleCurrentClick = (e: maplibregl.MapLayerMouseEvent) => {
+          if (pinDropModeRef.current) return;
           const higherHits = map.queryRenderedFeatures(e.point, {
-            layers: ['voyage-markers-circle', 'voyage-active-line'],
+            layers: [
+              'voyage-custom-pins',
+              'voyage-markers-circle',
+              'voyage-active-line',
+            ],
           });
           if (higherHits.length > 0) return;
 
@@ -1162,8 +1167,10 @@ export default function VoyageCorridorMap({
         map.on('click', 'voyage-currents-arrows', handleCurrentClick);
 
         map.on('click', 'voyage-seasonal-gate-line', (e: maplibregl.MapLayerMouseEvent) => {
+          if (pinDropModeRef.current) return;
           const higherHits = map.queryRenderedFeatures(e.point, {
             layers: [
+              'voyage-custom-pins',
               'voyage-markers-circle',
               'voyage-active-line',
               'voyage-currents-line',
@@ -1197,8 +1204,10 @@ export default function VoyageCorridorMap({
         });
 
         const handleHazardClick = (e: maplibregl.MapLayerMouseEvent) => {
+          if (pinDropModeRef.current) return;
           const higherHits = map.queryRenderedFeatures(e.point, {
             layers: [
+              'voyage-custom-pins',
               'voyage-markers-circle',
               'voyage-active-line',
               'voyage-currents-line',

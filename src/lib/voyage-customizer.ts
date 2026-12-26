@@ -292,12 +292,15 @@ export function computeLockDeadlineHeadroom(
     );
     if (gates.length === 0) continue;
 
-    let upstreamAnchorNights = 0;
+    let priorUpstreamAnchorNights = 0;
     for (let k = 0; k < idx; k += 1) {
       const prevLeg = timeline.legs[k];
-      upstreamAnchorNights +=
+      priorUpstreamAnchorNights +=
         prevLeg.anchorNightsAtDest + (prevLeg.intermediateAnchorNights ?? 0);
     }
+    const selfIntermediateNights = leg.intermediateAnchorNights ?? 0;
+    const upstreamAnchorNights =
+      priorUpstreamAnchorNights + selfIntermediateNights;
 
     const departDate = parseUtcIsoDate(leg.departDateIso);
     const arriveDate = parseUtcIsoDate(leg.arriveDateIso);
@@ -313,6 +316,23 @@ export function computeLockDeadlineHeadroom(
       edge.fromNodeId === leg.fromNodeId
         ? edge.name.split('→')[0]?.trim() || leg.fromNodeId
         : leg.fromNodeId;
+
+    const buildTrimSuggestion = (
+      absDays: number,
+      deadlineLabel: string,
+      shiftVerb: 'shift departure' | 'depart'
+    ): string => {
+      if (upstreamAnchorNights >= absDays) {
+        if (selfIntermediateNights > 0 && priorUpstreamAnchorNights < absDays) {
+          return `Trim ${absDays} anchor night${absDays === 1 ? '' : 's'} (including intermediate stops along ${edge.name}) to clear ${deadlineLabel}.`;
+        }
+        return `Trim ${absDays} anchor night${absDays === 1 ? '' : 's'} before ${fromLabel} to clear ${deadlineLabel}.`;
+      }
+      if (upstreamAnchorNights === 0) {
+        return `${shiftVerb === 'depart' ? 'Depart' : 'Shift departure'} ${absDays}d earlier to clear ${deadlineLabel}.`;
+      }
+      return `Trim ${upstreamAnchorNights} upstream night${upstreamAnchorNights === 1 ? '' : 's'} and ${shiftVerb} ${absDays - upstreamAnchorNights}d earlier to clear ${deadlineLabel}.`;
+    };
 
     for (const gate of gates) {
       const findings = evaluateSeasonalGates([gate], departDate, arriveDate);
@@ -349,7 +369,10 @@ export function computeLockDeadlineHeadroom(
         let isEarlyClosure = false;
         let daysSlack = -1;
 
-        if (gate.specificClosureIso) {
+        if (
+          gate.specificClosureIso &&
+          gate.specificClosureIso.severity === 'BLOCKED'
+        ) {
           const scStartMs = toUtcMidnightMs(
             parseUtcIsoDate(gate.specificClosureIso.start)
           );
@@ -378,14 +401,23 @@ export function computeLockDeadlineHeadroom(
             win.startMmDd,
             win.endMmDd
           );
-          if (!arriveInWin && !departInWin) continue;
 
           if (win.startMmDd > win.endMmDd) {
             // Year-wrapping winter closure (e.g. Oct 19 .. May 7)
-            const hitMmDd = arriveInWin ? arriveMmDd : departMmDd;
-            if (hitMmDd >= win.startMmDd) {
-              // Missed fall closing deadline
-              deadlineMs = mmDdToUtcMidnightMs(arriveYear, win.startMmDd);
+            const spansWrap =
+              arriveYear > departYear && departMmDd < win.startMmDd;
+            if (!arriveInWin && !departInWin && !spansWrap) continue;
+
+            const departInFallHalf =
+              departInWin && departMmDd >= win.startMmDd;
+            const arriveInFallHalf =
+              arriveInWin && arriveMmDd >= win.startMmDd;
+
+            if (departInFallHalf || arriveInFallHalf || spansWrap) {
+              // Missed fall closing deadline (including Dec 28 -> Jan 3 spanning year boundary)
+              const closureYear =
+                departInFallHalf || spansWrap ? departYear : arriveYear;
+              deadlineMs = mmDdToUtcMidnightMs(closureYear, win.startMmDd);
               const daysOverdue = Math.max(
                 1,
                 diffUtcDays(arriveMidnight, deadlineMs) + 1
@@ -394,8 +426,9 @@ export function computeLockDeadlineHeadroom(
               isEarlyClosure = false;
             } else {
               // Arrived too early before spring reopening
+              const reopenYear = arriveInWin ? arriveYear : departYear;
               const reopenMs =
-                mmDdToUtcMidnightMs(departYear, win.endMmDd) + MS_PER_DAY;
+                mmDdToUtcMidnightMs(reopenYear, win.endMmDd) + MS_PER_DAY;
               deadlineMs = reopenMs;
               const daysEarly = Math.max(
                 1,
@@ -405,8 +438,14 @@ export function computeLockDeadlineHeadroom(
               isEarlyClosure = true;
             }
           } else {
-            // Non-wrapping closed window (e.g. May 11 .. May 14 gap)
-            deadlineMs = mmDdToUtcMidnightMs(arriveYear, win.startMmDd);
+            // Non-wrapping closed window (e.g. May 11 .. May 14 SLSMC gap)
+            const spansNonWrappingWin =
+              departMmDd < win.startMmDd && arriveMmDd > win.endMmDd;
+            if (!arriveInWin && !departInWin && !spansNonWrappingWin) continue;
+
+            const winYear =
+              departInWin || spansNonWrappingWin ? departYear : arriveYear;
+            deadlineMs = mmDdToUtcMidnightMs(winYear, win.startMmDd);
             const daysOverdue = Math.max(
               1,
               diffUtcDays(arriveMidnight, deadlineMs) + 1
@@ -425,9 +464,7 @@ export function computeLockDeadlineHeadroom(
 
         const suggestion = isEarlyClosure
           ? `Add ${absDays} anchor night${absDays === 1 ? '' : 's'} before ${fromLabel} (or delay departure by ${absDays}d) until ${gate.label} opens ${formatShortMonthDay(deadlineDateIso)}.`
-          : upstreamAnchorNights >= absDays
-            ? `Trim ${absDays} anchor night${absDays === 1 ? '' : 's'} before ${fromLabel} to clear ${deadlineLabel}.`
-            : `Trim ${upstreamAnchorNights} upstream night${upstreamAnchorNights === 1 ? '' : 's'} and shift departure ${absDays - upstreamAnchorNights}d earlier to clear ${deadlineLabel}.`;
+          : buildTrimSuggestion(absDays, deadlineLabel, 'shift departure');
 
         results.push({
           legIndex: leg.legIndex,
@@ -457,13 +494,59 @@ export function computeLockDeadlineHeadroom(
       if (cautionFinding) {
         // Triggered a shoulder/directional CAUTION window (e.g., SLSMC Sep 8 directional restriction)
         let deadlineMs = arriveMidnight;
-        for (const win of gate.windows) {
-          if (win.severity !== 'CAUTION') continue;
-          if (
-            isMmDdInWindow(arriveMmDd, win.startMmDd, win.endMmDd) ||
-            isMmDdInWindow(departMmDd, win.startMmDd, win.endMmDd)
-          ) {
-            deadlineMs = mmDdToUtcMidnightMs(arriveYear, win.startMmDd);
+        let matchedCaution = false;
+
+        if (
+          gate.specificClosureIso &&
+          gate.specificClosureIso.severity === 'CAUTION'
+        ) {
+          const scStartMs = toUtcMidnightMs(
+            parseUtcIsoDate(gate.specificClosureIso.start)
+          );
+          const scEndMs = toUtcMidnightMs(
+            parseUtcIsoDate(gate.specificClosureIso.end)
+          );
+          if (arriveMidnight >= scStartMs && departMidnight <= scEndMs) {
+            deadlineMs = scStartMs;
+            matchedCaution = true;
+          }
+        }
+
+        if (!matchedCaution) {
+          for (const win of gate.windows) {
+            if (win.severity !== 'CAUTION') continue;
+            const arriveInWin = isMmDdInWindow(
+              arriveMmDd,
+              win.startMmDd,
+              win.endMmDd
+            );
+            const departInWin = isMmDdInWindow(
+              departMmDd,
+              win.startMmDd,
+              win.endMmDd
+            );
+            const spansNonWrappingWin =
+              win.startMmDd <= win.endMmDd &&
+              departMmDd < win.startMmDd &&
+              arriveMmDd > win.endMmDd;
+            if (!arriveInWin && !departInWin && !spansNonWrappingWin) continue;
+
+            if (win.startMmDd > win.endMmDd) {
+              // Year-wrapping CAUTION window (e.g. Nov 15 .. Mar 15)
+              if (arriveInWin && arriveMmDd <= win.endMmDd) {
+                deadlineMs = mmDdToUtcMidnightMs(arriveYear - 1, win.startMmDd);
+              } else if (departInWin && departMmDd >= win.startMmDd) {
+                deadlineMs = mmDdToUtcMidnightMs(departYear, win.startMmDd);
+              } else if (departInWin && departMmDd <= win.endMmDd) {
+                deadlineMs = mmDdToUtcMidnightMs(departYear - 1, win.startMmDd);
+              } else {
+                deadlineMs = mmDdToUtcMidnightMs(arriveYear, win.startMmDd);
+              }
+            } else {
+              const winYear =
+                departInWin || spansNonWrappingWin ? departYear : arriveYear;
+              deadlineMs = mmDdToUtcMidnightMs(winYear, win.startMmDd);
+            }
             break;
           }
         }
@@ -477,10 +560,11 @@ export function computeLockDeadlineHeadroom(
           deadlineDateIso,
           'CAUTION'
         );
-        const suggestion =
-          upstreamAnchorNights >= daysOverdue
-            ? `Trim ${daysOverdue} anchor night${daysOverdue === 1 ? '' : 's'} before ${fromLabel} to clear ${deadlineLabel}.`
-            : `Trim ${upstreamAnchorNights} upstream night${upstreamAnchorNights === 1 ? '' : 's'} and depart ${daysOverdue - upstreamAnchorNights}d earlier to clear ${deadlineLabel}.`;
+        const suggestion = buildTrimSuggestion(
+          daysOverdue,
+          deadlineLabel,
+          'depart'
+        );
 
         results.push({
           legIndex: leg.legIndex,
@@ -606,7 +690,7 @@ export function computeFuelStopLedger(
 
   for (let idx = 0; idx < timeline.legs.length; idx += 1) {
     const leg = timeline.legs[idx];
-    const ref = scenario.corridorRefs[idx];
+    const ref = scenario.corridorRefs[leg.legIndex];
     const edge = edgeMap.get(leg.edgeId);
     if (!edge) continue;
 
@@ -793,20 +877,35 @@ export function computeDynamicProvisioning(
   const hasInlandLegs = inlandLegCount > 0;
   const inlandRoDisabled = hasInlandLegs && !vessel.freshwaterWatermakerAllowed;
 
+  const safeWatermakerHrs = Number.isFinite(watermakerHrsPerDay)
+    ? Math.max(0, watermakerHrsPerDay)
+    : 2;
+  const safeMotoringPct = Number.isFinite(motoringPct)
+    ? Math.max(0, Math.min(100, motoringPct))
+    : 15;
+  const safeTimelineUnderway = Number.isFinite(timeline.totalUnderwayDays)
+    ? timeline.totalUnderwayDays
+    : 1;
+  const safeTimelineAnchor = Number.isFinite(timeline.totalAnchorDays)
+    ? timeline.totalAnchorDays
+    : 0;
+
   const longestLegEdge = longestLeg ? edgeMap.get(longestLeg.edgeId) : undefined;
   const longestLegIsInland =
     Boolean(longestLegEdge) && isFreshwaterOrInland(longestLegEdge!.waterType);
   const longestLegRoHrs =
     longestLegIsInland && !vessel.freshwaterWatermakerAllowed
       ? 0
-      : watermakerHrsPerDay;
+      : safeWatermakerHrs;
 
-  const longestLegDays = Math.max(
-    1,
-    Math.ceil(longestLeg?.underwayDays ?? timeline.totalUnderwayDays)
-  );
-  const totalUnderwayDays = Math.max(1, Math.ceil(timeline.totalUnderwayDays));
-  const totalAnchorDays = Math.max(0, Math.round(timeline.totalAnchorDays));
+  const longestLegRawDays =
+    typeof longestLeg?.underwayDays === 'number' &&
+    Number.isFinite(longestLeg.underwayDays)
+      ? longestLeg.underwayDays
+      : safeTimelineUnderway;
+  const longestLegDays = Math.max(1, Math.ceil(longestLegRawDays));
+  const totalUnderwayDays = Math.max(1, Math.ceil(safeTimelineUnderway));
+  const totalAnchorDays = Math.max(0, Math.round(safeTimelineAnchor));
   const totalActiveCruisingDays = totalUnderwayDays + totalAnchorDays;
 
   const longestLegPlan = calculateProvisioningPlan(
@@ -814,7 +913,7 @@ export function computeDynamicProvisioning(
       crewCount,
       passageDays: longestLegDays,
       watermakerHoursPerDay: longestLegRoHrs,
-      motoringPercentage: motoringPct,
+      motoringPercentage: safeMotoringPct,
       safetyMarginDays: 7,
     },
     vessel
@@ -825,22 +924,22 @@ export function computeDynamicProvisioning(
     {
       crewCount,
       passageDays: totalActiveCruisingDays,
-      watermakerHoursPerDay: inlandRoDisabled ? 0 : watermakerHrsPerDay,
-      motoringPercentage: motoringPct,
+      watermakerHoursPerDay: inlandRoDisabled ? 0 : safeWatermakerHrs,
+      motoringPercentage: safeMotoringPct,
       safetyMarginDays: 0,
     },
     vessel
   );
 
   const offshoreWatermakerYieldLitersPerDay = Number(
-    Math.max(0, vessel.watermakerRateLph * Math.max(0, watermakerHrsPerDay)).toFixed(0)
+    Math.max(0, vessel.watermakerRateLph * safeWatermakerHrs).toFixed(0)
   );
   const effectiveInlandWatermakerYieldLitersPerDay = inlandRoDisabled
     ? 0
     : offshoreWatermakerYieldLitersPerDay;
 
   const estimatedTotalFuelLiters = Math.round(
-    totalUnderwayDays * 24 * (Math.max(0, Math.min(100, motoringPct)) / 100) * vessel.fuelBurnLph
+    totalUnderwayDays * 24 * (safeMotoringPct / 100) * vessel.fuelBurnLph
   );
   const refuelStopsNeeded =
     vessel.fuelUsableLiters > 0
@@ -857,7 +956,7 @@ export function computeDynamicProvisioning(
     let bucketAnchor = 0;
     let bucketHasInland = false;
 
-    const dailyCrewWater = Math.max(1, Math.min(8, crewCount)) * 20;
+    const dailyCrewWater = fullVoyagePlan.crewCount * 20;
 
     for (let i = 0; i < timeline.legs.length; i += 1) {
       const leg = timeline.legs[i];
@@ -868,10 +967,17 @@ export function computeDynamicProvisioning(
         isLast || !toNode || toNode.kind === 'port' || toNode.kind === 'lock-system';
 
       bucketLegIndices.push(leg.legIndex);
-      bucketDist += leg.distanceNM;
-      bucketUnderway += leg.underwayDays;
-      bucketAnchor +=
-        leg.anchorNightsAtDest + (leg.intermediateAnchorNights ?? 0);
+      bucketDist += Number.isFinite(leg.distanceNM) ? leg.distanceNM : 0;
+      bucketUnderway += Number.isFinite(leg.underwayDays) ? leg.underwayDays : 0;
+      const legDestNights = Number.isFinite(leg.anchorNightsAtDest)
+        ? Math.max(0, leg.anchorNightsAtDest)
+        : 0;
+      const legInterNights =
+        typeof leg.intermediateAnchorNights === 'number' &&
+        Number.isFinite(leg.intermediateAnchorNights)
+          ? Math.max(0, leg.intermediateAnchorNights)
+          : 0;
+      bucketAnchor += legDestNights + legInterNights;
       if (edge && isFreshwaterOrInland(edge.waterType)) {
         bucketHasInland = true;
       }
@@ -900,7 +1006,7 @@ export function computeDynamicProvisioning(
   }
 
   const inlandRoWarning = inlandRoDisabled
-    ? `Saltwater RO watermaker disabled across ${inlandLegCount} freshwater/inland leg${inlandLegCount === 1 ? '' : 's'} (0 L/day RO yield — rely on 700 L shore tank fills at marina/canal walls).`
+    ? `Saltwater RO watermaker disabled across ${inlandLegCount} freshwater/inland leg${inlandLegCount === 1 ? '' : 's'} (0 L/day RO yield — rely on ${vessel.freshWaterCapacityLiters} L shore tank fills at marina/canal walls).`
     : undefined;
 
   return {
@@ -1010,7 +1116,8 @@ export function computeCrewChangeWindows(
   }
   const usedLayoverNodes = new Set<string>();
 
-  for (const leg of timeline.legs) {
+  for (let idx = 0; idx < timeline.legs.length; idx += 1) {
+    const leg = timeline.legs[idx];
     const node = nodeMap.get(leg.toNodeId);
     const airport = resolveNodeAirportInfo(leg.toNodeId, node);
     const arriveDate = parseUtcIsoDate(leg.arriveDateIso);
@@ -1023,7 +1130,7 @@ export function computeCrewChangeWindows(
 
     const totalStayDays = Number((leg.anchorNightsAtDest + layoverDays).toFixed(1));
     const departDate = addUtcDays(arriveDate, totalStayDays);
-    const isFinalDest = leg.legIndex === timeline.legs.length - 1;
+    const isFinalDest = idx === timeline.legs.length - 1;
 
     let suitability: CrewChangeWindow['suitability'];
     let suitabilityLabel: string;
@@ -1071,13 +1178,14 @@ export function computeCrewChangeWindows(
  * Aggregates curated intermediate anchorages and crew-pinned custom stops for a
  * single CorridorEdge from:
  * 1. Flagship coastal anchorage catalog (when edge.legacyLegNumber is present)
- * 2. NETWORK_PORT_DOSSIERS[edge.toNodeId].anchorages
+ * 2. NETWORK_PORT_DOSSIERS[destNodeId ?? edge.toNodeId].anchorages
  * 3. edge.intermediateFuelStops (interpolated cleanly along edge.waypoints)
  * 4. Matching crew custom_anchorages rows (corridorId === edge.id or matching legacyLegNumber)
  */
 export function getCorridorAnchorageCatalog(
   edge: CorridorEdge,
-  customPins: readonly PlannerAnchorage[] = []
+  customPins: readonly PlannerAnchorage[] = [],
+  destNodeId?: string
 ): CorridorAnchorageCatalogItem[] {
   const items: CorridorAnchorageCatalogItem[] = [];
   const seenIds = new Set<string>();
@@ -1117,14 +1225,15 @@ export function getCorridorAnchorageCatalog(
     }
   }
 
-  // 2. Destination port dossier anchorages
-  const destDossier = NETWORK_PORT_DOSSIER_MAP.get(edge.toNodeId);
+  // 2. Destination port dossier anchorages (supports reversed corridors via optional destNodeId)
+  const targetDestNodeId = destNodeId ?? edge.toNodeId;
+  const destDossier = NETWORK_PORT_DOSSIER_MAP.get(targetDestNodeId);
   if (destDossier?.anchorages) {
     for (const spot of destDossier.anchorages) {
       if (!Number.isFinite(spot.lat) || !Number.isFinite(spot.lon)) continue;
       const slug = slugifyId(spot.name);
       pushItem({
-        id: `dossier-${edge.toNodeId}-${slug}`,
+        id: `dossier-${targetDestNodeId}-${slug}`,
         corridorId: edge.id,
         name: spot.name,
         shortName: spot.name.split('(')[0]?.trim() || spot.name,

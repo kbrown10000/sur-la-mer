@@ -816,6 +816,8 @@ export default function VoyageModelerClient() {
   }, [destinationNodeId]);
 
   // Fetch crew custom anchorages matching active scenario voyageId OR any active corridorId
+  const baseVoyageId = activeScenario.id.replace(/-custom$/, '');
+
   const activeCorridorIdsKey = useMemo(
     () =>
       Array.from(new Set(activeScenario.corridorRefs.map((r) => r.edgeId)))
@@ -824,10 +826,20 @@ export default function VoyageModelerClient() {
     [activeScenario.corridorRefs]
   );
 
+  // Never leave the chart stuck in crosshair pin-drop mode when switching tabs or base voyages
+  useEffect(() => {
+    if (deepDiveTab !== 'customizer') {
+      setPinDropMode(false);
+    }
+  }, [deepDiveTab]);
+
+  useEffect(() => {
+    setPinDropMode(false);
+  }, [baseVoyageId]);
+
   useEffect(() => {
     const controller = new AbortController();
     const params = new URLSearchParams();
-    const baseVoyageId = activeScenario.id.replace(/-custom$/, '');
     if (baseVoyageId) {
       params.set('voyageId', baseVoyageId);
     }
@@ -850,7 +862,7 @@ export default function VoyageModelerClient() {
       });
 
     return () => controller.abort();
-  }, [activeScenario.id, activeCorridorIdsKey]);
+  }, [baseVoyageId, activeCorridorIdsKey]);
 
   // Build selected intermediate stop markers for VoyageCorridorMap
   const selectedIntermediateStops: SelectedIntermediateStopMarker[] = useMemo(() => {
@@ -862,7 +874,13 @@ export default function VoyageModelerClient() {
       const edge = CORRIDOR_EDGE_MAP.get(ref.edgeId);
       if (!edge) continue;
       const selectedSet = new Set(selectedIds);
-      const catalog = getCorridorAnchorageCatalog(edge, customAnchorages);
+      const destNodeId =
+        ref.direction === 'reverse' ? edge.fromNodeId : edge.toNodeId;
+      const catalog = getCorridorAnchorageCatalog(
+        edge,
+        customAnchorages,
+        destNodeId
+      );
       for (const item of catalog) {
         if (!selectedSet.has(item.id) || seen.has(item.id)) continue;
         seen.add(item.id);

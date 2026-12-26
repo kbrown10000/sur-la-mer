@@ -242,7 +242,11 @@ export function computeVoyageTimeline(
       }
     );
 
-    const anchorNights = Math.max(0, Math.round(ref.anchorNightsAtDest ?? 0));
+    const anchorNights =
+      typeof ref.anchorNightsAtDest === 'number' &&
+      Number.isFinite(ref.anchorNightsAtDest)
+        ? Math.max(0, Math.round(ref.anchorNightsAtDest))
+        : 0;
     const lockCount = edge.constraints.lockCount ?? 0;
 
     legs.push({
@@ -481,7 +485,11 @@ export function proposeLayoverBlocks(
           corridorIdx: hubAfterLegIdx + 1 + relIdx,
           underwayHours: probe.estimatedTransitHours,
           intermediateNights: computeIntermediateAnchorNights(ref),
-          anchorNights: Math.max(0, Math.round(ref.anchorNightsAtDest ?? 0)),
+          anchorNights:
+            typeof ref.anchorNightsAtDest === 'number' &&
+            Number.isFinite(ref.anchorNightsAtDest)
+              ? Math.max(0, Math.round(ref.anchorNightsAtDest))
+              : 0,
         };
       })
       .filter((item): item is NonNullable<typeof item> => item !== null);

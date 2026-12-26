@@ -162,6 +162,7 @@ const CorridorRefSchema = z.object({
   selectedAnchorageIds: z
     .array(z.string().trim().min(1).max(80))
     .max(20)
+    .transform((ids) => ids.filter((id) => !FORBIDDEN_JSON_KEYS.has(id)))
     .optional(),
   intermediateNightsByStop: z
     .record(z.string().trim().min(1).max(80), z.number().int().min(0).max(30))
@@ -171,8 +172,9 @@ const CorridorRefSchema = z.object({
     .transform((rec) => {
       const clean: Record<string, number> = {};
       for (const [key, val] of Object.entries(rec)) {
-        if (FORBIDDEN_JSON_KEYS.has(key)) continue;
-        clean[key] = val;
+        const trimmedKey = key.trim();
+        if (!trimmedKey || FORBIDDEN_JSON_KEYS.has(trimmedKey)) continue;
+        clean[trimmedKey] = val;
       }
       return clean;
     })
