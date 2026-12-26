@@ -71,9 +71,14 @@ export default function AlternateRoutesShowcase() {
   const featuredCards = useMemo(() => {
     return [...allCuratedCards]
       .sort((a, b) => {
-        const scoreA = computeVoyageMomentumScore(tallies[a.preset.id]);
-        const scoreB = computeVoyageMomentumScore(tallies[b.preset.id]);
+        const tallyA = tallies[a.preset.id];
+        const tallyB = tallies[b.preset.id];
+        const scoreA = computeVoyageMomentumScore(tallyA);
+        const scoreB = computeVoyageMomentumScore(tallyB);
         if (scoreB !== scoreA) return scoreB - scoreA;
+        const topA = tallyA?.topPickCount ?? 0;
+        const topB = tallyB?.topPickCount ?? 0;
+        if (topB !== topA) return topB - topA;
         if (a.fallbackRank !== b.fallbackRank) return a.fallbackRank - b.fallbackRank;
         return a.presetIndex - b.presetIndex;
       })

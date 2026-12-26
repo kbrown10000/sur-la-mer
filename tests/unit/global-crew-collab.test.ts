@@ -22,6 +22,10 @@ import {
   POST as votesPOST,
 } from '@/app/api/voyages/votes/route';
 import { computeVoyageMomentumScore } from '@/components/voyages/AlternateRouteBallot';
+import {
+  filterCorridorNotesForLeg,
+  type CorridorNoteLegOption,
+} from '@/components/voyages/VoyageCorridorNotesPanel';
 import { normalizeCrewVoyageId } from '@/components/voyages/VoyageCrewInterestPanel';
 import {
   buildHostedLegShareMessage,
@@ -37,6 +41,7 @@ import { resetFallbackLegHostsForTests } from '@/lib/leg-hosts-store';
 import { resetFallbackPlannerStore } from '@/lib/planner-store';
 import * as supabaseServer from '@/lib/supabase/server';
 import type { LegHostRecord } from '@/types/leg-hosts';
+import type { AnchorageNoteRecord } from '@/types/planner';
 
 const RAW_EMOJI_OR_DINGBAT_REGEX =
   /[\p{Extended_Pictographic}\u{1F1E6}-\u{1F1FF}\u{2600}-\u{26FF}\u{2700}-\u{27BF}]/u;
@@ -650,6 +655,110 @@ describe('Phase 2: Global Crew Collaboration Across All 9 Voyages', () => {
       // Both queries returned fakeRow — JS Map must deduplicate to 1 row
       expect(data.notes).toHaveLength(1);
       expect(orSpy).not.toHaveBeenCalled();
+    });
+
+    it('filterCorridorNotesForLeg prevents cross-voyage corridor notes from bleeding into unrelated legs with the same legNumber', () => {
+      const flagshipLegs: CorridorNoteLegOption[] = [
+        {
+          legNumber: 1,
+          corridorId: 'sb-to-cabo',
+          fromNodeId: 'santa-barbara',
+          toNodeId: 'cabo',
+          label: 'Santa Barbara → Cabo',
+        },
+        {
+          legNumber: 10,
+          corridorId: 'gibraltar-to-mallorca',
+          fromNodeId: 'gibraltar',
+          toNodeId: 'mallorca',
+          label: 'Gibraltar → Mallorca',
+        },
+      ];
+      const legByNumber = new Map(flagshipLegs.map((l) => [l.legNumber, l]));
+      const legByCorridorId = new Map(flagshipLegs.map((l) => [l.corridorId, l]));
+
+      const notes: AnchorageNoteRecord[] = [
+        {
+          id: 'note-cross-voyage-mallorca',
+          voyageId: 'gibraltar-to-greece-croatia',
+          corridorId: 'gibraltar-to-mallorca',
+          anchorageId: 'mallorca',
+          legNumber: 1, // Leg 1 on Eastern Med, but Leg 10 on Flagship!
+          crewId: 'crew-1',
+          authorHandle: 'nora',
+          authorDisplayName: 'Nora Chen',
+          authorAvatarColor: '#1B576E',
+          authorIsSkipper: false,
+          body: 'Palma anchorage tip posted on Eastern Med Leg 1.',
+          createdAt: '2026-12-26T00:00:00.000Z',
+        },
+        {
+          id: 'note-flagship-leg1-legacy',
+          voyageId: 'sb-to-amalfi-2027',
+          corridorId: null,
+          anchorageId: 'cabo',
+          legNumber: 1,
+          crewId: 'crew-2',
+          authorHandle: 'sam',
+          authorDisplayName: 'Sam',
+          authorAvatarColor: '#1B7A5E',
+          authorIsSkipper: false,
+          body: 'Legacy Flagship Leg 1 note without corridorId.',
+          createdAt: '2026-12-26T00:01:00.000Z',
+        },
+        {
+          id: 'note-other-voyage-no-corridor',
+          voyageId: 'sb-to-south-pacific',
+          corridorId: null,
+          anchorageId: 'honolulu-hawaii',
+          legNumber: 1,
+          crewId: 'crew-3',
+          authorHandle: 'kai',
+          authorDisplayName: 'Kai',
+          authorAvatarColor: '#8C6B2C',
+          authorIsSkipper: false,
+          body: 'Unrelated voyage note without corridorId.',
+          createdAt: '2026-12-26T00:02:00.000Z',
+        },
+      ];
+
+      // 'all' includes every fetched note
+      expect(
+        filterCorridorNotesForLeg(
+          notes,
+          'all',
+          'sb-to-amalfi-2027',
+          legByNumber,
+          legByCorridorId
+        ).map((n) => n.id)
+      ).toEqual([
+        'note-cross-voyage-mallorca',
+        'note-flagship-leg1-legacy',
+        'note-other-voyage-no-corridor',
+      ]);
+
+      // Flagship Leg 1 (sb-to-cabo) MUST NOT show Eastern Med Leg 1 (gibraltar-to-mallorca) or other-voyage null-corridor note,
+      // and MUST still include same-voyage legacy Leg 1 note
+      expect(
+        filterCorridorNotesForLeg(
+          notes,
+          '1',
+          'sb-to-amalfi-2027',
+          legByNumber,
+          legByCorridorId
+        ).map((n) => n.id)
+      ).toEqual(['note-flagship-leg1-legacy']);
+
+      // Flagship Leg 10 (gibraltar-to-mallorca) MUST show the cross-voyage Palma note
+      expect(
+        filterCorridorNotesForLeg(
+          notes,
+          '10',
+          'sb-to-amalfi-2027',
+          legByNumber,
+          legByCorridorId
+        ).map((n) => n.id)
+      ).toEqual(['note-cross-voyage-mallorca']);
     });
   });
 

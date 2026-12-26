@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { RosterEntry, RosterListResponse } from '@/types/rsvp';
 import { CANONICAL_PORTS } from '@/data/ports';
 import { CORRIDOR_EDGE_MAP } from '@/data/network/corridors';
@@ -70,27 +70,47 @@ export default function LiveRosterBoard({
     }
   }, [effectiveVoyageId, isFlagshipScope, initialPortFilter]);
 
+  const activeVoyageIdRef = useRef(effectiveVoyageId);
+  activeVoyageIdRef.current = effectiveVoyageId;
+
+  // Clear previous voyage manifest entries immediately on voyage/scope switch
+  // (keeps refreshKey-only refreshes flicker-free)
+  useEffect(() => {
+    setEntries([]);
+    setLoading(true);
+  }, [effectiveVoyageId]);
+
   const fetchRoster = useCallback(
     async (signal?: AbortSignal) => {
+      const targetVoyageId = effectiveVoyageId;
       try {
         setRefreshing(true);
         const url = isFlagshipScope
           ? '/api/roster'
-          : `/api/roster?voyageId=${encodeURIComponent(effectiveVoyageId)}`;
+          : `/api/roster?voyageId=${encodeURIComponent(targetVoyageId)}`;
         const res = await fetch(url, { cache: 'no-store', signal });
-        if (res.ok && !signal?.aborted) {
+        if (
+          res.ok &&
+          !signal?.aborted &&
+          activeVoyageIdRef.current === targetVoyageId
+        ) {
           const data: RosterListResponse = await res.json();
-          if (data.success && Array.isArray(data.entries)) {
+          if (
+            !signal?.aborted &&
+            activeVoyageIdRef.current === targetVoyageId &&
+            data.success &&
+            Array.isArray(data.entries)
+          ) {
             setEntries(data.entries);
             setIsDemoMode(Boolean(data.fallback));
           }
         }
       } catch (err) {
-        if (!signal?.aborted) {
+        if (!signal?.aborted && activeVoyageIdRef.current === targetVoyageId) {
           console.warn('Failed to load live roster:', err);
         }
       } finally {
-        if (!signal?.aborted) {
+        if (!signal?.aborted && activeVoyageIdRef.current === targetVoyageId) {
           setLoading(false);
           setRefreshing(false);
         }

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
   AlertCircle,
@@ -206,7 +206,10 @@ export default function CasualLegSignupBoard({
     return adaptVoyageToJoinableLegs(activeScenario);
   }, [isFlagshipActive, activeScenario]);
 
-  const alternateLegs: JoinableVoyageLeg[] = adaptedAlternateData?.legs ?? [];
+  const alternateLegs: JoinableVoyageLeg[] = useMemo(
+    () => adaptedAlternateData?.legs ?? [],
+    [adaptedAlternateData]
+  );
 
   useEffect(() => {
     const story = getAlternateRouteStory(activeScenario);
@@ -310,23 +313,38 @@ export default function CasualLegSignupBoard({
     return () => controller.abort();
   }, []);
 
+  const activeVoyageIdRef = useRef(effectiveVoyageId);
+  activeVoyageIdRef.current = effectiveVoyageId;
+
   const loadRegistrations = useCallback(
     async (signal?: AbortSignal) => {
+      const targetVoyageId = effectiveVoyageId;
       try {
         setLoadingRegs(true);
         const res = await fetch(
-          `/api/legs/registrations?voyageId=${encodeURIComponent(effectiveVoyageId)}`,
+          `/api/legs/registrations?voyageId=${encodeURIComponent(targetVoyageId)}`,
           { cache: 'no-store', signal }
         );
-        if (!res.ok || signal?.aborted) return;
+        if (
+          !res.ok ||
+          signal?.aborted ||
+          activeVoyageIdRef.current !== targetVoyageId
+        ) {
+          return;
+        }
         const data = (await res.json()) as LegRegistrationsResponse;
-        if (!signal?.aborted && data.success && Array.isArray(data.registrations)) {
+        if (
+          !signal?.aborted &&
+          activeVoyageIdRef.current === targetVoyageId &&
+          data.success &&
+          Array.isArray(data.registrations)
+        ) {
           setRegistrations(data.registrations);
         }
       } catch {
         // Keep current registrations on transient error or abort
       } finally {
-        if (!signal?.aborted) {
+        if (!signal?.aborted && activeVoyageIdRef.current === targetVoyageId) {
           setLoadingRegs(false);
         }
       }
@@ -336,14 +354,26 @@ export default function CasualLegSignupBoard({
 
   const loadLegHosts = useCallback(
     async (signal?: AbortSignal) => {
+      const targetVoyageId = effectiveVoyageId;
       try {
         const res = await fetch(
-          `/api/legs/hosts?voyageId=${encodeURIComponent(effectiveVoyageId)}`,
+          `/api/legs/hosts?voyageId=${encodeURIComponent(targetVoyageId)}`,
           { cache: 'no-store', signal }
         );
-        if (!res.ok || signal?.aborted) return;
+        if (
+          !res.ok ||
+          signal?.aborted ||
+          activeVoyageIdRef.current !== targetVoyageId
+        ) {
+          return;
+        }
         const data = (await res.json()) as LegHostsResponse;
-        if (!signal?.aborted && data.success && Array.isArray(data.hosts)) {
+        if (
+          !signal?.aborted &&
+          activeVoyageIdRef.current === targetVoyageId &&
+          data.success &&
+          Array.isArray(data.hosts)
+        ) {
           setLegHosts(data.hosts);
         }
       } catch {
@@ -354,12 +384,16 @@ export default function CasualLegSignupBoard({
   );
 
   useEffect(() => {
-    const controller = new AbortController();
+    setRegistrations([]);
     setLegHosts(isFlagshipActive ? SEEDED_LEG_HOSTS : []);
+  }, [effectiveVoyageId, isFlagshipActive]);
+
+  useEffect(() => {
+    const controller = new AbortController();
     void loadRegistrations(controller.signal);
     void loadLegHosts(controller.signal);
     return () => controller.abort();
-  }, [loadRegistrations, loadLegHosts, isFlagshipActive, crew?.id]);
+  }, [loadRegistrations, loadLegHosts, crew?.id]);
 
   const hostsByLeg = useMemo(() => {
     const map = new Map<number, LegHostRecord>();
@@ -2174,6 +2208,7 @@ export default function CasualLegSignupBoard({
         legOptions={activeHostedLegOptions}
         onClose={() => setHostModalOpen(false)}
         onHostedSuccess={(newHost) => {
+          if (activeVoyageIdRef.current !== effectiveVoyageId) return;
           setLegHosts((prev) => {
             const next = prev.filter((h) => h.legNumber !== newHost.legNumber);
             return [...next, newHost].sort((a, b) => a.legNumber - b.legNumber);

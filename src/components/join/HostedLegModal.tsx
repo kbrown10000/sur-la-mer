@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   X,
   Users,
@@ -58,15 +58,18 @@ export default function HostedLegModal({
 }: HostedLegModalProps) {
   const { crew } = useCrew();
   const effectiveVoyageId = voyageId?.trim() || FLAGSHIP_VOYAGE_ID;
-  const resolvedLegOptions: HostedLegOption[] =
-    legOptions && legOptions.length > 0
-      ? legOptions
-      : SAILOR_PASSAGES.map((p) => ({
-          legNumber: p.legNumber,
-          shortTitle: p.shortTitle,
-          windowLabel: p.plannedWindowLabel,
-          corridorId: null,
-        }));
+  const resolvedLegOptions: HostedLegOption[] = useMemo(
+    () =>
+      legOptions && legOptions.length > 0
+        ? legOptions
+        : SAILOR_PASSAGES.map((p) => ({
+            legNumber: p.legNumber,
+            shortTitle: p.shortTitle,
+            windowLabel: p.plannedWindowLabel,
+            corridorId: null,
+          })),
+    [legOptions]
+  );
 
   const [legNumber, setLegNumber] = useState<number>(initialLegNumber);
   const [theme, setTheme] = useState<LegHostTheme>('family');
@@ -82,6 +85,11 @@ export default function HostedLegModal({
   const [copied, setCopied] = useState(false);
 
   useEffect(() => {
+    setTitle('');
+    setTagline('');
+  }, [effectiveVoyageId]);
+
+  useEffect(() => {
     if (!open) return;
     const validLeg = resolvedLegOptions.some((o) => o.legNumber === initialLegNumber)
       ? initialLegNumber
@@ -90,7 +98,7 @@ export default function HostedLegModal({
     setSavedHost(null);
     setErrorMessage(null);
     setCopied(false);
-  }, [open, initialLegNumber, effectiveVoyageId, resolvedLegOptions.length]);
+  }, [open, initialLegNumber, effectiveVoyageId, resolvedLegOptions]);
 
   useEffect(() => {
     if (crew && !hostName) {
@@ -340,7 +348,7 @@ export default function HostedLegModal({
                         type="button"
                         onClick={() => setTheme(item.id)}
                         aria-pressed={active}
-                        className={`rounded-xl border px-3.5 py-3 text-left transition-colors ${
+                        className={`rounded-xl border px-3.5 py-3 text-left transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E] ${
                           active
                             ? 'border-[#09384E] bg-[#09384E] text-[#FAFBF4]'
                             : 'border-[#D4D7C5] bg-[#F2F4E7] text-[#09384E] hover:bg-[#E3F0F0]'
@@ -348,16 +356,16 @@ export default function HostedLegModal({
                       >
                         <div className="flex items-center gap-1.5 text-xs font-bold">
                           {item.id === 'colleagues-bots' && (
-                            <Bot className="h-3.5 w-3.5 text-[#C39F58]" />
+                            <Bot className="h-3.5 w-3.5 text-[#C39F58]" aria-hidden="true" />
                           )}
                           {item.id === 'family' && (
-                            <Heart className="h-3.5 w-3.5 text-[#C39F58]" />
+                            <Heart className="h-3.5 w-3.5 text-[#C39F58]" aria-hidden="true" />
                           )}
                           {item.id === 'friends' && (
-                            <Users className="h-3.5 w-3.5 text-[#C39F58]" />
+                            <Users className="h-3.5 w-3.5 text-[#C39F58]" aria-hidden="true" />
                           )}
                           {item.id === 'celebration' && (
-                            <Sparkles className="h-3.5 w-3.5 text-[#C39F58]" />
+                            <Sparkles className="h-3.5 w-3.5 text-[#C39F58]" aria-hidden="true" />
                           )}
                           <span>{item.label}</span>
                         </div>

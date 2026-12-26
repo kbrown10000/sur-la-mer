@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   MessageSquare,
   Send,
@@ -37,6 +37,32 @@ function formatNoteDate(iso: string): string {
   }
 }
 
+/**
+ * Filters corridor/anchorage notes for a selected leg without allowing
+ * cross-voyage corridor notes (which carry their source voyage's legNumber)
+ * to bleed into an unrelated leg with the same legNumber in the active voyage.
+ */
+export function filterCorridorNotesForLeg(
+  notes: AnchorageNoteRecord[],
+  filterLeg: string,
+  voyageId: string,
+  legByNumber: ReadonlyMap<number, CorridorNoteLegOption>,
+  legByCorridorId: ReadonlyMap<string, CorridorNoteLegOption>
+): AnchorageNoteRecord[] {
+  if (filterLeg === 'all') return notes;
+  const targetNum = Number(filterLeg);
+  const targetLeg = legByNumber.get(targetNum);
+  return notes.filter((n) => {
+    if (targetLeg?.corridorId && n.corridorId === targetLeg.corridorId) {
+      return true;
+    }
+    if (n.corridorId && legByCorridorId.has(n.corridorId)) {
+      return false;
+    }
+    return n.voyageId === voyageId && n.legNumber === targetNum;
+  });
+}
+
 export default function VoyageCorridorNotesPanel({
   voyageId,
   legs,
@@ -67,15 +93,31 @@ export default function VoyageCorridorNotesPanel({
     return unique.join(',');
   }, [legs]);
 
+  const activeKey = `${voyageId}::${corridorIdsKey}`;
+  const activeKeyRef = useRef(activeKey);
+  activeKeyRef.current = activeKey;
+
+  const firstLegNumberRef = useRef<number>(legs[0]?.legNumber ?? 1);
+  firstLegNumberRef.current = legs[0]?.legNumber ?? 1;
+
   useEffect(() => {
     setFilterLeg('all');
-    setSelectedLegNumber(legs[0]?.legNumber ?? 1);
+    setSelectedLegNumber(firstLegNumberRef.current);
     setFeedback(null);
-  }, [voyageId, legs]);
+    setNotes([]);
+  }, [voyageId, corridorIdsKey]);
+
+  useEffect(() => {
+    if (legs.length === 0) return;
+    setSelectedLegNumber((prev) =>
+      legs.some((l) => l.legNumber === prev) ? prev : legs[0].legNumber
+    );
+  }, [legs]);
 
   const fetchNotes = useCallback(
     async (signal?: AbortSignal) => {
       if (!voyageId) return;
+      const requestKey = `${voyageId}::${corridorIdsKey}`;
       setLoading(true);
       try {
         const params = new URLSearchParams();
@@ -87,18 +129,25 @@ export default function VoyageCorridorNotesPanel({
           cache: 'no-store',
           signal,
         });
-        if (!res.ok || signal?.aborted) return;
+        if (!res.ok || signal?.aborted || activeKeyRef.current !== requestKey) {
+          return;
+        }
         const data = (await res.json()) as {
           success?: boolean;
           notes?: AnchorageNoteRecord[];
         };
-        if (!signal?.aborted && data.success && Array.isArray(data.notes)) {
+        if (
+          !signal?.aborted &&
+          activeKeyRef.current === requestKey &&
+          data.success &&
+          Array.isArray(data.notes)
+        ) {
           setNotes(data.notes);
         }
       } catch {
         // Ignore abort / transient offline fetch errors
       } finally {
-        if (!signal?.aborted) {
+        if (!signal?.aborted && activeKeyRef.current === requestKey) {
           setLoading(false);
         }
       }
@@ -130,16 +179,17 @@ export default function VoyageCorridorNotesPanel({
     return map;
   }, [legs]);
 
-  const visibleNotes = useMemo(() => {
-    if (filterLeg === 'all') return notes;
-    const targetNum = Number(filterLeg);
-    const targetLeg = legByNumber.get(targetNum);
-    return notes.filter(
-      (n) =>
-        n.legNumber === targetNum ||
-        (targetLeg?.corridorId && n.corridorId === targetLeg.corridorId)
-    );
-  }, [notes, filterLeg, legByNumber]);
+  const visibleNotes = useMemo(
+    () =>
+      filterCorridorNotesForLeg(
+        notes,
+        filterLeg,
+        voyageId,
+        legByNumber,
+        legByCorridorId
+      ),
+    [notes, filterLeg, voyageId, legByNumber, legByCorridorId]
+  );
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -163,6 +213,7 @@ export default function VoyageCorridorNotesPanel({
     const targetLeg = legByNumber.get(selectedLegNumber) ?? legs[0];
     if (!targetLeg) return;
 
+    const requestKey = activeKeyRef.current;
     setSubmitting(true);
     setFeedback(null);
     try {
@@ -182,6 +233,7 @@ export default function VoyageCorridorNotesPanel({
         note?: AnchorageNoteRecord;
         message?: string;
       };
+      if (activeKeyRef.current !== requestKey) return;
       if (!res.ok || !data.success || !data.note) {
         setFeedback({
           kind: 'error',
@@ -196,37 +248,48 @@ export default function VoyageCorridorNotesPanel({
         text: `Posted crew note on Leg ${targetLeg.legNumber}.`,
       });
     } catch {
-      setFeedback({
-        kind: 'error',
-        text: 'Network error posting note. Please try again.',
-      });
+      if (activeKeyRef.current === requestKey) {
+        setFeedback({
+          kind: 'error',
+          text: 'Network error posting note. Please try again.',
+        });
+      }
     } finally {
-      setSubmitting(false);
+      if (activeKeyRef.current === requestKey) {
+        setSubmitting(false);
+      }
     }
   };
 
   const handleDelete = async (noteId: string) => {
     if (!crew) return;
+    const requestKey = activeKeyRef.current;
     setDeletingId(noteId);
     setFeedback(null);
     try {
       const res = await fetch(`/api/passages/notes/${encodeURIComponent(noteId)}`, {
         method: 'DELETE',
       });
+      if (activeKeyRef.current !== requestKey) return;
       if (res.ok) {
         setNotes((prev) => prev.filter((n) => n.id !== noteId));
         setFeedback({ kind: 'ok', text: 'Deleted crew note.' });
       } else {
         const data = (await res.json().catch(() => null)) as { message?: string } | null;
+        if (activeKeyRef.current !== requestKey) return;
         setFeedback({
           kind: 'error',
           text: data?.message || 'Unable to delete note right now.',
         });
       }
     } catch {
-      setFeedback({ kind: 'error', text: 'Network error deleting note.' });
+      if (activeKeyRef.current === requestKey) {
+        setFeedback({ kind: 'error', text: 'Network error deleting note.' });
+      }
     } finally {
-      setDeletingId(null);
+      if (activeKeyRef.current === requestKey) {
+        setDeletingId(null);
+      }
     }
   };
 
