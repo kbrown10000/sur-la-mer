@@ -164,10 +164,31 @@ export function formatTimezoneOffsetLabel(offsetHours: number): string {
  * Strictly sanitizes partial or untrusted WatchBillConfig payloads,
  * blocking all 13 Object.prototype keys case-insensitively.
  */
+function sanitizeWatchstanderList(entries: unknown): string[] {
+  if (!Array.isArray(entries)) return [];
+  const seen = new Set<string>();
+  const cleaned: string[] = [];
+  for (const entry of entries) {
+    if (typeof entry !== 'string') continue;
+    const clean = cleanText(entry, 60);
+    if (!clean) continue;
+    const lower = clean.toLowerCase();
+    if (isForbiddenReadinessProtoKey(lower) || seen.has(lower)) continue;
+    seen.add(lower);
+    cleaned.push(clean);
+    if (cleaned.length >= 8) break;
+  }
+  return cleaned;
+}
+
 export function sanitizeWatchBillConfig(
   raw?: unknown,
   fallback?: Partial<WatchBillConfig>
 ): WatchBillConfig {
+  const fallbackWatchstanders = sanitizeWatchstanderList(
+    fallback?.watchstanders
+  );
+
   const base: WatchBillConfig = {
     legNumber: clampInt(
       fallback?.legNumber,
@@ -180,11 +201,8 @@ export function sanitizeWatchBillConfig(
         ? fallback.system
         : DEFAULT_WATCH_BILL_CONFIG.system,
     watchstanders:
-      Array.isArray(fallback?.watchstanders) && fallback.watchstanders.length >= 2
-        ? fallback.watchstanders
-            .map((name) => (typeof name === 'string' ? cleanText(name, 60) : ''))
-            .filter(Boolean)
-            .slice(0, 8)
+      fallbackWatchstanders.length >= 2
+        ? fallbackWatchstanders
         : [...DEFAULT_WATCHSTANDERS],
     doggedWatches:
       typeof fallback?.doggedWatches === 'boolean'
@@ -242,18 +260,7 @@ export function sanitizeWatchBillConfig(
   const rawNames = readOwn('watchstanders');
   let watchstanders = [...base.watchstanders];
   if (Array.isArray(rawNames)) {
-    const seen = new Set<string>();
-    const cleaned: string[] = [];
-    for (const entry of rawNames) {
-      if (typeof entry !== 'string') continue;
-      const clean = cleanText(entry, 60);
-      if (!clean) continue;
-      const lower = clean.toLowerCase();
-      if (isForbiddenReadinessProtoKey(lower) || seen.has(lower)) continue;
-      seen.add(lower);
-      cleaned.push(clean);
-      if (cleaned.length >= 8) break;
-    }
+    const cleaned = sanitizeWatchstanderList(rawNames);
     if (cleaned.length >= 2) {
       watchstanders = cleaned;
     } else if (cleaned.length === 1) {
@@ -509,7 +516,7 @@ export function generateOffshoreWatchBill(
       );
       if (!rotatesDaily) {
         advisories.push(
-          `With ${N} active watchstanders on 7 daily blocks (2 × 7 mod ${N} = 0), pair pairings advance on the same daily clock times; enable Skipper-Float for an even 6-crew 3-team daily rotation.`
+          `With ${N} active watchstanders on 7 daily blocks (2 × 7 mod ${N} = 0), pairings advance on the same daily clock times; enable Skipper-Float for an even 6-crew 3-team daily rotation.`
         );
       }
     }

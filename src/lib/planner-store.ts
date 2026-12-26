@@ -1266,7 +1266,10 @@ function cloneChecklistItems(
     return { ...out };
   }
   for (const key of Object.keys(raw)) {
-    if (isReservedObjectKey(key)) continue;
+    const trimmedKey = key.trim();
+    if (!trimmedKey || isReservedObjectKey(key) || isReservedObjectKey(trimmedKey)) {
+      continue;
+    }
     const item = raw[key];
     if (!item || typeof item !== 'object') continue;
     out[key] = {

@@ -68,13 +68,17 @@ const VALID_BUCKETS = new Set<CountdownBucket>(COUNTDOWN_BUCKETS);
 const UNICODE_EMOJI_STRIP_REGEX =
   /[\p{Extended_Pictographic}\u{1F1E6}-\u{1F1FF}\u{2600}-\u{27BF}\uFE0E\uFE0F\u200D]/gu;
 
-function cleanCopy(raw: string, maxLen: number): string {
+export function cleanReadinessCopy(raw: string, maxLen: number): string {
   return raw
     .replace(UNICODE_EMOJI_STRIP_REGEX, '')
     .replace(/[\u0000-\u001F\u007F]/g, ' ')
     .replace(/\s+/g, ' ')
     .trim()
     .slice(0, maxLen);
+}
+
+function cleanCopy(raw: string, maxLen: number): string {
+  return cleanReadinessCopy(raw, maxLen);
 }
 
 function isPlainRecord(value: unknown): value is Record<string, unknown> {
@@ -93,8 +97,8 @@ function resolveApplicablePlaybooks(
 
   if (
     edgeIds.has('montreal-to-kingston-seaway') ||
-    edgeIds.has('quebec-to-montreal') ||
-    edgeIds.has('tadoussac-to-quebec') ||
+    edgeIds.has('quebec-city-to-montreal') ||
+    edgeIds.has('tadoussac-to-quebec-city') ||
     edgeIds.has('kingston-to-toronto')
   ) {
     matchedIds.add('st-lawrence-seaway');

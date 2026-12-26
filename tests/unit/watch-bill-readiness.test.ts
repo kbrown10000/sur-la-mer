@@ -1,3 +1,5 @@
+import fs from 'fs';
+import path from 'path';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
@@ -13,6 +15,10 @@ import {
 } from '@/data/network/voyage-presets';
 import { SUR_LA_MER_ENVELOPE } from '@/data/yacht-specs';
 import { computeVoyageTimeline } from '@/lib/layover-engine';
+import {
+  resetFallbackPlannerStore,
+  upsertFallbackVoyageReadiness,
+} from '@/lib/planner-store';
 import {
   buildPreDepartureChecklist,
   sanitizeChecklistStatusMap,
@@ -342,6 +348,33 @@ describe('Offshore Watch Bill Engine (src/lib/watch-bill.ts)', () => {
     expect(clean.timezoneOffsetHours).toBe(-8);
     expect(isDefaultWatchBillConfig(DEFAULT_WATCH_BILL_CONFIG)).toBe(true);
     expect(isDefaultWatchBillConfig(clean)).toBe(false);
+
+    // Fallback watchstanders must also filter out forbidden prototype keys & deduplicate
+    const cleanFallback = sanitizeWatchBillConfig(undefined, {
+      watchstanders: ['__proto__', 'constructor', 'toString'],
+    });
+    expect(cleanFallback.watchstanders).toEqual(
+      DEFAULT_WATCH_BILL_CONFIG.watchstanders
+    );
+
+    const mixedFallback = sanitizeWatchBillConfig(undefined, {
+      watchstanders: ['Alice', '__proto__', 'Bob', 'alice', 'constructor'],
+    });
+    expect(mixedFallback.watchstanders).toEqual(['Alice', 'Bob']);
+
+    // Offline fallback planner store must drop whitespace-padded prototype keys
+    resetFallbackPlannerStore();
+    const stored = upsertFallbackVoyageReadiness({
+      voyageId: 'sb-to-amalfi-2027',
+      legNumber: 0,
+      checklistItems: {
+        ' __proto__ ': { checked: true },
+        ' constructor ': { checked: true },
+        'core:ditch-bag': { checked: true, checkedByHandle: 'skipper' },
+      },
+    });
+    expect(Object.keys(stored.checklistItems)).toEqual(['core:ditch-bag']);
+    resetFallbackPlannerStore();
   });
 });
 
@@ -489,6 +522,71 @@ describe('Pre-Departure Readiness Checklist & Dossier Section 08', () => {
     expect(progress.completed).toBe(1);
     expect(progress.total).toBe(flagChecklist.length);
     expect(progress.completionPct).toBe(Math.round((1 / flagChecklist.length) * 100));
+  });
+
+  it('attaches St. Lawrence Seaway playbook on dynamic Tadoussac -> Quebec City -> Montreal routes and verifies every corridor ID referenced in readiness-checklist.ts exists in CORRIDOR_EDGE_MAP', () => {
+    // Dynamic route traversing tadoussac-to-quebec-city and quebec-city-to-montreal (WITHOUT montreal-to-kingston-seaway)
+    const dynamicStLawrenceScenario = {
+      id: 'dynamic-tadoussac-montreal',
+      slug: 'dynamic-tadoussac-montreal',
+      title: 'Tadoussac to Montreal',
+      tagline: 'Dynamic St. Lawrence river passage',
+      originNodeId: 'tadoussac',
+      destinationNodeId: 'montreal',
+      defaultStartDateIso: '2027-07-10',
+      vesselProfileId: SUR_LA_MER_ENVELOPE.id,
+      bounds: {
+        lonMin: -74.0,
+        lonMax: -69.5,
+        latMin: 45.2,
+        latMax: 48.5,
+      },
+      layovers: [],
+      corridorRefs: [
+        { edgeId: 'tadoussac-to-quebec-city', direction: 'forward' as const },
+        { edgeId: 'quebec-city-to-montreal', direction: 'forward' as const },
+      ],
+    };
+
+    const dynTimeline = computeVoyageTimeline(
+      dynamicStLawrenceScenario,
+      CORRIDOR_EDGE_MAP,
+      NAV_NODE_MAP,
+      SUR_LA_MER_ENVELOPE,
+      dynamicStLawrenceScenario.defaultStartDateIso
+    );
+    const dynLedger = computeVoyageRegulatoryLedger(
+      dynamicStLawrenceScenario,
+      NAV_NODE_MAP,
+      CORRIDOR_EDGE_MAP,
+      SUR_LA_MER_ENVELOPE
+    );
+    const dynChecklist = buildPreDepartureChecklist(
+      dynamicStLawrenceScenario,
+      dynTimeline,
+      dynLedger,
+      SUR_LA_MER_ENVELOPE
+    );
+    expect(
+      dynChecklist.some((item) => item.id.startsWith('pb:st-lawrence-seaway:'))
+    ).toBe(true);
+
+    // Exhaustive audit: EVERY edgeIds.has('...') referenced in src/lib/readiness-checklist.ts MUST exist in CORRIDOR_EDGE_MAP
+    const checklistSrc = fs.readFileSync(
+      path.resolve(process.cwd(), 'src/lib/readiness-checklist.ts'),
+      'utf8'
+    );
+    const edgeRefs = Array.from(
+      checklistSrc.matchAll(/edgeIds\.has\(['"]([^'"]+)['"]\)/g),
+      (m) => m[1]
+    );
+    expect(edgeRefs.length).toBeGreaterThan(20);
+    for (const edgeId of edgeRefs) {
+      expect(
+        CORRIDOR_EDGE_MAP.has(edgeId),
+        `Expected corridor edge "${edgeId}" in src/lib/readiness-checklist.ts to exist in CORRIDOR_EDGE_MAP`
+      ).toBe(true);
+    }
   });
 
   it('blocks all 13 Object.prototype keys in checklist status & custom item sanitizers', () => {

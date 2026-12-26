@@ -436,7 +436,23 @@ export default function VoyageDossierPrintClient({
             : undefined);
 
         if (pickedConfig) {
-          setWatchBillConfig(sanitizeWatchBillConfig(pickedConfig));
+          const sanitizedFull = sanitizeWatchBillConfig(pickedConfig);
+          const preservedPartial: Partial<WatchBillConfig> = {
+            ...sanitizedFull,
+          };
+          if (
+            typeof pickedConfig.timezoneOffsetHours !== 'number' ||
+            !Number.isFinite(pickedConfig.timezoneOffsetHours)
+          ) {
+            delete preservedPartial.timezoneOffsetHours;
+          }
+          if (
+            typeof pickedConfig.legNumber !== 'number' ||
+            !Number.isFinite(pickedConfig.legNumber)
+          ) {
+            delete preservedPartial.legNumber;
+          }
+          setWatchBillConfig(preservedPartial);
         }
       })
       .catch(() => {
@@ -1959,29 +1975,29 @@ export default function VoyageDossierPrintClient({
                       <table className="w-full text-left border-collapse text-xs print:text-[10px]">
                         <thead>
                           <tr className="border-b border-[#D4D7C5] font-mono text-[10px] print:text-[9px] uppercase tracking-[0.12em] text-[#53717F]">
-                            <th className="py-1.5 px-2.5">UTC</th>
-                            <th className="py-1.5 px-2.5">Local Time</th>
-                            <th className="py-1.5 px-2.5">On Watch</th>
-                            <th className="py-1.5 px-2.5">Standby</th>
-                            <th className="py-1.5 px-2.5 text-right">Shift</th>
+                            <th className="py-1.5 px-2.5 print:px-1.5">UTC</th>
+                            <th className="py-1.5 px-2.5 print:px-1.5">Local Time</th>
+                            <th className="py-1.5 px-2.5 print:px-1.5">On Watch</th>
+                            <th className="py-1.5 px-2.5 print:px-1.5">Standby</th>
+                            <th className="py-1.5 px-2.5 print:px-1.5 text-right">Shift</th>
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-[#D4D7C5]/60">
                           {day.slots.map((slot) => (
                             <tr key={`dossier-day-${day.dayNumber}-slot-${slot.slotIndex}`}>
-                              <td className="py-1.5 px-2.5 font-mono font-bold text-[#09384E] tabular-nums whitespace-nowrap">
+                              <td className="py-1.5 px-2.5 print:px-1.5 font-mono font-bold text-[#09384E] tabular-nums whitespace-nowrap print:whitespace-normal">
                                 {slot.utcWindowLabel}
                               </td>
-                              <td className="py-1.5 px-2.5 font-mono text-[#2D4E5E] tabular-nums whitespace-nowrap">
+                              <td className="py-1.5 px-2.5 print:px-1.5 font-mono text-[#2D4E5E] tabular-nums whitespace-nowrap print:whitespace-normal">
                                 {slot.localWindowLabel}
                               </td>
-                              <td className="py-1.5 px-2.5 font-sans font-bold text-[#09384E]">
+                              <td className="py-1.5 px-2.5 print:px-1.5 font-sans font-bold text-[#09384E]">
                                 {slot.onWatch.join(' + ')}
                               </td>
-                              <td className="py-1.5 px-2.5 font-sans text-[#2D4E5E]">
+                              <td className="py-1.5 px-2.5 print:px-1.5 font-sans text-[#2D4E5E]">
                                 {slot.standbyBuddy}
                               </td>
-                              <td className="py-1.5 px-2.5 text-right whitespace-nowrap">
+                              <td className="py-1.5 px-2.5 print:px-1.5 text-right whitespace-nowrap print:whitespace-normal">
                                 <span
                                   className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-mono text-[9px] font-bold uppercase ${
                                     slot.isNightWatch

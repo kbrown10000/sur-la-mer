@@ -15,6 +15,7 @@ import {
 import {
   MAX_CHECKLIST_STATUS_KEYS,
   MAX_CUSTOM_READINESS_ITEMS,
+  cleanReadinessCopy,
   sanitizeChecklistStatusMap,
   sanitizeCustomReadinessItems,
 } from '@/lib/readiness-checklist';
@@ -36,6 +37,45 @@ export const dynamic = 'force-dynamic';
 const NO_STORE_HEADERS = { 'Cache-Control': 'no-store, max-age=0' };
 const MAX_BODY_BYTES = 64 * 1024;
 const VOYAGE_ID_REGEX = /^[a-z0-9][a-z0-9_-]{0,119}$/i;
+const CONTROL_CHAR_REGEX = /[\u0000-\u001F\u007F]/;
+const MAX_CAS_ATTEMPTS = 3;
+
+const VOYAGE_READINESS_LOCKS = new Map<string, Promise<void>>();
+
+async function withVoyageReadinessLock<T>(
+  voyageId: string,
+  fn: () => Promise<T>
+): Promise<T> {
+  const prev = VOYAGE_READINESS_LOCKS.get(voyageId) ?? Promise.resolve();
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const tail = prev.then(() => gate);
+  VOYAGE_READINESS_LOCKS.set(voyageId, tail);
+
+  await prev;
+  try {
+    return await fn();
+  } finally {
+    release();
+    if (VOYAGE_READINESS_LOCKS.get(voyageId) === tail) {
+      VOYAGE_READINESS_LOCKS.delete(voyageId);
+    }
+  }
+}
+
+function nextDistinctUpdatedAt(expectedUpdatedAt: string | null): string {
+  const nowMs = Date.now();
+  if (!expectedUpdatedAt) {
+    return new Date(nowMs).toISOString();
+  }
+  const prevMs = Date.parse(expectedUpdatedAt);
+  if (Number.isFinite(prevMs) && nowMs <= prevMs) {
+    return new Date(prevMs + 1).toISOString();
+  }
+  return new Date(nowMs).toISOString();
+}
 
 const CountdownBucketSchema = z.enum(['T-14d', 'T-48h', 'T-12h', 'T-0h']);
 const WatchSystemSchema = z.enum([
@@ -87,9 +127,13 @@ const ReadinessMutationSchema = z.discriminatedUnion('action', [
       .trim()
       .min(1)
       .max(100)
-      .refine((id) => !isForbiddenReadinessProtoKey(id), {
-        message: 'Invalid checklist itemId.',
-      }),
+      .refine(
+        (id) =>
+          !isForbiddenReadinessProtoKey(id) && !CONTROL_CHAR_REGEX.test(id),
+        {
+          message: 'Invalid checklist itemId.',
+        }
+      ),
     checked: z.boolean(),
     note: z.string().trim().max(200).nullable().optional(),
   }),
@@ -112,7 +156,9 @@ const ReadinessMutationSchema = z.discriminatedUnion('action', [
       .max(100)
       .refine(
         (id) =>
-          id.startsWith('custom:') && !isForbiddenReadinessProtoKey(id),
+          id.startsWith('custom:') &&
+          !isForbiddenReadinessProtoKey(id) &&
+          !CONTROL_CHAR_REGEX.test(id),
         { message: 'Custom itemId must begin with "custom:".' }
       ),
   }),
@@ -199,7 +245,7 @@ async function parseSafeJsonBody(
 }
 
 function parseLegQueryParam(raw: string | null): number | null | 'invalid' {
-  if (raw === null || raw.trim() === '') {
+  if (raw === null) {
     return null;
   }
   const trimmed = raw.trim();
@@ -402,7 +448,7 @@ async function readSingleRow(
   };
 }
 
-async function writeSingleRow(
+async function writeSingleRowCas(
   input: {
     voyageId: string;
     legNumber: number;
@@ -412,11 +458,12 @@ async function writeSingleRow(
     updatedByCrewId: string;
     updatedAt: string;
   },
+  expectedUpdatedAt: string | null,
   supabase: SupabaseClient | null
-): Promise<void> {
+): Promise<'written' | 'conflict'> {
   if (supabase) {
-    const { error } = await supabase.from('voyage_readiness_state').upsert(
-      {
+    if (expectedUpdatedAt === null) {
+      const { error } = await supabase.from('voyage_readiness_state').insert({
         voyage_id: input.voyageId,
         leg_number: input.legNumber,
         watch_config: input.watchConfig,
@@ -424,13 +471,38 @@ async function writeSingleRow(
         custom_items: input.customItems,
         updated_by_crew_id: input.updatedByCrewId,
         updated_at: input.updatedAt,
-      },
-      { onConflict: 'voyage_id,leg_number' }
-    );
+      });
+      if (error) {
+        // Postgres unique_violation (23505): concurrent insert on (voyage_id, leg_number)
+        if (error.code === '23505') {
+          return 'conflict';
+        }
+        throw new Error(`READINESS_WRITE_ERROR:${error.message}`);
+      }
+      return 'written';
+    }
+
+    const { data, error } = await supabase
+      .from('voyage_readiness_state')
+      .update({
+        watch_config: input.watchConfig,
+        checklist_items: input.checklistItems,
+        custom_items: input.customItems,
+        updated_by_crew_id: input.updatedByCrewId,
+        updated_at: input.updatedAt,
+      })
+      .eq('voyage_id', input.voyageId)
+      .eq('leg_number', input.legNumber)
+      .eq('updated_at', expectedUpdatedAt)
+      .select('id');
+
     if (error) {
       throw new Error(`READINESS_WRITE_ERROR:${error.message}`);
     }
-    return;
+    if (!Array.isArray(data) || data.length === 0) {
+      return 'conflict';
+    }
+    return 'written';
   }
 
   upsertFallbackVoyageReadiness({
@@ -441,6 +513,62 @@ async function writeSingleRow(
     customItems: input.customItems,
     updatedByCrewId: input.updatedByCrewId,
   });
+  return 'written';
+}
+
+type CasMutationStepResult =
+  | {
+      ok: true;
+      watchConfig: Partial<WatchBillConfig>;
+      checklistItems: Record<string, ChecklistItemStatus>;
+      customItems: CustomReadinessItem[];
+    }
+  | { ok: false; status: number; message: string };
+
+async function mutateRowWithCas(
+  voyageId: string,
+  legNumber: number,
+  crewId: string,
+  supabase: SupabaseClient | null,
+  computeNext: (
+    existing: VoyageReadinessRecord | null,
+    nowIso: string
+  ) => CasMutationStepResult
+): Promise<{ ok: true } | { ok: false; status: number; message: string }> {
+  for (let attempt = 1; attempt <= MAX_CAS_ATTEMPTS; attempt += 1) {
+    const existing = await readSingleRow(voyageId, legNumber, supabase);
+    const expectedUpdatedAt = existing ? existing.updatedAt : null;
+    const nowIso = nextDistinctUpdatedAt(expectedUpdatedAt);
+
+    const computed = computeNext(existing, nowIso);
+    if (!computed.ok) {
+      return computed;
+    }
+
+    const writeResult = await writeSingleRowCas(
+      {
+        voyageId,
+        legNumber,
+        watchConfig: computed.watchConfig,
+        checklistItems: computed.checklistItems,
+        customItems: computed.customItems,
+        updatedByCrewId: crewId,
+        updatedAt: nowIso,
+      },
+      expectedUpdatedAt,
+      supabase
+    );
+
+    if (writeResult === 'written') {
+      return { ok: true };
+    }
+  }
+
+  return {
+    ok: false,
+    status: 409,
+    message: 'Concurrent readiness update conflict. Please retry your change.',
+  };
 }
 
 export async function GET(
@@ -548,127 +676,25 @@ async function handleMutation(
       );
     }
 
-    const nowIso = new Date().toISOString();
-    let requestedLeg: number | null = null;
-
-    if (mutation.action === 'toggle_item') {
-      const existing = await readSingleRow(mutation.voyageId, 0, supabase);
-      const mergedChecklist = sanitizeChecklistStatusMap(
-        existing?.checklistItems ?? {}
-      );
-
-      const alreadyPresent = Object.prototype.hasOwnProperty.call(
-        mergedChecklist,
-        mutation.itemId
-      );
-      if (
-        !alreadyPresent &&
-        Object.keys(mergedChecklist).length >= MAX_CHECKLIST_STATUS_KEYS
-      ) {
+    // Pre-validate non-DB constraints before entering the per-voyage mutation lock
+    let sanitizedCustomTitle = '';
+    let sanitizedCustomDetail = '';
+    if (mutation.action === 'add_custom_item') {
+      sanitizedCustomTitle = cleanReadinessCopy(mutation.item.title, 120);
+      sanitizedCustomDetail = cleanReadinessCopy(mutation.item.detail, 300);
+      if (!sanitizedCustomTitle) {
         return NextResponse.json(
           {
             success: false,
-            message: `Checklist status limit (${MAX_CHECKLIST_STATUS_KEYS} items) reached for this voyage.`,
+            message:
+              'Custom checklist item title must contain readable text (emojis and control characters are not allowed).',
           },
           { status: 400, headers: NO_STORE_HEADERS }
         );
       }
+    }
 
-      const prevEntry = alreadyPresent ? mergedChecklist[mutation.itemId] : undefined;
-      const nextNote =
-        mutation.note !== undefined
-          ? mutation.note
-          : prevEntry?.note !== undefined
-            ? prevEntry.note
-            : undefined;
-
-      // Server-authoritative stamping ONLY on the mutated item; client-forged handles/timestamps stripped by Zod
-      const nextEntry: ChecklistItemStatus = {
-        checked: mutation.checked,
-        checkedByHandle: mutation.checked ? crew.handle : null,
-        checkedAt: mutation.checked ? nowIso : null,
-        ...(nextNote !== undefined ? { note: nextNote } : {}),
-      };
-
-      mergedChecklist[mutation.itemId] = nextEntry;
-
-      await writeSingleRow(
-        {
-          voyageId: mutation.voyageId,
-          legNumber: 0,
-          watchConfig: existing?.watchConfig ?? {},
-          checklistItems: mergedChecklist,
-          customItems: existing?.customItems ?? [],
-          updatedByCrewId: crew.id,
-          updatedAt: nowIso,
-        },
-        supabase
-      );
-    } else if (mutation.action === 'add_custom_item') {
-      const existing = await readSingleRow(mutation.voyageId, 0, supabase);
-      const existingCustom = sanitizeCustomReadinessItems(
-        existing?.customItems ?? []
-      );
-
-      if (existingCustom.length >= MAX_CUSTOM_READINESS_ITEMS) {
-        return NextResponse.json(
-          {
-            success: false,
-            message: `Maximum of ${MAX_CUSTOM_READINESS_ITEMS} custom checklist items allowed per voyage.`,
-          },
-          { status: 400, headers: NO_STORE_HEADERS }
-        );
-      }
-
-      const newItem: CustomReadinessItem = {
-        id: `custom:${crypto.randomUUID().replace(/-/g, '').slice(0, 12)}`,
-        bucket: mutation.item.bucket,
-        title: mutation.item.title,
-        detail: mutation.item.detail,
-        createdByHandle: crew.handle,
-        createdAt: nowIso,
-      };
-
-      await writeSingleRow(
-        {
-          voyageId: mutation.voyageId,
-          legNumber: 0,
-          watchConfig: existing?.watchConfig ?? {},
-          checklistItems: existing?.checklistItems ?? {},
-          customItems: [...existingCustom, newItem],
-          updatedByCrewId: crew.id,
-          updatedAt: nowIso,
-        },
-        supabase
-      );
-    } else if (mutation.action === 'delete_custom_item') {
-      const existing = await readSingleRow(mutation.voyageId, 0, supabase);
-      const existingCustom = sanitizeCustomReadinessItems(
-        existing?.customItems ?? []
-      );
-      const nextCustom = existingCustom.filter(
-        (item) => item.id !== mutation.itemId
-      );
-      const mergedChecklist = sanitizeChecklistStatusMap(
-        existing?.checklistItems ?? {}
-      );
-      if (Object.prototype.hasOwnProperty.call(mergedChecklist, mutation.itemId)) {
-        delete mergedChecklist[mutation.itemId];
-      }
-
-      await writeSingleRow(
-        {
-          voyageId: mutation.voyageId,
-          legNumber: 0,
-          watchConfig: existing?.watchConfig ?? {},
-          checklistItems: mergedChecklist,
-          customItems: nextCustom,
-          updatedByCrewId: crew.id,
-          updatedAt: nowIso,
-        },
-        supabase
-      );
-    } else if (mutation.action === 'update_watch_config') {
+    if (mutation.action === 'update_watch_config') {
       const maxLegs = await resolveVoyageMaxLegs(mutation.voyageId, supabase);
       if (mutation.legNumber !== 0 && mutation.legNumber > maxLegs) {
         return NextResponse.json(
@@ -679,71 +705,249 @@ async function handleMutation(
           { status: 400, headers: NO_STORE_HEADERS }
         );
       }
+    }
 
-      requestedLeg = mutation.legNumber;
-      const sanitizedWatchConfig = sanitizeWatchBillConfig({
-        ...mutation.watchConfig,
-        legNumber: mutation.legNumber,
-      });
+    return await withVoyageReadinessLock(mutation.voyageId, async () => {
+      let requestedLeg: number | null = null;
 
-      const existingLegRow = await readSingleRow(
-        mutation.voyageId,
-        mutation.legNumber,
-        supabase
-      );
+      if (mutation.action === 'toggle_item') {
+        const result = await mutateRowWithCas(
+          mutation.voyageId,
+          0,
+          crew.id,
+          supabase,
+          (existing, nowIso) => {
+            const mergedChecklist = sanitizeChecklistStatusMap(
+              existing?.checklistItems ?? {}
+            );
 
-      await writeSingleRow(
-        {
-          voyageId: mutation.voyageId,
+            const alreadyPresent = Object.prototype.hasOwnProperty.call(
+              mergedChecklist,
+              mutation.itemId
+            );
+            if (
+              !alreadyPresent &&
+              Object.keys(mergedChecklist).length >= MAX_CHECKLIST_STATUS_KEYS
+            ) {
+              return {
+                ok: false,
+                status: 400,
+                message: `Checklist status limit (${MAX_CHECKLIST_STATUS_KEYS} items) reached for this voyage.`,
+              };
+            }
+
+            const prevEntry = alreadyPresent
+              ? mergedChecklist[mutation.itemId]
+              : undefined;
+            let nextNote: string | null | undefined;
+            if (mutation.note !== undefined) {
+              if (mutation.note === null) {
+                nextNote = null;
+              } else {
+                const cleanedNote = cleanReadinessCopy(mutation.note, 200);
+                nextNote = cleanedNote.length > 0 ? cleanedNote : null;
+              }
+            } else if (prevEntry?.note !== undefined) {
+              nextNote = prevEntry.note;
+            }
+
+            // Server-authoritative stamping ONLY on the mutated item; client-forged handles/timestamps stripped by Zod
+            const nextEntry: ChecklistItemStatus = {
+              checked: mutation.checked,
+              checkedByHandle: mutation.checked ? crew.handle : null,
+              checkedAt: mutation.checked ? nowIso : null,
+              ...(nextNote !== undefined ? { note: nextNote } : {}),
+            };
+
+            mergedChecklist[mutation.itemId] = nextEntry;
+
+            return {
+              ok: true,
+              watchConfig: existing?.watchConfig ?? {},
+              checklistItems: mergedChecklist,
+              customItems: sanitizeCustomReadinessItems(
+                existing?.customItems ?? []
+              ),
+            };
+          }
+        );
+
+        if (!result.ok) {
+          return NextResponse.json(
+            { success: false, message: result.message },
+            { status: result.status, headers: NO_STORE_HEADERS }
+          );
+        }
+      } else if (mutation.action === 'add_custom_item') {
+        const newItemId = `custom:${crypto
+          .randomUUID()
+          .replace(/-/g, '')
+          .slice(0, 12)}`;
+
+        const result = await mutateRowWithCas(
+          mutation.voyageId,
+          0,
+          crew.id,
+          supabase,
+          (existing, nowIso) => {
+            const existingCustom = sanitizeCustomReadinessItems(
+              existing?.customItems ?? []
+            );
+
+            if (existingCustom.length >= MAX_CUSTOM_READINESS_ITEMS) {
+              return {
+                ok: false,
+                status: 400,
+                message: `Maximum of ${MAX_CUSTOM_READINESS_ITEMS} custom checklist items allowed per voyage.`,
+              };
+            }
+
+            const newItem: CustomReadinessItem = {
+              id: newItemId,
+              bucket: mutation.item.bucket,
+              title: sanitizedCustomTitle,
+              detail: sanitizedCustomDetail,
+              createdByHandle: crew.handle,
+              createdAt: nowIso,
+            };
+
+            return {
+              ok: true,
+              watchConfig: existing?.watchConfig ?? {},
+              checklistItems: sanitizeChecklistStatusMap(
+                existing?.checklistItems ?? {}
+              ),
+              customItems: [...existingCustom, newItem],
+            };
+          }
+        );
+
+        if (!result.ok) {
+          return NextResponse.json(
+            { success: false, message: result.message },
+            { status: result.status, headers: NO_STORE_HEADERS }
+          );
+        }
+      } else if (mutation.action === 'delete_custom_item') {
+        const result = await mutateRowWithCas(
+          mutation.voyageId,
+          0,
+          crew.id,
+          supabase,
+          (existing) => {
+            const existingCustom = sanitizeCustomReadinessItems(
+              existing?.customItems ?? []
+            );
+            const nextCustom = existingCustom.filter(
+              (item) => item.id !== mutation.itemId
+            );
+            const mergedChecklist = sanitizeChecklistStatusMap(
+              existing?.checklistItems ?? {}
+            );
+            if (
+              Object.prototype.hasOwnProperty.call(
+                mergedChecklist,
+                mutation.itemId
+              )
+            ) {
+              delete mergedChecklist[mutation.itemId];
+            }
+
+            return {
+              ok: true,
+              watchConfig: existing?.watchConfig ?? {},
+              checklistItems: mergedChecklist,
+              customItems: nextCustom,
+            };
+          }
+        );
+
+        if (!result.ok) {
+          return NextResponse.json(
+            { success: false, message: result.message },
+            { status: result.status, headers: NO_STORE_HEADERS }
+          );
+        }
+      } else if (mutation.action === 'update_watch_config') {
+        requestedLeg = mutation.legNumber;
+        const sanitizedWatchConfig = sanitizeWatchBillConfig({
+          ...mutation.watchConfig,
           legNumber: mutation.legNumber,
-          watchConfig: sanitizedWatchConfig,
-          checklistItems: existingLegRow?.checklistItems ?? {},
-          customItems: existingLegRow?.customItems ?? [],
-          updatedByCrewId: crew.id,
-          updatedAt: nowIso,
-        },
-        supabase
-      );
+        });
 
-      // Update voyage-level pointer on leg_number = 0 so /voyages/dossier opens the crew's selected watch leg
-      if (mutation.legNumber >= 1) {
-        const voyageRow = await readSingleRow(mutation.voyageId, 0, supabase);
-        const mergedVoyageWatchConfig: Partial<WatchBillConfig> = {
-          ...(voyageRow?.watchConfig ?? {}),
-          selectedWatchLegNumber: mutation.legNumber,
-        };
-        await writeSingleRow(
-          {
-            voyageId: mutation.voyageId,
-            legNumber: 0,
-            watchConfig: mergedVoyageWatchConfig,
-            checklistItems: voyageRow?.checklistItems ?? {},
-            customItems: voyageRow?.customItems ?? [],
-            updatedByCrewId: crew.id,
-            updatedAt: nowIso,
-          },
-          supabase
+        const legResult = await mutateRowWithCas(
+          mutation.voyageId,
+          mutation.legNumber,
+          crew.id,
+          supabase,
+          (existingLegRow) => ({
+            ok: true,
+            watchConfig: sanitizedWatchConfig,
+            checklistItems: sanitizeChecklistStatusMap(
+              existingLegRow?.checklistItems ?? {}
+            ),
+            customItems: sanitizeCustomReadinessItems(
+              existingLegRow?.customItems ?? []
+            ),
+          })
+        );
+
+        if (!legResult.ok) {
+          return NextResponse.json(
+            { success: false, message: legResult.message },
+            { status: legResult.status, headers: NO_STORE_HEADERS }
+          );
+        }
+
+        // Update voyage-level pointer on leg_number = 0 so /voyages/dossier opens the crew's selected watch leg
+        if (mutation.legNumber >= 1) {
+          const pointerResult = await mutateRowWithCas(
+            mutation.voyageId,
+            0,
+            crew.id,
+            supabase,
+            (voyageRow) => ({
+              ok: true,
+              watchConfig: {
+                ...(voyageRow?.watchConfig ?? {}),
+                selectedWatchLegNumber: mutation.legNumber,
+              },
+              checklistItems: sanitizeChecklistStatusMap(
+                voyageRow?.checklistItems ?? {}
+              ),
+              customItems: sanitizeCustomReadinessItems(
+                voyageRow?.customItems ?? []
+              ),
+            })
+          );
+
+          if (!pointerResult.ok) {
+            return NextResponse.json(
+              { success: false, message: pointerResult.message },
+              { status: pointerResult.status, headers: NO_STORE_HEADERS }
+            );
+          }
+        }
+      }
+
+      const loaded = await loadVoyageReadinessRows(mutation.voyageId, supabase);
+      if (!loaded.ok) {
+        return NextResponse.json(
+          { success: false, message: loaded.message },
+          { status: 500, headers: NO_STORE_HEADERS }
         );
       }
-    }
 
-    const loaded = await loadVoyageReadinessRows(mutation.voyageId, supabase);
-    if (!loaded.ok) {
       return NextResponse.json(
-        { success: false, message: loaded.message },
-        { status: 500, headers: NO_STORE_HEADERS }
+        shapeReadinessResponse(
+          mutation.voyageId,
+          loaded.source,
+          loaded.rows,
+          requestedLeg
+        ),
+        { status: 200, headers: NO_STORE_HEADERS }
       );
-    }
-
-    return NextResponse.json(
-      shapeReadinessResponse(
-        mutation.voyageId,
-        loaded.source,
-        loaded.rows,
-        requestedLeg
-      ),
-      { status: 200, headers: NO_STORE_HEADERS }
-    );
+    });
   } catch (error) {
     console.error('Unexpected error in PUT/PATCH /api/voyages/readiness:', error);
     return NextResponse.json(

@@ -138,6 +138,23 @@ describe('/api/voyages/readiness — Offshore Watch Bill & Readiness Checklist A
       )
     );
     expect(badVoyage.status).toBe(400);
+
+    // Explicitly passed empty or whitespace-only ?leg= MUST return 400 (while omitted leg returns 200)
+    const emptyLeg = await readinessGET(
+      makeReq(
+        'http://localhost:3000/api/voyages/readiness?voyageId=sb-to-south-pacific&leg=',
+        'GET'
+      )
+    );
+    expect(emptyLeg.status).toBe(400);
+
+    const spaceLeg = await readinessGET(
+      makeReq(
+        'http://localhost:3000/api/voyages/readiness?voyageId=sb-to-south-pacific&leg=%20%20',
+        'GET'
+      )
+    );
+    expect(spaceLeg.status).toBe(400);
   });
 
   it('rejects unknown voyageId, > 64 KB UTF-8 body (413), all 13 Object.prototype keys (400), and out-of-range update_watch_config legNumber (400)', async () => {
@@ -280,6 +297,273 @@ describe('/api/voyages/readiness — Offshore Watch Bill & Readiness Checklist A
     expect(
       data2.voyageRow.checklistItems['clr:fiji-frcs-biosecurity'].checkedByHandle
     ).toBe('bob_helm');
+  });
+
+  it('serializes true concurrent Promise.all([PUT(alice, itemA), PATCH(bob, itemB)]) mutations without lost updates', async () => {
+    const alice = await signupCrew('alice_conc', 'Alice Concurrent', '10.94.0.41');
+    const bob = await signupCrew('bob_conc', 'Bob Concurrent', '10.94.0.42');
+
+    const [resAlice, resBob] = await Promise.all([
+      readinessPUT(
+        makeReq(
+          'http://localhost:3000/api/voyages/readiness',
+          'PUT',
+          {
+            action: 'toggle_item',
+            voyageId: 'maine-to-greenland',
+            itemId: 'core:ditch-bag',
+            checked: true,
+          },
+          { cookie: alice.cookie }
+        )
+      ),
+      readinessPATCH(
+        makeReq(
+          'http://localhost:3000/api/voyages/readiness',
+          'PATCH',
+          {
+            action: 'toggle_item',
+            voyageId: 'maine-to-greenland',
+            itemId: 'clr:greenland-arctic-command',
+            checked: true,
+          },
+          { cookie: bob.cookie }
+        )
+      ),
+    ]);
+
+    expect(resAlice.status).toBe(200);
+    expect(resBob.status).toBe(200);
+
+    const finalGet = await readinessGET(
+      makeReq(
+        'http://localhost:3000/api/voyages/readiness?voyageId=maine-to-greenland',
+        'GET'
+      )
+    );
+    expect(finalGet.status).toBe(200);
+    const finalData = await finalGet.json();
+    expect(finalData.voyageRow.checklistItems['core:ditch-bag']?.checked).toBe(
+      true
+    );
+    expect(
+      finalData.voyageRow.checklistItems['core:ditch-bag']?.checkedByHandle
+    ).toBe('alice_conc');
+    expect(
+      finalData.voyageRow.checklistItems['clr:greenland-arctic-command']?.checked
+    ).toBe(true);
+    expect(
+      finalData.voyageRow.checklistItems['clr:greenland-arctic-command']
+        ?.checkedByHandle
+    ).toBe('bob_conc');
+  });
+
+  it('rejects emoji-only add_custom_item titles (400, writes nothing) and NUL control bytes in itemId (400)', async () => {
+    const crew = await signupCrew('san_crew', 'Sanitizer Crew', '10.94.0.43');
+
+    // Emoji-only custom item -> 400 and nothing stored
+    const emojiRes = await readinessPUT(
+      makeReq(
+        'http://localhost:3000/api/voyages/readiness',
+        'PUT',
+        {
+          action: 'add_custom_item',
+          voyageId: 'sb-to-south-pacific',
+          item: {
+            bucket: 'T-48h',
+            title: '🌊⛵',
+            detail: '☑️',
+          },
+        },
+        { cookie: crew.cookie }
+      )
+    );
+    expect(emojiRes.status).toBe(400);
+
+    const afterEmojiGet = await readinessGET(
+      makeReq(
+        'http://localhost:3000/api/voyages/readiness?voyageId=sb-to-south-pacific',
+        'GET'
+      )
+    );
+    const afterEmojiData = await afterEmojiGet.json();
+    expect(afterEmojiData.voyageRow.customItems).toEqual([]);
+
+    // NUL byte in itemId -> 400 (prevents PostgreSQL jsonb 22P05 crash)
+    const nulRes = await readinessPUT(
+      makeReq(
+        'http://localhost:3000/api/voyages/readiness',
+        'PUT',
+        {
+          action: 'toggle_item',
+          voyageId: 'sb-to-south-pacific',
+          itemId: 'core:ditch\u0000bag',
+          checked: true,
+        },
+        { cookie: crew.cookie }
+      )
+    );
+    expect(nulRes.status).toBe(400);
+
+    // Note with emojis/control chars is sanitized cleanly before persistence
+    const noteRes = await readinessPUT(
+      makeReq(
+        'http://localhost:3000/api/voyages/readiness',
+        'PUT',
+        {
+          action: 'toggle_item',
+          voyageId: 'sb-to-south-pacific',
+          itemId: 'core:ditch-bag',
+          checked: true,
+          note: 'Packed\u0000flares 🌊',
+        },
+        { cookie: crew.cookie }
+      )
+    );
+    expect(noteRes.status).toBe(200);
+    const noteData = await noteRes.json();
+    expect(noteData.voyageRow.checklistItems['core:ditch-bag'].note).toBe(
+      'Packed flares'
+    );
+  });
+
+  it('retries Supabase optimistic CAS conflict on updated_at and preserves concurrent rows', async () => {
+    const crew = await signupCrew('cas_crew', 'CAS Crew', '10.94.0.44');
+
+    // Stateful mock Supabase client simulating a 23505 insert race then an updated_at CAS retry
+    let dbRow: Record<string, unknown> | null = null;
+    let simulatedInsertConflictOnce = true;
+    let simulatedCasMismatchOnce = true;
+
+    const mockSupabase = {
+      from: (table: string) => {
+        if (table === 'crew_accounts') {
+          return {
+            select: () => ({
+              eq: () => ({
+                maybeSingle: async () => ({
+                  data: {
+                    id: crew.crewId,
+                    handle: crew.handle,
+                    display_name: 'CAS Crew',
+                    is_skipper: false,
+                    avatar_color: '#1B576E',
+                    created_at: '2026-12-26T00:00:00.000Z',
+                  },
+                  error: null,
+                }),
+              }),
+            }),
+          };
+        }
+        expect(table).toBe('voyage_readiness_state');
+        return {
+          select: () => ({
+            eq: (_col1: string, _val1: unknown) => ({
+              eq: (_col2: string, _val2: unknown) => ({
+                maybeSingle: async () => ({
+                  data: dbRow ? { ...dbRow } : null,
+                  error: null,
+                }),
+              }),
+              order: async () => ({
+                data: dbRow ? [{ ...dbRow }] : [],
+                error: null,
+              }),
+            }),
+          }),
+          insert: async (payload: Record<string, unknown>) => {
+            if (simulatedInsertConflictOnce) {
+              simulatedInsertConflictOnce = false;
+              // Simulate another instance inserting concurrently with alice's checkmark
+              dbRow = {
+                id: 'row-1',
+                voyage_id: payload.voyage_id,
+                leg_number: payload.leg_number,
+                watch_config: {},
+                checklist_items: {
+                  'core:ditch-bag': {
+                    checked: true,
+                    checkedByHandle: 'remote_alice',
+                    checkedAt: '2026-12-26T10:00:00.000Z',
+                  },
+                },
+                custom_items: [],
+                updated_by_crew_id: 'remote-crew',
+                updated_at: '2026-12-26T10:00:00.000Z',
+              };
+              return { error: { code: '23505', message: 'duplicate key value' } };
+            }
+            dbRow = { id: 'row-1', ...payload };
+            return { error: null };
+          },
+          update: (payload: Record<string, unknown>) => ({
+            eq: () => ({
+              eq: () => ({
+                eq: (_col: string, expectedUpdatedAt: string) => ({
+                  select: async () => {
+                    if (simulatedCasMismatchOnce && dbRow) {
+                      simulatedCasMismatchOnce = false;
+                      // Simulate concurrent update changing updated_at & adding another item
+                      dbRow = {
+                        ...dbRow,
+                        checklist_items: {
+                          ...(dbRow.checklist_items as Record<string, unknown>),
+                          'core:watch-briefing-mob': {
+                            checked: true,
+                            checkedByHandle: 'remote_bob',
+                            checkedAt: '2026-12-26T10:00:01.000Z',
+                          },
+                        },
+                        updated_at: '2026-12-26T10:00:01.000Z',
+                      };
+                      return { data: [], error: null };
+                    }
+                    if (!dbRow || dbRow.updated_at !== expectedUpdatedAt) {
+                      return { data: [], error: null };
+                    }
+                    dbRow = { ...dbRow, ...payload };
+                    return { data: [{ id: dbRow.id }], error: null };
+                  },
+                }),
+              }),
+            }),
+          }),
+        };
+      },
+    };
+
+    vi.spyOn(supabaseServer, 'getSupabaseServerClient').mockReturnValue(
+      mockSupabase as unknown as ReturnType<
+        typeof supabaseServer.getSupabaseServerClient
+      >
+    );
+
+    const res = await readinessPUT(
+      makeReq(
+        'http://localhost:3000/api/voyages/readiness',
+        'PUT',
+        {
+          action: 'toggle_item',
+          voyageId: 'sb-to-south-pacific',
+          itemId: 'clr:fiji-frcs-biosecurity',
+          checked: true,
+        },
+        { cookie: crew.cookie }
+      )
+    );
+    expect(res.status).toBe(200);
+    const data = await res.json();
+    expect(data.source).toBe('supabase');
+    expect(data.voyageRow.checklistItems['core:ditch-bag'].checkedByHandle).toBe(
+      'remote_alice'
+    );
+    expect(
+      data.voyageRow.checklistItems['core:watch-briefing-mob'].checkedByHandle
+    ).toBe('remote_bob');
+    expect(
+      data.voyageRow.checklistItems['clr:fiji-frcs-biosecurity'].checkedByHandle
+    ).toBe('cas_crew');
   });
 
   it('persists per-leg watch configs, returns { voyageRow, legWatchConfigs } on GET omitting leg, enforces max 25 custom items, and isolates voyages', async () => {

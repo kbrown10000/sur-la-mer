@@ -130,6 +130,7 @@ export default function WatchBillChecklistPanel({
   onOpenDossier,
 }: WatchBillChecklistPanelProps) {
   const { crew, openAuthModal } = useCrew();
+  const crewId = crew?.id ?? null;
   const baseVoyageId = useMemo(() => getBaseVoyageId(scenario.id), [scenario.id]);
   const canSyncRemote = useMemo(
     () =>
@@ -161,6 +162,17 @@ export default function WatchBillChecklistPanel({
     });
   }, [timeline.legs]);
 
+  const legDescriptorsRef = useRef(legDescriptors);
+  legDescriptorsRef.current = legDescriptors;
+
+  const legStructureKey = useMemo(
+    () =>
+      legDescriptors
+        .map((d) => `${d.legNumber}:${d.leg.edgeId}:${d.derivedTz}`)
+        .join('|'),
+    [legDescriptors]
+  );
+
   const qualifyingOffshoreCount = useMemo(
     () => legDescriptors.filter((d) => d.isOffshore).length,
     [legDescriptors]
@@ -177,6 +189,7 @@ export default function WatchBillChecklistPanel({
   const [bucketFilter, setBucketFilter] = useState<'all' | CountdownBucket>('all');
 
   // Persisted readiness state (voyage-scoped checklist & per-leg watch configs)
+  const [hydratedVoyageId, setHydratedVoyageId] = useState<string>(baseVoyageId);
   const [checklistStatus, setChecklistStatus] = useState<
     Record<string, ChecklistItemStatus>
   >({});
@@ -200,10 +213,20 @@ export default function WatchBillChecklistPanel({
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-  // Monotonic sequence refs to prevent stale async responses from clobbering newer state
+  // Monotonic sequence refs, sequential mutation queue, and active AbortControllers
   const voyageLoadSeqRef = useRef<number>(0);
   const rosterLoadSeqRef = useRef<number>(0);
   const mutationSeqRef = useRef<number>(0);
+  const activeVoyageIdRef = useRef<string>(baseVoyageId);
+  activeVoyageIdRef.current = baseVoyageId;
+  const mutationQueueRef = useRef<Promise<void>>(Promise.resolve());
+  const activeMutationControllersRef = useRef<Set<AbortController>>(new Set());
+  const checklistStatusRef = useRef<Record<string, ChecklistItemStatus>>(
+    checklistStatus
+  );
+  checklistStatusRef.current = checklistStatus;
+  const customItemsRef = useRef<CustomReadinessItem[]>(customItems);
+  customItemsRef.current = customItems;
 
   const activeLegDescriptor = useMemo(
     () =>
@@ -213,23 +236,25 @@ export default function WatchBillChecklistPanel({
     [legDescriptors, selectedLegNumber]
   );
 
+  const activeLegNumber = activeLegDescriptor?.legNumber ?? 0;
+
   const activeBaselineWatchConfig = useMemo<WatchBillConfig>(
     () => ({
       ...DEFAULT_WATCH_BILL_CONFIG,
-      legNumber: activeLegDescriptor?.legNumber ?? 0,
+      legNumber: activeLegNumber,
       timezoneOffsetHours: activeLegDescriptor?.derivedTz ?? 0,
     }),
-    [activeLegDescriptor]
+    [activeLegNumber, activeLegDescriptor?.derivedTz]
   );
 
   const activeWatchConfig = useMemo<WatchBillConfig>(() => {
-    const legKey = String(activeLegDescriptor?.legNumber ?? 0);
+    const legKey = String(activeLegNumber);
     const saved = legWatchConfigs[legKey];
     if (saved) {
       return sanitizeWatchBillConfig(saved, activeBaselineWatchConfig);
     }
     return activeBaselineWatchConfig;
-  }, [legWatchConfigs, activeLegDescriptor, activeBaselineWatchConfig]);
+  }, [legWatchConfigs, activeLegNumber, activeBaselineWatchConfig]);
 
   const watchSchedule = useMemo(
     () => generateOffshoreWatchBill(activeWatchConfig, { daysCount: 3 }),
@@ -253,6 +278,68 @@ export default function WatchBillChecklistPanel({
     [checklist, checklistStatus]
   );
 
+  const abortPendingMutations = useCallback(() => {
+    mutationSeqRef.current += 1;
+    for (const ctrl of activeMutationControllersRef.current) {
+      ctrl.abort();
+    }
+    activeMutationControllersRef.current.clear();
+    mutationQueueRef.current = Promise.resolve();
+  }, []);
+
+  const enqueueRemoteMutation = useCallback(
+    (
+      task: (ctx: {
+        signal: AbortSignal;
+        seq: number;
+        activeVoyageSeq: number;
+        targetVoyageId: string;
+        isStale: (responseVoyageId?: string | null) => boolean;
+      }) => Promise<void>
+    ) => {
+      const seq = ++mutationSeqRef.current;
+      const activeVoyageSeq = voyageLoadSeqRef.current;
+      const targetVoyageId = baseVoyageId;
+
+      const isStale = (responseVoyageId?: string | null): boolean => {
+        if (activeVoyageSeq !== voyageLoadSeqRef.current) return true;
+        if (activeVoyageIdRef.current !== targetVoyageId) return true;
+        if (responseVoyageId && responseVoyageId !== targetVoyageId) return true;
+        return false;
+      };
+
+      const run = async () => {
+        if (isStale()) return;
+        const controller = new AbortController();
+        activeMutationControllersRef.current.add(controller);
+        try {
+          await task({
+            signal: controller.signal,
+            seq,
+            activeVoyageSeq,
+            targetVoyageId,
+            isStale,
+          });
+        } catch (err) {
+          if (
+            controller.signal.aborted ||
+            (err instanceof Error && err.name === 'AbortError')
+          ) {
+            return;
+          }
+          throw err;
+        } finally {
+          activeMutationControllersRef.current.delete(controller);
+        }
+      };
+
+      const nextPromise = mutationQueueRef.current.then(run, run);
+      mutationQueueRef.current = nextPromise.catch(() => {});
+      return nextPromise;
+    },
+    [baseVoyageId]
+  );
+
   // Keep selectedLegNumber valid when scenario changes
   useEffect(() => {
     setSelectedLegNumber(defaultLegNumber);
@@ -261,10 +348,13 @@ export default function WatchBillChecklistPanel({
     setStatusMessage(null);
   }, [baseVoyageId, defaultLegNumber]);
 
-  // Hydrate voyage readiness state from localStorage + API on voyage change
+  // Hydrate voyage readiness state from localStorage + API on voyage/structure change
   useEffect(() => {
     const seq = ++voyageLoadSeqRef.current;
+    // Invalidate and abort any in-flight PUT mutations from a previous voyage/session
+    abortPendingMutations();
     const controller = new AbortController();
+    const currentLegs = legDescriptorsRef.current;
 
     // 1. Immediate local hydration for instant guest & offline responsiveness
     const localVoyageKey = `${LOCAL_STORAGE_PREFIX}${baseVoyageId}:0`;
@@ -277,7 +367,7 @@ export default function WatchBillChecklistPanel({
     );
 
     const hydratedLegs: Record<string, WatchBillConfig> = {};
-    for (const desc of legDescriptors) {
+    for (const desc of currentLegs) {
       const localLegKey = `${LOCAL_STORAGE_PREFIX}${baseVoyageId}:${desc.legNumber}`;
       const localWatch = readLocalJson<Partial<WatchBillConfig>>(localLegKey);
       if (localWatch) {
@@ -291,20 +381,27 @@ export default function WatchBillChecklistPanel({
       }
     }
 
+    checklistStatusRef.current = localChecklist;
+    customItemsRef.current = localCustom;
     setChecklistStatus(localChecklist);
     setCustomItems(localCustom);
     setLegWatchConfigs(hydratedLegs);
-    if (
+    setHydratedVoyageId(baseVoyageId);
+
+    const hasLocalSelectedLeg =
       typeof localBlob?.selectedWatchLegNumber === 'number' &&
       localBlob.selectedWatchLegNumber >= 1 &&
-      localBlob.selectedWatchLegNumber <= legDescriptors.length
-    ) {
+      localBlob.selectedWatchLegNumber <= currentLegs.length;
+    if (hasLocalSelectedLeg && localBlob?.selectedWatchLegNumber !== undefined) {
       setSelectedLegNumber(localBlob.selectedWatchLegNumber);
     }
 
     if (!canSyncRemote) {
       setSyncLoading(false);
-      return () => controller.abort();
+      return () => {
+        controller.abort();
+        abortPendingMutations();
+      };
     }
 
     setSyncLoading(true);
@@ -315,12 +412,17 @@ export default function WatchBillChecklistPanel({
         cache: 'no-store',
       }
     )
-      .then((res) => (res.ok ? (res.json() as Promise<VoyageReadinessApiResponse>) : null))
+      .then((res) =>
+        res.ok ? (res.json() as Promise<VoyageReadinessApiResponse>) : null
+      )
       .then((data) => {
         if (controller.signal.aborted || seq !== voyageLoadSeqRef.current) {
           return;
         }
         if (data?.success && data.voyageRow) {
+          if (data.voyageRow.voyageId && data.voyageRow.voyageId !== baseVoyageId) {
+            return;
+          }
           const remoteChecklist = sanitizeChecklistStatusMap(
             data.voyageRow.checklistItems
           );
@@ -328,22 +430,47 @@ export default function WatchBillChecklistPanel({
             data.voyageRow.customItems
           );
 
-          // For guests with local edits, preserve local entries when remote is empty; for signed-in crew, server is authoritative
-          if (crew || Object.keys(remoteChecklist).length > 0) {
+          // Signed-in crew: server is authoritative. Guests: overlay localStorage edits on top of remote baseline.
+          if (crewId) {
+            checklistStatusRef.current = remoteChecklist;
+            customItemsRef.current = remoteCustom;
             setChecklistStatus(remoteChecklist);
-          }
-          if (crew || remoteCustom.length > 0) {
             setCustomItems(remoteCustom);
+          } else {
+            setChecklistStatus((prev) => {
+              const merged = { ...remoteChecklist, ...prev };
+              checklistStatusRef.current = merged;
+              return merged;
+            });
+            setCustomItems((prev) => {
+              const localIds = new Set(prev.map((item) => item.id));
+              const merged = [
+                ...remoteCustom.filter((item) => !localIds.has(item.id)),
+                ...prev,
+              ].slice(-MAX_CUSTOM_READINESS_ITEMS);
+              customItemsRef.current = merged;
+              return merged;
+            });
           }
 
           if (data.legWatchConfigs && typeof data.legWatchConfigs === 'object') {
+            const latestLegs = legDescriptorsRef.current;
             setLegWatchConfigs((prev) => {
               const merged = { ...prev };
-              for (const [legKey, cfg] of Object.entries(data.legWatchConfigs ?? {})) {
-                const desc = legDescriptors.find(
+              for (const [legKey, cfg] of Object.entries(
+                data.legWatchConfigs ?? {}
+              )) {
+                const desc = latestLegs.find(
                   (d) => String(d.legNumber) === legKey
                 );
                 if (!desc) continue;
+                // In guest mode, preserve local watch bill edits for any leg present locally
+                if (
+                  !crewId &&
+                  Object.prototype.hasOwnProperty.call(merged, legKey)
+                ) {
+                  continue;
+                }
                 merged[legKey] = sanitizeWatchBillConfig(cfg, {
                   legNumber: desc.legNumber,
                   timezoneOffsetHours: desc.derivedTz,
@@ -356,9 +483,10 @@ export default function WatchBillChecklistPanel({
           const remoteSelectedLeg =
             data.voyageRow.watchConfig?.selectedWatchLegNumber;
           if (
+            (crewId || !hasLocalSelectedLeg) &&
             typeof remoteSelectedLeg === 'number' &&
             remoteSelectedLeg >= 1 &&
-            remoteSelectedLeg <= legDescriptors.length
+            remoteSelectedLeg <= legDescriptorsRef.current.length
           ) {
             setSelectedLegNumber(remoteSelectedLeg);
           }
@@ -373,15 +501,24 @@ export default function WatchBillChecklistPanel({
         }
       });
 
-    return () => controller.abort();
-  }, [baseVoyageId, canSyncRemote, crew, legDescriptors]);
+    return () => {
+      controller.abort();
+      abortPendingMutations();
+    };
+  }, [
+    baseVoyageId,
+    canSyncRemote,
+    crewId,
+    legStructureKey,
+    abortPendingMutations,
+  ]);
 
   // Load registered crew for the selected leg from Phase 2 /api/legs/registrations
   useEffect(() => {
     const seq = ++rosterLoadSeqRef.current;
     const controller = new AbortController();
 
-    if (!canSyncRemote || !activeLegDescriptor) {
+    if (!canSyncRemote || activeLegNumber < 1) {
       setLegRegistrations([]);
       setRosterLoading(false);
       return () => controller.abort();
@@ -391,7 +528,7 @@ export default function WatchBillChecklistPanel({
     fetch(
       `/api/legs/registrations?voyageId=${encodeURIComponent(
         baseVoyageId
-      )}&leg=${activeLegDescriptor.legNumber}`,
+      )}&leg=${activeLegNumber}`,
       {
         signal: controller.signal,
         cache: 'no-store',
@@ -427,7 +564,7 @@ export default function WatchBillChecklistPanel({
       });
 
     return () => controller.abort();
-  }, [baseVoyageId, canSyncRemote, activeLegDescriptor]);
+  }, [baseVoyageId, canSyncRemote, activeLegNumber]);
 
   // Eligible watchstanding crew from /api/legs/registrations
   const eligibleRosterNames = useMemo(() => {
@@ -458,21 +595,23 @@ export default function WatchBillChecklistPanel({
 
   // Notify parent VoyageModelerClient so Printable Dossier always serializes latest state
   useEffect(() => {
-    if (!onReadinessChange) return;
+    if (!onReadinessChange || hydratedVoyageId !== baseVoyageId) return;
     const hasChecked = Object.values(checklistStatus).some((s) => s?.checked);
     const hasCustomWatch = !isDefaultWatchBillConfig(
       activeWatchConfig,
       activeBaselineWatchConfig
     );
+    const hasCustomLeg =
+      activeLegNumber > 0 && selectedLegNumber !== defaultLegNumber;
     const hasCustomReadiness =
-      hasChecked || customItems.length > 0 || hasCustomWatch;
+      hasChecked || customItems.length > 0 || hasCustomWatch || hasCustomLeg;
 
     onReadinessChange({
       voyageId: baseVoyageId,
       watchBillConfig: {
         ...activeWatchConfig,
-        legNumber: activeLegDescriptor?.legNumber ?? 0,
-        selectedWatchLegNumber: activeLegDescriptor?.legNumber ?? 0,
+        legNumber: activeLegNumber,
+        selectedWatchLegNumber: activeLegNumber,
       },
       checklistStatus,
       customChecklistItems: customItems,
@@ -480,10 +619,13 @@ export default function WatchBillChecklistPanel({
     });
   }, [
     onReadinessChange,
+    hydratedVoyageId,
     baseVoyageId,
     activeWatchConfig,
     activeBaselineWatchConfig,
-    activeLegDescriptor,
+    activeLegNumber,
+    selectedLegNumber,
+    defaultLegNumber,
     checklistStatus,
     customItems,
   ]);
@@ -492,22 +634,24 @@ export default function WatchBillChecklistPanel({
     (
       nextChecklist: Record<string, ChecklistItemStatus>,
       nextCustom: CustomReadinessItem[],
-      nextSelectedLeg?: number
+      nextSelectedLeg?: number,
+      targetVoyageId?: string
     ) => {
-      const key = `${LOCAL_STORAGE_PREFIX}${baseVoyageId}:0`;
+      const vid = targetVoyageId ?? baseVoyageId;
+      const key = `${LOCAL_STORAGE_PREFIX}${vid}:0`;
       writeLocalJson(key, {
         checklistStatus: nextChecklist,
         customItems: nextCustom,
         selectedWatchLegNumber:
-          nextSelectedLeg ?? activeLegDescriptor?.legNumber ?? 1,
+          nextSelectedLeg ?? (activeLegNumber > 0 ? activeLegNumber : 1),
       });
     },
-    [baseVoyageId, activeLegDescriptor]
+    [baseVoyageId, activeLegNumber]
   );
 
   const commitWatchConfigUpdate = useCallback(
     async (nextConfig: WatchBillConfig) => {
-      const legNum = activeLegDescriptor?.legNumber ?? 0;
+      const legNum = activeLegNumber;
       const cleanConfig = sanitizeWatchBillConfig(
         {
           ...nextConfig,
@@ -524,7 +668,12 @@ export default function WatchBillChecklistPanel({
         `${LOCAL_STORAGE_PREFIX}${baseVoyageId}:${legNum}`,
         cleanConfig
       );
-      persistLocalVoyageBlob(checklistStatus, customItems, legNum);
+      persistLocalVoyageBlob(
+        checklistStatusRef.current,
+        customItemsRef.current,
+        legNum,
+        baseVoyageId
+      );
       setErrorMessage(null);
 
       if (!crew || !canSyncRemote) {
@@ -536,60 +685,83 @@ export default function WatchBillChecklistPanel({
         return;
       }
 
-      const seq = ++mutationSeqRef.current;
-      try {
-        const res = await fetch('/api/voyages/readiness', {
-          method: 'PUT',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            action: 'update_watch_config',
-            voyageId: baseVoyageId,
-            legNumber: legNum,
-            watchConfig: cleanConfig,
-          }),
-        });
-        const data = (await res.json()) as VoyageReadinessApiResponse;
-        if (seq !== mutationSeqRef.current) return;
-        if (!res.ok || !data.success) {
-          setErrorMessage(data.message || 'Could not sync watch bill.');
-          return;
+      await enqueueRemoteMutation(async ({ signal, seq, targetVoyageId, isStale }) => {
+        try {
+          const res = await fetch('/api/voyages/readiness', {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            signal,
+            body: JSON.stringify({
+              action: 'update_watch_config',
+              voyageId: targetVoyageId,
+              legNumber: legNum,
+              watchConfig: cleanConfig,
+            }),
+          });
+          const data = (await res.json()) as VoyageReadinessApiResponse;
+          if (signal.aborted || isStale(data?.voyageRow?.voyageId)) return;
+          if (!res.ok || !data.success) {
+            if (seq === mutationSeqRef.current) {
+              setErrorMessage(data.message || 'Could not sync watch bill.');
+            }
+            return;
+          }
+          if (seq === mutationSeqRef.current) {
+            setStatusMessage('Watch bill synced for crew.');
+          }
+        } catch (err) {
+          if (
+            signal.aborted ||
+            isStale() ||
+            (err instanceof Error && err.name === 'AbortError')
+          ) {
+            return;
+          }
+          if (seq === mutationSeqRef.current) {
+            setErrorMessage(
+              'Network error syncing watch bill; local copy retained.'
+            );
+          }
         }
-        setStatusMessage('Watch bill synced for crew.');
-      } catch {
-        if (seq === mutationSeqRef.current) {
-          setErrorMessage('Network error syncing watch bill; local copy retained.');
-        }
-      }
+      });
     },
     [
-      activeLegDescriptor,
+      activeLegNumber,
       activeBaselineWatchConfig,
       baseVoyageId,
       crew,
       canSyncRemote,
-      checklistStatus,
-      customItems,
       persistLocalVoyageBlob,
+      enqueueRemoteMutation,
     ]
   );
 
   const handleToggleChecklistItem = useCallback(
     async (itemId: string) => {
-      const prevChecked = Boolean(checklistStatus[itemId]?.checked);
+      const prevChecked = Boolean(checklistStatusRef.current[itemId]?.checked);
       const nextChecked = !prevChecked;
       const nowIso = new Date().toISOString();
-
-      const nextMap: Record<string, ChecklistItemStatus> = {
-        ...checklistStatus,
-        [itemId]: {
-          checked: nextChecked,
-          checkedByHandle: nextChecked ? crew?.handle ?? null : null,
-          checkedAt: nextChecked ? nowIso : null,
-        },
+      const optimisticEntry: ChecklistItemStatus = {
+        checked: nextChecked,
+        checkedByHandle: nextChecked ? crew?.handle ?? null : null,
+        checkedAt: nextChecked ? nowIso : null,
       };
 
-      setChecklistStatus(nextMap);
-      persistLocalVoyageBlob(nextMap, customItems);
+      const optimisticNextMap: Record<string, ChecklistItemStatus> = {
+        ...checklistStatusRef.current,
+        [itemId]: optimisticEntry,
+      };
+      checklistStatusRef.current = optimisticNextMap;
+      setChecklistStatus((prev) => ({
+        ...prev,
+        [itemId]: optimisticEntry,
+      }));
+      persistLocalVoyageBlob(
+        optimisticNextMap,
+        customItemsRef.current,
+        undefined,
+        baseVoyageId
+      );
       setErrorMessage(null);
 
       if (!crew || !canSyncRemote) {
@@ -601,60 +773,104 @@ export default function WatchBillChecklistPanel({
         return;
       }
 
-      const seq = ++mutationSeqRef.current;
-      try {
-        const res = await fetch('/api/voyages/readiness', {
-          method: 'PUT',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            action: 'toggle_item',
-            voyageId: baseVoyageId,
-            itemId,
-            checked: nextChecked,
-          }),
-        });
-        const data = (await res.json()) as VoyageReadinessApiResponse;
-        if (seq !== mutationSeqRef.current) return;
-        if (!res.ok || !data.success) {
-          setErrorMessage(data.message || 'Could not sync checklist update.');
-          return;
+      const crewHandle = crew.handle;
+      await enqueueRemoteMutation(async ({ signal, seq, targetVoyageId, isStale }) => {
+        try {
+          const res = await fetch('/api/voyages/readiness', {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            signal,
+            body: JSON.stringify({
+              action: 'toggle_item',
+              voyageId: targetVoyageId,
+              itemId,
+              checked: nextChecked,
+            }),
+          });
+          const data = (await res.json()) as VoyageReadinessApiResponse;
+          if (signal.aborted || isStale(data?.voyageRow?.voyageId)) return;
+          if (!res.ok || !data.success) {
+            if (seq === mutationSeqRef.current) {
+              setErrorMessage(
+                data.message || 'Could not sync checklist update.'
+              );
+            }
+            return;
+          }
+          if (data.voyageRow && seq === mutationSeqRef.current) {
+            const synced = sanitizeChecklistStatusMap(
+              data.voyageRow.checklistItems
+            );
+            checklistStatusRef.current = synced;
+            setChecklistStatus(synced);
+            persistLocalVoyageBlob(
+              synced,
+              customItemsRef.current,
+              undefined,
+              targetVoyageId
+            );
+          }
+          if (seq === mutationSeqRef.current) {
+            setStatusMessage(
+              nextChecked
+                ? `Signed off as @${crewHandle}.`
+                : 'Checklist item unchecked and synced.'
+            );
+          }
+        } catch (err) {
+          if (
+            signal.aborted ||
+            isStale() ||
+            (err instanceof Error && err.name === 'AbortError')
+          ) {
+            return;
+          }
+          if (seq === mutationSeqRef.current) {
+            setErrorMessage(
+              'Network error saving sign-off; local copy retained.'
+            );
+          }
         }
-        if (data.voyageRow) {
-          const synced = sanitizeChecklistStatusMap(data.voyageRow.checklistItems);
-          setChecklistStatus(synced);
-          persistLocalVoyageBlob(synced, customItems);
-        }
-        setStatusMessage(
-          nextChecked
-            ? `Signed off as @${crew.handle}.`
-            : 'Checklist item unchecked and synced.'
-        );
-      } catch {
-        if (seq === mutationSeqRef.current) {
-          setErrorMessage('Network error saving sign-off; local copy retained.');
-        }
-      }
+      });
     },
     [
-      checklistStatus,
       crew,
       canSyncRemote,
       baseVoyageId,
-      customItems,
       persistLocalVoyageBlob,
+      enqueueRemoteMutation,
     ]
   );
 
   const handleAddCustomItem = useCallback(
     async (e: React.FormEvent) => {
       e.preventDefault();
-      const title = customTitle.trim().slice(0, 120);
-      const detail = customDetail.trim().slice(0, 300);
-      if (!title) {
+      const rawTitle = customTitle.trim().slice(0, 120);
+      const rawDetail = customDetail.trim().slice(0, 300);
+      if (!rawTitle) {
         setErrorMessage('Enter a title for the custom checklist item.');
         return;
       }
-      if (customItems.length >= MAX_CUSTOM_READINESS_ITEMS) {
+
+      // Mirror server emoji/control-char sanitization before persisting or consuming a local slot
+      const sanitizedPreview = sanitizeCustomReadinessItems([
+        {
+          id: 'custom:preview',
+          bucket: customBucket,
+          title: rawTitle,
+          detail: rawDetail,
+        },
+      ])[0];
+      if (!sanitizedPreview) {
+        setErrorMessage(
+          'Enter readable text for the custom checklist item title (emojis and control characters are not allowed).'
+        );
+        return;
+      }
+      const title = sanitizedPreview.title;
+      const detail = sanitizedPreview.detail;
+
+      if (customItemsRef.current.length >= MAX_CUSTOM_READINESS_ITEMS) {
         setErrorMessage(
           `Maximum of ${MAX_CUSTOM_READINESS_ITEMS} custom items reached for this voyage.`
         );
@@ -664,7 +880,7 @@ export default function WatchBillChecklistPanel({
       setErrorMessage(null);
 
       if (!crew || !canSyncRemote) {
-        const localItem: CustomReadinessItem = {
+        const localItemCandidate: CustomReadinessItem = {
           id: `custom:local-${Date.now().toString(36)}-${Math.random()
             .toString(36)
             .slice(2, 6)}`,
@@ -674,9 +890,29 @@ export default function WatchBillChecklistPanel({
           createdByHandle: crew?.handle ?? null,
           createdAt: new Date().toISOString(),
         };
-        const nextCustom = [...customItems, localItem];
-        setCustomItems(nextCustom);
-        persistLocalVoyageBlob(checklistStatus, nextCustom);
+        const sanitizedLocal = sanitizeCustomReadinessItems([
+          localItemCandidate,
+        ])[0];
+        if (!sanitizedLocal) {
+          setErrorMessage(
+            'Enter readable text for the custom checklist item title (emojis and control characters are not allowed).'
+          );
+          return;
+        }
+        const nextCustom = [...customItemsRef.current, sanitizedLocal].slice(
+          0,
+          MAX_CUSTOM_READINESS_ITEMS
+        );
+        customItemsRef.current = nextCustom;
+        setCustomItems((prev) =>
+          [...prev, sanitizedLocal].slice(0, MAX_CUSTOM_READINESS_ITEMS)
+        );
+        persistLocalVoyageBlob(
+          checklistStatusRef.current,
+          nextCustom,
+          undefined,
+          baseVoyageId
+        );
         setCustomTitle('');
         setCustomDetail('');
         setStatusMessage(
@@ -685,65 +921,95 @@ export default function WatchBillChecklistPanel({
         return;
       }
 
-      const seq = ++mutationSeqRef.current;
-      try {
-        const res = await fetch('/api/voyages/readiness', {
-          method: 'PUT',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            action: 'add_custom_item',
-            voyageId: baseVoyageId,
-            item: {
-              bucket: customBucket,
-              title,
-              detail,
-            },
-          }),
-        });
-        const data = (await res.json()) as VoyageReadinessApiResponse;
-        if (seq !== mutationSeqRef.current) return;
-        if (!res.ok || !data.success) {
-          setErrorMessage(data.message || 'Could not add custom checklist item.');
-          return;
+      const crewHandle = crew.handle;
+      await enqueueRemoteMutation(async ({ signal, seq, targetVoyageId, isStale }) => {
+        try {
+          const res = await fetch('/api/voyages/readiness', {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            signal,
+            body: JSON.stringify({
+              action: 'add_custom_item',
+              voyageId: targetVoyageId,
+              item: {
+                bucket: customBucket,
+                title,
+                detail,
+              },
+            }),
+          });
+          const data = (await res.json()) as VoyageReadinessApiResponse;
+          if (signal.aborted || isStale(data?.voyageRow?.voyageId)) return;
+          if (!res.ok || !data.success) {
+            if (seq === mutationSeqRef.current) {
+              setErrorMessage(
+                data.message || 'Could not add custom checklist item.'
+              );
+            }
+            return;
+          }
+          if (data.voyageRow && seq === mutationSeqRef.current) {
+            const syncedCustom = sanitizeCustomReadinessItems(
+              data.voyageRow.customItems
+            );
+            customItemsRef.current = syncedCustom;
+            setCustomItems(syncedCustom);
+            persistLocalVoyageBlob(
+              checklistStatusRef.current,
+              syncedCustom,
+              undefined,
+              targetVoyageId
+            );
+          }
+          if (seq === mutationSeqRef.current) {
+            setCustomTitle('');
+            setCustomDetail('');
+            setStatusMessage(`Added custom item as @${crewHandle}.`);
+          }
+        } catch (err) {
+          if (
+            signal.aborted ||
+            isStale() ||
+            (err instanceof Error && err.name === 'AbortError')
+          ) {
+            return;
+          }
+          if (seq === mutationSeqRef.current) {
+            setErrorMessage('Network error adding custom checklist item.');
+          }
         }
-        if (data.voyageRow) {
-          const syncedCustom = sanitizeCustomReadinessItems(
-            data.voyageRow.customItems
-          );
-          setCustomItems(syncedCustom);
-          persistLocalVoyageBlob(checklistStatus, syncedCustom);
-        }
-        setCustomTitle('');
-        setCustomDetail('');
-        setStatusMessage(`Added custom item as @${crew.handle}.`);
-      } catch {
-        if (seq === mutationSeqRef.current) {
-          setErrorMessage('Network error adding custom checklist item.');
-        }
-      }
+      });
     },
     [
       customTitle,
       customDetail,
       customBucket,
-      customItems,
       crew,
       canSyncRemote,
       baseVoyageId,
-      checklistStatus,
       persistLocalVoyageBlob,
+      enqueueRemoteMutation,
     ]
   );
 
   const handleDeleteCustomItem = useCallback(
     async (itemId: string) => {
-      const nextCustom = customItems.filter((item) => item.id !== itemId);
-      const nextChecklist = { ...checklistStatus };
+      const nextCustom = customItemsRef.current.filter(
+        (item) => item.id !== itemId
+      );
+      const nextChecklist = { ...checklistStatusRef.current };
       delete nextChecklist[itemId];
 
-      setCustomItems(nextCustom);
-      setChecklistStatus(nextChecklist);
-      persistLocalVoyageBlob(nextChecklist, nextCustom);
+      customItemsRef.current = nextCustom;
+      checklistStatusRef.current = nextChecklist;
+      setCustomItems((prev) => prev.filter((item) => item.id !== itemId));
+      setChecklistStatus((prev) => {
+        if (!Object.prototype.hasOwnProperty.call(prev, itemId)) return prev;
+        const copy = { ...prev };
+        delete copy[itemId];
+        return copy;
+      });
+      persistLocalVoyageBlob(nextChecklist, nextCustom, undefined, baseVoyageId);
       setErrorMessage(null);
 
       if (!crew || !canSyncRemote) {
@@ -751,50 +1017,69 @@ export default function WatchBillChecklistPanel({
         return;
       }
 
-      const seq = ++mutationSeqRef.current;
-      try {
-        const res = await fetch('/api/voyages/readiness', {
-          method: 'PUT',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            action: 'delete_custom_item',
-            voyageId: baseVoyageId,
-            itemId,
-          }),
-        });
-        const data = (await res.json()) as VoyageReadinessApiResponse;
-        if (seq !== mutationSeqRef.current) return;
-        if (!res.ok || !data.success) {
-          setErrorMessage(
-            data.message || 'Could not delete custom checklist item.'
-          );
-          return;
+      await enqueueRemoteMutation(async ({ signal, seq, targetVoyageId, isStale }) => {
+        try {
+          const res = await fetch('/api/voyages/readiness', {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            signal,
+            body: JSON.stringify({
+              action: 'delete_custom_item',
+              voyageId: targetVoyageId,
+              itemId,
+            }),
+          });
+          const data = (await res.json()) as VoyageReadinessApiResponse;
+          if (signal.aborted || isStale(data?.voyageRow?.voyageId)) return;
+          if (!res.ok || !data.success) {
+            if (seq === mutationSeqRef.current) {
+              setErrorMessage(
+                data.message || 'Could not delete custom checklist item.'
+              );
+            }
+            return;
+          }
+          if (data.voyageRow && seq === mutationSeqRef.current) {
+            const syncedCustom = sanitizeCustomReadinessItems(
+              data.voyageRow.customItems
+            );
+            const syncedChecklist = sanitizeChecklistStatusMap(
+              data.voyageRow.checklistItems
+            );
+            customItemsRef.current = syncedCustom;
+            checklistStatusRef.current = syncedChecklist;
+            setCustomItems(syncedCustom);
+            setChecklistStatus(syncedChecklist);
+            persistLocalVoyageBlob(
+              syncedChecklist,
+              syncedCustom,
+              undefined,
+              targetVoyageId
+            );
+          }
+          if (seq === mutationSeqRef.current) {
+            setStatusMessage('Custom checklist item removed and synced.');
+          }
+        } catch (err) {
+          if (
+            signal.aborted ||
+            isStale() ||
+            (err instanceof Error && err.name === 'AbortError')
+          ) {
+            return;
+          }
+          if (seq === mutationSeqRef.current) {
+            setErrorMessage('Network error deleting custom item.');
+          }
         }
-        if (data.voyageRow) {
-          const syncedCustom = sanitizeCustomReadinessItems(
-            data.voyageRow.customItems
-          );
-          const syncedChecklist = sanitizeChecklistStatusMap(
-            data.voyageRow.checklistItems
-          );
-          setCustomItems(syncedCustom);
-          setChecklistStatus(syncedChecklist);
-          persistLocalVoyageBlob(syncedChecklist, syncedCustom);
-        }
-        setStatusMessage('Custom checklist item removed and synced.');
-      } catch {
-        if (seq === mutationSeqRef.current) {
-          setErrorMessage('Network error deleting custom item.');
-        }
-      }
+      });
     },
     [
-      customItems,
-      checklistStatus,
       crew,
       canSyncRemote,
       baseVoyageId,
       persistLocalVoyageBlob,
+      enqueueRemoteMutation,
     ]
   );
 
@@ -1047,7 +1332,7 @@ export default function WatchBillChecklistPanel({
                 setErrorMessage(null);
               }}
               aria-label="Dismiss readiness status notice"
-              className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-[#53717F] hover:bg-[#E8EBD8] hover:text-[#09384E] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E]"
+              className="inline-flex shrink-0 min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 sm:h-7 sm:w-7 items-center justify-center rounded-lg text-[#53717F] hover:bg-[#E8EBD8] hover:text-[#09384E] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E] cursor-pointer"
             >
               <X className="h-3.5 w-3.5" aria-hidden="true" />
             </button>
@@ -1102,7 +1387,15 @@ export default function WatchBillChecklistPanel({
                     type="button"
                     aria-pressed={isSelected}
                     data-rail-active={isSelected ? 'true' : undefined}
-                    onClick={() => setSelectedLegNumber(desc.legNumber)}
+                    onClick={() => {
+                      setSelectedLegNumber(desc.legNumber);
+                      persistLocalVoyageBlob(
+                        checklistStatusRef.current,
+                        customItemsRef.current,
+                        desc.legNumber,
+                        baseVoyageId
+                      );
+                    }}
                     className={`inline-flex shrink-0 min-h-[44px] items-center gap-2 rounded-xl border px-3 py-1.5 text-left transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E] ${
                       isSelected
                         ? 'border-[#09384E] bg-[#09384E] text-[#FAFBF4] shadow-sm'
@@ -1347,9 +1640,9 @@ export default function WatchBillChecklistPanel({
                           type="button"
                           onClick={() => handleRemoveWatchstander(name)}
                           aria-label={`Remove ${name} from watch bill`}
-                          className="inline-flex h-5 w-5 items-center justify-center rounded-full text-[#53717F] hover:bg-[#E8EBD8] hover:text-[#D84F29] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E] cursor-pointer"
+                          className="inline-flex shrink-0 min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 sm:h-5 sm:w-5 -my-1.5 -mr-1.5 sm:my-0 sm:mr-0 items-center justify-center rounded-full text-[#53717F] hover:bg-[#E8EBD8] hover:text-[#D84F29] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E] cursor-pointer"
                         >
-                          <X className="h-3 w-3" aria-hidden="true" />
+                          <X className="h-3.5 w-3.5 sm:h-3 sm:w-3" aria-hidden="true" />
                         </button>
                       )}
                     </span>
