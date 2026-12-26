@@ -1,3 +1,5 @@
+import type { AnchorageVesselFitMetadata } from '@/types/anchorage-profile';
+
 export const CANONICAL_PORT_SLUGS = [
   'santa-barbara',
   'cabo-san-lucas',
@@ -21,7 +23,19 @@ export interface PortCoordinates {
   formatted: string;
 }
 
-export interface Anchorage {
+export interface Anchorage
+  extends Pick<
+    AnchorageVesselFitMetadata,
+    | 'anchorageProfile'
+    | 'bottomType'
+    | 'controllingDepthMlwFt'
+    | 'tidalRangeFt'
+    | 'mooringPolicy'
+    | 'swingRoom'
+    | 'approachDifficulty'
+    | 'dinghyLandingType'
+    | 'permitOrRestriction'
+  > {
   name: string;
   lat: number;
   lon: number;
