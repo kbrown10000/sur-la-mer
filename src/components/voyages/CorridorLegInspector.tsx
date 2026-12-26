@@ -28,6 +28,7 @@ import {
   interpolatePolarSpeed,
   normalizeTwa,
 } from '@/lib/polar-math';
+import HorizontalScrollRail from '@/components/shared/HorizontalScrollRail';
 import {
   getVerdictBadgeClasses,
   VerdictIcon,
@@ -224,29 +225,38 @@ export default function CorridorLegInspector({
       <div
         role="group"
         aria-label="Select route leg to inspect"
-        className="mt-4 flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar"
+        className="mt-4"
       >
-        {timeline.legs.map((leg) => {
-          const isCurrent = leg.legIndex === safeIndex;
-          const destShort = (NAV_NODE_MAP.get(leg.toNodeId)?.shortName ?? leg.toNodeId)
-            .split(',')[0]
-            .trim();
-          return (
-            <button
-              key={`pill-${leg.legIndex}-${leg.edgeId}`}
-              type="button"
-              onClick={() => onSelectLeg(leg.legIndex)}
-              aria-pressed={isCurrent}
-              className={`shrink-0 rounded-full border px-3 py-1 font-mono text-[10px] font-bold uppercase tracking-[0.06em] tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E] cursor-pointer ${
-                isCurrent
-                  ? 'border-[#09384E] bg-[#09384E] text-[#FAFBF4]'
-                  : 'border-[#D4D7C5] bg-[#F2F4E7] text-[#2D4E5E] hover:bg-[#E3F0F0]'
-              }`}
-            >
-              {String(leg.legIndex + 1).padStart(2, '0')} · {destShort}
-            </button>
-          );
-        })}
+        <HorizontalScrollRail
+          label="route legs"
+          activeKey={`pill-${safeIndex}-${activeLeg.edgeId}`}
+          itemCount={timeline.legs.length}
+          trackClassName="flex items-center gap-1.5 overflow-x-auto py-1 no-scrollbar"
+          fadeFromClassName="from-[#FAFBF4]"
+        >
+          {timeline.legs.map((leg) => {
+            const isCurrent = leg.legIndex === safeIndex;
+            const destShort = (NAV_NODE_MAP.get(leg.toNodeId)?.shortName ?? leg.toNodeId)
+              .split(',')[0]
+              .trim();
+            return (
+              <button
+                key={`pill-${leg.legIndex}-${leg.edgeId}`}
+                type="button"
+                data-rail-active={isCurrent ? 'true' : undefined}
+                onClick={() => onSelectLeg(leg.legIndex)}
+                aria-pressed={isCurrent}
+                className={`inline-flex min-h-[44px] sm:min-h-[34px] items-center shrink-0 rounded-full border px-3 py-1 font-mono text-[10px] font-bold uppercase tracking-[0.06em] tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E] cursor-pointer ${
+                  isCurrent
+                    ? 'border-[#09384E] bg-[#09384E] text-[#FAFBF4]'
+                    : 'border-[#D4D7C5] bg-[#F2F4E7] text-[#2D4E5E] hover:bg-[#E3F0F0]'
+                }`}
+              >
+                {String(leg.legIndex + 1).padStart(2, '0')} · {destShort}
+              </button>
+            );
+          })}
+        </HorizontalScrollRail>
       </div>
 
       {/* Polar Speed & Sail Plan Deck (Pelagic Telemetry Band) */}

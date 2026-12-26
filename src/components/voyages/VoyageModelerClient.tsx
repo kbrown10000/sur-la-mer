@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
-import { useSearchParams } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import {
   Anchor,
   ArrowLeftRight,
@@ -16,9 +16,9 @@ import {
   Globe,
   MapPin,
   Navigation,
+  Printer,
   Search,
   SlidersHorizontal,
-  Sparkles,
   Users,
   Wind,
   X,
@@ -27,6 +27,9 @@ import { useCrew } from '@/components/crew/CrewProvider';
 import AlternateRouteBallot from '@/components/voyages/AlternateRouteBallot';
 import CorridorLegInspector from '@/components/voyages/CorridorLegInspector';
 import CorridorPlaybookPanel from '@/components/voyages/CorridorPlaybookPanel';
+import CrewScenarioLibraryCard, {
+  type CrewLibraryEditInput,
+} from '@/components/voyages/CrewScenarioLibraryCard';
 import MultiSeasonTimeline from '@/components/voyages/MultiSeasonTimeline';
 import RoutePortDossiersPanel from '@/components/voyages/RoutePortDossiersPanel';
 import ScenarioComparatorDrawer from '@/components/voyages/ScenarioComparatorDrawer';
@@ -65,6 +68,12 @@ import { findNavigableRoutes } from '@/lib/corridor-router';
 import { computeVoyageTimeline } from '@/lib/layover-engine';
 import { computeVoyageRegulatoryLedger } from '@/lib/regulatory-ledger';
 import { getCorridorAnchorageCatalog } from '@/lib/voyage-customizer';
+import {
+  buildVoyageDossierUrl,
+  isTransientDossierScenarioId,
+  saveVoyageDossierDraft,
+  shouldPersistDossierDraft,
+} from '@/lib/voyage-dossier';
 import { getOrCreateVoyageVoterKey } from '@/lib/voyage-voter';
 import type { LiveMarineWeatherResponse } from '@/types/pilotage';
 import type { PlannerAnchorage } from '@/types/planner';
@@ -83,6 +92,7 @@ import type {
 export interface SavedScenarioSummary {
   id: string;
   slug: string;
+  crewId?: string;
   title: string;
   description: string;
   vesselProfileId?: string;
@@ -95,6 +105,8 @@ export interface SavedScenarioSummary {
   startDate: string;
   namingMode: NamingDisplayMode;
   isOfficial: boolean;
+  createdAt?: string;
+  updatedAt?: string;
 }
 
 const SAVED_SCENARIO_UUID_REGEX =
@@ -371,6 +383,7 @@ function parseVariantCodeParam(raw?: string | null): ExtendedVariantCode | null 
 type DeepDiveTabKey = 'ports' | 'customizer' | 'playbooks' | 'provisioning' | 'crew';
 
 export default function VoyageModelerClient() {
+  const router = useRouter();
   const searchParams = useSearchParams();
   const { crew, openAuthModal } = useCrew();
   const routeGraph = useMemo(() => getRouteGraph(), []);
@@ -1502,13 +1515,251 @@ export default function VoyageModelerClient() {
     }
   };
 
+  const handleOpenPrintableDossier = useCallback(() => {
+    const presetMatch =
+      CURATED_VOYAGE_PRESETS.find((p) => p.id === activeScenario.id) ?? null;
+    const variantMatch = getVariantScenarioById(activeScenario.id) ?? null;
+    const savedMatch =
+      savedScenarios.find((s) => s.id === activeScenario.id) ?? null;
+
+    const referenceMatch = savedMatch ?? presetMatch ?? variantMatch;
+    const isTransientId = isTransientDossierScenarioId(activeScenario.id);
+    const isUnsavedDraft = shouldPersistDossierDraft({
+      scenario: activeScenario,
+      referenceMatch,
+      viaNodeIds,
+    });
+
+    const draftKey = isUnsavedDraft
+      ? saveVoyageDossierDraft({
+          scenario: activeScenario,
+          startDateIso: startDateIso.slice(0, 10),
+          vesselKey,
+          namingMode,
+          customAnchorages,
+          createdAtIso: new Date().toISOString(),
+        })
+      : null;
+
+    const dossierUrl = buildVoyageDossierUrl({
+      scenarioIdOrSlug: isTransientId ? undefined : activeScenario.id,
+      origin: activeScenario.originNodeId,
+      dest: activeScenario.destinationNodeId,
+      startDateIso: startDateIso.slice(0, 10),
+      vesselId: vessel.id,
+      variant: activeVariantCode ?? undefined,
+      naming: namingMode,
+      mode: optMode,
+      draftKey,
+    });
+
+    router.push(dossierUrl);
+  }, [
+    savedScenarios,
+    activeScenario,
+    viaNodeIds,
+    startDateIso,
+    vesselKey,
+    namingMode,
+    customAnchorages,
+    vessel.id,
+    activeVariantCode,
+    optMode,
+    router,
+  ]);
+
+  const handleEditSavedScenario = useCallback(
+    async (
+      item: SavedScenarioSummary,
+      input: CrewLibraryEditInput
+    ): Promise<{ ok: boolean; message?: string }> => {
+      if (!crew) {
+        openAuthModal({
+          mode: 'login',
+          reason: 'Sign in to edit your saved voyage scenario.',
+        });
+        return { ok: false, message: 'Sign in required.' };
+      }
+
+      // CRITICAL: Always omit `slug` from PATCH body to preserve shared slug links.
+      // Only include corridorRefs & route geometry when editing the currently active scenario.
+      const isActive = item.id === activeScenario.id;
+      const patchPayload: Record<string, unknown> = {
+        title: input.title,
+        description: input.description,
+        startDate: input.startDate,
+      };
+      if (crew.isSkipper && input.isOfficial !== undefined) {
+        patchPayload.isOfficial = input.isOfficial;
+      }
+      if (isActive && input.includeActiveRoute) {
+        patchPayload.vesselProfileId = vessel.id;
+        patchPayload.originNodeId = activeScenario.originNodeId;
+        patchPayload.destinationNodeId = activeScenario.destinationNodeId;
+        patchPayload.corridorRefs = activeScenario.corridorRefs.slice(0, 30);
+        patchPayload.layovers = activeScenario.layovers.slice(0, 10);
+        patchPayload.namingMode = namingMode;
+      }
+
+      try {
+        const res = await fetch(
+          `/api/voyages/scenarios/${encodeURIComponent(item.id)}`,
+          {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(patchPayload),
+          }
+        );
+        const data = await res.json();
+        if (!res.ok || !data?.success) {
+          return {
+            ok: false,
+            message: data?.message || 'Unable to update saved scenario.',
+          };
+        }
+
+        if (isActive && data.scenario) {
+          const updated = data.scenario as SavedScenarioSummary;
+          const { scenario: rebuilt, safeStartDate } =
+            buildVoyageScenarioFromSaved(updated, fallbackStartDateRef.current);
+          setCustomLoadedScenario(rebuilt);
+          setStartDateIso(safeStartDate);
+        }
+
+        await loadSavedScenarios();
+        return { ok: true, message: `Saved updates to "${input.title}".` };
+      } catch {
+        return {
+          ok: false,
+          message: 'Network error while updating saved scenario.',
+        };
+      }
+    },
+    [crew, openAuthModal, activeScenario, vessel.id, namingMode, loadSavedScenarios]
+  );
+
+  const handleDuplicateSavedScenario = useCallback(
+    async (
+      item: SavedScenarioSummary
+    ): Promise<{ ok: boolean; message?: string }> => {
+      if (!crew) {
+        openAuthModal({
+          mode: 'login',
+          reason: 'Sign in with your crew account to duplicate saved routes.',
+        });
+        return { ok: false };
+      }
+
+      const duplicateTitle = `Copy of ${item.title}`.slice(0, 100);
+      const clonedCorridorRefs: CorridorRef[] = item.corridorRefs
+        .slice(0, 30)
+        .map((ref) => ({
+          edgeId: ref.edgeId,
+          direction: ref.direction,
+          ...(ref.anchorNightsAtDest !== undefined
+            ? { anchorNightsAtDest: ref.anchorNightsAtDest }
+            : {}),
+          ...(ref.selectedAnchorageIds
+            ? { selectedAnchorageIds: [...ref.selectedAnchorageIds] }
+            : {}),
+          ...(ref.intermediateNightsByStop
+            ? { intermediateNightsByStop: { ...ref.intermediateNightsByStop } }
+            : {}),
+        }));
+      const clonedLayovers: LayoverBlock[] = (item.layovers ?? [])
+        .slice(0, 10)
+        .map((lv) => ({
+          ...lv,
+          recommendedHarbors: [...(lv.recommendedHarbors ?? [])],
+        }));
+
+      try {
+        const res = await fetch('/api/voyages/scenarios', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            title: duplicateTitle,
+            slug: slugifyScenarioTitle(duplicateTitle),
+            description: (item.description || '').slice(0, 400),
+            vesselProfileId: item.vesselProfileId || 'jeanneau-so-49',
+            originNodeId: item.originNodeId,
+            destinationNodeId: item.destinationNodeId,
+            corridorRefs: clonedCorridorRefs,
+            layovers: clonedLayovers,
+            startDate: item.startDate.slice(0, 10),
+            namingMode: item.namingMode || 'dual',
+          }),
+        });
+        const data = await res.json();
+        if (!res.ok || !data?.success || !data?.scenario) {
+          return {
+            ok: false,
+            message: data?.message || 'Unable to duplicate saved scenario.',
+          };
+        }
+
+        const created = data.scenario as SavedScenarioSummary;
+        await Promise.all([loadSavedScenarios(), loadRouteVotes(voterKey)]);
+        handleLoadSavedScenario(created);
+        return { ok: true, message: `Loaded "${created.title}".` };
+      } catch {
+        return {
+          ok: false,
+          message: 'Network error while duplicating saved scenario.',
+        };
+      }
+    },
+    [crew, openAuthModal, loadSavedScenarios, loadRouteVotes, voterKey, handleLoadSavedScenario]
+  );
+
+  const handleDeleteSavedScenario = useCallback(
+    async (
+      item: SavedScenarioSummary
+    ): Promise<{ ok: boolean; message?: string }> => {
+      if (!crew) {
+        openAuthModal({
+          mode: 'login',
+          reason: 'Sign in to delete your saved scenario.',
+        });
+        return { ok: false, message: 'Sign in required.' };
+      }
+
+      try {
+        const res = await fetch(
+          `/api/voyages/scenarios/${encodeURIComponent(item.id)}`,
+          { method: 'DELETE' }
+        );
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || data?.success === false) {
+          return {
+            ok: false,
+            message: data?.message || 'Unable to delete saved scenario.',
+          };
+        }
+
+        if (activeScenario.id === item.id) {
+          handleSelectPreset(VOYAGE_A2_SCENARIO);
+        }
+        await Promise.all([loadSavedScenarios(), loadRouteVotes(voterKey)]);
+        return { ok: true, message: `Deleted "${item.title}".` };
+      } catch {
+        return {
+          ok: false,
+          message: 'Network error while deleting saved scenario.',
+        };
+      }
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [crew, openAuthModal, activeScenario.id, loadSavedScenarios, loadRouteVotes, voterKey]
+  );
+
   return (
     <div className="min-h-screen bg-[#F2F4E7] text-[#09384E] pb-20">
       {/* Sunlit Hydrographic Chartroom Header */}
       <section className="relative overflow-hidden border-b border-[#D4D7C5] bg-[#FAFBF4] chart-grid-bg py-10 lg:py-14">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
           <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6">
-            <div className="max-w-3xl">
+            <div className="max-w-3xl min-w-0">
               <p className="font-mono text-[11px] font-bold uppercase tracking-[0.2em] text-[#8C6B2C] mb-2">
                 MULTI-DESTINATION MARITIME ROUTE MODELER &amp; SCENARIO COMPARATOR
               </p>
@@ -1738,7 +1989,7 @@ export default function VoyageModelerClient() {
                     onClick={() => handleChangeOptMode(m.id)}
                     title={m.shortDesc}
                     aria-pressed={optMode === m.id}
-                    className={`rounded-full border px-3 py-1 font-mono text-[11px] font-bold uppercase tracking-[0.06em] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E] ${
+                    className={`inline-flex min-h-[44px] sm:min-h-[34px] items-center rounded-full border px-3 py-1 font-mono text-[11px] font-bold uppercase tracking-[0.06em] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E] ${
                       optMode === m.id
                         ? 'border-[#09384E] bg-[#09384E] text-[#FAFBF4]'
                         : 'border-[#D4D7C5] bg-[#F2F4E7] text-[#2D4E5E] hover:bg-[#E3F0F0]'
@@ -1752,15 +2003,23 @@ export default function VoyageModelerClient() {
               <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
+                  onClick={handleOpenPrintableDossier}
+                  className="inline-flex min-h-[44px] sm:min-h-[40px] items-center gap-1.5 rounded-full border border-[#09384E] bg-[#09384E] hover:bg-[#1B576E] px-3.5 py-1.5 font-mono text-[11px] font-bold uppercase tracking-[0.08em] text-[#FAFBF4] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E]"
+                >
+                  <Printer className="h-3.5 w-3.5 text-[#C39F58]" aria-hidden="true" />
+                  <span>Print / Export Dossier</span>
+                </button>
+                <button
+                  type="button"
                   onClick={handleOpenSavePanel}
-                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full border border-[#B08B4B] bg-[#F2F4E7] hover:bg-[#E3F0F0] px-3.5 py-1.5 font-mono text-[11px] font-bold uppercase tracking-[0.08em] text-[#09384E] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E]"
+                  className="inline-flex min-h-[44px] sm:min-h-[40px] items-center gap-1.5 rounded-full border border-[#B08B4B] bg-[#F2F4E7] hover:bg-[#E3F0F0] px-3.5 py-1.5 font-mono text-[11px] font-bold uppercase tracking-[0.08em] text-[#09384E] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E]"
                 >
                   <BookmarkPlus className="h-3.5 w-3.5 text-[#8C6B2C]" aria-hidden="true" />
                   <span>{crew ? 'Pitch & Save Alternate Route' : 'Sign In to Pitch Route'}</span>
                 </button>
                 <Link
                   href={`/join?voyage=${encodeURIComponent(activeScenario.id)}`}
-                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full border border-[#D4D7C5] bg-[#FAFBF4] hover:bg-[#E3F0F0] px-3.5 py-1.5 font-mono text-[11px] font-bold uppercase tracking-[0.08em] text-[#1B576E] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E]"
+                  className="inline-flex min-h-[44px] sm:min-h-[40px] items-center gap-1.5 rounded-full border border-[#D4D7C5] bg-[#FAFBF4] hover:bg-[#E3F0F0] px-3.5 py-1.5 font-mono text-[11px] font-bold uppercase tracking-[0.08em] text-[#1B576E] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E]"
                 >
                   <span>Claim Legs on This Route</span>
                 </Link>
@@ -1911,7 +2170,7 @@ export default function VoyageModelerClient() {
 
         {/* 2. Interactive Map + Live Destination Weather Sidebar */}
         <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
-          <div className="xl:col-span-9">
+          <div className="xl:col-span-9 min-w-0">
             <VoyageCorridorMap
               activeScenario={activeScenario}
               comparedCandidates={comparedCandidates}
@@ -1929,11 +2188,11 @@ export default function VoyageModelerClient() {
           </div>
 
           {/* Live Destination Weather & Saved Scenarios Rail */}
-          <aside className="xl:col-span-3 space-y-5">
+          <aside className="xl:col-span-3 min-w-0 space-y-5">
             {/* Live Weather Card */}
             <div className="rounded-2xl border border-[#D4D7C5] bg-[#FAFBF4] p-5">
               <div className="flex items-start justify-between gap-2 pb-3 border-b border-[#D4D7C5]">
-                <div>
+                <div className="min-w-0">
                   <p className="font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-[#8C6B2C]">
                     DESTINATION TELEMETRY
                   </p>
@@ -1942,7 +2201,7 @@ export default function VoyageModelerClient() {
                     <span>{destNode?.shortName ?? destinationNodeId}</span>
                   </h3>
                 </div>
-                <span className="rounded-md border border-[#1B576E]/30 bg-[#E3F0F0] px-2 py-0.5 font-mono text-[10px] font-bold uppercase text-[#1B576E]">
+                <span className="shrink-0 rounded-md border border-[#1B576E]/30 bg-[#E3F0F0] px-2 py-0.5 font-mono text-[10px] font-bold uppercase text-[#1B576E]">
                   {getMarineModeLabel(weather?.marineMode)}
                 </span>
               </div>
@@ -2007,43 +2266,24 @@ export default function VoyageModelerClient() {
               )}
             </div>
 
-            {/* Saved Crew Scenarios Card */}
-            <div className="rounded-2xl border border-[#D4D7C5] bg-[#FAFBF4] p-5">
-              <div className="pb-3 border-b border-[#D4D7C5]">
-                <p className="font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-[#8C6B2C]">
-                  CREW LIBRARY
-                </p>
-                <h3 className="mt-1 font-display text-xl tracking-[0.04em] text-[#09384E] uppercase leading-none flex items-center gap-1.5">
-                  <Sparkles className="h-4 w-4 text-[#8C6B2C]" aria-hidden="true" />
-                  <span>Saved Scenarios ({savedScenarios.length})</span>
-                </h3>
-              </div>
-
-              {savedScenarios.length === 0 ? (
-                <p className="mt-3 text-xs text-[#53717F] leading-relaxed">
-                  No custom crew scenarios saved yet. Sign in to pin custom layover dates or multi-destination variations.
-                </p>
-              ) : (
-                <div className="mt-3 space-y-2">
-                  {savedScenarios.slice(0, 5).map((s) => (
-                    <button
-                      key={s.id}
-                      type="button"
-                      onClick={() => handleLoadSavedScenario(s)}
-                      className="w-full text-left rounded-xl border border-[#D4D7C5] bg-[#F2F4E7]/70 hover:bg-[#E3F0F0] p-2.5 transition-colors cursor-pointer"
-                    >
-                      <div className="font-bold text-xs text-[#09384E] leading-snug">
-                        {s.title}
-                      </div>
-                      <div className="mt-0.5 font-mono text-[10px] text-[#53717F] tabular-nums">
-                        @{s.authorHandle} &bull; {s.startDate}
-                        {s.isOfficial ? ' • Official' : ''}
-                      </div>
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
+            {/* Upgraded Saved Crew Scenarios Library Card (Load, Share, Dossier, Duplicate, Inline Edit, 2-step Delete) */}
+            <CrewScenarioLibraryCard
+              savedScenarios={savedScenarios}
+              activeScenarioId={activeScenario.id}
+              currentCrew={
+                crew
+                  ? {
+                      id: crew.id,
+                      handle: crew.handle,
+                      isSkipper: crew.isSkipper,
+                    }
+                  : null
+              }
+              onLoadScenario={handleLoadSavedScenario}
+              onEditScenario={handleEditSavedScenario}
+              onDuplicateScenario={handleDuplicateSavedScenario}
+              onDeleteScenario={handleDeleteSavedScenario}
+            />
           </aside>
         </div>
 
@@ -2228,6 +2468,7 @@ export default function VoyageModelerClient() {
           onVote={(voyageId, tier) => handleVoteRoute(voyageId, tier)}
           onRemoveVote={handleRemoveVote}
           customAnchorages={customAnchorages}
+          onOpenDossier={handleOpenPrintableDossier}
         />
       </div>
     </div>

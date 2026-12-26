@@ -1,0 +1,1478 @@
+'use client';
+
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import Link from 'next/link';
+import {
+  AlertTriangle,
+  Anchor,
+  ArrowLeft,
+  CheckCircle2,
+  Compass,
+  DollarSign,
+  Download,
+  FileText,
+  Fuel,
+  Globe,
+  Info,
+  MapPin,
+  Plane,
+  Printer,
+  Radio,
+  ShieldAlert,
+  ShieldCheck,
+  Ship,
+  Waves,
+  Wind,
+} from 'lucide-react';
+import {
+  getVerdictBadgeClasses,
+  getVesselProfileByKey,
+  VerdictIcon,
+  type VesselProfileKey,
+} from '@/components/voyages/VesselCompatibilityRibbon';
+import VoyageRouteSchematicSvg from '@/components/voyages/VoyageRouteSchematicSvg';
+import { CORRIDOR_EDGE_MAP } from '@/data/network/corridors';
+import { NAV_NODE_MAP } from '@/data/network/nodes';
+import { computeVoyageTimeline } from '@/lib/layover-engine';
+import {
+  generateMultiLegFloatPlanText,
+  generateMultiLegVoyageGpx,
+  getVoyageGpxFilename,
+} from '@/lib/nautical-gpx';
+import { computeVoyageRegulatoryLedger } from '@/lib/regulatory-ledger';
+import {
+  buildVoyageDossierData,
+  isTransientDossierScenarioId,
+  loadVoyageDossierDraft,
+  mapVesselIdToQueryParam,
+} from '@/lib/voyage-dossier';
+import type { PlannerAnchorage } from '@/types/planner';
+import type {
+  CorridorRef,
+  LayoverBlock,
+  VoyageScenario,
+} from '@/types/routing';
+
+const UUID_REGEX =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export interface VoyageDossierPrintClientProps {
+  initialScenario: VoyageScenario;
+  initialStartDateIso: string;
+  initialVesselKey: VesselProfileKey;
+  scenarioParam?: string | null;
+  draftKey?: string | null;
+  needsRemoteScenarioFetch?: boolean;
+  hasExplicitStartParam?: boolean;
+  hasExplicitVesselParam?: boolean;
+  initialCustomAnchorages?: PlannerAnchorage[];
+}
+
+function triggerBlobDownload(
+  content: string,
+  filename: string,
+  mimeType: string
+) {
+  if (typeof window === 'undefined') return;
+  const blob = new Blob([content], { type: mimeType });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  window.setTimeout(() => URL.revokeObjectURL(url), 1500);
+}
+
+function formatMoney(amount: number, currency: string): string {
+  const prefix = currency === 'EUR' ? '€' : currency === 'CAD' ? 'CA$' : '$';
+  return `${prefix}${amount.toLocaleString('en-US', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })}`;
+}
+
+function formatIsoDay(iso: string): string {
+  return iso.slice(0, 10);
+}
+
+export interface RemoteSavedScenarioPayload {
+  id: string;
+  slug: string;
+  title: string;
+  description?: string;
+  authorHandle?: string;
+  vesselProfileId?: string;
+  originNodeId: string;
+  destinationNodeId: string;
+  corridorRefs: CorridorRef[];
+  layovers: LayoverBlock[];
+  startDate: string;
+}
+
+function convertRemoteScenario(raw: RemoteSavedScenarioPayload): VoyageScenario {
+  return {
+    id: raw.id,
+    slug: raw.slug,
+    title: raw.title,
+    tagline: raw.description || (raw.authorHandle ? `Saved by @${raw.authorHandle}` : 'Saved Crew Route'),
+    vesselProfileId: raw.vesselProfileId || 'jeanneau-so-49',
+    originNodeId: raw.originNodeId,
+    destinationNodeId: raw.destinationNodeId,
+    defaultStartDateIso:
+      typeof raw.startDate === 'string' ? raw.startDate.slice(0, 10) : '',
+    corridorRefs: raw.corridorRefs,
+    layovers: raw.layovers ?? [],
+    bounds: { lonMin: -125, lonMax: 20, latMin: 5, latMax: 55 },
+  };
+}
+
+/**
+ * Pure precedence resolver for remote saved-scenario hydration:
+ * - Adopts the fetched scenario's saved startDate when ?start= was NOT explicitly provided.
+ * - Adopts the fetched scenario's vesselProfileId when ?vessel= was NOT explicitly provided.
+ * - Preserves explicit ?start= and ?vessel= URL overrides.
+ */
+export function resolveRemoteDossierHydration(params: {
+  fetched: RemoteSavedScenarioPayload;
+  currentStartDateIso: string;
+  currentVesselKey: VesselProfileKey;
+  hasExplicitStartParam: boolean;
+  hasExplicitVesselParam: boolean;
+}): {
+  scenario: VoyageScenario;
+  nextStartDateIso: string;
+  nextVesselKey: VesselProfileKey;
+} {
+  const scenario = convertRemoteScenario(params.fetched);
+  const nextStartDateIso =
+    !params.hasExplicitStartParam && scenario.defaultStartDateIso
+      ? scenario.defaultStartDateIso
+      : params.currentStartDateIso;
+  const nextVesselKey =
+    !params.hasExplicitVesselParam && params.fetched.vesselProfileId
+      ? mapVesselIdToQueryParam(params.fetched.vesselProfileId)
+      : params.currentVesselKey;
+  return { scenario, nextStartDateIso, nextVesselKey };
+}
+
+export default function VoyageDossierPrintClient({
+  initialScenario,
+  initialStartDateIso,
+  initialVesselKey,
+  scenarioParam = null,
+  draftKey = null,
+  needsRemoteScenarioFetch = false,
+  hasExplicitStartParam = false,
+  hasExplicitVesselParam = false,
+  initialCustomAnchorages = [],
+}: VoyageDossierPrintClientProps) {
+  const [scenario, setScenario] = useState<VoyageScenario>(initialScenario);
+  const [startDateIso, setStartDateIso] = useState<string>(initialStartDateIso);
+  const [vesselKey, setVesselKey] = useState<VesselProfileKey>(initialVesselKey);
+  const [customAnchorages, setCustomAnchorages] = useState<PlannerAnchorage[]>(
+    initialCustomAnchorages
+  );
+  const [draftNotice, setDraftNotice] = useState<string | null>(null);
+  const [draftStatus, setDraftStatus] = useState<
+    'pending' | 'loaded' | 'missing' | 'none'
+  >(draftKey ? 'pending' : 'none');
+  const draftProvidedPinsRef = useRef<boolean>(false);
+  const [remoteLoading, setRemoteLoading] = useState<boolean>(
+    Boolean(needsRemoteScenarioFetch && scenarioParam)
+  );
+
+  // Section print visibility toggles (screen toolbar)
+  const [showLockTables, setShowLockTables] = useState<boolean>(true);
+  const [showCustomsChecklist, setShowCustomsChecklist] = useState<boolean>(true);
+  const [showPortDossiers, setShowPortDossiers] = useState<boolean>(true);
+
+  // Unified hydration: resolve sessionStorage draft FIRST; if draft misses or is absent,
+  // fall through to remote saved scenario fetch when needsRemoteScenarioFetch && scenarioParam.
+  useEffect(() => {
+    const controller = new AbortController();
+    draftProvidedPinsRef.current = false;
+
+    if (draftKey) {
+      const loaded = loadVoyageDossierDraft(draftKey);
+      if (loaded) {
+        setScenario(loaded.scenario);
+        if (typeof loaded.startDateIso === 'string' && loaded.startDateIso.trim()) {
+          setStartDateIso(loaded.startDateIso.slice(0, 10));
+        }
+        if (loaded.vesselKey) {
+          setVesselKey(loaded.vesselKey);
+        }
+        if (Array.isArray(loaded.customAnchorages)) {
+          setCustomAnchorages(loaded.customAnchorages);
+          draftProvidedPinsRef.current = loaded.customAnchorages.length > 0;
+        }
+        setDraftNotice(
+          'Loaded your customized working draft (custom nights & toggled anchorages). Save the scenario in the Route Modeler for a permanent shareable dossier link.'
+        );
+        setDraftStatus('loaded');
+        setRemoteLoading(false);
+        return () => controller.abort();
+      }
+      setDraftStatus('missing');
+    } else {
+      setDraftStatus('none');
+    }
+
+    const missingDraftFallbackMessage =
+      'This unsaved draft link is only stored in the original browser tab. Displaying the base route from URL parameters — save a crew scenario in the Route Modeler for permanent shareable links.';
+
+    if (!needsRemoteScenarioFetch || !scenarioParam) {
+      if (draftKey) {
+        setDraftNotice(missingDraftFallbackMessage);
+      }
+      setRemoteLoading(false);
+      return () => controller.abort();
+    }
+
+    setRemoteLoading(true);
+
+    const applyRemoteScenario = (fetched: RemoteSavedScenarioPayload) => {
+      const hydrated = resolveRemoteDossierHydration({
+        fetched,
+        currentStartDateIso: initialStartDateIso,
+        currentVesselKey: initialVesselKey,
+        hasExplicitStartParam,
+        hasExplicitVesselParam,
+      });
+      setScenario(hydrated.scenario);
+      setStartDateIso(hydrated.nextStartDateIso);
+      setVesselKey(hydrated.nextVesselKey);
+      // Suppress the unsaved-draft warning if the remote saved scenario resolves cleanly
+      setDraftNotice(null);
+    };
+
+    async function fetchSaved() {
+      let resolvedRemote = false;
+      try {
+        if (UUID_REGEX.test(scenarioParam!)) {
+          const res = await fetch(
+            `/api/voyages/scenarios/${encodeURIComponent(scenarioParam!)}`,
+            { signal: controller.signal, cache: 'no-store' }
+          );
+          if (res.ok) {
+            const data = await res.json();
+            if (!controller.signal.aborted && data?.scenario) {
+              applyRemoteScenario(data.scenario as RemoteSavedScenarioPayload);
+              resolvedRemote = true;
+              return;
+            }
+          }
+        }
+
+        const listRes = await fetch('/api/voyages/scenarios', {
+          signal: controller.signal,
+          cache: 'no-store',
+        });
+        if (listRes.ok) {
+          const listData = await listRes.json();
+          const list = Array.isArray(listData?.scenarios)
+            ? (listData.scenarios as RemoteSavedScenarioPayload[])
+            : [];
+          const found = list.find(
+            (s) => s.id === scenarioParam || s.slug === scenarioParam
+          );
+          if (!controller.signal.aborted && found) {
+            applyRemoteScenario(found);
+            resolvedRemote = true;
+          }
+        }
+      } catch {
+        // Offline / aborted gracefully falls back to initialScenario
+      } finally {
+        if (!controller.signal.aborted) {
+          if (draftKey && !resolvedRemote) {
+            setDraftNotice(missingDraftFallbackMessage);
+          }
+          setRemoteLoading(false);
+        }
+      }
+    }
+
+    void fetchSaved();
+    return () => controller.abort();
+  }, [
+    draftKey,
+    needsRemoteScenarioFetch,
+    scenarioParam,
+    initialStartDateIso,
+    initialVesselKey,
+    hasExplicitStartParam,
+    hasExplicitVesselParam,
+  ]);
+
+  // Fetch custom pinned stops for the active scenario & its corridors
+  const baseVoyageId = (typeof scenario.id === 'string' ? scenario.id : '').replace(
+    /-custom$/,
+    ''
+  );
+  const corridorIdsParam = useMemo(
+    () =>
+      Array.from(new Set(scenario.corridorRefs.map((r) => r.edgeId)))
+        .slice(0, 30)
+        .join(','),
+    [scenario.corridorRefs]
+  );
+
+  useEffect(() => {
+    if (draftStatus === 'pending') return;
+    if (draftStatus === 'loaded' && draftProvidedPinsRef.current) return;
+    const controller = new AbortController();
+    const qs = new URLSearchParams();
+    if (baseVoyageId) qs.set('voyageId', baseVoyageId);
+    if (corridorIdsParam) qs.set('corridorIds', corridorIdsParam);
+
+    fetch(`/api/passages/custom-anchorages?${qs.toString()}`, {
+      signal: controller.signal,
+      cache: 'no-store',
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { success?: boolean; anchorages?: PlannerAnchorage[] } | null) => {
+        if (!controller.signal.aborted && data?.success && Array.isArray(data.anchorages)) {
+          setCustomAnchorages(data.anchorages);
+        }
+      })
+      .catch(() => {
+        // Silent offline fallback
+      });
+
+    return () => controller.abort();
+  }, [baseVoyageId, corridorIdsParam, draftStatus]);
+
+  const vessel = useMemo(() => getVesselProfileByKey(vesselKey), [vesselKey]);
+
+  const timeline = useMemo(
+    () =>
+      computeVoyageTimeline(
+        scenario,
+        CORRIDOR_EDGE_MAP,
+        NAV_NODE_MAP,
+        vessel,
+        startDateIso
+      ),
+    [scenario, vessel, startDateIso]
+  );
+
+  const ledger = useMemo(
+    () =>
+      computeVoyageRegulatoryLedger(
+        scenario,
+        NAV_NODE_MAP,
+        CORRIDOR_EDGE_MAP,
+        vessel
+      ),
+    [scenario, vessel]
+  );
+
+  const dossier = useMemo(
+    () =>
+      buildVoyageDossierData(
+        scenario,
+        timeline,
+        vessel,
+        customAnchorages,
+        ledger
+      ),
+    [scenario, timeline, vessel, customAnchorages, ledger]
+  );
+
+  const backHref = useMemo(() => {
+    const params = new URLSearchParams();
+    params.set('origin', scenario.originNodeId);
+    params.set('dest', scenario.destinationNodeId);
+    if (
+      typeof scenario.id === 'string' &&
+      !isTransientDossierScenarioId(scenario.id)
+    ) {
+      params.set('scenario', scenario.id);
+    }
+    params.set('start', startDateIso.slice(0, 10));
+    return `/voyages?${params.toString()}`;
+  }, [scenario, startDateIso]);
+
+  const handlePrint = () => {
+    if (typeof window !== 'undefined' && typeof window.print === 'function') {
+      window.print();
+    }
+  };
+
+  const handleDownloadGpx = () => {
+    const syncedScenario: VoyageScenario = {
+      ...scenario,
+      defaultStartDateIso: startDateIso.slice(0, 10),
+    };
+    const xml = generateMultiLegVoyageGpx(
+      syncedScenario,
+      CORRIDOR_EDGE_MAP,
+      NAV_NODE_MAP,
+      vessel,
+      undefined,
+      customAnchorages
+    );
+    triggerBlobDownload(
+      xml,
+      getVoyageGpxFilename(syncedScenario),
+      'application/gpx+xml;charset=utf-8'
+    );
+  };
+
+  const handleDownloadFloatPlan = () => {
+    const syncedScenario: VoyageScenario = {
+      ...scenario,
+      defaultStartDateIso: startDateIso.slice(0, 10),
+    };
+    const txt = generateMultiLegFloatPlanText(
+      syncedScenario,
+      CORRIDOR_EDGE_MAP,
+      NAV_NODE_MAP,
+      vessel,
+      timeline,
+      ledger,
+      customAnchorages
+    );
+    const filename = getVoyageGpxFilename(syncedScenario).replace(
+      /\.gpx$/i,
+      '-float-plan.txt'
+    );
+    triggerBlobDownload(txt, filename, 'text/plain;charset=utf-8');
+  };
+
+  const verdictBadge = getVerdictBadgeClasses(dossier.coverAndVessel.overallVerdict);
+  const currencySummaries = Object.values(
+    dossier.regulatoryAndClearance.ledger.totalsByCurrency
+  ).filter((item): item is NonNullable<typeof item> => Boolean(item));
+
+  return (
+    <article
+      aria-label={`Printable Passage Dossier: ${dossier.coverAndVessel.title}`}
+      className="min-h-screen bg-[#F2F4E7] text-[#09384E] pb-16 print:bg-white print:pb-0"
+    >
+      {/* Screen-Only Cockpit Toolbar (strictly hidden when printing) */}
+      <div className="print:hidden border-b border-[#D4D7C5] bg-[#FAFBF4]">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-4 space-y-3">
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+            <div className="min-w-0">
+              <p className="font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-[#8C6B2C]">
+                OFFLINE COCKPIT BRIEFING &bull; PRINT / PDF EDITION
+              </p>
+              <p className="mt-0.5 text-sm font-semibold text-[#1B576E] truncate">
+                {dossier.coverAndVessel.title} &mdash; {dossier.coverAndVessel.vessel.name}
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={handlePrint}
+                className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-[#D84F29] hover:bg-[#BD3F1D] px-5 py-2.5 font-mono text-xs font-bold uppercase tracking-[0.12em] text-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D84F29] focus-visible:ring-offset-2 cursor-pointer"
+              >
+                <Printer className="h-4 w-4" aria-hidden="true" />
+                <span>Print / Save PDF</span>
+              </button>
+              <button
+                type="button"
+                onClick={handleDownloadGpx}
+                className="inline-flex min-h-[44px] items-center gap-2 rounded-full border border-[#D4D7C5] bg-[#F2F4E7] hover:bg-[#E3F0F0] px-4 py-2 font-mono text-xs font-bold uppercase tracking-[0.1em] text-[#09384E] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E] cursor-pointer"
+              >
+                <Download className="h-4 w-4 text-[#1B576E]" aria-hidden="true" />
+                <span>Download GPX 1.1</span>
+              </button>
+              <button
+                type="button"
+                onClick={handleDownloadFloatPlan}
+                className="inline-flex min-h-[44px] items-center gap-2 rounded-full border border-[#D4D7C5] bg-[#F2F4E7] hover:bg-[#E3F0F0] px-4 py-2 font-mono text-xs font-bold uppercase tracking-[0.1em] text-[#09384E] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E] cursor-pointer"
+              >
+                <FileText className="h-4 w-4 text-[#8C6B2C]" aria-hidden="true" />
+                <span>Download Float Plan (.txt)</span>
+              </button>
+              <Link
+                href={backHref}
+                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-[#B08B4B] bg-[#FAFBF4] hover:bg-[#E3F0F0] px-4 py-2 font-mono text-xs font-bold uppercase tracking-[0.1em] text-[#09384E] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E]"
+              >
+                <ArrowLeft className="h-4 w-4 text-[#8C6B2C]" aria-hidden="true" />
+                <span>Back to Route Modeler</span>
+              </Link>
+            </div>
+          </div>
+
+          {/* Section Visibility Toggles */}
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-[#D4D7C5]">
+            <div
+              role="group"
+              aria-label="Toggle optional dossier sections for print"
+              className="flex flex-wrap items-center gap-2"
+            >
+              <span className="font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-[#53717F]">
+                Include in Print:
+              </span>
+              <button
+                type="button"
+                aria-pressed={showLockTables}
+                onClick={() => setShowLockTables((v) => !v)}
+                className={`inline-flex min-h-[44px] sm:min-h-[34px] items-center gap-1.5 rounded-full border px-3 py-1 font-mono text-[10px] font-bold uppercase tracking-[0.08em] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E] ${
+                  showLockTables
+                    ? 'border-[#09384E] bg-[#09384E] text-[#FAFBF4]'
+                    : 'border-[#D4D7C5] bg-[#F2F4E7] text-[#2D4E5E] hover:bg-[#E3F0F0]'
+                }`}
+              >
+                <span>Lock Tables</span>
+              </button>
+              <button
+                type="button"
+                aria-pressed={showCustomsChecklist}
+                onClick={() => setShowCustomsChecklist((v) => !v)}
+                className={`inline-flex min-h-[44px] sm:min-h-[34px] items-center gap-1.5 rounded-full border px-3 py-1 font-mono text-[10px] font-bold uppercase tracking-[0.08em] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E] ${
+                  showCustomsChecklist
+                    ? 'border-[#09384E] bg-[#09384E] text-[#FAFBF4]'
+                    : 'border-[#D4D7C5] bg-[#F2F4E7] text-[#2D4E5E] hover:bg-[#E3F0F0]'
+                }`}
+              >
+                <span>Customs Checklist</span>
+              </button>
+              <button
+                type="button"
+                aria-pressed={showPortDossiers}
+                onClick={() => setShowPortDossiers((v) => !v)}
+                className={`inline-flex min-h-[44px] sm:min-h-[34px] items-center gap-1.5 rounded-full border px-3 py-1 font-mono text-[10px] font-bold uppercase tracking-[0.08em] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E] ${
+                  showPortDossiers
+                    ? 'border-[#09384E] bg-[#09384E] text-[#FAFBF4]'
+                    : 'border-[#D4D7C5] bg-[#F2F4E7] text-[#2D4E5E] hover:bg-[#E3F0F0]'
+                }`}
+              >
+                <span>Port Dossiers ({dossier.weatherAndProvisioning.portDossiers.length})</span>
+              </button>
+            </div>
+
+            {remoteLoading && (
+              <span
+                role="status"
+                aria-live="polite"
+                className="font-mono text-[11px] font-semibold text-[#8C6B2C]"
+              >
+                Loading saved scenario…
+              </span>
+            )}
+          </div>
+
+          {draftNotice && (
+            <div
+              role="status"
+              aria-live="polite"
+              className="flex items-start gap-2 rounded-xl border border-[#C39F58] bg-[#F2F4E7] px-3.5 py-2.5 text-xs text-[#09384E]"
+            >
+              <Info className="h-4 w-4 text-[#8C6B2C] shrink-0 mt-0.5" aria-hidden="true" />
+              <span>{draftNotice}</span>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Main 6-Section Printable Chartroom Document */}
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 space-y-6 print:max-w-none print:px-0 print:pt-0 print:space-y-5">
+        {/* ================================================================= */}
+        {/* SECTION 1: COVER & VESSEL SPECIFICATIONS                          */}
+        {/* ================================================================= */}
+        <section
+          aria-label="Section 1: Cover and Vessel Specifications"
+          className="rounded-2xl border border-[#D4D7C5] bg-[#FAFBF4] overflow-hidden print-avoid-break"
+        >
+          {/* Pelagic Cover Banner */}
+          <div className="bg-[#09384E] text-[#FAFBF4] p-5 sm:p-7 border-b border-[#C39F58]">
+            <div className="flex flex-col md:flex-row md:items-start justify-between gap-4">
+              <div className="min-w-0">
+                <p className="font-mono text-[10px] font-bold uppercase tracking-[0.2em] text-[#C39F58]">
+                  SECTION 01 &bull; S/V SUR LA MER &bull; PASSAGE BRIEFING DOSSIER
+                </p>
+                <h1 className="mt-1.5 font-display text-4xl sm:text-5xl tracking-[0.04em] uppercase leading-[0.95] text-[#FAFBF4]">
+                  {dossier.coverAndVessel.title}
+                </h1>
+                <p className="mt-2 text-sm text-[#CBE3E6] leading-relaxed max-w-3xl">
+                  {dossier.coverAndVessel.tagline}
+                </p>
+              </div>
+              <div className="flex flex-col items-start md:items-end gap-2 shrink-0">
+                <span
+                  className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 font-mono text-[11px] font-bold uppercase tracking-[0.12em] ${verdictBadge.bg} ${verdictBadge.text} ${verdictBadge.border}`}
+                >
+                  <VerdictIcon verdict={dossier.coverAndVessel.overallVerdict} />
+                  <span>{verdictBadge.label}</span>
+                </span>
+                <span className="font-mono text-[11px] text-[#CBE3E6] tabular-nums">
+                  {dossier.coverAndVessel.startDateIso} &rarr; {dossier.coverAndVessel.endDateIso}
+                </span>
+              </div>
+            </div>
+
+            {/* Executive Telemetry KPI Strip */}
+            <div className="mt-5 pt-4 border-t border-[#1B576E] grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+              <div>
+                <div className="font-mono text-[10px] uppercase tracking-[0.14em] text-[#C39F58]">
+                  Total Distance
+                </div>
+                <div className="mt-1 font-mono text-lg font-bold tabular-nums">
+                  {dossier.coverAndVessel.totalDistanceNM.toLocaleString('en-US')} NM
+                </div>
+              </div>
+              <div>
+                <div className="font-mono text-[10px] uppercase tracking-[0.14em] text-[#C39F58]">
+                  Days Underway
+                </div>
+                <div className="mt-1 font-mono text-lg font-bold tabular-nums">
+                  {dossier.coverAndVessel.totalUnderwayDays} d
+                </div>
+              </div>
+              <div>
+                <div className="font-mono text-[10px] uppercase tracking-[0.14em] text-[#C39F58]">
+                  At Anchor / Port
+                </div>
+                <div className="mt-1 font-mono text-lg font-bold tabular-nums">
+                  {dossier.coverAndVessel.totalAnchorDays} d
+                </div>
+              </div>
+              <div>
+                <div className="font-mono text-[10px] uppercase tracking-[0.14em] text-[#C39F58]">
+                  Seasonal Layover
+                </div>
+                <div className="mt-1 font-mono text-lg font-bold tabular-nums">
+                  {dossier.coverAndVessel.totalLayoverDays} d
+                </div>
+              </div>
+              <div>
+                <div className="font-mono text-[10px] uppercase tracking-[0.14em] text-[#C39F58]">
+                  Total Locks
+                </div>
+                <div className="mt-1 font-mono text-lg font-bold tabular-nums">
+                  {dossier.coverAndVessel.totalLocks}
+                </div>
+              </div>
+              <div>
+                <div className="font-mono text-[10px] uppercase tracking-[0.14em] text-[#C39F58]">
+                  Rig Requirement
+                </div>
+                <div className="mt-1 font-mono text-sm font-bold uppercase">
+                  {dossier.coverAndVessel.mastUnstepRequired
+                    ? 'Mast Unstep'
+                    : 'Mast-Up Ready'}
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Vessel Envelope & Physical Clearance Audit */}
+          <div className="p-5 sm:p-6 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[#D4D7C5]">
+              <div className="flex items-center gap-2">
+                <Ship className="h-4 w-4 text-[#1B576E]" aria-hidden="true" />
+                <h2 className="font-display text-2xl tracking-[0.04em] uppercase text-[#09384E] leading-none">
+                  VESSEL SPECIFICATIONS &amp; CLEARANCE AUDIT: {dossier.coverAndVessel.vessel.name}
+                </h2>
+              </div>
+              <span className="font-mono text-[11px] font-bold text-[#8C6B2C] tabular-nums">
+                {dossier.coverAndVessel.originName} &rarr; {dossier.coverAndVessel.destinationName}
+              </span>
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+              <div className="rounded-xl border border-[#D4D7C5] bg-[#F2F4E7]/70 p-3">
+                <div className="font-mono text-[10px] uppercase tracking-[0.12em] text-[#53717F]">
+                  Dimensions (LOA × Beam)
+                </div>
+                <div className="mt-1 font-mono text-sm font-bold text-[#09384E] tabular-nums">
+                  {dossier.coverAndVessel.vessel.loaFt.toFixed(1)} ft &times;{' '}
+                  {dossier.coverAndVessel.vessel.beamFt.toFixed(1)} ft
+                </div>
+              </div>
+              <div className="rounded-xl border border-[#D4D7C5] bg-[#F2F4E7]/70 p-3">
+                <div className="font-mono text-[10px] uppercase tracking-[0.12em] text-[#53717F]">
+                  Keel Draft vs. Limiting Depth
+                </div>
+                <div className="mt-1 font-mono text-sm font-bold text-[#09384E] tabular-nums">
+                  {dossier.coverAndVessel.vessel.draftFt.toFixed(2)} ft /{' '}
+                  {dossier.coverAndVessel.clearanceAudit.limitingDepthFt !== null
+                    ? `${dossier.coverAndVessel.clearanceAudit.limitingDepthFt.toFixed(1)} ft`
+                    : 'Deep Water'}
+                </div>
+              </div>
+              <div className="rounded-xl border border-[#D4D7C5] bg-[#F2F4E7]/70 p-3">
+                <div className="font-mono text-[10px] uppercase tracking-[0.12em] text-[#53717F]">
+                  Op. Air Draft vs. Lowest Bridge
+                </div>
+                <div className="mt-1 font-mono text-sm font-bold text-[#09384E] tabular-nums">
+                  {dossier.coverAndVessel.vessel.operationalAirDraftFt.toFixed(1)} ft /{' '}
+                  {dossier.coverAndVessel.clearanceAudit.limitingBridgeFt !== null
+                    ? `${dossier.coverAndVessel.clearanceAudit.limitingBridgeFt.toFixed(1)} ft`
+                    : 'Unrestricted'}
+                </div>
+              </div>
+              <div className="rounded-xl border border-[#D4D7C5] bg-[#F2F4E7]/70 p-3">
+                <div className="font-mono text-[10px] uppercase tracking-[0.12em] text-[#53717F]">
+                  Fuel / Water Tanks
+                </div>
+                <div className="mt-1 font-mono text-sm font-bold text-[#09384E] tabular-nums">
+                  {dossier.coverAndVessel.vessel.fuelCapacityTotalLiters} L ({dossier.coverAndVessel.vessel.fuelUsableLiters} L usable) &bull;{' '}
+                  {dossier.coverAndVessel.vessel.freshWaterCapacityLiters} L H2O
+                </div>
+              </div>
+            </div>
+
+            {dossier.coverAndVessel.clearanceAudit.limitingBridgeName && (
+              <p className="font-mono text-[11px] text-[#2D4E5E] tabular-nums">
+                <strong>Limiting Overhead Structure:</strong>{' '}
+                {dossier.coverAndVessel.clearanceAudit.limitingBridgeName} (
+                {dossier.coverAndVessel.clearanceAudit.limitingBridgeFt?.toFixed(1)} ft) &bull;{' '}
+                Unstepped Air Draft:{' '}
+                {dossier.coverAndVessel.vessel.unsteppedAirDraftFt !== undefined
+                  ? `${dossier.coverAndVessel.vessel.unsteppedAirDraftFt.toFixed(1)} ft`
+                  : 'N/A'}
+                {dossier.coverAndVessel.vessel.unsteppedDeckOverhangFt !== undefined
+                  ? ` (approx. ${dossier.coverAndVessel.vessel.unsteppedDeckOverhangFt.toFixed(1)} ft spar overhang)`
+                  : ''}
+              </p>
+            )}
+
+            {dossier.coverAndVessel.clearanceAudit.advisories.length > 0 && (
+              <div className="rounded-xl border border-[#C39F58] bg-[#F2F4E7] p-3.5 space-y-1.5">
+                <div className="font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-[#8C6B2C] flex items-center gap-1.5">
+                  <AlertTriangle className="h-3.5 w-3.5 text-[#D84F29]" aria-hidden="true" />
+                  <span>Active Route Advisories &amp; Constraints</span>
+                </div>
+                <ul className="list-disc pl-5 space-y-1 text-xs text-[#2D4E5E]">
+                  {dossier.coverAndVessel.clearanceAudit.advisories.slice(0, 6).map((msg, idx) => (
+                    <li key={idx}>{msg}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
+
+            <p className="rounded-xl border border-[#D4D7C5] bg-[#E3F0F0]/60 px-3.5 py-2.5 font-mono text-[10px] text-[#2D4E5E] leading-relaxed">
+              {dossier.coverAndVessel.disclaimer}
+            </p>
+          </div>
+        </section>
+
+        {/* ================================================================= */}
+        {/* SECTION 2: VECTOR ROUTE SCHEMATIC                                 */}
+        {/* ================================================================= */}
+        <section
+          aria-label="Section 2: Vector Hydrographic Route Schematic"
+          className="space-y-2.5 print-avoid-break"
+        >
+          <div>
+            <p className="font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-[#8C6B2C]">
+              SECTION 02 &bull; PRINT-SAFE VECTOR TRACK SCHEMATIC
+            </p>
+            <h2 className="mt-0.5 font-display text-2xl sm:text-3xl tracking-[0.04em] uppercase text-[#09384E] leading-none flex items-center gap-2">
+              <Compass className="h-5 w-5 text-[#1B576E]" aria-hidden="true" />
+              <span>Route Overview Chart &amp; Waypoint Sequence</span>
+            </h2>
+          </div>
+
+          <VoyageRouteSchematicSvg
+            title={dossier.coverAndVessel.title}
+            originName={dossier.coverAndVessel.originName}
+            destinationName={dossier.coverAndVessel.destinationName}
+            totalDistanceNM={dossier.coverAndVessel.totalDistanceNM}
+            schematic={dossier.routeSchematic}
+          />
+        </section>
+
+        {/* ================================================================= */}
+        {/* SECTION 3: STOP-BY-STOP ITINERARY, FUEL & LOCK TABLES             */}
+        {/* ================================================================= */}
+        <section
+          aria-label="Section 3: Stop-by-Stop Itinerary, Fuel Ledger and Lock Tables"
+          className="rounded-2xl border border-[#D4D7C5] bg-[#FAFBF4] p-5 sm:p-6 space-y-5 print-break-before"
+        >
+          <div className="flex flex-wrap items-end justify-between gap-2 pb-3 border-b border-[#D4D7C5]">
+            <div>
+              <p className="font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-[#8C6B2C]">
+                SECTION 03 &bull; LEG-BY-LEG PASSAGE SCHEDULE, FUEL &amp; LOCK DEADLINES
+              </p>
+              <h2 className="mt-1 font-display text-2xl sm:text-3xl tracking-[0.04em] uppercase text-[#09384E] leading-none flex items-center gap-2">
+                <Anchor className="h-5 w-5 text-[#1B576E]" aria-hidden="true" />
+                <span>Stop-by-Stop Itinerary ({dossier.itinerary.legs.length} Legs)</span>
+              </h2>
+            </div>
+            <div className="font-mono text-[11px] text-[#53717F] tabular-nums">
+              Fuel Reserve Warnings:{' '}
+              <strong
+                className={
+                  dossier.itinerary.fuelBreachCount > 0
+                    ? 'text-[#D84F29]'
+                    : 'text-[#1B7A5E]'
+                }
+              >
+                {dossier.itinerary.fuelBreachCount} Breach / {dossier.itinerary.fuelCautionCount} Caution
+              </strong>
+            </div>
+          </div>
+
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr className="border-b border-[#D4D7C5] font-mono text-[10px] font-bold uppercase tracking-[0.12em] text-[#53717F]">
+                  <th className="py-2 pr-2">Leg</th>
+                  <th className="py-2 pr-2">Corridor &amp; Intermediate Stops</th>
+                  <th className="py-2 pr-2 whitespace-nowrap">UTC Depart / Arrive</th>
+                  <th className="py-2 pr-2 text-right">Dist</th>
+                  <th className="py-2 pr-2 text-right">Sea / Anch</th>
+                  <th className="py-2 pr-2 text-right">Fuel End</th>
+                  <th className="py-2 text-right">Status / Deadline</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#D4D7C5]/70">
+                {dossier.itinerary.legs.map((leg) => {
+                  const fuelStatus = leg.fuelStatus;
+                  const deadline = leg.lockDeadline;
+                  return (
+                    <tr key={`leg-${leg.legIndex}-${leg.edgeId}`} className="align-top">
+                      <td className="py-2.5 pr-2 font-mono font-bold text-[#09384E] tabular-nums whitespace-nowrap">
+                        {String(leg.legIndex + 1).padStart(2, '0')}
+                      </td>
+                      <td className="py-2.5 pr-2 min-w-[200px]">
+                        <div className="font-bold text-[#09384E]">
+                          {leg.fromName} &rarr; {leg.toName}
+                        </div>
+                        <div className="font-mono text-[10px] text-[#53717F]">
+                          {leg.corridorName}
+                          {leg.lockCount > 0 ? ` • ${leg.lockCount} locks` : ''}
+                          {leg.projectedCurrentKts !== 0
+                            ? ` • Current ${leg.projectedCurrentKts > 0 ? '+' : ''}${leg.projectedCurrentKts.toFixed(1)} kt`
+                            : ''}
+                        </div>
+                        {leg.selectedIntermediateStops.length > 0 && (
+                          <ul className="mt-1.5 space-y-0.5">
+                            {leg.selectedIntermediateStops.map((stop) => (
+                              <li
+                                key={`stop-${stop.id}`}
+                                className="inline-flex flex-wrap items-center gap-1 mr-2 font-mono text-[10px] text-[#1B576E]"
+                              >
+                                <MapPin className="h-3 w-3 text-[#1B7A5E] shrink-0" aria-hidden="true" />
+                                <span>
+                                  {stop.shortName}
+                                  {stop.isCustomPin ? ' (Custom Pin)' : ''}
+                                  {stop.nights > 0 ? ` · ${stop.nights}n` : ''}
+                                </span>
+                              </li>
+                            ))}
+                          </ul>
+                        )}
+                      </td>
+                      <td className="py-2.5 pr-2 font-mono text-[11px] text-[#2D4E5E] tabular-nums whitespace-nowrap">
+                        <div>{formatIsoDay(leg.departDateIso)}</div>
+                        <div className="text-[#53717F]">&rarr; {formatIsoDay(leg.arriveDateIso)}</div>
+                      </td>
+                      <td className="py-2.5 pr-2 text-right font-mono font-bold text-[#09384E] tabular-nums whitespace-nowrap">
+                        {leg.distanceNM.toLocaleString('en-US')} NM
+                      </td>
+                      <td className="py-2.5 pr-2 text-right font-mono text-[#2D4E5E] tabular-nums whitespace-nowrap">
+                        {leg.underwayDays}d / {leg.anchorNightsAtDest + leg.intermediateAnchorNights}n
+                      </td>
+                      <td className="py-2.5 pr-2 text-right font-mono tabular-nums whitespace-nowrap">
+                        {fuelStatus ? (
+                          <span
+                            className={
+                              fuelStatus.status === 'breach'
+                                ? 'font-bold text-[#D84F29]'
+                                : fuelStatus.status === 'caution'
+                                  ? 'font-bold text-[#8C6B2C]'
+                                  : 'text-[#1B7A5E]'
+                            }
+                          >
+                            {Math.round(fuelStatus.endFuelPct)}% ({Math.round(fuelStatus.endFuelLiters)} L)
+                          </span>
+                        ) : (
+                          '—'
+                        )}
+                      </td>
+                      <td className="py-2.5 text-right font-mono text-[10px] tabular-nums">
+                        <div
+                          className={`font-bold uppercase ${
+                            leg.verdict === 'BLOCKED'
+                              ? 'text-[#D84F29]'
+                              : leg.verdict === 'PASS'
+                                ? 'text-[#1B7A5E]'
+                                : 'text-[#8C6B2C]'
+                          }`}
+                        >
+                          {leg.verdict.replace(/_/g, ' ')}
+                        </div>
+                        {deadline && (
+                          <div
+                            className={
+                              deadline.status === 'overdue'
+                                ? 'text-[#D84F29] font-bold'
+                                : deadline.status === 'tight'
+                                  ? 'text-[#8C6B2C]'
+                                  : 'text-[#53717F]'
+                            }
+                          >
+                            {deadline.daysSlack >= 0
+                              ? `+${deadline.daysSlack}d before ${deadline.deadlineDateIso}`
+                              : `${Math.abs(deadline.daysSlack)}d past ${deadline.deadlineDateIso}`}
+                          </div>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+
+          {/* Multi-Season Layovers */}
+          {dossier.itinerary.layovers.length > 0 && (
+            <div className="rounded-xl border border-[#C39F58] bg-[#F2F4E7] p-4 space-y-2 print-avoid-break">
+              <div className="font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-[#8C6B2C]">
+                SCHEDULED SEASONAL LAYOVERS ({dossier.itinerary.layovers.length})
+              </div>
+              {dossier.itinerary.layovers.map((lv) => (
+                <div
+                  key={`lv-${lv.nodeId}-${lv.arriveDateIso}`}
+                  className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs"
+                >
+                  <div>
+                    <strong className="text-[#09384E]">{lv.nodeName}</strong> &mdash; {lv.note}
+                  </div>
+                  <div className="font-mono text-[11px] font-bold text-[#1B576E] tabular-nums shrink-0">
+                    {formatIsoDay(lv.arriveDateIso)} &rarr; {formatIsoDay(lv.resumeDateIso)} ({lv.stayDays}d)
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {/* Applicable Lock Chamber Elevation Tables */}
+          {showLockTables && dossier.itinerary.lockTables.length > 0 && (
+            <div className="space-y-4 pt-2 border-t border-[#D4D7C5]">
+              {dossier.itinerary.lockTables.map((table) => (
+                <div
+                  key={table.id}
+                  className="rounded-xl border border-[#D4D7C5] bg-[#F2F4E7]/70 p-4 space-y-3 print-avoid-break"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <h3 className="font-bold text-sm text-[#09384E]">{table.title}</h3>
+                      <p className="font-mono text-[10px] text-[#53717F]">
+                        {table.authoritySummary} &bull; {table.totalLiftLabel}
+                      </p>
+                    </div>
+                    <span className="font-mono text-[11px] font-bold text-[#8C6B2C] tabular-nums">
+                      {table.totalLocks} Locks
+                    </span>
+                  </div>
+
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left border-collapse text-[11px]">
+                      <thead>
+                        <tr className="border-b border-[#D4D7C5] font-mono text-[10px] uppercase text-[#53717F]">
+                          <th className="py-1.5 pr-2">#</th>
+                          <th className="py-1.5 pr-2">Lock / Flight</th>
+                          <th className="py-1.5 pr-2">Authority</th>
+                          <th className="py-1.5 pr-2 text-right">Lift</th>
+                          <th className="py-1.5 pr-2">Chamber</th>
+                          <th className="py-1.5 pr-2">VHF</th>
+                          <th className="py-1.5">Tactical Note</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-[#D4D7C5]/60">
+                        {table.locks.map((lk) => (
+                          <tr key={`${table.id}-${lk.order}`}>
+                            <td className="py-1.5 pr-2 font-mono font-bold tabular-nums">{lk.order}</td>
+                            <td className="py-1.5 pr-2 font-semibold text-[#09384E]">{lk.name}</td>
+                            <td className="py-1.5 pr-2 font-mono text-[10px]">{lk.authority}</td>
+                            <td className="py-1.5 pr-2 text-right font-mono tabular-nums whitespace-nowrap">
+                              {lk.liftFt > 0 ? `+${lk.liftFt}` : lk.liftFt} ft
+                            </td>
+                            <td className="py-1.5 pr-2 font-mono tabular-nums whitespace-nowrap">
+                              {lk.chamberSize}
+                            </td>
+                            <td className="py-1.5 pr-2 font-mono font-bold text-[#1B576E] whitespace-nowrap">
+                              {lk.vhfChannel}
+                            </td>
+                            <td className="py-1.5 text-[#2D4E5E]">{lk.note}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+
+        {/* ================================================================= */}
+        {/* SECTION 4: CUSTOMS, IMMIGRATION & REGULATORY CLEARANCE LEDGER     */}
+        {/* ================================================================= */}
+        {showCustomsChecklist && (
+          <section
+            aria-label="Section 4: Customs, Immigration and Regulatory Clearance Ledger"
+            className="rounded-2xl border border-[#D4D7C5] bg-[#FAFBF4] p-5 sm:p-6 space-y-5 print-break-before"
+          >
+            <div className="pb-3 border-b border-[#D4D7C5]">
+              <p className="font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-[#8C6B2C]">
+                SECTION 04 &bull; CUSTOMS, IMMIGRATION &amp; 2026 TRANSIT FEE LEDGER
+              </p>
+              <h2 className="mt-1 font-display text-2xl sm:text-3xl tracking-[0.04em] uppercase text-[#09384E] leading-none flex items-center gap-2">
+                <Globe className="h-5 w-5 text-[#1B576E]" aria-hidden="true" />
+                <span>
+                  Regulatory Clearances ({dossier.regulatoryAndClearance.ledger.clearances.length}) &amp; Tolls
+                </span>
+              </h2>
+            </div>
+
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+              {/* Chronological Border Clearances */}
+              <div className="space-y-2.5">
+                <h3 className="font-mono text-[11px] font-bold uppercase tracking-[0.14em] text-[#09384E] flex items-center gap-1.5">
+                  <ShieldCheck className="h-4 w-4 text-[#1B7A5E]" aria-hidden="true" />
+                  <span>Chronological Border Clearances</span>
+                </h3>
+
+                {dossier.regulatoryAndClearance.ledger.clearances.length === 0 ? (
+                  <p className="text-xs text-[#2D4E5E]">
+                    Domestic route sequence — no international customs crossings triggered.
+                  </p>
+                ) : (
+                  <ol className="space-y-2.5">
+                    {dossier.regulatoryAndClearance.ledger.clearances.map((entry) => (
+                      <li
+                        key={`${entry.stepNumber}-${entry.rule.id}`}
+                        className="rounded-xl border border-[#D4D7C5] bg-[#F2F4E7]/70 p-3.5 print-avoid-break"
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="font-bold text-xs text-[#09384E]">
+                            Step {entry.stepNumber}: {entry.rule.jurisdiction}
+                          </span>
+                          <span className="font-mono text-[10px] font-bold text-[#8C6B2C] tabular-nums">
+                            {entry.fromCustomsZone} &rarr; {entry.toCustomsZone} &bull; v{entry.rule.lastVerifiedYear}
+                          </span>
+                        </div>
+                        <p className="mt-1 text-[11px] text-[#2D4E5E] leading-relaxed">
+                          {entry.rule.procedure}
+                        </p>
+                        {entry.rule.phoneOrPortal && (
+                          <p className="mt-1 font-mono text-[11px] font-bold text-[#1B576E] tabular-nums">
+                            Contact / Portal: {entry.rule.phoneOrPortal}
+                          </p>
+                        )}
+                        {entry.rule.inTransitExemptionNote && (
+                          <p className="mt-1 text-[11px] text-[#09384E] bg-[#E3F0F0]/70 rounded-lg px-2.5 py-1.5">
+                            <strong>In-Transit Rule:</strong> {entry.rule.inTransitExemptionNote}
+                          </p>
+                        )}
+                        {entry.rule.restrictionsWarning && (
+                          <p className="mt-1 text-[11px] text-[#D84F29]">
+                            <strong>Warning:</strong> {entry.rule.restrictionsWarning}
+                          </p>
+                        )}
+                      </li>
+                    ))}
+                  </ol>
+                )}
+              </div>
+
+              {/* 2026 Tolls & Deposits Ledger */}
+              <div className="space-y-2.5">
+                <h3 className="font-mono text-[11px] font-bold uppercase tracking-[0.14em] text-[#09384E] flex items-center gap-1.5">
+                  <DollarSign className="h-4 w-4 text-[#8C6B2C]" aria-hidden="true" />
+                  <span>2026 Tolls, Deposits &amp; Net Budget</span>
+                </h3>
+
+                {dossier.regulatoryAndClearance.ledger.feeItems.length === 0 ? (
+                  <p className="text-xs text-[#2D4E5E]">
+                    No published canal or lock transit fees apply to this corridor selection. Budget local marina dockage separately.
+                  </p>
+                ) : (
+                  <div className="space-y-2">
+                    {dossier.regulatoryAndClearance.ledger.feeItems.map((item) => (
+                      <div
+                        key={`${item.edgeId}-${item.feeId}`}
+                        className="rounded-xl border border-[#D4D7C5] bg-[#F2F4E7]/70 p-3 print-avoid-break"
+                      >
+                        <div className="flex flex-wrap items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <div className="text-xs font-bold text-[#09384E]">{item.label}</div>
+                            <div className="font-mono text-[10px] text-[#8C6B2C]">
+                              {item.tariffVersion} &bull; {item.corridorName}
+                            </div>
+                          </div>
+                          <div className="text-right font-mono tabular-nums">
+                            <div className="text-xs font-bold text-[#09384E]">
+                              Net {formatMoney(item.netCost, item.currency)}
+                            </div>
+                            <div className="text-[10px] text-[#53717F]">
+                              Upfront {formatMoney(item.upfrontCash, item.currency)}
+                            </div>
+                          </div>
+                        </div>
+                        <p className="mt-1 text-[11px] text-[#2D4E5E]">{item.notes}</p>
+                      </div>
+                    ))}
+
+                    <div className="rounded-xl border border-[#1B576E]/35 bg-[#E3F0F0]/75 p-3.5 space-y-1.5 print-avoid-break">
+                      {currencySummaries.map((cs) => (
+                        <div
+                          key={cs.currency}
+                          className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 font-mono text-[11px] text-[#09384E] tabular-nums"
+                        >
+                          <span className="font-bold">{cs.currency} Subtotal</span>
+                          <span>
+                            Upfront {formatMoney(cs.upfrontCash, cs.currency)} &bull; Net{' '}
+                            <strong>{formatMoney(cs.netCost, cs.currency)}</strong>
+                          </span>
+                        </div>
+                      ))}
+                      <div className="pt-1.5 border-t border-[#1B576E]/25 flex flex-col sm:flex-row sm:items-center justify-between gap-1 font-mono text-xs font-bold text-[#09384E] tabular-nums">
+                        <span>Estimated Total (USD)</span>
+                        <span>
+                          Upfront{' '}
+                          {formatMoney(
+                            dossier.regulatoryAndClearance.ledger.estimatedUsdSummary
+                              .upfrontCashUsd,
+                            'USD'
+                          )}{' '}
+                          &bull; Net{' '}
+                          {formatMoney(
+                            dossier.regulatoryAndClearance.ledger.estimatedUsdSummary
+                              .netCostUsd,
+                            'USD'
+                          )}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {dossier.regulatoryAndClearance.ledger.speedSurchargeAdvisories.length > 0 && (
+                  <div className="rounded-xl border border-[#8C6B2C]/40 bg-[#F2F4E7] p-3 text-xs text-[#2D4E5E] space-y-1">
+                    {dossier.regulatoryAndClearance.ledger.speedSurchargeAdvisories.map((adv) => (
+                      <div key={adv.edgeId} className="flex items-start gap-2">
+                        <ShieldAlert className="h-4 w-4 text-[#8C6B2C] shrink-0 mt-0.5" aria-hidden="true" />
+                        <span>{adv.advisory}</span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          </section>
+        )}
+
+        {/* ================================================================= */}
+        {/* SECTION 5: MARINE WEATHER, PROVISIONING & PORT DOSSIER SHEETS     */}
+        {/* ================================================================= */}
+        <section
+          aria-label="Section 5: Marine Weather, Provisioning and Port Dossier Sheets"
+          className="rounded-2xl border border-[#D4D7C5] bg-[#FAFBF4] p-5 sm:p-6 space-y-5 print-break-before"
+        >
+          <div className="pb-3 border-b border-[#D4D7C5]">
+            <p className="font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-[#8C6B2C]">
+              SECTION 05 &bull; CLIMATOLOGY, DYNAMIC PROVISIONING &amp; PORT REFERENCE SHEETS
+            </p>
+            <h2 className="mt-1 font-display text-2xl sm:text-3xl tracking-[0.04em] uppercase text-[#09384E] leading-none flex items-center gap-2">
+              <Fuel className="h-5 w-5 text-[#1B576E]" aria-hidden="true" />
+              <span>Weather Gates, Provisioning &amp; Inland RO Readiness</span>
+            </h2>
+          </div>
+
+          {/* Dynamic Provisioning & Inland RO Summary */}
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs print-avoid-break">
+            <div className="rounded-xl border border-[#D4D7C5] bg-[#F2F4E7]/70 p-3">
+              <div className="font-mono text-[10px] uppercase text-[#53717F]">
+                Active Cruising Days
+              </div>
+              <div className="mt-1 font-mono text-base font-bold text-[#09384E] tabular-nums">
+                {dossier.weatherAndProvisioning.provisioning.totalActiveCruisingDays} d ({dossier.weatherAndProvisioning.provisioning.crewCount} crew)
+              </div>
+            </div>
+            <div className="rounded-xl border border-[#D4D7C5] bg-[#F2F4E7]/70 p-3">
+              <div className="font-mono text-[10px] uppercase text-[#53717F]">
+                Estimated Diesel Burn
+              </div>
+              <div className="mt-1 font-mono text-base font-bold text-[#09384E] tabular-nums">
+                {Math.round(
+                  dossier.weatherAndProvisioning.provisioning.estimatedTotalFuelLiters
+                ).toLocaleString('en-US')}{' '}
+                L ({dossier.weatherAndProvisioning.provisioning.refuelStopsNeeded} refuels)
+              </div>
+            </div>
+            <div className="rounded-xl border border-[#D4D7C5] bg-[#F2F4E7]/70 p-3">
+              <div className="font-mono text-[10px] uppercase text-[#53717F]">
+                Water Budget (Longest Leg)
+              </div>
+              <div className="mt-1 font-mono text-base font-bold text-[#09384E] tabular-nums">
+                {Math.round(
+                  dossier.weatherAndProvisioning.provisioning.longestLegPlan.water
+                    .totalPassageWaterNeededLiters
+                ).toLocaleString('en-US')}{' '}
+                L ({dossier.weatherAndProvisioning.provisioning.longestLegDays} d)
+              </div>
+            </div>
+            <div className="rounded-xl border border-[#D4D7C5] bg-[#F2F4E7]/70 p-3">
+              <div className="font-mono text-[10px] uppercase text-[#53717F]">
+                Inland RO Watermaker
+              </div>
+              <div className="mt-1 font-mono text-sm font-bold tabular-nums">
+                {dossier.weatherAndProvisioning.provisioning.inlandRoDisabled ? (
+                  <span className="text-[#8C6B2C]">
+                    Disabled ({dossier.weatherAndProvisioning.provisioning.inlandLegCount} inland legs)
+                  </span>
+                ) : (
+                  <span className="text-[#1B7A5E]">
+                    Active ({dossier.weatherAndProvisioning.provisioning.offshoreWatermakerYieldLitersPerDay} L/d)
+                  </span>
+                )}
+              </div>
+            </div>
+          </div>
+
+          {dossier.weatherAndProvisioning.provisioning.inlandRoWarning && (
+            <div className="rounded-xl border border-[#C39F58] bg-[#F2F4E7] px-3.5 py-2.5 text-xs text-[#2D4E5E] flex items-start gap-2 print-avoid-break">
+              <Waves className="h-4 w-4 text-[#1B576E] shrink-0 mt-0.5" aria-hidden="true" />
+              <span>{dossier.weatherAndProvisioning.provisioning.inlandRoWarning}</span>
+            </div>
+          )}
+
+          {/* Corridor Seasonal Wind & Gate Table */}
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr className="border-b border-[#D4D7C5] font-mono text-[10px] uppercase tracking-[0.12em] text-[#53717F]">
+                  <th className="py-2 pr-2">Leg</th>
+                  <th className="py-2 pr-2">Corridor</th>
+                  <th className="py-2 pr-2">Month</th>
+                  <th className="py-2 pr-2">Prevailing Wind</th>
+                  <th className="py-2 pr-2">Seas</th>
+                  <th className="py-2 pr-2 text-right">Storm Risk</th>
+                  <th className="py-2">Seasonal Gate Notes</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#D4D7C5]/60">
+                {dossier.weatherAndProvisioning.seasonalGates.map((sg) => (
+                  <tr key={`sg-${sg.legIndex}-${sg.edgeId}`}>
+                    <td className="py-2 pr-2 font-mono font-bold tabular-nums">
+                      {String(sg.legIndex + 1).padStart(2, '0')}
+                    </td>
+                    <td className="py-2 pr-2 font-semibold text-[#09384E]">{sg.corridorName}</td>
+                    <td className="py-2 pr-2 font-mono">{sg.departMonthLabel}</td>
+                    <td className="py-2 pr-2 font-mono tabular-nums whitespace-nowrap">
+                      <span className="inline-flex items-center gap-1">
+                        <Wind className="h-3 w-3 text-[#1B576E]" aria-hidden="true" />
+                        <span>{sg.prevailingWind}</span>
+                      </span>
+                    </td>
+                    <td className="py-2 pr-2 font-mono tabular-nums whitespace-nowrap">{sg.seaState}</td>
+                    <td className="py-2 pr-2 text-right font-mono tabular-nums whitespace-nowrap">
+                      {sg.stormRiskPct !== null ? `${sg.stormRiskPct}%` : '—'}
+                    </td>
+                    <td className="py-2 text-[11px] text-[#2D4E5E]">
+                      {sg.gateNotes.length > 0 ? sg.gateNotes.join(' · ') : 'Open seasonal window'}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+
+          {/* Normalized Port Reference Sheets */}
+          {showPortDossiers && dossier.weatherAndProvisioning.portDossiers.length > 0 && (
+            <div className="space-y-3 pt-3 border-t border-[#D4D7C5]">
+              <h3 className="font-mono text-[11px] font-bold uppercase tracking-[0.14em] text-[#8C6B2C]">
+                NORMALIZED PORT &amp; MARINA REFERENCE SHEETS ({dossier.weatherAndProvisioning.portDossiers.length} PORTS)
+              </h3>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+                {dossier.weatherAndProvisioning.portDossiers.map((pd) => (
+                  <div
+                    key={pd.nodeId}
+                    className="rounded-xl border border-[#D4D7C5] bg-[#F2F4E7]/65 p-4 space-y-2 print-avoid-break"
+                  >
+                    <div className="flex items-start justify-between gap-2 pb-2 border-b border-[#D4D7C5]">
+                      <div className="min-w-0">
+                        <div className="font-mono text-[10px] font-bold uppercase text-[#8C6B2C] tabular-nums">
+                          {pd.formattedCoords} &bull; {pd.customsZone}
+                        </div>
+                        <h4 className="font-bold text-sm text-[#09384E] leading-snug">
+                          {pd.name}
+                        </h4>
+                      </div>
+                      {pd.airport && (
+                        <span className="shrink-0 rounded-md border border-[#1B576E]/30 bg-[#E3F0F0] px-2 py-0.5 font-mono text-[10px] font-bold text-[#09384E] tabular-nums">
+                          {pd.airport.iataCode}
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-[11px] text-[#2D4E5E] leading-relaxed">
+                      <strong>VHF:</strong> {pd.vhfWorking} &bull; <strong>Chart:</strong> {pd.chartRef}
+                    </p>
+                    <p className="text-[11px] text-[#2D4E5E] leading-relaxed">
+                      {pd.tidalOrWaterNote}
+                    </p>
+                    {pd.marinas.length > 0 && (
+                      <div className="text-[11px] text-[#09384E]">
+                        <span className="font-mono text-[10px] font-bold uppercase text-[#53717F]">
+                          Top Marinas:{' '}
+                        </span>
+                        {pd.marinas
+                          .slice(0, 2)
+                          .map(
+                            (m) =>
+                              `${m.name} (Draft ${m.maxDraftFt} ft / LOA ${m.maxLoaFt} ft${m.fuelDock ? ' · Fuel' : ''})`
+                          )
+                          .join(' | ')}
+                      </div>
+                    )}
+                    {pd.airport && (
+                      <div className="text-[11px] text-[#1B576E]">
+                        <strong>Crew Swap:</strong> {pd.airport.airportName} ({pd.airport.transferDuration})
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </section>
+
+        {/* ================================================================= */}
+        {/* SECTION 6: VHF / EMERGENCY / AIS / EPIRB & CREW-CHANGE WINDOWS    */}
+        {/* ================================================================= */}
+        <section
+          aria-label="Section 6: VHF, Emergency Comms and Crew-Change Airport Windows"
+          className="rounded-2xl border border-[#D4D7C5] bg-[#FAFBF4] p-5 sm:p-6 space-y-5 print-break-before"
+        >
+          <div className="pb-3 border-b border-[#D4D7C5]">
+            <p className="font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-[#8C6B2C]">
+              SECTION 06 &bull; COMMUNICATIONS, EMERGENCY PROTOCOL &amp; CREW-CHANGE LOGISTICS
+            </p>
+            <h2 className="mt-1 font-display text-2xl sm:text-3xl tracking-[0.04em] uppercase text-[#09384E] leading-none flex items-center gap-2">
+              <Radio className="h-5 w-5 text-[#1B576E]" aria-hidden="true" />
+              <span>VHF Directory, AIS / EPIRB &amp; Crew-Swap Windows</span>
+            </h2>
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+            {/* VHF Working Directory */}
+            <div className="space-y-2.5">
+              <h3 className="font-mono text-[11px] font-bold uppercase tracking-[0.14em] text-[#09384E]">
+                VHF Working Channel Directory
+              </h3>
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse text-xs">
+                  <thead>
+                    <tr className="border-b border-[#D4D7C5] font-mono text-[10px] uppercase text-[#53717F]">
+                      <th className="py-1.5 pr-2">Station / Port</th>
+                      <th className="py-1.5 pr-2">Channel</th>
+                      <th className="py-1.5">Service</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#D4D7C5]/60 text-[11px]">
+                    {dossier.commsAndCrewSwap.vhfDirectory.map((row, idx) => (
+                      <tr key={`${row.location}-${idx}`}>
+                        <td className="py-1.5 pr-2 font-semibold text-[#09384E]">{row.location}</td>
+                        <td className="py-1.5 pr-2 font-mono font-bold text-[#1B576E] tabular-nums">
+                          {row.channel}
+                        </td>
+                        <td className="py-1.5 text-[#2D4E5E]">{row.service}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            {/* Emergency / EPIRB / AIS Checklist */}
+            <div className="space-y-2.5">
+              <h3 className="font-mono text-[11px] font-bold uppercase tracking-[0.14em] text-[#09384E]">
+                Emergency, AIS &amp; EPIRB Cockpit Checklist
+              </h3>
+              <ul className="space-y-2">
+                {dossier.commsAndCrewSwap.emergencyProtocol.map((item) => (
+                  <li
+                    key={item.label}
+                    className="rounded-xl border border-[#D4D7C5] bg-[#F2F4E7]/75 p-3 print-avoid-break"
+                  >
+                    <div className="flex items-center gap-1.5 font-bold text-xs text-[#09384E]">
+                      <CheckCircle2 className="h-3.5 w-3.5 text-[#1B7A5E] shrink-0" aria-hidden="true" />
+                      <span>{item.label}</span>
+                    </div>
+                    <p className="mt-1 text-[11px] text-[#2D4E5E] leading-relaxed">
+                      {item.detail}
+                    </p>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </div>
+
+          {/* Crew-Change Airport Windows Table */}
+          <div className="pt-3 border-t border-[#D4D7C5] space-y-2.5">
+            <h3 className="font-mono text-[11px] font-bold uppercase tracking-[0.14em] text-[#09384E] flex items-center gap-1.5">
+              <Plane className="h-4 w-4 text-[#1B576E]" aria-hidden="true" />
+              <span>Crew-Change Airport Windows ({dossier.commsAndCrewSwap.crewChangeWindows.length})</span>
+            </h3>
+
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr className="border-b border-[#D4D7C5] font-mono text-[10px] uppercase tracking-[0.12em] text-[#53717F]">
+                    <th className="py-2 pr-2">Port</th>
+                    <th className="py-2 pr-2">Window (UTC)</th>
+                    <th className="py-2 pr-2 text-right">Stay</th>
+                    <th className="py-2 pr-2">IATA &amp; Airport</th>
+                    <th className="py-2 pr-2">Transfer</th>
+                    <th className="py-2 text-right">Swap Suitability</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#D4D7C5]/60 text-[11px]">
+                  {dossier.commsAndCrewSwap.crewChangeWindows.map((win) => (
+                    <tr key={`cw-${win.legIndex}-${win.nodeId}`}>
+                      <td className="py-2 pr-2 font-bold text-[#09384E]">{win.shortName}</td>
+                      <td className="py-2 pr-2 font-mono tabular-nums whitespace-nowrap">
+                        {formatIsoDay(win.arriveDateIso)} &rarr; {formatIsoDay(win.departDateIso)}
+                      </td>
+                      <td className="py-2 pr-2 text-right font-mono tabular-nums whitespace-nowrap">
+                        {win.totalStayDays}d
+                      </td>
+                      <td className="py-2 pr-2">
+                        {win.iataCode ? (
+                          <span>
+                            <strong className="font-mono text-[#1B576E]">{win.iataCode}</strong> &mdash;{' '}
+                            {win.airportName}
+                          </span>
+                        ) : (
+                          <span className="text-[#53717F]">Regional transfer</span>
+                        )}
+                      </td>
+                      <td className="py-2 pr-2 text-[#2D4E5E]">{win.transferDuration ?? '—'}</td>
+                      <td className="py-2 text-right font-mono text-[10px] font-bold uppercase whitespace-nowrap">
+                        <span
+                          className={
+                            win.suitability === 'ideal'
+                              ? 'text-[#1B7A5E]'
+                              : win.suitability === 'tight'
+                                ? 'text-[#8C6B2C]'
+                                : 'text-[#53717F]'
+                          }
+                        >
+                          {win.suitabilityLabel}
+                        </span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+      </div>
+    </article>
+  );
+}

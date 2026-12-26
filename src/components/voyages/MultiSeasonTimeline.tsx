@@ -480,7 +480,7 @@ export default function MultiSeasonTimeline({
                           type="button"
                           onClick={() => onSelectLayoverHub(hub.id)}
                           aria-pressed={isCurrent}
-                          className={`rounded-full border px-3 py-1 font-mono text-[10px] font-bold uppercase tracking-[0.06em] tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E] cursor-pointer ${
+                          className={`inline-flex min-h-[44px] sm:min-h-[34px] items-center rounded-full border px-3 py-1 font-mono text-[10px] font-bold uppercase tracking-[0.06em] tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E] cursor-pointer ${
                             isCurrent
                               ? 'border-[#09384E] bg-[#09384E] text-[#FAFBF4]'
                               : 'border-[#B08B4B] bg-[#FAFBF4] text-[#09384E] hover:bg-[#E3F0F0]'
@@ -495,7 +495,7 @@ export default function MultiSeasonTimeline({
 
               {/* Interactive Resume Window Adjuster */}
               {idx === 0 && onAdjustLayoverResume && (
-                <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+                <div className="mt-2.5 flex flex-wrap items-center gap-1.5 min-w-0">
                   <span className="font-mono text-[10px] font-bold uppercase tracking-[0.12em] text-[#53717F]">
                     Resume Window:
                   </span>
@@ -517,7 +517,7 @@ export default function MultiSeasonTimeline({
                         type="button"
                         onClick={() => onAdjustLayoverResume(win.monthIndex, win.day)}
                         aria-pressed={isCurrent}
-                        className={`rounded-full border px-2.5 py-0.5 font-mono text-[10px] font-bold tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E] cursor-pointer ${
+                        className={`inline-flex min-h-[44px] sm:min-h-[34px] items-center rounded-full border px-3 py-1 font-mono text-[10px] font-bold tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E] cursor-pointer ${
                           isCurrent
                             ? 'border-[#1B576E] bg-[#1B576E] text-[#FAFBF4]'
                             : 'border-[#D4D7C5] bg-[#FAFBF4] text-[#2D4E5E] hover:bg-[#E3F0F0]'
