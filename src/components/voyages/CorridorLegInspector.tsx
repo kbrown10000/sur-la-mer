@@ -29,12 +29,14 @@ import {
   normalizeTwa,
 } from '@/lib/polar-math';
 import HorizontalScrollRail from '@/components/shared/HorizontalScrollRail';
+import LiveDepartureWindowPanel from '@/components/voyages/LiveDepartureWindowPanel';
 import {
   getVerdictBadgeClasses,
   VerdictIcon,
 } from '@/components/voyages/VesselCompatibilityRibbon';
 import type { WindowVerdict } from '@/types/passages';
 import type { VoyageScenario, VoyageTimelineResult } from '@/types/routing';
+import type { CorridorWeatherWindowResponse } from '@/types/weather-router';
 import type { VesselEnvelope } from '@/types/yacht';
 
 export interface CorridorLegInspectorProps {
@@ -43,6 +45,7 @@ export interface CorridorLegInspectorProps {
   vessel: VesselEnvelope;
   selectedLegIndex: number | null;
   onSelectLeg: (legIndex: number) => void;
+  onWeatherWindowLoaded?: (analysis: CorridorWeatherWindowResponse | null) => void;
 }
 
 const MONTH_SHORT = [
@@ -90,6 +93,7 @@ export default function CorridorLegInspector({
   vessel,
   selectedLegIndex,
   onSelectLeg,
+  onWeatherWindowLoaded,
 }: CorridorLegInspectorProps) {
   const safeIndex =
     selectedLegIndex !== null &&
@@ -396,6 +400,18 @@ export default function CorridorLegInspector({
             </p>
           )}
         </div>
+      )}
+
+      {/* Live 7-Day Departure Window Advisor & NDBC/EC Buoy Telemetry */}
+      {edge && (
+        <LiveDepartureWindowPanel
+          edge={edge}
+          direction={direction}
+          vessel={vessel}
+          fromNode={fromNode}
+          toNode={toNode}
+          onLoaded={onWeatherWindowLoaded}
+        />
       )}
 
       {/* Tactical Seamanship Brief */}

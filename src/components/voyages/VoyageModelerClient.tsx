@@ -101,6 +101,7 @@ import type {
   VoyageScenario,
   VoyageVotesResponse,
 } from '@/types/routing';
+import type { CorridorWeatherWindowResponse } from '@/types/weather-router';
 
 export interface SavedScenarioSummary {
   id: string;
@@ -556,6 +557,8 @@ export default function VoyageModelerClient() {
   // Live weather state
   const [weather, setWeather] = useState<LiveMarineWeatherResponse | null>(null);
   const [weatherLoading, setWeatherLoading] = useState<boolean>(false);
+  const [liveWeatherWindow, setLiveWeatherWindow] =
+    useState<CorridorWeatherWindowResponse | null>(null);
 
   // Crew saved scenarios state
   const [savedScenarios, setSavedScenarios] = useState<SavedScenarioSummary[]>([]);
@@ -2341,6 +2344,7 @@ export default function VoyageModelerClient() {
               selectedIntermediateStops={selectedIntermediateStops}
               pinDropMode={pinDropMode}
               onMapClickPin={(lat, lon) => setPickedCoords({ lat, lon })}
+              liveWeatherSamplePoints={liveWeatherWindow?.samplePoints}
             />
           </div>
 
@@ -2466,6 +2470,7 @@ export default function VoyageModelerClient() {
           vessel={vessel}
           selectedLegIndex={selectedLegIndex}
           onSelectLeg={setSelectedLegIndex}
+          onWeatherWindowLoaded={setLiveWeatherWindow}
         />
 
         {/* 5. Route Deep-Dive Command Deck (Dossiers, Stop Customizer, Playbooks, Provisioning & Crew Sign-Ups) */}
