@@ -61,6 +61,7 @@ export default function CockpitCompanionDock() {
   const { crew, isLoading: isCrewLoading, openAuthModal } = useCrew();
   const [isOpen, setIsOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<DockTab>('voice');
+  const [barExpanded, setBarExpanded] = useState(false);
 
   // Coach Salty state
   const [coachMode, setCoachMode] = useState<CoachModeId>('first-timer');
@@ -89,6 +90,7 @@ export default function CockpitCompanionDock() {
   const isVoiceLive = voiceSession.status === 'live' || voiceSession.status === 'connecting';
 
   const lastTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const compactTriggerRef = useRef<HTMLButtonElement | null>(null);
   const closeButtonRef = useRef<HTMLButtonElement | null>(null);
 
   const modeCards = getCoachCardsByMode(coachMode);
@@ -126,7 +128,13 @@ export default function CockpitCompanionDock() {
       if (event.key === 'Escape') {
         event.preventDefault();
         setIsOpen(false);
-        lastTriggerRef.current?.focus();
+        window.requestAnimationFrame(() => {
+          if (lastTriggerRef.current && lastTriggerRef.current.isConnected) {
+            lastTriggerRef.current.focus();
+          } else {
+            compactTriggerRef.current?.focus();
+          }
+        });
       }
     };
     window.addEventListener('keydown', handleKeyDown);
@@ -141,7 +149,13 @@ export default function CockpitCompanionDock() {
 
   function closeDock() {
     setIsOpen(false);
-    lastTriggerRef.current?.focus();
+    window.requestAnimationFrame(() => {
+      if (lastTriggerRef.current && lastTriggerRef.current.isConnected) {
+        lastTriggerRef.current.focus();
+      } else {
+        compactTriggerRef.current?.focus();
+      }
+    });
   }
 
   function handleModeChange(nextMode: CoachModeId) {
@@ -205,10 +219,11 @@ export default function CockpitCompanionDock() {
   }
 
   const embedUrl = isPlaying ? buildYoutubeEmbedUrl(activeTrack.youtubeId, true) : null;
+  const showFullBarOnDesktop = isVoiceLive || isPlaying || barExpanded || isOpen;
 
   return (
     <div
-      className="fixed bottom-4 right-4 z-40 flex flex-col items-end gap-2.5 print:hidden"
+      className="fixed bottom-3 right-3 z-40 flex flex-col items-end gap-2 print:hidden"
       style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
     >
       {/* Screen-reader status announcements */}
@@ -236,10 +251,10 @@ export default function CockpitCompanionDock() {
           role="dialog"
           aria-modal="false"
           aria-label="Voice Guide, Coach Salty, and Jimmy Buffett Cockpit Radio"
-          className="w-[calc(100vw-2rem)] max-w-[416px] overflow-hidden rounded-2xl border border-[#1B576E] bg-[#FAFBF4] text-[#09384E] shadow-xl"
+          className="flex max-h-[calc(100dvh-var(--nav-height)-92px)] w-[calc(100vw-1.5rem)] max-w-[416px] flex-col overflow-hidden rounded-2xl border border-[#1B576E] bg-[#FAFBF4] text-[#09384E] shadow-xl"
         >
           {/* Pelagic Header + Tab Bar */}
-          <div className="border-b border-[#1B576E] bg-[#09384E] px-4 py-3 text-[#FAFBF4]">
+          <div className="shrink-0 border-b border-[#1B576E] bg-[#09384E] px-4 py-3 text-[#FAFBF4]">
             <div className="flex items-center justify-between gap-2">
               <div className="min-w-0">
                 <p className="font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-[#C39F58]">
@@ -349,7 +364,7 @@ export default function CockpitCompanionDock() {
                   ? 'cockpit-tab-coach'
                   : 'cockpit-tab-radio'
             }
-            className="max-h-[70vh] overflow-y-auto overscroll-contain p-4 space-y-4"
+            className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 space-y-4"
           >
             {activeTab === 'voice' ? (
               <VoiceGuidePanel
@@ -759,14 +774,43 @@ export default function CockpitCompanionDock() {
         </section>
       )}
 
-      {/* Minimized Floating Pill Bar */}
-      <div className="flex items-center gap-1 rounded-full border border-[#C39F58]/70 bg-[#09384E]/95 p-1.5 text-[#FAFBF4] shadow-lg backdrop-blur-sm">
+      {/* Compact Desktop Idle Pill (lg+ when idle) */}
+      {!showFullBarOnDesktop && (
+        <div className="hidden lg:inline-flex items-center gap-0.5 rounded-full border border-[#C39F58]/70 bg-[#09384E]/95 p-1 text-[#FAFBF4] shadow-lg backdrop-blur-sm">
+          <button
+            ref={compactTriggerRef}
+            type="button"
+            onClick={(e) => openDock(activeTab, e.currentTarget)}
+            aria-expanded={isOpen}
+            aria-controls="cockpit-companion-drawer"
+            className="inline-flex min-h-[34px] items-center gap-1.5 rounded-full px-3 py-1 font-mono text-[11px] font-bold uppercase tracking-[0.12em] text-[#FAFBF4] transition-colors hover:bg-[#1B576E] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C39F58]"
+          >
+            <Compass className="h-4 w-4 text-[#C39F58]" aria-hidden="true" />
+            <span>Cockpit</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setBarExpanded(true)}
+            aria-label="Expand cockpit quick controls"
+            className="inline-flex h-8 w-8 items-center justify-center rounded-full text-[#CBE3E6] transition-colors hover:bg-[#1B576E] hover:text-[#FAFBF4] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C39F58]"
+          >
+            <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" />
+          </button>
+        </div>
+      )}
+
+      {/* Minimized Floating Pill Bar (always on <lg; on lg+ when active/expanded/open) */}
+      <div
+        className={`${
+          showFullBarOnDesktop ? 'flex' : 'flex lg:hidden'
+        } items-center gap-1 rounded-full border border-[#C39F58]/70 bg-[#09384E]/95 p-1 lg:p-1.5 text-[#FAFBF4] shadow-lg backdrop-blur-sm`}
+      >
         <button
           type="button"
           onClick={(e) => openDock('voice', e.currentTarget)}
           aria-expanded={isOpen && activeTab === 'voice'}
           aria-controls="cockpit-companion-drawer"
-          className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-full px-3 py-1.5 font-mono text-[11px] font-bold uppercase tracking-[0.12em] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C39F58] ${
+          className={`inline-flex min-h-[38px] lg:min-h-[36px] items-center gap-1.5 rounded-full px-2.5 lg:px-3 py-1 font-mono text-[11px] font-bold uppercase tracking-[0.12em] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C39F58] ${
             isVoiceLive
               ? 'bg-[#D84F29] text-white hover:bg-[#BD3F1D]'
               : 'text-[#FAFBF4] hover:bg-[#1B576E]'
@@ -790,7 +834,7 @@ export default function CockpitCompanionDock() {
             type="button"
             onClick={voiceSession.stopSession}
             aria-label="End Voice Guide call"
-            className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-[#FAFBF4]/30 bg-[#05202E] text-[#FAFBF4] transition-colors hover:bg-[#D84F29] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FAFBF4]"
+            className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-[#FAFBF4]/30 bg-[#05202E] text-[#FAFBF4] transition-colors hover:bg-[#D84F29] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FAFBF4]"
           >
             <PhoneOff className="h-3.5 w-3.5" aria-hidden="true" />
           </button>
@@ -803,7 +847,7 @@ export default function CockpitCompanionDock() {
           onClick={(e) => openDock('coach', e.currentTarget)}
           aria-expanded={isOpen && activeTab === 'coach'}
           aria-controls="cockpit-companion-drawer"
-          className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full px-3 py-1.5 font-mono text-[11px] font-bold uppercase tracking-[0.12em] text-[#FAFBF4] transition-colors hover:bg-[#1B576E] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C39F58]"
+          className="inline-flex min-h-[38px] lg:min-h-[36px] items-center gap-1.5 rounded-full px-2.5 lg:px-3 py-1 font-mono text-[11px] font-bold uppercase tracking-[0.12em] text-[#FAFBF4] transition-colors hover:bg-[#1B576E] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C39F58]"
         >
           <Compass className="h-4 w-4 text-[#C39F58]" aria-hidden="true" />
           <span className="hidden sm:inline">Coach Salty</span>
@@ -817,7 +861,7 @@ export default function CockpitCompanionDock() {
           onClick={(e) => openDock('radio', e.currentTarget)}
           aria-expanded={isOpen && activeTab === 'radio'}
           aria-controls="cockpit-companion-drawer"
-          className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full px-3 py-1.5 font-mono text-[11px] font-bold uppercase tracking-[0.12em] text-[#FAFBF4] transition-colors hover:bg-[#1B576E] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C39F58]"
+          className="inline-flex min-h-[38px] lg:min-h-[36px] items-center gap-1.5 rounded-full px-2.5 lg:px-3 py-1 font-mono text-[11px] font-bold uppercase tracking-[0.12em] text-[#FAFBF4] transition-colors hover:bg-[#1B576E] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C39F58]"
         >
           <Radio className="h-4 w-4 text-[#C39F58]" aria-hidden="true" />
           <span className="max-w-[110px] truncate">
@@ -839,9 +883,20 @@ export default function CockpitCompanionDock() {
               setStatusMessage('Cockpit Radio stopped.');
             }}
             aria-label="Stop Buffett Radio"
-            className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-[#D84F29] text-white transition-colors hover:bg-[#BD3F1D] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FAFBF4]"
+            className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-[#D84F29] text-white transition-colors hover:bg-[#BD3F1D] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FAFBF4]"
           >
             <Square className="h-3.5 w-3.5 fill-current" aria-hidden="true" />
+          </button>
+        )}
+
+        {!isVoiceLive && !isPlaying && !isOpen && barExpanded && (
+          <button
+            type="button"
+            onClick={() => setBarExpanded(false)}
+            aria-label="Compact cockpit dock"
+            className="hidden lg:inline-flex h-8 w-8 items-center justify-center rounded-full text-[#CBE3E6] transition-colors hover:bg-[#1B576E] hover:text-[#FAFBF4] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C39F58]"
+          >
+            <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
           </button>
         )}
       </div>

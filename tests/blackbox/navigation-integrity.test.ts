@@ -846,7 +846,7 @@ describe('Challenger Probes: Boundary, Keyboard, ARIA & Edge-Case Integrity', ()
     expect(content).toContain("window.removeEventListener('keydown', handleKeyDown)");
 
     // Outside click backdrop
-    expect(content).toContain('fixed inset-0 top-[84px] z-40 bg-black/25');
+    expect(content).toContain('fixed inset-0 top-[var(--nav-height)] z-40 bg-black/25');
     expect(content).toContain('onClick={() => setMobileMenuOpen(false)}');
 
     // Link click closes menu
@@ -936,7 +936,7 @@ describe('Challenger Probes: Boundary, Keyboard, ARIA & Edge-Case Integrity', ()
       path.join(SRC_COMPONENTS_DIR, 'navigation', 'Navbar.tsx'),
       'utf-8'
     );
-    expect(navbarContent).toContain('max-h-[calc(100dvh-84px)]');
+    expect(navbarContent).toContain('max-h-[calc(100dvh-var(--nav-height))]');
     expect(navbarContent).toContain('overflow-y-auto');
     expect(navbarContent).toContain('h-11 w-11');
 

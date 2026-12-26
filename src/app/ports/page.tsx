@@ -7,6 +7,7 @@ import { CANONICAL_PORTS } from '@/data/ports';
 import PortCard from '@/components/ports/PortCard';
 import PortComparisonTable from '@/components/ports/PortComparisonTable';
 import AirportsAndMarinasGuide from '@/components/ports/AirportsAndMarinasGuide';
+import HorizontalScrollRail from '@/components/shared/HorizontalScrollRail';
 import { OceanBasin } from '@/types/hubs';
 import {
   LayoutGrid,
@@ -17,6 +18,7 @@ import {
   ArrowRight,
   UserPlus,
   Route,
+  X,
 } from 'lucide-react';
 
 type DirectoryViewMode = 'grid' | 'table' | 'hubs';
@@ -80,92 +82,106 @@ function PortsDirectoryContent() {
     });
   }, [selectedRegion, searchQuery]);
 
+  const hasActiveFilters = selectedRegion !== 'all' || searchQuery.trim().length > 0;
+
   return (
-    <div className="min-h-screen chart-grid-bg text-[#09384E] py-10 sm:py-12 px-4 sm:px-6 lg:px-8">
-      <div className="max-w-7xl mx-auto space-y-8 sm:space-y-10">
+    <div className="min-h-screen chart-grid-bg text-[#09384E] py-5 sm:py-6 px-4 sm:px-6 lg:px-8">
+      <div
+        className={`${
+          viewMode === 'grid' ? 'max-w-7xl' : 'max-w-[1440px]'
+        } mx-auto space-y-5`}
+      >
         {/* Header */}
-        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 border-b border-[#C9CDBB] pb-8">
-          <div className="space-y-3 max-w-3xl">
-            <p className="font-mono text-[11px] font-bold uppercase tracking-[0.18em] text-[#8C6B2C]">
+        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 border-b border-[#C9CDBB] pb-5">
+          <div className="space-y-2 max-w-3xl">
+            <p className="font-mono text-[11px] font-bold uppercase tracking-[0.18em] text-[#6E521F]">
               EXPEDITION ATLAS &bull; SANTA BARBARA TO AMALFI COAST
             </p>
-            <h1 className="font-serif font-bold text-4xl sm:text-5xl lg:text-6xl tracking-tight text-[#09384E] leading-[1.05]">
+            <h1 className="font-serif font-bold text-3xl sm:text-4xl lg:text-5xl tracking-tight text-[#09384E] leading-[1.05]">
               12 MAJOR MILESTONES. 9,350 NAUTICAL MILES.
             </h1>
-            <p className="text-sm sm:text-lg text-[#2D4E5E] leading-relaxed">
+            <p className="text-sm sm:text-base text-[#2D4E5E] leading-relaxed">
               From Santa Barbara through the Panama Canal, across the Azores High, to the sunlit cliffs of Capri and Amalfi. Inspect every milestone&apos;s custom passport stamp, verified anchorages, arrival festivals, and harborfront stays.
             </p>
           </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 shrink-0">
-            <div className="rounded-xl border border-[#D4D7C5] bg-[#FAFBF4] px-4 py-3 text-center">
-              <span className="font-display text-3xl text-[#09384E] tabular-nums block">12</span>
-              <span className="font-mono text-[10px] uppercase text-[#53717F]">Milestones</span>
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 shrink-0">
+            <div className="rounded-xl border border-[#D4D7C5] bg-[#FAFBF4] px-3.5 py-2.5 text-center">
+              <span className="font-display text-2xl sm:text-3xl text-[#09384E] tabular-nums block leading-none">12</span>
+              <span className="font-mono text-[10px] uppercase text-[#53717F] mt-1 block">Milestones</span>
             </div>
-            <div className="rounded-xl border border-[#D4D7C5] bg-[#FAFBF4] px-4 py-3 text-center">
-              <span className="font-display text-3xl text-[#1B7A5E] tabular-nums block">110</span>
-              <span className="font-mono text-[10px] uppercase text-[#53717F]">Anchorages</span>
+            <div className="rounded-xl border border-[#D4D7C5] bg-[#FAFBF4] px-3.5 py-2.5 text-center">
+              <span className="font-display text-2xl sm:text-3xl text-[#1B7A5E] tabular-nums block leading-none">110</span>
+              <span className="font-mono text-[10px] uppercase text-[#53717F] mt-1 block">Anchorages</span>
             </div>
-            <div className="rounded-xl border border-[#D4D7C5] bg-[#FAFBF4] px-4 py-3 text-center">
-              <span className="font-display text-3xl text-[#D84F29] tabular-nums block">9,350</span>
-              <span className="font-mono text-[10px] uppercase text-[#53717F]">Nautical Miles</span>
+            <div className="rounded-xl border border-[#D4D7C5] bg-[#FAFBF4] px-3.5 py-2.5 text-center">
+              <span className="font-display text-2xl sm:text-3xl text-[#D84F29] tabular-nums block leading-none">9,350</span>
+              <span className="font-mono text-[10px] uppercase text-[#53717F] mt-1 block">Nautical Miles</span>
             </div>
-            <div className="rounded-xl border border-[#D4D7C5] bg-[#FAFBF4] px-4 py-3 text-center">
-              <span className="font-display text-3xl text-[#8C6B2C] tabular-nums block">4</span>
-              <span className="font-mono text-[10px] uppercase text-[#53717F]">Ocean Basins</span>
+            <div className="rounded-xl border border-[#D4D7C5] bg-[#FAFBF4] px-3.5 py-2.5 text-center">
+              <span className="font-display text-2xl sm:text-3xl text-[#8C6B2C] tabular-nums block leading-none">4</span>
+              <span className="font-mono text-[10px] uppercase text-[#53717F] mt-1 block">Ocean Basins</span>
             </div>
           </div>
         </div>
 
-        {/* All 11 Coastal Legs Live — Hydrographic Palette & Mobile Snap Rail */}
-        <div className="rounded-2xl border border-[#C8B484] bg-[#FAFBF4] px-5 py-4 space-y-3.5 text-xs sm:text-sm text-[#2D4E5E] shadow-sm">
-          <div className="flex items-start gap-3">
-            <Route className="h-5 w-5 text-[#8C6B2C] shrink-0 mt-0.5" />
-            <div>
-              <strong className="text-[#09384E]">ALL 11 LEGS LIVE &bull; 110 Photo-Verified Coastal Anchorages: </strong>
-              Jump directly to any leg&apos;s coastal cove pilotage from California &amp; Baja through Panama, the Caribbean, the Azores, and the Mediterranean to Amalfi.
-            </div>
+        {/* All 11 Coastal Legs Live — Compact 1-Row HorizontalScrollRail */}
+        <div className="rounded-2xl border border-[#C8B484] bg-[#FAFBF4] px-4 py-2.5 flex flex-col lg:flex-row lg:items-center gap-2.5 lg:gap-3 text-xs text-[#2D4E5E] shadow-sm">
+          <div className="flex items-center gap-2 shrink-0">
+            <Route className="h-4 w-4 text-[#8C6B2C] shrink-0" aria-hidden="true" />
+            <span className="font-mono text-[11px] font-bold uppercase tracking-[0.12em] text-[#09384E] whitespace-nowrap">
+              ALL 11 LEGS LIVE &bull; 110 COVES
+            </span>
           </div>
-          <div className="flex items-center gap-2 overflow-x-auto no-scrollbar snap-x pb-1 sm:flex-wrap sm:overflow-visible sm:pb-0">
-            {[
-              { href: '/ports/santa-barbara#leg-1-anchorages', label: 'Leg 1 · Baja' },
-              { href: '/ports/zihuatanejo#leg-2-anchorages', label: 'Leg 2 · Gold Coast' },
-              { href: '/ports/costa-rica#leg-3-anchorages', label: 'Leg 3 · Central Am.' },
-              { href: '/ports/panama-san-blas#leg-4-anchorages', label: 'Leg 4 · San Blas' },
-              { href: '/ports/grand-cayman#leg-5-anchorages', label: 'Leg 5 · Caymans' },
-              { href: '/ports/exuma-cays#leg-6-anchorages', label: 'Leg 6 · Exumas' },
-              { href: '/ports/bermuda#leg-7-anchorages', label: 'Leg 7 · Bermuda' },
-              { href: '/ports/horta-azores#leg-8-anchorages', label: 'Leg 8 · Azores' },
-              { href: '/ports/gibraltar#leg-9-anchorages', label: 'Leg 9 · Gibraltar' },
-              { href: '/ports/mallorca#leg-10-anchorages', label: 'Leg 10 · Balearics' },
-            ].map((leg) => (
-              <Link
-                key={leg.href}
-                href={leg.href}
-                className="inline-flex min-h-[38px] shrink-0 snap-start items-center justify-center rounded-full border border-[#D4D7C5] bg-[#F2F4E7] px-3.5 py-1.5 text-xs font-bold text-[#09384E] hover:border-[#09384E] hover:bg-[#09384E] hover:text-[#FAFBF4] whitespace-nowrap transition-colors"
-              >
-                {leg.label}
-              </Link>
-            ))}
-            <Link
-              href="/ports/amalfi-italy#leg-11-anchorages"
-              className="inline-flex min-h-[38px] shrink-0 snap-start items-center justify-center gap-1.5 rounded-full bg-[#D84F29] hover:bg-[#BD3F1D] px-4 py-1.5 text-xs font-bold text-[#FAFBF4] whitespace-nowrap transition-colors"
+          <div className="min-w-0 flex-1">
+            <HorizontalScrollRail
+              label="coastal legs"
+              leftAriaLabel="Scroll coastal legs left"
+              rightAriaLabel="Scroll coastal legs right"
+              fadeFromClassName="from-[#FAFBF4]"
+              itemCount={11}
+              trackClassName="flex items-center gap-1.5 overflow-x-auto no-scrollbar snap-x"
             >
-              <span>Leg 11 · Amalfi Finale</span>
-              <ArrowRight className="w-3.5 h-3.5" />
-            </Link>
+              {[
+                { href: '/ports/santa-barbara#leg-1-anchorages', label: 'Leg 1 · Baja' },
+                { href: '/ports/zihuatanejo#leg-2-anchorages', label: 'Leg 2 · Gold Coast' },
+                { href: '/ports/costa-rica#leg-3-anchorages', label: 'Leg 3 · Central Am.' },
+                { href: '/ports/panama-san-blas#leg-4-anchorages', label: 'Leg 4 · San Blas' },
+                { href: '/ports/grand-cayman#leg-5-anchorages', label: 'Leg 5 · Caymans' },
+                { href: '/ports/exuma-cays#leg-6-anchorages', label: 'Leg 6 · Exumas' },
+                { href: '/ports/bermuda#leg-7-anchorages', label: 'Leg 7 · Bermuda' },
+                { href: '/ports/horta-azores#leg-8-anchorages', label: 'Leg 8 · Azores' },
+                { href: '/ports/gibraltar#leg-9-anchorages', label: 'Leg 9 · Gibraltar' },
+                { href: '/ports/mallorca#leg-10-anchorages', label: 'Leg 10 · Balearics' },
+              ].map((leg) => (
+                <Link
+                  key={leg.href}
+                  href={leg.href}
+                  className="inline-flex min-h-[34px] shrink-0 snap-start items-center justify-center rounded-full border border-[#D4D7C5] bg-[#F2F4E7] px-3 py-1 text-xs font-bold text-[#09384E] hover:border-[#09384E] hover:bg-[#09384E] hover:text-[#FAFBF4] whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D84F29] focus-visible:ring-offset-1"
+                >
+                  {leg.label}
+                </Link>
+              ))}
+              <Link
+                href="/ports/amalfi-italy#leg-11-anchorages"
+                className="inline-flex min-h-[34px] shrink-0 snap-start items-center justify-center gap-1.5 rounded-full bg-[#D84F29] hover:bg-[#BD3F1D] px-3.5 py-1 text-xs font-bold text-[#FAFBF4] whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D84F29] focus-visible:ring-offset-1"
+              >
+                <span>Leg 11 · Amalfi Finale</span>
+                <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+              </Link>
+            </HorizontalScrollRail>
           </div>
         </div>
 
         {/* Filters, Search & Grid/Ledger/Hubs Switcher */}
         <div
           data-testid="ports-filter-bar"
-          className="rounded-2xl border border-[#D4D7C5] bg-[#FAFBF4] p-4 space-y-3 shadow-sm"
+          className="rounded-2xl border border-[#D4D7C5] bg-[#FAFBF4] p-3 space-y-2.5 shadow-sm"
         >
-          <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3">
+          <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-2.5">
             <div
               data-testid="ports-basin-tabs"
-              className="flex items-center gap-1.5 overflow-x-auto pb-1 lg:pb-0 no-scrollbar"
+              className="flex items-center gap-1.5 overflow-x-auto pb-0.5 lg:pb-0 no-scrollbar"
             >
               {(
                 [
@@ -181,10 +197,10 @@ function PortsDirectoryContent() {
                   type="button"
                   onClick={() => setSelectedRegion(tab.id)}
                   aria-pressed={selectedRegion === tab.id}
-                  className={`px-3 py-2 rounded-lg text-xs font-bold whitespace-nowrap transition-colors shrink-0 ${
+                  className={`px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap transition-colors shrink-0 border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D84F29] focus-visible:ring-offset-1 ${
                     selectedRegion === tab.id
-                      ? 'bg-[#09384E] text-[#FAFBF4]'
-                      : 'bg-[#F2F4E7] text-[#2D4E5E] hover:text-[#09384E] border border-[#D4D7C5]'
+                      ? 'bg-[#09384E] border-[#09384E] text-[#FAFBF4] shadow-sm'
+                      : 'bg-[#F2F4E7] border-[#D4D7C5] text-[#2D4E5E] hover:bg-[#E3F0F0] hover:border-[#1B576E] hover:text-[#09384E]'
                   }`}
                 >
                   {tab.label}
@@ -193,7 +209,7 @@ function PortsDirectoryContent() {
             </div>
 
             <div
-              className="flex items-center bg-[#F2F4E7] border border-[#D4D7C5] rounded-lg p-1 shrink-0 gap-0.5"
+              className="flex items-center bg-[#F2F4E7] border border-[#D4D7C5] rounded-lg p-0.5 shrink-0 gap-0.5"
               role="group"
               aria-label="Directory view mode"
             >
@@ -201,53 +217,53 @@ function PortsDirectoryContent() {
                 type="button"
                 onClick={() => handleSelectViewMode('grid')}
                 aria-pressed={viewMode === 'grid'}
-                className={`inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-bold whitespace-nowrap transition-colors flex-1 sm:flex-initial ${
+                className={`inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-bold whitespace-nowrap transition-colors flex-1 sm:flex-initial focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D84F29] focus-visible:ring-offset-1 ${
                   viewMode === 'grid'
-                    ? 'bg-[#09384E] text-[#FAFBF4]'
-                    : 'text-[#53717F] hover:text-[#09384E]'
+                    ? 'bg-[#09384E] text-[#FAFBF4] shadow-sm'
+                    : 'text-[#2D4E5E] hover:bg-[#E3F0F0] hover:text-[#09384E]'
                 }`}
                 title="Milestone Poster Grid"
                 aria-label="Poster Grid View"
               >
-                <LayoutGrid className="w-3.5 h-3.5 shrink-0" />
+                <LayoutGrid className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                 <span>Grid</span>
               </button>
               <button
                 type="button"
                 onClick={() => handleSelectViewMode('table')}
                 aria-pressed={viewMode === 'table'}
-                className={`inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-bold whitespace-nowrap transition-colors flex-1 sm:flex-initial ${
+                className={`inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-bold whitespace-nowrap transition-colors flex-1 sm:flex-initial focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D84F29] focus-visible:ring-offset-1 ${
                   viewMode === 'table'
-                    ? 'bg-[#09384E] text-[#FAFBF4]'
-                    : 'text-[#53717F] hover:text-[#09384E]'
+                    ? 'bg-[#09384E] text-[#FAFBF4] shadow-sm'
+                    : 'text-[#2D4E5E] hover:bg-[#E3F0F0] hover:text-[#09384E]'
                 }`}
                 title="Admiralty Matrix Ledger"
                 aria-label="Matrix Table View"
               >
-                <TableIcon className="w-3.5 h-3.5 shrink-0" />
+                <TableIcon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                 <span>Ledger</span>
               </button>
               <button
                 type="button"
                 onClick={() => handleSelectViewMode('hubs')}
                 aria-pressed={viewMode === 'hubs'}
-                className={`inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-bold whitespace-nowrap transition-colors flex-1 sm:flex-initial ${
+                className={`inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-bold whitespace-nowrap transition-colors flex-1 sm:flex-initial focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D84F29] focus-visible:ring-offset-1 ${
                   viewMode === 'hubs'
-                    ? 'bg-[#09384E] text-[#FAFBF4]'
-                    : 'text-[#53717F] hover:text-[#09384E]'
+                    ? 'bg-[#09384E] text-[#FAFBF4] shadow-sm'
+                    : 'text-[#2D4E5E] hover:bg-[#E3F0F0] hover:text-[#09384E]'
                 }`}
                 title="Fly-In Airports & Secure Leave-the-Boat Marinas"
                 aria-label="Airports & Marinas View"
               >
-                <Plane className="w-3.5 h-3.5 shrink-0" />
+                <Plane className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                 <span>Airports &amp; Marinas</span>
               </button>
             </div>
           </div>
 
-          <div className="pt-3 border-t border-[#E5E7D8] flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5">
+          <div className="pt-2 border-t border-[#E5E7D8] flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2">
             <div className="relative flex-1 sm:max-w-md">
-              <Search className="w-4 h-4 text-[#53717F] absolute left-3 top-1/2 -translate-y-1/2" />
+              <Search className="w-4 h-4 text-[#53717F] absolute left-3 top-1/2 -translate-y-1/2" aria-hidden="true" />
               <input
                 type="text"
                 value={searchQuery}
@@ -262,17 +278,32 @@ function PortsDirectoryContent() {
                     ? 'Search airports, marinas, or hotels'
                     : 'Search milestones or winds'
                 }
-                className="w-full bg-[#F2F4E7] border border-[#D4D7C5] rounded-lg pl-9 pr-3 py-2 text-xs text-[#09384E] placeholder:text-[#53717F] focus-visible:outline-none focus:border-[#09384E] focus-visible:ring-2 focus-visible:ring-[#1B576E]/35"
+                className="w-full bg-[#F2F4E7] border border-[#D4D7C5] rounded-lg pl-9 pr-3 py-1.5 text-xs text-[#09384E] placeholder:text-[#53717F] focus-visible:outline-none focus-visible:border-[#09384E] focus-visible:ring-2 focus-visible:ring-[#1B576E]/35"
               />
             </div>
 
-            <p className="font-mono text-[11px] text-[#53717F] hidden sm:block">
-              {viewMode === 'hubs'
-                ? 'Shareable logistics link: /ports?view=hubs'
-                : viewMode === 'table'
-                  ? 'Admiralty comparison ledger across all 4 ocean basins'
-                  : 'Switch to Airports & Marinas for fly-in IATA codes & safe boat-storage hubs'}
-            </p>
+            <div className="flex items-center justify-between sm:justify-end gap-3">
+              {hasActiveFilters && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedRegion('all');
+                    setSearchQuery('');
+                  }}
+                  className="inline-flex items-center gap-1 rounded-lg border border-[#D4D7C5] bg-[#F2F4E7] px-2.5 py-1 font-mono text-[11px] font-bold text-[#09384E] hover:border-[#09384E] hover:bg-[#E3F0F0] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D84F29] focus-visible:ring-offset-1"
+                >
+                  <X className="w-3 h-3" aria-hidden="true" />
+                  <span>Reset Filters</span>
+                </button>
+              )}
+              <p className="font-mono text-[11px] text-[#53717F] hidden sm:block tabular-nums">
+                {viewMode === 'hubs'
+                  ? 'Shareable logistics link: /ports?view=hubs'
+                  : viewMode === 'table'
+                    ? `${filteredPorts.length} of 12 milestones in Admiralty ledger`
+                    : `${filteredPorts.length} of 12 milestones shown · Switch to Airports & Marinas for fly-in IATA hubs`}
+              </p>
+            </div>
           </div>
         </div>
 

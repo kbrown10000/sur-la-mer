@@ -52,38 +52,38 @@ function PlaybooksContent() {
   return (
     <div className="min-h-screen bg-[#F2F4E7] text-[#09384E] pb-20">
       {/* Sunlit Hydrographic Pilot-Book Header */}
-      <section className="relative overflow-hidden border-b border-[#D4D7C5] bg-[#FAFBF4] chart-grid-bg py-12 lg:py-16">
+      <section className="relative overflow-hidden border-b border-[#D4D7C5] bg-[#FAFBF4] chart-grid-bg py-5 lg:py-6">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
-          <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6">
+          <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
             <div>
-              <p className="font-mono text-[11px] font-bold uppercase tracking-[0.2em] text-[#8C6B2C] mb-2">
+              <p className="font-mono text-[11px] font-bold uppercase tracking-[0.2em] text-[#8C6B2C] mb-1.5">
                 OFFSHORE SEAMANSHIP PROTOCOLS &amp; PILOT MANUALS
               </p>
-              <h1 className="font-display text-5xl sm:text-6xl lg:text-7xl tracking-[0.04em] text-[#09384E] leading-[0.95] uppercase">
+              <h1 className="font-display text-4xl sm:text-5xl lg:text-6xl tracking-[0.04em] text-[#09384E] leading-[0.95] uppercase">
                 BLUEWATER PLAYBOOKS
               </h1>
-              <p className="text-lg sm:text-xl text-[#1B576E] font-semibold mt-2">
+              <p className="text-base sm:text-lg text-[#1B576E] font-semibold mt-1.5">
                 5 Tactical Field Manuals for S/V Sur La Mer&apos;s 9,350 NM Ocean Crossing
               </p>
-              <p className="text-[#2D4E5E] text-sm sm:text-base max-w-3xl mt-3 leading-relaxed">
+              <p className="text-[#2D4E5E] text-sm sm:text-base max-w-3xl mt-2 leading-relaxed">
                 Threading the seasonal hurricane valley, choreographing the Panama Canal locks, respecting the 20-meter Iberian orca contour, managing the European 90-day Schengen clock, and packing right for your first ocean leg.
               </p>
             </div>
 
-            <div className="flex flex-wrap items-center gap-3 shrink-0">
+            <div className="flex flex-wrap items-center gap-2.5 shrink-0">
               <Link
                 href="/join"
-                className="px-6 py-3 rounded-full bg-[#D84F29] hover:bg-[#BD3F1D] text-white font-bold text-xs uppercase tracking-[0.14em] transition-colors shadow-sm flex items-center gap-2"
+                className="min-h-[42px] px-5 py-2.5 rounded-full bg-[#D84F29] hover:bg-[#BD3F1D] text-white font-bold text-xs uppercase tracking-[0.14em] transition-colors shadow-sm inline-flex items-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D84F29] focus-visible:ring-offset-2"
               >
                 <span>Join As Crew / Guest</span>
-                <ArrowRight className="w-4 h-4" />
+                <ArrowRight className="w-4 h-4" aria-hidden="true" />
               </Link>
               <Link
                 href="/yacht"
-                className="px-5 py-3 rounded-full bg-[#FAFBF4] hover:bg-[#E3F0F0] border border-[#D4D7C5] text-[#09384E] font-bold text-xs uppercase tracking-[0.12em] transition-colors flex items-center gap-1.5"
+                className="min-h-[42px] px-4 py-2.5 rounded-full bg-[#FAFBF4] hover:bg-[#E3F0F0] border border-[#D4D7C5] text-[#09384E] font-bold text-xs uppercase tracking-[0.12em] transition-colors inline-flex items-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E] focus-visible:ring-offset-2"
               >
                 <span>Jeanneau 49 Specs</span>
-                <ChevronRight className="w-3.5 h-3.5 text-[#1B576E]" />
+                <ChevronRight className="w-3.5 h-3.5 text-[#1B576E]" aria-hidden="true" />
               </Link>
             </div>
           </div>
@@ -91,9 +91,9 @@ function PlaybooksContent() {
       </section>
 
       {/* Main Content Area */}
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
         {/* Horizontal / Grid Playbook Switcher */}
-        <div className="mb-8">
+        <div className="mb-5">
           <PlaybookNav activeId={activeTab} onSelect={handleSelectTab} />
         </div>
 

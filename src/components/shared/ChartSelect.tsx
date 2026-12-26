@@ -39,8 +39,8 @@ export const ChartSelect = React.forwardRef<HTMLSelectElement, ChartSelectProps>
       .join(' ');
 
     return (
-      <div
-        className={['relative', wrapperClassName].filter(Boolean).join(' ')}
+      <span
+        className={['relative block', wrapperClassName].filter(Boolean).join(' ')}
       >
         <select ref={ref} className={selectClassName} {...rest}>
           {children}
@@ -54,7 +54,7 @@ export const ChartSelect = React.forwardRef<HTMLSelectElement, ChartSelectProps>
             .join(' ')}
           aria-hidden="true"
         />
-      </div>
+      </span>
     );
   }
 );

@@ -21,7 +21,7 @@
   --chart-rule: #D4D7C5;
   --chart-hairline: rgba(212, 215, 197, 0.7);
   --chart-reef: #1B7A5E;
-  --nav-height: 84px;
+  --nav-height: 66px;
 }
 
 @layer base {
@@ -108,7 +108,7 @@
 
 /* Horizontal brass latitude-degree tick ruler */
 .brass-latitude-ruler {
-  height: 16px;
+  height: 10px;
   background-color: #F5F3E6;
   border-top: 1px solid #C8B484;
   border-bottom: 2px solid #987B48;
@@ -127,7 +127,7 @@
       #8C6B2C 49px,
       #8C6B2C 50.5px
     );
-  background-size: 100% 7px, 100% 14px;
+  background-size: 100% 4px, 100% 8px;
   background-position: left bottom, left bottom;
   background-repeat: repeat-x;
 }
