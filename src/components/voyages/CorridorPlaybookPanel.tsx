@@ -38,8 +38,9 @@ export default function CorridorPlaybookPanel({
 
   const playbook =
     playbookList.find((pb) => pb.id === activeId) ??
+    playbookList[0] ??
     CORRIDOR_PLAYBOOK_MAP.get(activeId) ??
-    playbookList[0];
+    CORRIDOR_PLAYBOOKS[0];
 
   const maxAbsLift = Math.max(
     1,
@@ -49,7 +50,7 @@ export default function CorridorPlaybookPanel({
   const useScalableRail = playbookList.length > 3;
 
   const renderPlaybookButton = (pb: CorridorPlaybook) => {
-    const isSelected = pb.id === activeId;
+    const isSelected = pb.id === playbook.id;
     const isRecommended = pb.id === suggestedId;
     return (
       <button
@@ -97,7 +98,7 @@ export default function CorridorPlaybookPanel({
             label="Corridor Operational Playbooks"
             leftAriaLabel="Scroll playbooks left"
             rightAriaLabel="Scroll playbooks right"
-            activeKey={activeId}
+            activeKey={playbook.id}
             itemCount={playbookList.length}
             fadeFromClassName="from-[#FAFBF4]"
             trackClassName="flex items-stretch gap-2.5 overflow-x-auto no-scrollbar py-0.5"

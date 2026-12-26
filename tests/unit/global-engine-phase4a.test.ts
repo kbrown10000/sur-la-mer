@@ -1004,6 +1004,291 @@ describe('Phase 4A: Global Engine, Antimeridian Bounds, Climatology, Sovereign L
       expect(html).toContain('Scroll playbooks right');
       expect(RAW_EMOJI_REGEX.test(html)).toBe(false);
       expect(html).not.toContain('NaN');
+
+      // Custom playbook subset omitting suggestedId must still highlight its first rendered button
+      const customSubset: CorridorPlaybook[] = [
+        {
+          ...CORRIDOR_PLAYBOOKS[0],
+          id: 'custom-pacific-subset' as unknown as CorridorPlaybook['id'],
+          shortLabel: 'Custom Pacific Subset',
+          title: 'Custom Pacific Field Manual',
+        },
+        {
+          ...CORRIDOR_PLAYBOOKS[0],
+          id: 'custom-med-subset' as unknown as CorridorPlaybook['id'],
+          shortLabel: 'Custom Med Subset',
+          title: 'Custom Med Field Manual',
+        },
+      ];
+      const subsetHtml = renderToStaticMarkup(
+        React.createElement(CorridorPlaybookPanel, {
+          scenario: CURATED_VOYAGE_PRESETS[0],
+          playbooks: customSubset,
+        })
+      );
+      expect(subsetHtml).toContain('Custom Pacific Field Manual');
+      expect((subsetHtml.match(/aria-pressed="true"/g) ?? []).length).toBe(1);
+      expect((subsetHtml.match(/aria-pressed="false"/g) ?? []).length).toBe(1);
+    });
+
+    it('enforces transitive scalar-tier ordering in lowest-risk mode across 3-candidate (OpenDirect + DirectMastDown + 36d Layover PASS) permutations', () => {
+      const buildThreeCandidateGraph = (
+        openDirectDist: number,
+        mastDownDist: number,
+        layoverDist: number,
+        cautionCount: number
+      ): RouteGraph => {
+        const nodes = new Map<string, NavNode>();
+        const edges = new Map<string, CorridorEdge>();
+        nodes.set('origin', makeNode('origin', 'Origin Hub', 25.77, -80.19, 'US', true));
+        nodes.set('dest', makeNode('dest', 'Destination', 43.64, -79.39, 'CA', false));
+        nodes.set('mast-mid', makeNode('mast-mid', 'Canal Lock Hub', 42.65, -73.75, 'US', false));
+        nodes.set('layover-mid', makeNode('layover-mid', 'Northern Detour', 47.56, -52.71, 'CA', false));
+
+        // Route A: OpenDirect (zero layover, CAUTION across cautionCount legs -> risk = cautionCount * 60 >= 300)
+        const baseLegDist = Math.floor(openDirectDist / cautionCount);
+        const remainderDist = openDirectDist - baseLegDist * cautionCount;
+        let prevId = 'origin';
+        for (let i = 1; i <= cautionCount; i += 1) {
+          const nextId = i === cautionCount ? 'dest' : `open-wp-${i}`;
+          if (nextId !== 'dest') {
+            nodes.set(
+              nextId,
+              makeNode(nextId, `Open Waypoint ${i}`, 26 + i * 1.5, -79 + i * 0.4, 'US', false)
+            );
+          }
+          edges.set(
+            `open-leg-${i}`,
+            makeEdge(
+              `open-leg-${i}`,
+              prevId,
+              nextId,
+              baseLegDist + (i === cautionCount ? remainderDist : 0),
+              [
+                [-80, 26 + (i - 1) * 1.5],
+                [-79, 26 + i * 1.5],
+              ],
+              {
+                constraints: {
+                  seasonalGates: [
+                    {
+                      gateType: 'sea-ice-icebergs',
+                      label: `Open Caution ${i}`,
+                      windows: [
+                        {
+                          startMmDd: '01-01',
+                          endMmDd: '12-31',
+                          severity: 'CAUTION',
+                          note: `Persistent shoulder caution ${i}`,
+                        },
+                      ],
+                      authority: 'USCG/CCG',
+                      lastVerifiedYear: 2026,
+                    },
+                  ],
+                  hazardTags: [],
+                },
+              }
+            )
+          );
+          prevId = nextId;
+        }
+
+        // Route B: DirectMastDown (zero layover, CONDITIONAL_MAST_DOWN + overhang + 1 caution -> risk = 240)
+        const mastLeg1 = Math.floor(mastDownDist / 2);
+        const mastLeg2 = mastDownDist - mastLeg1;
+        edges.set(
+          'mast-leg-1',
+          makeEdge(
+            'mast-leg-1',
+            'origin',
+            'mast-mid',
+            mastLeg1,
+            [
+              [-80.19, 25.77],
+              [-73.75, 42.65],
+            ],
+            {
+              constraints: {
+                maxFixedAirDraftFt: 20,
+                mastUnstepPermitted: true,
+                seasonalGates: [
+                  {
+                    gateType: 'pleasure-craft-locks',
+                    label: 'Canal Lock Caution',
+                    windows: [
+                      {
+                        startMmDd: '01-01',
+                        endMmDd: '12-31',
+                        severity: 'CAUTION',
+                        note: 'Lock scheduling window',
+                      },
+                    ],
+                    authority: 'NYSCC',
+                    lastVerifiedYear: 2026,
+                  },
+                ],
+                hazardTags: [],
+              },
+            }
+          )
+        );
+        edges.set(
+          'mast-leg-2',
+          makeEdge('mast-leg-2', 'mast-mid', 'dest', mastLeg2, [
+            [-73.75, 42.65],
+            [-79.39, 43.64],
+          ])
+        );
+
+        // Route C: 36d Layover PASS (blocked gate -> Stage 2 layover synthesis washes to PASS -> risk = 234)
+        const layoverLeg1 = Math.floor(layoverDist / 2);
+        const layoverLeg2 = layoverDist - layoverLeg1;
+        edges.set(
+          'layover-leg-1',
+          makeEdge(
+            'layover-leg-1',
+            'origin',
+            'layover-mid',
+            layoverLeg1,
+            [
+              [-80.19, 25.77],
+              [-52.71, 47.56],
+            ],
+            {
+              constraints: {
+                seasonalGates: [
+                  {
+                    gateType: 'sea-ice-icebergs',
+                    label: 'Pack Ice Block',
+                    windows: [
+                      {
+                        startMmDd: '12-01',
+                        endMmDd: '06-05',
+                        severity: 'BLOCKED',
+                        note: 'Blocked until June thaw',
+                      },
+                    ],
+                    authority: 'CCG',
+                    lastVerifiedYear: 2026,
+                  },
+                ],
+                hazardTags: ['sea-ice'],
+              },
+            }
+          )
+        );
+        edges.set(
+          'layover-leg-2',
+          makeEdge('layover-leg-2', 'layover-mid', 'dest', layoverLeg2, [
+            [-52.71, 47.56],
+            [-79.39, 43.64],
+          ])
+        );
+
+        return { nodes, edges };
+      };
+
+      const permutations: Array<{
+        label: string;
+        openDist: number;
+        mastDist: number;
+        layoverDist: number;
+        cautions: number;
+      }> = [
+        // [A, B, C]: OpenDirect shortest (2000), DirectMastDown middle (2200), 36d Layover longest (2400)
+        { label: '[A, B, C] 5-caution', openDist: 2000, mastDist: 2200, layoverDist: 2400, cautions: 5 },
+        // [C, B, A]: 36d Layover shortest (2000), DirectMastDown middle (2200), OpenDirect longest (2400)
+        { label: '[C, B, A] 5-caution', openDist: 2400, mastDist: 2200, layoverDist: 2000, cautions: 5 },
+        // [A, B, C] & [C, B, A] with 10 cautions (risk = 600 >> 240 > 234)
+        { label: '[A, B, C] 10-caution', openDist: 2000, mastDist: 2200, layoverDist: 2400, cautions: 10 },
+        { label: '[C, B, A] 10-caution', openDist: 2400, mastDist: 2200, layoverDist: 2000, cautions: 10 },
+      ];
+
+      for (const perm of permutations) {
+        const graph = buildThreeCandidateGraph(
+          perm.openDist,
+          perm.mastDist,
+          perm.layoverDist,
+          perm.cautions
+        );
+        const res = findNavigableRoutes(
+          {
+            originNodeId: 'origin',
+            destinationNodeId: 'dest',
+            startDateIso: '2028-05-01',
+            mode: 'lowest-risk',
+            allowMultiSeasonLayovers: true,
+            maxCandidates: 4,
+          },
+          graph,
+          SUR_LA_MER_ENVELOPE
+        );
+
+        expect(res.candidates.length, `${perm.label}: should return all 3 candidates`).toBe(3);
+        expect(res.candidates[0].totalDistanceNM, `${perm.label}: OpenDirect must rank #1`).toBe(
+          perm.openDist
+        );
+        expect(res.candidates[0].overallVerdict, `${perm.label}: #1 must be CAUTION`).toBe(
+          'CAUTION'
+        );
+        expect(
+          res.candidates[0].timeline.layovers,
+          `${perm.label}: #1 must have 0 layovers`
+        ).toHaveLength(0);
+        expect(res.candidates[0].mastUnstepRequired, `${perm.label}: #1 must be mast-up`).toBe(
+          false
+        );
+
+        // Confirm all 3 archetypes actually competed in the pool
+        expect(
+          res.candidates.some(
+            (c) =>
+              c.totalDistanceNM === perm.mastDist &&
+              c.overallVerdict === 'CONDITIONAL_MAST_DOWN' &&
+              c.timeline.layovers.length === 0
+          ),
+          `${perm.label}: DirectMastDown candidate present`
+        ).toBe(true);
+        expect(
+          res.candidates.some(
+            (c) =>
+              c.totalDistanceNM === perm.layoverDist &&
+              c.overallVerdict === 'PASS' &&
+              c.timeline.layovers.length > 0 &&
+              c.totalLayoverDays >= 30
+          ),
+          `${perm.label}: 36d Layover PASS candidate present`
+        ).toBe(true);
+      }
+
+      // Real 34-node graph: Gibraltar -> Toronto (2027-11-15) still resolves cleanly via winter layover in all 5 modes
+      const realGraph = getRouteGraph();
+      for (const mode of [
+        'compare-all',
+        'mast-up-only',
+        'lowest-risk',
+        'shortest',
+        'fastest',
+      ] as const) {
+        const gibRes = findNavigableRoutes(
+          {
+            originNodeId: 'gibraltar',
+            destinationNodeId: 'toronto',
+            startDateIso: '2027-11-15',
+            mode,
+            allowMultiSeasonLayovers: true,
+            maxCandidates: 3,
+          },
+          realGraph,
+          SUR_LA_MER_ENVELOPE
+        );
+        expect(gibRes.candidates.length, `Gibraltar->Toronto ${mode}`).toBeGreaterThan(0);
+        expect(gibRes.candidates[0].overallVerdict, `Gibraltar->Toronto ${mode} unblocked`).not.toBe(
+          'BLOCKED'
+        );
+        expect(gibRes.candidates[0].timeline.layovers.length).toBeGreaterThan(0);
+      }
     });
   });
 });

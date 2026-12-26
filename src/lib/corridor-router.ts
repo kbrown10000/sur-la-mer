@@ -466,8 +466,9 @@ function compareCandidates(
         !aHasLayover && (a.overallVerdict === 'PASS' || a.overallVerdict === 'CAUTION');
       const bOpenDirect =
         !bHasLayover && (b.overallVerdict === 'PASS' || b.overallVerdict === 'CAUTION');
-      if (aOpenDirect && bHasLayover) return -1;
-      if (bOpenDirect && aHasLayover) return 1;
+      const aTier = aOpenDirect ? 0 : 1;
+      const bTier = bOpenDirect ? 0 : 1;
+      if (aTier !== bTier) return aTier - bTier;
 
       const aRisk = computeCandidateRiskScore(a);
       const bRisk = computeCandidateRiskScore(b);
