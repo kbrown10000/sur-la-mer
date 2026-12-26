@@ -9,6 +9,8 @@ import {
   BookmarkCheck,
   BookmarkPlus,
   BookOpen,
+  ChevronDown,
+  ChevronUp,
   CloudSun,
   Compass,
   Fuel,
@@ -27,6 +29,7 @@ import AlternateRouteBallot from '@/components/voyages/AlternateRouteBallot';
 import CorridorLegInspector from '@/components/voyages/CorridorLegInspector';
 import CorridorPlaybookPanel from '@/components/voyages/CorridorPlaybookPanel';
 import MultiSeasonTimeline from '@/components/voyages/MultiSeasonTimeline';
+import PersonaPacingStudio from '@/components/voyages/PersonaPacingStudio';
 import RoutePortDossiersPanel from '@/components/voyages/RoutePortDossiersPanel';
 import ScenarioComparatorDrawer from '@/components/voyages/ScenarioComparatorDrawer';
 import VesselCompatibilityRibbon, {
@@ -41,6 +44,10 @@ import {
   CORRIDOR_EDGE_MAP,
   getRouteGraph,
 } from '@/data/network/corridors';
+import {
+  FLAGSHIP_VOYAGE_ID,
+  FLAGSHIP_VOYAGE_SCENARIO,
+} from '@/data/network/flagship-adapter';
 import { NAV_NODE_MAP, NAV_NODES } from '@/data/network/nodes';
 import {
   buildGibraltarVariantWithLayoverHub,
@@ -59,8 +66,16 @@ import {
 } from '@/lib/alias-resolver';
 import { findNavigableRoutes } from '@/lib/corridor-router';
 import { computeVoyageTimeline } from '@/lib/layover-engine';
+import {
+  buildPersonaPacingPlan,
+  parsePersonaParam,
+} from '@/lib/persona-pacing';
 import { computeVoyageRegulatoryLedger } from '@/lib/regulatory-ledger';
 import { getOrCreateVoyageVoterKey } from '@/lib/voyage-voter';
+import type {
+  PersonaPacingPlan,
+  VoyagePersonaId,
+} from '@/types/persona-pacing';
 import type { LiveMarineWeatherResponse } from '@/types/pilotage';
 import type {
   CorridorRef,
@@ -395,27 +410,60 @@ export default function VoyageModelerClient() {
     [initialVariantCode]
   );
 
-  const initialPreset = initialHydration.initialPreset;
+  const initialPersonas = useMemo(
+    () => parsePersonaParam(searchParams.get('persona')),
+    [searchParams]
+  );
+  const rawScenarioParam = searchParams.get('scenario')?.trim() || null;
+  const hasExplicitNonFlagshipOverride = Boolean(
+    initialVariantScenario ||
+      (rawScenarioParam &&
+        rawScenarioParam !== FLAGSHIP_VOYAGE_ID &&
+        rawScenarioParam !== FLAGSHIP_VOYAGE_SCENARIO.slug)
+  );
+  const shouldHydratePersonaOnMount =
+    initialPersonas.length > 0 && !hasExplicitNonFlagshipOverride;
+  const initialPersonaPlan = useMemo(
+    () =>
+      shouldHydratePersonaOnMount
+        ? buildPersonaPacingPlan(
+            initialPersonas,
+            getVesselProfileByKey('sur-la-mer')
+          )
+        : null,
+    [shouldHydratePersonaOnMount, initialPersonas]
+  );
+
+  const initialPreset = initialPersonaPlan
+    ? FLAGSHIP_VOYAGE_SCENARIO
+    : initialHydration.initialPreset;
   const initialOriginId =
-    initialVariantScenario?.originNodeId ?? initialHydration.originNodeId;
+    initialPersonaPlan?.scenario.originNodeId ??
+    initialVariantScenario?.originNodeId ??
+    initialHydration.originNodeId;
   const initialDestId =
+    initialPersonaPlan?.scenario.destinationNodeId ??
     initialVariantScenario?.destinationNodeId ??
     initialHydration.destinationNodeId;
   const initialNaming = initialHydration.namingMode;
   const initialMode = initialHydration.optMode;
 
   const initialScenarioParamRef = useRef<string | null>(
-    initialVariantScenario ? null : initialHydration.pendingSavedScenarioParam
+    initialPersonaPlan || initialVariantScenario
+      ? null
+      : initialHydration.pendingSavedScenarioParam
   );
   const [awaitingSavedHydration, setAwaitingSavedHydration] = useState<boolean>(
-    initialVariantScenario
+    initialPersonaPlan || initialVariantScenario
       ? false
       : Boolean(initialHydration.pendingSavedScenarioParam)
   );
 
   const [originNodeId, setOriginNodeId] = useState<string>(initialOriginId);
   const [destinationNodeId, setDestinationNodeId] = useState<string>(initialDestId);
-  const [viaNodeIds, setViaNodeIds] = useState<string[]>(initialHydration.viaNodeIds);
+  const [viaNodeIds, setViaNodeIds] = useState<string[]>(
+    initialPersonaPlan ? [] : initialHydration.viaNodeIds
+  );
   const [originInput, setOriginInput] = useState<string>(
     NAV_NODE_MAP.get(initialOriginId)?.shortName ?? 'Santa Barbara'
   );
@@ -431,23 +479,46 @@ export default function VoyageModelerClient() {
   const [searchNotice, setSearchNotice] = useState<string | null>(null);
 
   const [activePresetId, setActivePresetId] = useState<string | null>(
-    initialVariantScenario ? null : initialHydration.activePresetId
+    initialPersonaPlan
+      ? FLAGSHIP_VOYAGE_ID
+      : initialVariantScenario
+        ? null
+        : initialHydration.activePresetId
   );
   const [activeVariantCode, setActiveVariantCode] =
     useState<ExtendedVariantCode | null>(initialVariantCode);
   const [customLoadedScenario, setCustomLoadedScenario] =
-    useState<VoyageScenario | null>(initialVariantScenario);
+    useState<VoyageScenario | null>(
+      initialPersonaPlan?.scenario ?? initialVariantScenario
+    );
   const [startDateIso, setStartDateIso] = useState<string>(
-    initialVariantScenario?.defaultStartDateIso ?? initialHydration.startDateIso
+    initialPersonaPlan?.scenario.defaultStartDateIso ??
+      initialVariantScenario?.defaultStartDateIso ??
+      initialHydration.startDateIso
   );
   const [namingMode, setNamingMode] = useState<NamingDisplayMode>(initialNaming);
   const [optMode, setOptMode] = useState<RouteOptimizationMode>(initialMode);
   const [vesselKey, setVesselKey] = useState<VesselProfileKey>('sur-la-mer');
   const [selectedCandidateId, setSelectedCandidateId] = useState<string>(
-    initialVariantScenario?.id ?? initialHydration.activePresetId ?? ''
+    initialPersonaPlan?.scenario.id ??
+      initialVariantScenario?.id ??
+      initialHydration.activePresetId ??
+      ''
   );
   const [selectedLegIndex, setSelectedLegIndex] = useState<number | null>(null);
   const [deepDiveTab, setDeepDiveTab] = useState<DeepDiveTabKey>('ports');
+
+  // Persona Pacing Studio state
+  const [selectedPersonas, setSelectedPersonas] =
+    useState<VoyagePersonaId[]>(initialPersonas);
+  const [appliedPersonaKey, setAppliedPersonaKey] = useState<string | null>(
+    initialPersonaPlan ? initialPersonas.join(',') : null
+  );
+  const [personaStudioOpen, setPersonaStudioOpen] = useState<boolean>(
+    initialPersonas.length > 0 ||
+      (initialOriginId === FLAGSHIP_VOYAGE_SCENARIO.originNodeId &&
+        initialDestId === FLAGSHIP_VOYAGE_SCENARIO.destinationNodeId)
+  );
 
   const optModeRef = useRef<RouteOptimizationMode>(optMode);
   optModeRef.current = optMode;
@@ -482,6 +553,11 @@ export default function VoyageModelerClient() {
   } | null>(null);
 
   const vessel = useMemo(() => getVesselProfileByKey(vesselKey), [vesselKey]);
+
+  const personaPlan = useMemo(
+    () => buildPersonaPacingPlan(selectedPersonas, vessel),
+    [selectedPersonas, vessel]
+  );
 
   // Run 2-stage multi-season Pareto pathfinder for current (origin, dest, via, startDate, optMode, vessel)
   const searchResult = useMemo(() => {
@@ -537,13 +613,15 @@ export default function VoyageModelerClient() {
     if (customLoadedScenario) {
       const customTag = activeVariantCode
         ? `Corridor Variant ${activeVariantCode === 'B3_CHICAGO' ? 'B3' : activeVariantCode}`
-        : customLoadedScenario.id.startsWith('variant-')
-          ? 'Corridor Variant'
-          : customLoadedScenario.id.includes('layover')
-            ? 'Custom Layover'
-            : savedScenarios.some((s) => s.id === customLoadedScenario.id)
-              ? 'Saved Crew Scenario'
-              : 'Custom Modeled Route';
+        : appliedPersonaKey && customLoadedScenario.id === FLAGSHIP_VOYAGE_ID
+          ? 'Persona Paced Flagship'
+          : customLoadedScenario.id.startsWith('variant-')
+            ? 'Corridor Variant'
+            : customLoadedScenario.id.includes('layover')
+              ? 'Custom Layover'
+              : savedScenarios.some((s) => s.id === customLoadedScenario.id)
+                ? 'Saved Crew Scenario'
+                : 'Custom Modeled Route';
       const customCand = makeCandidateFromScenario(customLoadedScenario, [
         customTag,
       ]);
@@ -596,6 +674,7 @@ export default function VoyageModelerClient() {
   }, [
     customLoadedScenario,
     activeVariantCode,
+    appliedPersonaKey,
     savedScenarios,
     originNodeId,
     destinationNodeId,
@@ -619,6 +698,10 @@ export default function VoyageModelerClient() {
   }, [comparedCandidates, selectedCandidateId, activePresetId]);
 
   const activeScenario = activeCandidate?.scenario ?? initialPreset;
+  const isFlagshipActive = activeScenario.id === FLAGSHIP_VOYAGE_ID;
+  const isPersonaApplied = Boolean(
+    appliedPersonaKey && appliedPersonaKey === selectedPersonas.join(',')
+  );
 
   const activeTimeline = useMemo(() => {
     if (activeCandidate) return activeCandidate.timeline;
@@ -655,6 +738,76 @@ export default function VoyageModelerClient() {
 
   const handleChangeStartDate = useCallback((nextDate: string) => {
     setStartDateIso((prev) => parseValidStartDateIso(nextDate, prev));
+    setAppliedPersonaKey(null);
+  }, []);
+
+  const handleTogglePersona = useCallback((id: VoyagePersonaId) => {
+    setSelectedPersonas((prev) =>
+      prev.includes(id) ? prev.filter((p) => p !== id) : [...prev, id]
+    );
+  }, []);
+
+  const handleApplyPersonaPlan = useCallback((plan: PersonaPacingPlan) => {
+    initialScenarioParamRef.current = null;
+    setAwaitingSavedHydration(false);
+    setOriginNodeId(FLAGSHIP_VOYAGE_SCENARIO.originNodeId);
+    setDestinationNodeId(FLAGSHIP_VOYAGE_SCENARIO.destinationNodeId);
+    setOriginInput(
+      NAV_NODE_MAP.get(FLAGSHIP_VOYAGE_SCENARIO.originNodeId)?.shortName ??
+        'Santa Barbara'
+    );
+    setDestInput(
+      NAV_NODE_MAP.get(FLAGSHIP_VOYAGE_SCENARIO.destinationNodeId)?.shortName ??
+        'Amalfi'
+    );
+    setViaNodeIds([]);
+    setActivePresetId(FLAGSHIP_VOYAGE_ID);
+    setActiveVariantCode(null);
+    setStartDateIso(plan.scenario.defaultStartDateIso);
+    setCustomLoadedScenario(plan.scenario);
+    setSelectedCandidateId(plan.scenario.id);
+    setSelectedLegIndex(null);
+    setSearchNotice(null);
+    setLastDestResolution(
+      resolveDestinationQuery(
+        FLAGSHIP_VOYAGE_SCENARIO.destinationNodeId,
+        NAV_NODES,
+        BASIN_REGISTRY
+      )
+    );
+    setAppliedPersonaKey(plan.selectedPersonas.join(','));
+  }, []);
+
+  const handleResetPersonas = useCallback(() => {
+    initialScenarioParamRef.current = null;
+    setAwaitingSavedHydration(false);
+    setSelectedPersonas([]);
+    setAppliedPersonaKey(null);
+    setOriginNodeId(FLAGSHIP_VOYAGE_SCENARIO.originNodeId);
+    setDestinationNodeId(FLAGSHIP_VOYAGE_SCENARIO.destinationNodeId);
+    setOriginInput(
+      NAV_NODE_MAP.get(FLAGSHIP_VOYAGE_SCENARIO.originNodeId)?.shortName ??
+        'Santa Barbara'
+    );
+    setDestInput(
+      NAV_NODE_MAP.get(FLAGSHIP_VOYAGE_SCENARIO.destinationNodeId)?.shortName ??
+        'Amalfi'
+    );
+    setViaNodeIds([]);
+    setActivePresetId(FLAGSHIP_VOYAGE_ID);
+    setActiveVariantCode(null);
+    setCustomLoadedScenario(null);
+    setSelectedCandidateId(FLAGSHIP_VOYAGE_ID);
+    setStartDateIso(FLAGSHIP_VOYAGE_SCENARIO.defaultStartDateIso);
+    setSelectedLegIndex(null);
+    setSearchNotice(null);
+    setLastDestResolution(
+      resolveDestinationQuery(
+        FLAGSHIP_VOYAGE_SCENARIO.destinationNodeId,
+        NAV_NODES,
+        BASIN_REGISTRY
+      )
+    );
   }, []);
 
   const handleChangeOptMode = useCallback(
@@ -721,6 +874,9 @@ export default function VoyageModelerClient() {
       );
     }
     if (activeVariantCode) params.set('variant', activeVariantCode);
+    if (selectedPersonas.length > 0) {
+      params.set('persona', selectedPersonas.join(','));
+    }
     params.set('start', startDateIso.slice(0, 10));
     params.set('naming', namingMode);
     params.set('mode', optMode);
@@ -739,6 +895,7 @@ export default function VoyageModelerClient() {
     viaNodeIds,
     activeScenario.id,
     activeVariantCode,
+    selectedPersonas,
     comparedCandidates,
     startDateIso,
     namingMode,
@@ -831,6 +988,7 @@ export default function VoyageModelerClient() {
     setCustomLoadedScenario(scenario);
     setActivePresetId(null);
     setActiveVariantCode(null);
+    setAppliedPersonaKey(null);
     setViaNodeIds([]);
     setSelectedCandidateId(scenario.id);
     setSelectedLegIndex(null);
@@ -935,6 +1093,7 @@ export default function VoyageModelerClient() {
     setLastDestResolution(resDest);
     setCustomLoadedScenario(null);
     setActiveVariantCode(null);
+    setAppliedPersonaKey(null);
     setSelectedLegIndex(null);
 
     // Auto-select matching curated preset if one exists for this pair
@@ -978,12 +1137,16 @@ export default function VoyageModelerClient() {
     setDestInput(NAV_NODE_MAP.get(preset.destinationNodeId)?.shortName ?? preset.destinationNodeId);
     setActivePresetId(preset.id);
     setActiveVariantCode(null);
+    setAppliedPersonaKey(null);
     setViaNodeIds([]);
     setSelectedCandidateId(preset.id);
     setCustomLoadedScenario(null);
     setStartDateIso(preset.defaultStartDateIso);
     setSelectedLegIndex(null);
     setSearchNotice(null);
+    if (preset.id === FLAGSHIP_VOYAGE_ID) {
+      setPersonaStudioOpen(true);
+    }
     if (preset.destinationNodeId === 'toronto') {
       setLastDestResolution(
         resolveDestinationQuery('Lake America', NAV_NODES, BASIN_REGISTRY)
@@ -1024,6 +1187,7 @@ export default function VoyageModelerClient() {
       );
       setActivePresetId(null);
       setActiveVariantCode(code);
+      setAppliedPersonaKey(null);
       setViaNodeIds([]);
       setCustomLoadedScenario(variantScenario);
       setSelectedCandidateId(variantScenario.id);
@@ -1055,6 +1219,7 @@ export default function VoyageModelerClient() {
     }
     setActivePresetId(null);
     setActiveVariantCode(null);
+    setAppliedPersonaKey(null);
     setCustomLoadedScenario(null);
     setSelectedCandidateId('');
     setSelectedLegIndex(null);
@@ -1083,6 +1248,7 @@ export default function VoyageModelerClient() {
       setDestinationNodeId(nextScenario.destinationNodeId);
       setActivePresetId(nextScenario.isCuratedPreset ? nextScenario.id : null);
       setActiveVariantCode(null);
+      setAppliedPersonaKey(null);
       setViaNodeIds([]);
       setCustomLoadedScenario(
         nextScenario.isCuratedPreset ? null : nextScenario
@@ -1101,6 +1267,7 @@ export default function VoyageModelerClient() {
         day
       );
       setActivePresetId(null);
+      setAppliedPersonaKey(null);
       setCustomLoadedScenario(adjusted);
       setSelectedCandidateId(adjusted.id);
     },
@@ -1118,6 +1285,7 @@ export default function VoyageModelerClient() {
     setDestInput(NAV_NODE_MAP.get(nextDest)?.shortName ?? nextDest);
     setActivePresetId(null);
     setActiveVariantCode(null);
+    setAppliedPersonaKey(null);
     setViaNodeIds([]);
     setCustomLoadedScenario(null);
     setSelectedCandidateId('');
@@ -1727,6 +1895,51 @@ export default function VoyageModelerClient() {
           timeline={activeTimeline}
           rejectedCorridors={searchResult.rejectedCorridors}
         />
+
+        {/* 1b. Persona Pacing Studio (Go Slow / Go Fast Trade-Offs) */}
+        <div id="persona-pacing-studio" className="scroll-mt-24 space-y-2">
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#D4D7C5] bg-[#FAFBF4] px-4 py-2.5">
+            <div className="flex flex-wrap items-center gap-2 min-w-0">
+              <span className="font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-[#8C6B2C]">
+                PERSONA PACING STUDIO
+              </span>
+              <span className="font-mono text-[11px] text-[#53717F] tabular-nums">
+                {selectedPersonas.length > 0
+                  ? `${selectedPersonas.length} active persona${selectedPersonas.length === 1 ? '' : 's'} · ${personaPlan.stormSummary.blockedLegs.length === 0 ? 'All 11 legs clear' : `${personaPlan.stormSummary.blockedLegs.length} blocked`}`
+                  : 'Go Slow / Go Fast Flagship trade-offs (Whales, Festivals, Wellness & Bluewater)'}
+              </span>
+            </div>
+            <button
+              type="button"
+              aria-expanded={personaStudioOpen}
+              aria-controls="persona-pacing-studio-body"
+              onClick={() => setPersonaStudioOpen((prev) => !prev)}
+              className="inline-flex min-h-[36px] shrink-0 items-center gap-1.5 rounded-full border border-[#D4D7C5] bg-[#F2F4E7] hover:bg-[#E3F0F0] px-3.5 py-1 font-mono text-[10px] font-bold uppercase tracking-[0.12em] text-[#09384E] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E] focus-visible:ring-offset-2"
+            >
+              <span>{personaStudioOpen ? 'Hide Studio' : 'Open Studio'}</span>
+              {personaStudioOpen ? (
+                <ChevronUp className="h-3.5 w-3.5 text-[#1B576E]" aria-hidden="true" />
+              ) : (
+                <ChevronDown className="h-3.5 w-3.5 text-[#1B576E]" aria-hidden="true" />
+              )}
+            </button>
+          </div>
+
+          {personaStudioOpen && (
+            <div id="persona-pacing-studio-body">
+              <PersonaPacingStudio
+                selectedPersonas={selectedPersonas}
+                plan={personaPlan}
+                isFlagshipActive={isFlagshipActive}
+                isApplied={isPersonaApplied}
+                onTogglePersona={handleTogglePersona}
+                onResetPersonas={handleResetPersonas}
+                onApplyPlan={handleApplyPersonaPlan}
+                onSwitchToFlagship={() => handleSelectPreset(FLAGSHIP_VOYAGE_SCENARIO)}
+              />
+            </div>
+          )}
+        </div>
 
         {/* 2. Interactive Map + Live Destination Weather Sidebar */}
         <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
