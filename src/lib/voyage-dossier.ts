@@ -29,6 +29,14 @@ import {
   type FuelLegStatus,
   type LockDeadlineStatus,
 } from '@/lib/voyage-customizer';
+import {
+  computeVoyageBudget,
+  sanitizeVoyageBudgetOptions,
+} from '@/lib/voyage-budget';
+import type {
+  VoyageBudgetOptions,
+  VoyageBudgetSummary,
+} from '@/types/budget';
 import type { PlannerAnchorage } from '@/types/planner';
 import type { CanonicalPortSlug } from '@/types/ports';
 import type {
@@ -220,7 +228,12 @@ export interface VoyageDossierDraftPayload {
   vesselKey?: 'sur-la-mer' | 'shoal-cruiser';
   namingMode?: NamingDisplayMode;
   customAnchorages?: PlannerAnchorage[];
+  budgetOptions?: Partial<VoyageBudgetOptions>;
   createdAtIso: string;
+}
+
+export interface VoyageDossierBuildOptions {
+  budgetOptions?: Partial<VoyageBudgetOptions>;
 }
 
 export interface VoyageDossierData {
@@ -310,6 +323,8 @@ export interface VoyageDossierData {
     emergencyProtocol: Array<{ label: string; detail: string }>;
     crewChangeWindows: CrewChangeWindow[];
   };
+  // Section 7: Cruising Kitty, Voyage Budget & Per-Berth Estimate
+  budgetAndKitty: VoyageBudgetSummary;
 }
 
 export interface BuildVoyageDossierUrlOptions {
@@ -475,8 +490,14 @@ export function shouldPersistDossierDraft(params: {
   scenario: Pick<VoyageScenario, 'id' | 'corridorRefs' | 'layovers'>;
   referenceMatch?: DossierDraftReferenceScenario | null;
   viaNodeIds?: readonly string[];
+  hasCustomDossierOptions?: boolean;
 }): boolean {
-  const { scenario, referenceMatch = null, viaNodeIds } = params;
+  const {
+    scenario,
+    referenceMatch = null,
+    viaNodeIds,
+    hasCustomDossierOptions = false,
+  } = params;
   const isTransientId = isTransientDossierScenarioId(scenario.id);
   const isReferenceModified = referenceMatch
     ? JSON.stringify(scenario.corridorRefs) !==
@@ -489,7 +510,8 @@ export function shouldPersistDossierDraft(params: {
     isTransientId ||
     (viaNodeIds?.length ?? 0) > 0 ||
     isReferenceModified ||
-    !referenceMatch
+    !referenceMatch ||
+    Boolean(hasCustomDossierOptions)
   );
 }
 
@@ -562,6 +584,13 @@ export function loadVoyageDossierDraft(draftKey: string): VoyageDossierDraftPayl
           return null;
         }
       }
+    }
+
+    if (parsed.budgetOptions !== undefined) {
+      if (!isPlainRecord(parsed.budgetOptions)) {
+        return null;
+      }
+      parsed.budgetOptions = sanitizeVoyageBudgetOptions(parsed.budgetOptions);
     }
 
     const scenario = parsed.scenario;
@@ -1105,15 +1134,19 @@ function computeSchematicBounds(
 }
 
 /**
- * Assembles the complete 6-section printable Passage Dossier for a voyage scenario.
+ * Assembles the complete 7-section printable Passage Dossier for a voyage scenario.
  */
 export function buildVoyageDossierData(
   scenario: VoyageScenario,
   timeline: VoyageTimelineResult,
   vessel: VesselEnvelope,
   customAnchorages: readonly PlannerAnchorage[] = [],
-  precomputedLedger?: VoyageRegulatoryLedger
+  precomputedLedger?: VoyageRegulatoryLedger,
+  options?: VoyageDossierBuildOptions
 ): VoyageDossierData {
+  const sanitizedBudgetOptions = sanitizeVoyageBudgetOptions(
+    options?.budgetOptions
+  );
   const ledger =
     precomputedLedger ??
     computeVoyageRegulatoryLedger(
@@ -1137,11 +1170,21 @@ export function buildVoyageDossierData(
   const provisioning = computeDynamicProvisioning(
     timeline,
     vessel,
-    4,
+    sanitizedBudgetOptions.crewCount,
     2,
     30,
     CORRIDOR_EDGE_MAP,
     NAV_NODE_MAP
+  );
+  const budgetAndKitty = computeVoyageBudget(
+    scenario,
+    timeline,
+    vessel,
+    ledger,
+    fuelLedger,
+    sanitizedBudgetOptions,
+    NAV_NODE_MAP,
+    CORRIDOR_EDGE_MAP
   );
   const crewChangeWindows = computeCrewChangeWindows(
     scenario,
@@ -1540,6 +1583,7 @@ export function buildVoyageDossierData(
       emergencyProtocol,
       crewChangeWindows,
     },
+    budgetAndKitty,
   };
 }
 
@@ -1549,13 +1593,15 @@ export function compileVoyageDossier(
   timeline: VoyageTimelineResult,
   ledger: VoyageRegulatoryLedger | undefined,
   vessel: VesselEnvelope,
-  customAnchorages?: readonly PlannerAnchorage[]
+  customAnchorages?: readonly PlannerAnchorage[],
+  options?: VoyageDossierBuildOptions
 ): VoyageDossierData {
   return buildVoyageDossierData(
     scenario,
     timeline,
     vessel,
     customAnchorages,
-    ledger
+    ledger,
+    options
   );
 }

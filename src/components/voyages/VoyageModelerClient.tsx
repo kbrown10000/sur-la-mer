@@ -25,6 +25,7 @@ import {
   Sparkles,
   Users,
   Vote,
+  Wallet,
   Wind,
   X,
 } from 'lucide-react';
@@ -53,6 +54,7 @@ import VesselCompatibilityRibbon, {
   getVesselProfileByKey,
   type VesselProfileKey,
 } from '@/components/voyages/VesselCompatibilityRibbon';
+import VoyageBudgetPanel from '@/components/voyages/VoyageBudgetPanel';
 import VoyageCorridorMap, {
   type SelectedIntermediateStopMarker,
 } from '@/components/voyages/VoyageCorridorMap';
@@ -95,7 +97,15 @@ import {
   parsePersonaParam,
 } from '@/lib/persona-pacing';
 import { computeVoyageRegulatoryLedger } from '@/lib/regulatory-ledger';
-import { getCorridorAnchorageCatalog } from '@/lib/voyage-customizer';
+import {
+  computeVoyageBudget,
+  DEFAULT_VOYAGE_BUDGET_OPTIONS,
+  isDefaultBudgetOptions,
+} from '@/lib/voyage-budget';
+import {
+  computeFuelStopLedger,
+  getCorridorAnchorageCatalog,
+} from '@/lib/voyage-customizer';
 import {
   buildVoyageDossierUrl,
   isTransientDossierScenarioId,
@@ -103,6 +113,7 @@ import {
   shouldPersistDossierDraft,
 } from '@/lib/voyage-dossier';
 import { getOrCreateVoyageVoterKey } from '@/lib/voyage-voter';
+import type { VoyageBudgetOptions } from '@/types/budget';
 import type {
   PersonaPacingPlan,
   VoyagePersonaId,
@@ -424,7 +435,13 @@ function parseVariantCodeParam(raw?: string | null): ExtendedVariantCode | null 
   return null;
 }
 
-type DeepDiveTabKey = 'ports' | 'customizer' | 'playbooks' | 'provisioning' | 'crew';
+type DeepDiveTabKey =
+  | 'ports'
+  | 'customizer'
+  | 'budget'
+  | 'playbooks'
+  | 'provisioning'
+  | 'crew';
 
 export default function VoyageModelerClient() {
   const router = useRouter();
@@ -555,6 +572,16 @@ export default function VoyageModelerClient() {
   );
   const [selectedLegIndex, setSelectedLegIndex] = useState<number | null>(null);
   const [deepDiveTab, setDeepDiveTab] = useState<DeepDiveTabKey>('ports');
+  const [budgetOptions, setBudgetOptions] = useState<VoyageBudgetOptions>(() => ({
+    ...DEFAULT_VOYAGE_BUDGET_OPTIONS,
+  }));
+  const crewCount = budgetOptions.crewCount;
+  const handleCrewCountChange = useCallback((nextCrew: number) => {
+    const clamped = Math.max(1, Math.min(8, Math.round(nextCrew)));
+    setBudgetOptions((prev) =>
+      prev.crewCount === clamped ? prev : { ...prev, crewCount: clamped }
+    );
+  }, []);
 
   // Pure UI workspace mode & chartroom inspector rail tab state
   const [workspaceMode, setWorkspaceMode] = useState<'studio' | 'ballot'>(() =>
@@ -786,6 +813,36 @@ export default function VoyageModelerClient() {
       vessel
     );
   }, [activeScenario, vessel]);
+
+  const activeFuelLedger = useMemo(() => {
+    return computeFuelStopLedger(
+      activeScenario,
+      activeTimeline,
+      vessel,
+      CORRIDOR_EDGE_MAP,
+      NAV_NODE_MAP
+    );
+  }, [activeScenario, activeTimeline, vessel]);
+
+  const activeBudgetSummary = useMemo(() => {
+    return computeVoyageBudget(
+      activeScenario,
+      activeTimeline,
+      vessel,
+      activeLedger,
+      activeFuelLedger,
+      budgetOptions,
+      NAV_NODE_MAP,
+      CORRIDOR_EDGE_MAP
+    );
+  }, [
+    activeScenario,
+    activeTimeline,
+    vessel,
+    activeLedger,
+    activeFuelLedger,
+    budgetOptions,
+  ]);
 
   const curatedPresetSummaries = useMemo(() => {
     return CURATED_VOYAGE_PRESETS.map((preset) => ({
@@ -1758,10 +1815,12 @@ export default function VoyageModelerClient() {
 
     const referenceMatch = savedMatch ?? presetMatch ?? variantMatch;
     const isTransientId = isTransientDossierScenarioId(activeScenario.id);
+    const hasCustomBudget = !isDefaultBudgetOptions(budgetOptions);
     const isUnsavedDraft = shouldPersistDossierDraft({
       scenario: activeScenario,
       referenceMatch,
       viaNodeIds,
+      hasCustomDossierOptions: hasCustomBudget,
     });
 
     const draftKey = isUnsavedDraft
@@ -1771,6 +1830,7 @@ export default function VoyageModelerClient() {
           vesselKey,
           namingMode,
           customAnchorages,
+          budgetOptions,
           createdAtIso: new Date().toISOString(),
         })
       : null;
@@ -1792,6 +1852,7 @@ export default function VoyageModelerClient() {
     savedScenarios,
     activeScenario,
     viaNodeIds,
+    budgetOptions,
     startDateIso,
     vesselKey,
     namingMode,
@@ -2803,61 +2864,74 @@ export default function VoyageModelerClient() {
               onOpenStopCustomizer={handleOpenStopCustomizer}
             />
 
-            {/* Route Deep-Dive Command Deck (All 5 Dossier Panels Intact) */}
+            {/* Route Deep-Dive Command Deck (All 6 Dossier Panels Intact) */}
             <section
               id="route-deep-dive-deck"
               aria-label="Route Deep-Dive Command Deck"
               className="scroll-mt-[calc(var(--nav-height)+56px)] rounded-2xl border border-[#D4D7C5] bg-[#FAFBF4] p-5 sm:p-6 space-y-5"
             >
-              <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 pb-4 border-b border-[#D4D7C5]">
-                <div>
-                  <p className="font-mono text-[11px] font-bold uppercase tracking-[0.18em] text-[#8C6B2C]">
-                    FLAGSHIP-CALIBER EXPEDITION DOSSIER
-                  </p>
-                  <h2 className="mt-1 font-display text-2xl sm:text-3xl tracking-[0.04em] text-[#09384E] uppercase leading-none">
-                    ROUTE DEEP-DIVE COMMAND DECK
-                  </h2>
+              <div className="space-y-3.5 pb-4 border-b border-[#D4D7C5]">
+                <div className="flex flex-wrap items-end justify-between gap-2">
+                  <div>
+                    <p className="font-mono text-[11px] font-bold uppercase tracking-[0.18em] text-[#8C6B2C]">
+                      FLAGSHIP-CALIBER EXPEDITION DOSSIER
+                    </p>
+                    <h2 className="mt-1 font-display text-2xl sm:text-3xl tracking-[0.04em] text-[#09384E] uppercase leading-none">
+                      ROUTE DEEP-DIVE COMMAND DECK
+                    </h2>
+                  </div>
+                  <span className="font-mono text-[11px] text-[#53717F] tabular-nums">
+                    Kitty Est. ${Math.round(activeBudgetSummary.costPerCrewPerDayUsd).toLocaleString()}/crew/day ({crewCount} crew)
+                  </span>
                 </div>
 
-                <div
-                  role="tablist"
-                  aria-label="Route deep-dive sections"
-                  className="flex flex-wrap items-center gap-1.5"
+                <HorizontalScrollRail
+                  label="route deep-dive sections"
+                  activeKey={deepDiveTab}
+                  itemCount={6}
                 >
-                  {(
-                    [
-                      { id: 'ports', label: 'Port & Marina Dossiers', Icon: Anchor },
-                      { id: 'customizer', label: 'Stop Customizer', Icon: SlidersHorizontal },
-                      { id: 'playbooks', label: 'Corridor Playbooks', Icon: BookOpen },
-                      { id: 'provisioning', label: 'Provisioning & Watch Bill', Icon: Fuel },
-                      { id: 'crew', label: 'Crew Leg Sign-Up', Icon: Users },
-                    ] as const
-                  ).map(({ id, label, Icon }) => {
-                    const isActive = deepDiveTab === id;
-                    return (
-                      <button
-                        key={id}
-                        id={`deep-dive-tab-${id}`}
-                        type="button"
-                        role="tab"
-                        aria-selected={isActive}
-                        aria-controls={`deep-dive-panel-${id}`}
-                        onClick={() => setDeepDiveTab(id)}
-                        className={`inline-flex min-h-[44px] sm:min-h-[40px] items-center gap-1.5 rounded-full border px-4 py-1.5 font-mono text-[11px] font-bold uppercase tracking-[0.08em] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E] cursor-pointer ${
-                          isActive
-                            ? 'border-[#09384E] bg-[#09384E] text-[#FAFBF4] shadow-sm'
-                            : 'border-[#D4D7C5] bg-[#F2F4E7] text-[#2D4E5E] hover:bg-[#E3F0F0]'
-                        }`}
-                      >
-                        <Icon
-                          className={`h-3.5 w-3.5 ${isActive ? 'text-[#C39F58]' : 'text-[#1B576E]'}`}
-                          aria-hidden="true"
-                        />
-                        <span>{label}</span>
-                      </button>
-                    );
-                  })}
-                </div>
+                  <div
+                    role="tablist"
+                    aria-label="Route deep-dive sections"
+                    className="flex items-center gap-1.5 w-max"
+                  >
+                    {(
+                      [
+                        { id: 'ports', label: 'Port & Marina Dossiers', Icon: Anchor },
+                        { id: 'customizer', label: 'Stop Customizer', Icon: SlidersHorizontal },
+                        { id: 'budget', label: 'Cruising Kitty & Budget', Icon: Wallet },
+                        { id: 'playbooks', label: 'Corridor Playbooks', Icon: BookOpen },
+                        { id: 'provisioning', label: 'Provisioning & Tanks', Icon: Fuel },
+                        { id: 'crew', label: 'Crew Leg Sign-Up', Icon: Users },
+                      ] as const
+                    ).map(({ id, label, Icon }) => {
+                      const isActive = deepDiveTab === id;
+                      return (
+                        <button
+                          key={id}
+                          id={`deep-dive-tab-${id}`}
+                          type="button"
+                          role="tab"
+                          aria-selected={isActive}
+                          aria-controls={`deep-dive-panel-${id}`}
+                          data-rail-active={isActive ? 'true' : undefined}
+                          onClick={() => setDeepDiveTab(id)}
+                          className={`inline-flex shrink-0 whitespace-nowrap min-h-[44px] sm:min-h-[40px] items-center gap-1.5 rounded-full border px-4 py-1.5 font-mono text-[11px] font-bold uppercase tracking-[0.08em] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E] cursor-pointer ${
+                            isActive
+                              ? 'border-[#09384E] bg-[#09384E] text-[#FAFBF4] shadow-sm'
+                              : 'border-[#D4D7C5] bg-[#F2F4E7] text-[#2D4E5E] hover:bg-[#E3F0F0]'
+                          }`}
+                        >
+                          <Icon
+                            className={`h-3.5 w-3.5 shrink-0 ${isActive ? 'text-[#C39F58]' : 'text-[#1B576E]'}`}
+                            aria-hidden="true"
+                          />
+                          <span>{label}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </HorizontalScrollRail>
               </div>
 
               <div
@@ -2894,6 +2968,14 @@ export default function VoyageModelerClient() {
                     onSelectLeg={setSelectedLegIndex}
                   />
                 )}
+                {deepDiveTab === 'budget' && (
+                  <VoyageBudgetPanel
+                    summary={activeBudgetSummary}
+                    options={budgetOptions}
+                    onChangeOptions={setBudgetOptions}
+                    onOpenDossier={handleOpenPrintableDossier}
+                  />
+                )}
                 {deepDiveTab === 'playbooks' && (
                   <CorridorPlaybookPanel scenario={activeScenario} />
                 )}
@@ -2902,6 +2984,8 @@ export default function VoyageModelerClient() {
                     scenario={activeScenario}
                     timeline={activeTimeline}
                     vessel={vessel}
+                    crewCount={crewCount}
+                    onCrewCountChange={handleCrewCountChange}
                   />
                 )}
                 {deepDiveTab === 'crew' && (
