@@ -26,6 +26,27 @@ export interface VoiceToolExecutionResult {
 
 const PORT_SLUG_SET = new Set<string>(CANONICAL_PORT_SLUGS);
 
+const LEGACY_EMOJI_DINGBAT_REGEX =
+  /[\p{Extended_Pictographic}\u{1F1E6}-\u{1F1FF}\u{2600}-\u{27BF}\uFE0E\uFE0F\u200D\u20E3]/gu;
+
+function sanitizeLegacySummary(raw: string, maxLen = 180): string {
+  if (typeof raw !== 'string') return '';
+  const bounded = raw.length > 4096 ? raw.slice(0, 4096) : raw;
+  const cleaned = bounded
+    .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
+    .replace(/(?:https?|ftp):\/\/\S+/gi, '')
+    .replace(/\b(?:javascript|data|vbscript):\S*/gi, '')
+    .replace(/www\.\S+/gi, '')
+    .replace(/(^|\n)\s*[-*•]+\s+/g, '$1')
+    .replace(/[*_`~#>]+/g, '')
+    .replace(LEGACY_EMOJI_DINGBAT_REGEX, '')
+    .replace(/[\u0000-\u001F\u007F]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (cleaned.length <= maxLen) return cleaned;
+  return `${cleaned.slice(0, Math.max(0, maxLen - 1)).trimEnd()}…`;
+}
+
 export function resolvePortSlug(raw: unknown): CanonicalPortSlug | null {
   if (typeof raw !== 'string') return null;
   const cleaned = raw.trim().toLowerCase();
@@ -64,6 +85,20 @@ export async function executeVoiceGuideTool(
   args: Record<string, unknown>,
   ctx: VoiceToolContext
 ): Promise<VoiceToolExecutionResult> {
+  const result = await runVoiceGuideTool(name, args, ctx);
+  return {
+    ...result,
+    summary:
+      sanitizeLegacySummary(result.summary, 180) ||
+      (result.ok ? 'Action completed' : 'Action failed'),
+  };
+}
+
+async function runVoiceGuideTool(
+  name: string,
+  args: Record<string, unknown>,
+  ctx: VoiceToolContext
+): Promise<VoiceToolExecutionResult> {
   const fetcher = ctx.fetchImpl ?? fetch;
 
   switch (name) {
@@ -72,14 +107,15 @@ export async function executeVoiceGuideTool(
       if (!isAllowedGuidePath(targetPath)) {
         return {
           ok: false,
-          summary: `Blocked invalid route ${targetPath || '(empty)'}`,
+          summary: 'Blocked invalid route',
           error: 'Unsupported route path. Use a canonical S/V Sur La Mer route or /ports/<slug>.',
         };
       }
       ctx.navigate(targetPath);
+      const cleanPathname = targetPath.split(/[?#]/)[0] || '/';
       return {
         ok: true,
-        summary: `Opened ${targetPath}`,
+        summary: `Opened ${cleanPathname}`,
         data: { navigatedTo: targetPath, pageContext: describeCurrentPage(targetPath) },
       };
     }
@@ -96,9 +132,11 @@ export async function executeVoiceGuideTool(
     }
 
     case 'get_current_page_context': {
+      const cleanCurrentPath =
+        (typeof ctx.currentPath === 'string' ? ctx.currentPath : '/').split(/[?#]/)[0] || '/';
       return {
         ok: true,
-        summary: `Checked current page (${ctx.currentPath})`,
+        summary: `Checked current page (${cleanCurrentPath})`,
         data: {
           currentPath: ctx.currentPath,
           description: describeCurrentPage(ctx.currentPath),
@@ -338,8 +376,8 @@ export async function executeVoiceGuideTool(
     default:
       return {
         ok: false,
-        summary: `Unknown tool ${name}`,
-        error: `Tool "${name}" is not registered.`,
+        summary: 'Unknown voice tool requested',
+        error: 'Requested tool is not registered.',
       };
   }
 }
