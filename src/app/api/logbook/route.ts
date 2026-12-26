@@ -12,11 +12,40 @@ import {
 } from '@/lib/logbook-store';
 import { checkRateLimit, getSupabaseServerClient } from '@/lib/supabase/server';
 import { getCrewFromRequest } from '@/lib/crew-auth';
+import { parseFormattedCoords } from '@/lib/globe-geojson';
+import { FLAGSHIP_VOYAGE_ID } from '@/data/network/flagship-adapter';
+import { parseVoyageIdParam } from '@/lib/planner-store';
+import { parseSafeTrackerJsonBody } from '@/lib/tracker-store';
 
 export const dynamic = 'force-dynamic';
 
-export async function GET(): Promise<NextResponse<LogbookListResponse>> {
+const MAX_LOGBOOK_BODY_BYTES = 64 * 1024;
+
+export async function GET(): Promise<
+  NextResponse<LogbookListResponse | { success: false; message: string }>
+>;
+export async function GET(
+  req: NextRequest
+): Promise<
+  NextResponse<LogbookListResponse | { success: false; message: string }>
+>;
+export async function GET(
+  req?: NextRequest
+): Promise<NextResponse<LogbookListResponse | { success: false; message: string }>> {
   try {
+    const rawVoyageParam = req?.nextUrl?.searchParams.get('voyageId');
+    let filterVoyageId: string | null = null;
+    if (rawVoyageParam !== null && rawVoyageParam !== undefined && rawVoyageParam.trim() !== '') {
+      const parsedVoyage = parseVoyageIdParam(rawVoyageParam);
+      if (parsedVoyage === 'invalid') {
+        return NextResponse.json(
+          { success: false, message: 'Invalid voyageId parameter.' },
+          { status: 400, headers: { 'Cache-Control': 'no-store, max-age=0' } }
+        );
+      }
+      filterVoyageId = parsedVoyage;
+    }
+
     const supabase = getSupabaseServerClient();
 
     if (supabase) {
@@ -24,32 +53,57 @@ export async function GET(): Promise<NextResponse<LogbookListResponse>> {
         const { data, error } = await supabase
           .from('voyage_dispatches')
           .select(
-            'id, log_number, title, author, role, category, published_at, location_label, formatted_coords, cumulative_nm, wind_telemetry, sea_state, barometer_hpa, source, summary, body, image_url, image_alt, port_slug'
+            'id, log_number, title, author, role, category, published_at, location_label, formatted_coords, cumulative_nm, wind_telemetry, sea_state, barometer_hpa, source, summary, body, image_url, image_alt, port_slug, lat, lon, voyage_id, corridor_id, position_fix_id'
           )
           .order('published_at', { ascending: false });
 
         if (!error && data && data.length > 0) {
-          const dispatches: VoyageDispatch[] = data.map((row) => ({
-            id: row.id,
-            logNumber: row.log_number,
-            title: row.title,
-            author: row.author,
-            role: row.role,
-            category: row.category,
-            publishedAt: row.published_at,
-            locationLabel: row.location_label,
-            formattedCoords: row.formatted_coords,
-            cumulativeNM: Number(row.cumulative_nm) || 0,
-            windTelemetry: row.wind_telemetry,
-            seaState: row.sea_state,
-            barometerHpa: Number(row.barometer_hpa) || 1016,
-            source: row.source || 'Captain Desk',
-            summary: row.summary,
-            body: row.body,
-            imageUrl: row.image_url || undefined,
-            imageAlt: row.image_alt || undefined,
-            portSlug: row.port_slug || undefined,
-          }));
+          const allDispatches: VoyageDispatch[] = data.map((row) => {
+            const parsedCoords = parseFormattedCoords(row.formatted_coords || '');
+            const lat =
+              typeof row.lat === 'number' && Number.isFinite(row.lat)
+                ? row.lat
+                : parsedCoords?.lat;
+            const lon =
+              typeof row.lon === 'number' && Number.isFinite(row.lon)
+                ? row.lon
+                : parsedCoords?.lon;
+            const voyageId =
+              typeof row.voyage_id === 'string' && row.voyage_id.trim().length > 0
+                ? row.voyage_id
+                : FLAGSHIP_VOYAGE_ID;
+
+            return {
+              id: row.id,
+              logNumber: row.log_number,
+              title: row.title,
+              author: row.author,
+              role: row.role,
+              category: row.category,
+              publishedAt: row.published_at,
+              locationLabel: row.location_label,
+              formattedCoords: row.formatted_coords,
+              cumulativeNM: Number(row.cumulative_nm) || 0,
+              windTelemetry: row.wind_telemetry,
+              seaState: row.sea_state,
+              barometerHpa: Number(row.barometer_hpa) || 1016,
+              source: row.source || 'Captain Desk',
+              summary: row.summary,
+              body: row.body,
+              imageUrl: row.image_url || undefined,
+              imageAlt: row.image_alt || undefined,
+              portSlug: row.port_slug || undefined,
+              lat,
+              lon,
+              voyageId,
+              corridorId: row.corridor_id || undefined,
+              positionFixId: row.position_fix_id || undefined,
+            };
+          });
+
+          const dispatches = filterVoyageId
+            ? allDispatches.filter((d) => (d.voyageId || FLAGSHIP_VOYAGE_ID) === filterVoyageId)
+            : allDispatches;
 
           return NextResponse.json(
             {
@@ -69,7 +123,12 @@ export async function GET(): Promise<NextResponse<LogbookListResponse>> {
       }
     }
 
-    const fallbackDispatches = getFallbackLogbookDispatches();
+    const allFallbackDispatches = getFallbackLogbookDispatches();
+    const fallbackDispatches = filterVoyageId
+      ? allFallbackDispatches.filter(
+          (d) => (d.voyageId || FLAGSHIP_VOYAGE_ID) === filterVoyageId
+        )
+      : allFallbackDispatches;
     return NextResponse.json(
       {
         success: true,
@@ -139,15 +198,14 @@ export async function POST(
       }
     }
 
-    let body: unknown;
-    try {
-      body = await req.json();
-    } catch {
+    const bodyResult = await parseSafeTrackerJsonBody(req, MAX_LOGBOOK_BODY_BYTES);
+    if (!bodyResult.ok) {
       return NextResponse.json(
-        { success: false, message: 'Invalid JSON request payload' },
-        { status: 400 }
+        { success: false, message: bodyResult.message },
+        { status: bodyResult.status }
       );
     }
+    const body = bodyResult.data;
 
     const rawWebsite = (body as Record<string, unknown>)?.website;
     if (typeof rawWebsite === 'string' && rawWebsite.trim().length > 0) {
@@ -178,6 +236,14 @@ export async function POST(
     const data = parsed.data;
     const nowIso = new Date().toISOString();
     const logNumber = getNextLogNumber();
+    const derivedCoords =
+      typeof data.lat === 'number' && typeof data.lon === 'number'
+        ? { lat: data.lat, lon: data.lon }
+        : parseFormattedCoords(data.formattedCoords);
+    const resolvedLat = derivedCoords?.lat;
+    const resolvedLon = derivedCoords?.lon;
+    const resolvedVoyageId = data.voyageId || FLAGSHIP_VOYAGE_ID;
+    const resolvedCorridorId = data.corridorId || undefined;
 
     if (supabase) {
       try {
@@ -208,6 +274,10 @@ export async function POST(
             summary: data.summary,
             body: data.body,
             port_slug: data.portSlug || null,
+            lat: resolvedLat ?? null,
+            lon: resolvedLon ?? null,
+            voyage_id: resolvedVoyageId,
+            corridor_id: resolvedCorridorId ?? null,
           })
           .select()
           .single();
@@ -235,6 +305,17 @@ export async function POST(
             summary: inserted.summary,
             body: inserted.body,
             portSlug: inserted.port_slug || undefined,
+            lat:
+              typeof inserted.lat === 'number' && Number.isFinite(inserted.lat)
+                ? inserted.lat
+                : resolvedLat,
+            lon:
+              typeof inserted.lon === 'number' && Number.isFinite(inserted.lon)
+                ? inserted.lon
+                : resolvedLon,
+            voyageId: inserted.voyage_id || resolvedVoyageId,
+            corridorId: inserted.corridor_id || resolvedCorridorId,
+            positionFixId: inserted.position_fix_id || undefined,
           };
 
           return NextResponse.json(
@@ -273,6 +354,10 @@ export async function POST(
       summary: data.summary,
       body: data.body,
       portSlug: data.portSlug,
+      lat: resolvedLat,
+      lon: resolvedLon,
+      voyageId: resolvedVoyageId,
+      corridorId: resolvedCorridorId,
     };
 
     addFallbackLogbookDispatch(fallbackDispatch);

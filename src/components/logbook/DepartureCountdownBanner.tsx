@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import {
   Anchor,
@@ -22,13 +22,41 @@ import {
   computeDepartureCountdown,
   DepartureCountdown,
 } from '@/lib/logbook-schema';
+import type { LiveTrackerSnapshot } from '@/types/tracker';
 
 function padTwo(value: number): string {
   return String(value).padStart(2, '0');
 }
 
+function formatCompactEta(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '—';
+  return d.toLocaleString('en-US', {
+    month: 'short',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+    timeZone: 'UTC',
+  }) + 'Z';
+}
+
 export default function DepartureCountdownBanner() {
   const [countdown, setCountdown] = useState<DepartureCountdown | null>(null);
+  const [tracker, setTracker] = useState<LiveTrackerSnapshot | null>(null);
+
+  const loadTracker = useCallback(async () => {
+    try {
+      const res = await fetch('/api/tracker/live', { cache: 'no-store' });
+      if (!res.ok) return;
+      const data = (await res.json()) as LiveTrackerSnapshot;
+      if (data.success) {
+        setTracker(data);
+      }
+    } catch {
+      // Keep pre-departure Santa Barbara Marina 1 baseline gracefully
+    }
+  }, []);
 
   useEffect(() => {
     const tick = () => {
@@ -39,14 +67,43 @@ export default function DepartureCountdownBanner() {
     return () => window.clearInterval(timerId);
   }, []);
 
+  useEffect(() => {
+    void loadTracker();
+    const onUpdated = () => {
+      void loadTracker();
+    };
+    window.addEventListener('slm:tracker-updated', onUpdated);
+    return () => window.removeEventListener('slm:tracker-updated', onUpdated);
+  }, [loadTracker]);
+
+  const latestPos = tracker?.latestPosition ?? null;
+  const projection = tracker?.projection ?? null;
+  const freshness = tracker?.freshness ?? 'pre-departure';
+  const freshnessLabel = tracker?.freshnessLabel ?? 'PRE-DEPARTURE';
+
+  const displayHarborLabel =
+    latestPos?.locationLabel || CURRENT_VESSEL_TELEMETRY.harborLabel;
+  const displayCoords =
+    tracker?.formattedCoords || CURRENT_VESSEL_TELEMETRY.formattedCoords;
+  const displayCompletedNM = projection
+    ? Math.round(projection.distanceCompletedNM)
+    : CURRENT_VESSEL_TELEMETRY.cumulativeNM;
+  const displayTotalNM = projection
+    ? Math.round(projection.totalRouteNM)
+    : CURRENT_VESSEL_TELEMETRY.totalVoyageNM;
   const progressPct = Math.min(
     100,
-    Math.round(
-      (CURRENT_VESSEL_TELEMETRY.cumulativeNM /
-        CURRENT_VESSEL_TELEMETRY.totalVoyageNM) *
-        100
-    )
+    Math.round((displayCompletedNM / Math.max(1, displayTotalNM)) * 100)
   );
+
+  const freshnessBadgeStyle =
+    freshness === 'live'
+      ? 'border-[#1B7A5E] bg-[#1B7A5E]/30 text-[#FAFBF4]'
+      : freshness === 'recent'
+        ? 'border-[#C39F58] bg-[#C39F58]/25 text-[#E5CC8F]'
+        : freshness === 'stale'
+          ? 'border-[#D84F29] bg-[#D84F29]/25 text-[#FAFBF4]'
+          : 'border-[#C39F58]/50 bg-[#05202E] text-[#E5CC8F]';
 
   return (
     <section
@@ -64,7 +121,9 @@ export default function DepartureCountdownBanner() {
                 aria-hidden="true"
               />
               <span className="font-mono text-[11px] font-bold uppercase tracking-[0.16em] text-[#6E521F]">
-                {CURRENT_VESSEL_TELEMETRY.statusLabel}
+                {tracker?.hasUnderwayFixes
+                  ? `LIVE VESSEL TRACKER · ${freshnessLabel}`
+                  : CURRENT_VESSEL_TELEMETRY.statusLabel}
               </span>
             </div>
 
@@ -79,20 +138,20 @@ export default function DepartureCountdownBanner() {
             <div className="flex flex-wrap items-center gap-2 pt-1">
               <Link
                 href="/join"
-                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full bg-[#D84F29] px-4 py-2 font-mono text-[11px] font-bold uppercase tracking-[0.12em] text-[#FAFBF4] shadow-sm hover:bg-[#BD3F1D] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D84F29] focus-visible:ring-offset-2"
+                className="inline-flex min-h-[44px] sm:min-h-[40px] items-center gap-1.5 rounded-full bg-[#D84F29] px-4 py-2 font-mono text-[11px] font-bold uppercase tracking-[0.12em] text-[#FAFBF4] shadow-sm hover:bg-[#BD3F1D] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D84F29] focus-visible:ring-offset-2"
               >
                 <span>Claim a Berth</span>
                 <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
               </Link>
               <a
                 href="#calendar"
-                className="inline-flex min-h-[40px] items-center rounded-full border border-[#D4D7C5] bg-[#F2F4E7] px-3.5 py-2 font-mono text-[11px] font-bold text-[#09384E] hover:border-[#1B576E] hover:bg-[#E3F0F0] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E] focus-visible:ring-offset-2"
+                className="inline-flex min-h-[44px] sm:min-h-[40px] items-center rounded-full border border-[#D4D7C5] bg-[#F2F4E7] px-3.5 py-2 font-mono text-[11px] font-bold text-[#09384E] hover:border-[#1B576E] hover:bg-[#E3F0F0] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E] focus-visible:ring-offset-2"
               >
                 11-Month Expedition Calendar
               </a>
               <a
                 href="#dispatches"
-                className="inline-flex min-h-[40px] items-center rounded-full border border-[#D4D7C5] bg-[#F2F4E7] px-3.5 py-2 font-mono text-[11px] font-bold text-[#09384E] hover:border-[#1B576E] hover:bg-[#E3F0F0] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E] focus-visible:ring-offset-2"
+                className="inline-flex min-h-[44px] sm:min-h-[40px] items-center rounded-full border border-[#D4D7C5] bg-[#F2F4E7] px-3.5 py-2 font-mono text-[11px] font-bold text-[#09384E] hover:border-[#1B576E] hover:bg-[#E3F0F0] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E] focus-visible:ring-offset-2"
               >
                 Captain&apos;s Dispatch Log
               </a>
@@ -116,9 +175,12 @@ export default function DepartureCountdownBanner() {
                   <span className="font-mono text-[11px] text-[#CBE3E6] tabular-nums">
                     OCT 28, 2027 &bull; 08:00 PDT
                   </span>
-                  <span className="inline-flex items-center gap-1 rounded-full border border-[#C39F58]/50 bg-[#05202E] px-2 py-0.5 font-mono text-[9.5px] font-bold uppercase tracking-[0.1em] text-[#E5CC8F]">
+                  <span
+                    data-testid="tracker-freshness-badge"
+                    className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 font-mono text-[9.5px] font-bold uppercase tracking-[0.1em] tabular-nums ${freshnessBadgeStyle}`}
+                  >
                     <Satellite className="h-2.5 w-2.5" aria-hidden="true" />
-                    <span>SAT-READY</span>
+                    <span>{freshnessLabel}</span>
                   </span>
                 </div>
               </div>
@@ -157,22 +219,63 @@ export default function DepartureCountdownBanner() {
                 ))}
               </div>
 
-              {/* Compact Berth / GPS / Odometer Bar */}
-              <div className="rounded-xl border border-[#1B576E]/90 bg-[#05202E]/75 px-3 py-2 space-y-1.5">
+              {/* Compact Berth / GPS / Live SOG / XTE / ETA / Odometer Bar */}
+              <div className="rounded-xl border border-[#1B576E]/90 bg-[#05202E]/75 px-3 py-2 space-y-2">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-3 gap-y-1 text-[11px]">
                   <div className="flex items-center gap-1.5 min-w-0">
                     <Navigation className="h-3.5 w-3.5 shrink-0 text-[#D84F29]" aria-hidden="true" />
                     <span className="font-semibold text-[#FAFBF4] truncate">
-                      {CURRENT_VESSEL_TELEMETRY.harborLabel}
+                      {displayHarborLabel}
                     </span>
                   </div>
                   <div className="flex items-center gap-1.5 sm:justify-end min-w-0">
                     <Compass className="h-3.5 w-3.5 shrink-0 text-[#C39F58]" aria-hidden="true" />
                     <span className="font-mono font-semibold text-[#E5CC8F] tabular-nums truncate">
-                      {CURRENT_VESSEL_TELEMETRY.formattedCoords}
+                      {displayCoords}
                     </span>
                   </div>
                 </div>
+
+                {latestPos && (
+                  <div className="grid grid-cols-3 gap-1.5 border-t border-[#1B576E]/60 pt-2 font-mono text-[10px] tabular-nums">
+                    <div className="min-w-0">
+                      <span className="block text-[9px] uppercase text-[#A5CED4]">
+                        SOG / COG
+                      </span>
+                      <span className="font-bold text-[#FAFBF4] truncate block">
+                        {latestPos.sogKts !== null
+                          ? `${latestPos.sogKts.toFixed(1)} kt`
+                          : '—'}{' '}
+                        &bull;{' '}
+                        {latestPos.cogDeg !== null
+                          ? `${String(Math.round(latestPos.cogDeg)).padStart(3, '0')}°T`
+                          : '—'}
+                      </span>
+                    </div>
+                    <div className="min-w-0">
+                      <span className="block text-[9px] uppercase text-[#A5CED4]">
+                        Cross-Track (XTE)
+                      </span>
+                      <span className="font-bold text-[#E5CC8F] truncate block">
+                        {projection
+                          ? projection.xteSide === 'on-track'
+                            ? 'On Track'
+                            : `${projection.xteNM.toFixed(1)} NM ${projection.xteSide === 'port' ? 'Port' : 'Stbd'}`
+                          : '—'}
+                      </span>
+                    </div>
+                    <div className="min-w-0">
+                      <span className="block text-[9px] uppercase text-[#A5CED4]">
+                        ETA {projection?.nextPortName ? `→ ${projection.nextPortName}` : ''}
+                      </span>
+                      <span className="font-bold text-[#FAFBF4] truncate block">
+                        {projection
+                          ? `${formatCompactEta(projection.liveEtaIso)} (${projection.etaBasis === 'live-sog' ? 'SOG' : 'Polar'})`
+                          : '—'}
+                      </span>
+                    </div>
+                  </div>
+                )}
 
                 <div className="space-y-1">
                   <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-[10px]">
@@ -181,8 +284,8 @@ export default function DepartureCountdownBanner() {
                       <span>VOYAGE ODOMETER</span>
                     </span>
                     <span className="font-semibold text-[#FAFBF4] tabular-nums">
-                      {CURRENT_VESSEL_TELEMETRY.cumulativeNM.toLocaleString()} /{' '}
-                      {CURRENT_VESSEL_TELEMETRY.totalVoyageNM.toLocaleString()} NM ({progressPct}%)
+                      {displayCompletedNM.toLocaleString()} /{' '}
+                      {displayTotalNM.toLocaleString()} NM ({progressPct}%)
                     </span>
                   </div>
                   <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#09384E] border border-[#1B576E]">

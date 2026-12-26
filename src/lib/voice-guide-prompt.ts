@@ -285,6 +285,19 @@ function summarizeVoyageSnapshotForPrompt(snap: VoyageVoiceSnapshot): string {
       `- Live 7-Day Weather Window (${snap.liveWeatherSummary.edgeId}): best day ${snap.liveWeatherSummary.bestDayIso}, verdict ${snap.liveWeatherSummary.verdict}, peak wind ${snap.liveWeatherSummary.peakWindKts} kt.`
     );
   }
+  if (snap.liveVesselPosition) {
+    const sogText =
+      snap.liveVesselPosition.sogKts !== null
+        ? `, SOG ${snap.liveVesselPosition.sogKts.toFixed(1)} kt`
+        : '';
+    const etaText =
+      snap.liveVesselPosition.nextPortName && snap.liveVesselPosition.etaIso
+        ? `, next port ${snap.liveVesselPosition.nextPortName} (ETA ${snap.liveVesselPosition.etaIso})`
+        : '';
+    lines.push(
+      `- Live Vessel Tracker (${snap.liveVesselPosition.freshnessLabel}): ${snap.liveVesselPosition.locationLabel} (${snap.liveVesselPosition.formattedCoords}${sogText}${etaText}).`
+    );
+  }
   return lines.join('\n');
 }
 

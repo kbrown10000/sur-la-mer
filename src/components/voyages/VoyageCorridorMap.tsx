@@ -14,6 +14,7 @@ import {
   Pause,
   Play,
   RotateCcw,
+  Satellite,
   ShieldAlert,
   SlidersHorizontal,
   Snowflake,
@@ -70,7 +71,15 @@ import type {
   WaterType,
 } from '@/types/routing';
 import type { CorridorSamplePoint } from '@/types/weather-router';
+import type { LiveTrackerSnapshot } from '@/types/tracker';
 import type { VesselEnvelope } from '@/types/yacht';
+import {
+  buildActualTrackGeoJSON,
+  buildGeoPinnedDispatchesGeoJSON,
+  buildLiveVesselGeoJSON,
+  type GeoPinnedDispatchFeatureProperties,
+  type LiveVesselFeatureProperties,
+} from '@/lib/tracker-math';
 import type {
   Feature,
   FeatureCollection,
@@ -123,6 +132,7 @@ export interface VoyageCorridorMapProps {
   liveWeatherSamplePoints?: CorridorSamplePoint[];
   previewMonth?: number | null;
   onPreviewMonthChange?: (month: number | null) => void;
+  liveTrackerSnapshot?: LiveTrackerSnapshot | null;
 }
 
 type MapMode = '3d-globe' | '2d-nautical';
@@ -138,6 +148,9 @@ const ACTIVE_TRACKS_SOURCE_ID = 'voyage-active-tracks';
 const MARKERS_SOURCE_ID = 'voyage-choke-port-markers';
 const CUSTOM_PINS_SOURCE_ID = 'voyage-custom-pins-source';
 const WEATHER_SAMPLES_SOURCE_ID = 'voyage-weather-samples-source';
+const ACTUAL_TRACK_SOURCE_ID = 'voyage-actual-gps-track';
+const LOGBOOK_PINS_SOURCE_ID = 'voyage-logbook-pins';
+const LIVE_VESSEL_SOURCE_ID = 'voyage-live-vessel';
 
 const BLOCKED_REFERENCE_IDS = [
   'miami-to-norfolk-icw',
@@ -570,6 +583,7 @@ export default function VoyageCorridorMap({
   liveWeatherSamplePoints,
   previewMonth: controlledPreviewMonth,
   onPreviewMonthChange,
+  liveTrackerSnapshot = null,
 }: VoyageCorridorMapProps) {
   const scrubberId = useId();
   const mobileLayersTrayId = useId();
@@ -583,6 +597,13 @@ export default function VoyageCorridorMap({
   const [showWind, setShowWind] = useState<boolean>(true);
   const [showCurrents, setShowCurrents] = useState<boolean>(true);
   const [showHazards, setShowHazards] = useState<boolean>(true);
+  const [showLiveTrackOverride, setShowLiveTrackOverride] = useState<boolean | null>(
+    null
+  );
+  const showLiveTrack =
+    showLiveTrackOverride !== null
+      ? showLiveTrackOverride
+      : Boolean(liveTrackerSnapshot?.hasUnderwayFixes);
   const [mobileLayersOpen, setMobileLayersOpen] = useState<boolean>(false);
 
   const [webglAvailable, setWebglAvailable] = useState<boolean>(true);
@@ -811,6 +832,23 @@ export default function VoyageCorridorMap({
     [effectiveMonth, activeScenario, routeDerivedYear]
   );
 
+  const actualTrackData = useMemo(
+    () => buildActualTrackGeoJSON(liveTrackerSnapshot?.track ?? []),
+    [liveTrackerSnapshot]
+  );
+  const logbookPinsData = useMemo(
+    () => buildGeoPinnedDispatchesGeoJSON(liveTrackerSnapshot?.dispatches ?? []),
+    [liveTrackerSnapshot]
+  );
+  const liveVesselData = useMemo(
+    () =>
+      buildLiveVesselGeoJSON(
+        liveTrackerSnapshot?.latestPosition ?? null,
+        liveTrackerSnapshot?.projection ?? null
+      ),
+    [liveTrackerSnapshot]
+  );
+
   // Refs for MapLibre mount effect so switching mapMode initializes with latest data
   const activeDataRef = useRef(activeTrackData);
   const comparisonDataRef = useRef(comparisonTracksData);
@@ -819,6 +857,10 @@ export default function VoyageCorridorMap({
   const customPinsDataRef = useRef(customPinsData);
   const pinStopByIdRef = useRef(pinStopById);
   const weatherSamplesDataRef = useRef(weatherSamplesData);
+  const actualTrackDataRef = useRef(actualTrackData);
+  const logbookPinsDataRef = useRef(logbookPinsData);
+  const liveVesselDataRef = useRef(liveVesselData);
+  const showLiveTrackRef = useRef(showLiveTrack);
   const hazardsDataRef = useRef(hazardsData);
   const seasonalGatesDataRef = useRef(seasonalGatesData);
   const currentsDataRef = useRef(currentsData);
@@ -841,6 +883,10 @@ export default function VoyageCorridorMap({
   customPinsDataRef.current = customPinsData;
   pinStopByIdRef.current = pinStopById;
   weatherSamplesDataRef.current = weatherSamplesData;
+  actualTrackDataRef.current = actualTrackData;
+  logbookPinsDataRef.current = logbookPinsData;
+  liveVesselDataRef.current = liveVesselData;
+  showLiveTrackRef.current = showLiveTrack;
   hazardsDataRef.current = hazardsData;
   seasonalGatesDataRef.current = seasonalGatesData;
   currentsDataRef.current = currentsData;
@@ -1267,9 +1313,190 @@ export default function VoyageCorridorMap({
           },
         });
 
+        // ── Live Boat Tracker Layers (strictly ABOVE voyage-active-line) ──
+        const liveVisInit = showLiveTrackRef.current ? 'visible' : 'none';
+
+        map.addSource(ACTUAL_TRACK_SOURCE_ID, {
+          type: 'geojson',
+          data: actualTrackDataRef.current,
+        });
+        map.addLayer({
+          id: 'voyage-actual-track-halo',
+          type: 'line',
+          source: ACTUAL_TRACK_SOURCE_ID,
+          layout: {
+            visibility: liveVisInit,
+            'line-cap': 'round',
+            'line-join': 'round',
+          },
+          paint: {
+            'line-color': '#FAFBF4',
+            'line-width': 7,
+            'line-opacity': 0.85,
+          },
+        });
+        map.addLayer({
+          id: 'voyage-actual-track-line',
+          type: 'line',
+          source: ACTUAL_TRACK_SOURCE_ID,
+          layout: {
+            visibility: liveVisInit,
+            'line-cap': 'round',
+            'line-join': 'round',
+          },
+          paint: {
+            'line-color': '#1B7A5E',
+            'line-width': 3.6,
+            'line-opacity': 0.96,
+          },
+        });
+
+        map.addSource(LOGBOOK_PINS_SOURCE_ID, {
+          type: 'geojson',
+          data: logbookPinsDataRef.current,
+        });
+        map.addLayer({
+          id: 'voyage-logbook-pins-circle',
+          type: 'circle',
+          source: LOGBOOK_PINS_SOURCE_ID,
+          layout: {
+            visibility: liveVisInit,
+          },
+          paint: {
+            'circle-radius': 6,
+            'circle-color': '#C39F58',
+            'circle-stroke-color': '#09384E',
+            'circle-stroke-width': 2,
+          },
+        });
+
+        map.addSource(LIVE_VESSEL_SOURCE_ID, {
+          type: 'geojson',
+          data: liveVesselDataRef.current,
+        });
+        map.addLayer({
+          id: 'voyage-live-vessel-pulse',
+          type: 'circle',
+          source: LIVE_VESSEL_SOURCE_ID,
+          layout: {
+            visibility: liveVisInit,
+          },
+          paint: {
+            'circle-radius': 13,
+            'circle-color': '#D84F29',
+            'circle-opacity': 0.24,
+            'circle-stroke-color': '#D84F29',
+            'circle-stroke-width': 1.2,
+          },
+        });
+        map.addLayer({
+          id: 'voyage-live-vessel-dot',
+          type: 'circle',
+          source: LIVE_VESSEL_SOURCE_ID,
+          layout: {
+            visibility: liveVisInit,
+          },
+          paint: {
+            'circle-radius': 7,
+            'circle-color': '#D84F29',
+            'circle-stroke-color': '#FAFBF4',
+            'circle-stroke-width': 2.5,
+          },
+        });
+
+        const queryHigherLayers = (
+          point: maplibregl.PointLike,
+          candidateIds: readonly string[]
+        ) => {
+          const existing = candidateIds.filter((id) => Boolean(map.getLayer(id)));
+          if (existing.length === 0) return [];
+          return map.queryRenderedFeatures(point, { layers: existing });
+        };
+
         // Click handlers (bypass popups while pinDropMode is active so clicks capture coordinates cleanly)
+        map.on('click', 'voyage-live-vessel-dot', (e: maplibregl.MapLayerMouseEvent) => {
+          if (pinDropModeRef.current) return;
+          const feat = e.features?.[0];
+          if (!feat || feat.geometry.type !== 'Point') return;
+          const props = feat.properties as unknown as LiveVesselFeatureProperties;
+          const coords = feat.geometry.coordinates as [number, number];
+          const sogText =
+            props.sogKts !== null && props.sogKts !== undefined
+              ? `${Number(props.sogKts).toFixed(1)} kts`
+              : '—';
+          const xteText =
+            props.xteNM !== null && props.xteNM !== undefined
+              ? props.xteSide === 'on-track'
+                ? 'On Track'
+                : `${Number(props.xteNM).toFixed(1)} NM ${props.xteSide}`
+              : '—';
+          const etaLabel = props.nextPortName
+            ? `Next: ${escapeXml(props.nextPortName)}`
+            : 'Active Corridor';
+
+          popupRef.current?.remove();
+          const html = `
+            <div class="p-3 max-w-[270px] text-[#09384E]">
+              <div class="font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-[#D84F29]">S/V SUR LA MER &bull; ${escapeXml(String(props.vesselStatus || 'underway').toUpperCase())}</div>
+              <div class="font-bold text-sm mt-0.5 leading-snug">${escapeXml(props.locationLabel || 'Live Vessel Position')}</div>
+              <div class="mt-1.5 font-mono text-xs text-[#2D4E5E] tabular-nums">SOG ${escapeXml(sogText)} &bull; XTE ${escapeXml(xteText)}</div>
+              <div class="mt-1 font-mono text-[11px] text-[#1B7A5E] font-semibold">${etaLabel}</div>
+              <a href="/logbook" class="mt-2 inline-block font-mono text-[11px] font-bold text-[#1B576E] underline">Open Ship&apos;s Log &rarr;</a>
+            </div>
+          `;
+          popupRef.current = new maplibregl.Popup({
+            className: 'chartroom-map-popup',
+            maxWidth: '290px',
+            offset: 12,
+          })
+            .setLngLat(coords)
+            .setHTML(html)
+            .addTo(map);
+        });
+
+        map.on('click', 'voyage-logbook-pins-circle', (e: maplibregl.MapLayerMouseEvent) => {
+          if (pinDropModeRef.current) return;
+          const higherHits = queryHigherLayers(e.point, ['voyage-live-vessel-dot']);
+          if (higherHits.length > 0) return;
+
+          const feat = e.features?.[0];
+          if (!feat || feat.geometry.type !== 'Point') return;
+          const props =
+            feat.properties as unknown as GeoPinnedDispatchFeatureProperties;
+          const coords = feat.geometry.coordinates as [number, number];
+          const safeHref =
+            typeof props.href === 'string' && props.href.startsWith('/logbook#dispatch-')
+              ? props.href
+              : `/logbook#dispatch-${encodeURIComponent(String(props.id || ''))}`;
+
+          popupRef.current?.remove();
+          const html = `
+            <div class="p-3 max-w-[270px] text-[#09384E]">
+              <div class="font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-[#8C6B2C]">${escapeXml(props.logNumber || 'LOG')} &bull; ${escapeXml(props.source || 'Logbook')}</div>
+              <div class="font-bold text-sm mt-0.5 leading-snug">${escapeXml(props.title || 'Captain Dispatch')}</div>
+              <div class="mt-1 font-mono text-[10px] text-[#53717F] tabular-nums">${escapeXml(props.locationLabel || '')}</div>
+              <div class="mt-1.5 text-xs text-[#2D4E5E] leading-snug">${escapeXml((props.summary || '').slice(0, 140))}</div>
+              <a href="${escapeXml(safeHref)}" class="mt-2 inline-block font-mono text-[11px] font-bold text-[#D84F29] underline">Read Dispatch &rarr;</a>
+            </div>
+          `;
+          popupRef.current = new maplibregl.Popup({
+            className: 'chartroom-map-popup',
+            maxWidth: '290px',
+            offset: 10,
+          })
+            .setLngLat(coords)
+            .setHTML(html)
+            .addTo(map);
+        });
+
         map.on('click', 'voyage-custom-pins', (e: maplibregl.MapLayerMouseEvent) => {
           if (pinDropModeRef.current) return;
+          const higherHits = queryHigherLayers(e.point, [
+            'voyage-live-vessel-dot',
+            'voyage-logbook-pins-circle',
+          ]);
+          if (higherHits.length > 0) return;
+
           const feat = e.features?.[0];
           if (!feat || feat.geometry.type !== 'Point') return;
           const props = feat.properties as unknown as CustomPinProperties;
@@ -1375,9 +1602,12 @@ export default function VoyageCorridorMap({
 
         map.on('click', 'voyage-weather-samples-circle', (e: maplibregl.MapLayerMouseEvent) => {
           if (pinDropModeRef.current) return;
-          const higherHits = map.queryRenderedFeatures(e.point, {
-            layers: ['voyage-markers-circle', 'voyage-custom-pins'],
-          });
+          const higherHits = queryHigherLayers(e.point, [
+            'voyage-live-vessel-dot',
+            'voyage-logbook-pins-circle',
+            'voyage-markers-circle',
+            'voyage-custom-pins',
+          ]);
           if (higherHits.length > 0) return;
 
           const feat = e.features?.[0];
@@ -1406,13 +1636,13 @@ export default function VoyageCorridorMap({
 
         map.on('click', 'voyage-active-line', (e: maplibregl.MapLayerMouseEvent) => {
           if (pinDropModeRef.current) return;
-          const markerHits = map.queryRenderedFeatures(e.point, {
-            layers: [
-              'voyage-markers-circle',
-              'voyage-custom-pins',
-              'voyage-weather-samples-circle',
-            ],
-          });
+          const markerHits = queryHigherLayers(e.point, [
+            'voyage-live-vessel-dot',
+            'voyage-logbook-pins-circle',
+            'voyage-markers-circle',
+            'voyage-custom-pins',
+            'voyage-weather-samples-circle',
+          ]);
           if (markerHits.length > 0) return;
 
           const feat = e.features?.[0];
@@ -1424,6 +1654,12 @@ export default function VoyageCorridorMap({
 
         map.on('click', 'voyage-markers-circle', (e: maplibregl.MapLayerMouseEvent) => {
           if (pinDropModeRef.current) return;
+          const higherHits = queryHigherLayers(e.point, [
+            'voyage-live-vessel-dot',
+            'voyage-logbook-pins-circle',
+          ]);
+          if (higherHits.length > 0) return;
+
           const feat = e.features?.[0];
           if (!feat || feat.geometry.type !== 'Point') return;
           const props = feat.properties as unknown as MapMarkerProperties;
@@ -1451,14 +1687,14 @@ export default function VoyageCorridorMap({
 
         const handleCurrentClick = (e: maplibregl.MapLayerMouseEvent) => {
           if (pinDropModeRef.current) return;
-          const higherHits = map.queryRenderedFeatures(e.point, {
-            layers: [
-              'voyage-custom-pins',
-              'voyage-markers-circle',
-              'voyage-weather-samples-circle',
-              'voyage-active-line',
-            ],
-          });
+          const higherHits = queryHigherLayers(e.point, [
+            'voyage-live-vessel-dot',
+            'voyage-logbook-pins-circle',
+            'voyage-custom-pins',
+            'voyage-markers-circle',
+            'voyage-weather-samples-circle',
+            'voyage-active-line',
+          ]);
           if (higherHits.length > 0) return;
 
           const feat = e.features?.[0];
@@ -1492,16 +1728,16 @@ export default function VoyageCorridorMap({
 
         map.on('click', 'voyage-seasonal-gate-line', (e: maplibregl.MapLayerMouseEvent) => {
           if (pinDropModeRef.current) return;
-          const higherHits = map.queryRenderedFeatures(e.point, {
-            layers: [
-              'voyage-custom-pins',
-              'voyage-markers-circle',
-              'voyage-weather-samples-circle',
-              'voyage-active-line',
-              'voyage-currents-line',
-              'voyage-currents-arrows',
-            ],
-          });
+          const higherHits = queryHigherLayers(e.point, [
+            'voyage-live-vessel-dot',
+            'voyage-logbook-pins-circle',
+            'voyage-custom-pins',
+            'voyage-markers-circle',
+            'voyage-weather-samples-circle',
+            'voyage-active-line',
+            'voyage-currents-line',
+            'voyage-currents-arrows',
+          ]);
           if (higherHits.length > 0) return;
 
           const feat = e.features?.[0];
@@ -1530,17 +1766,17 @@ export default function VoyageCorridorMap({
 
         const handleHazardClick = (e: maplibregl.MapLayerMouseEvent) => {
           if (pinDropModeRef.current) return;
-          const higherHits = map.queryRenderedFeatures(e.point, {
-            layers: [
-              'voyage-custom-pins',
-              'voyage-markers-circle',
-              'voyage-weather-samples-circle',
-              'voyage-active-line',
-              'voyage-currents-line',
-              'voyage-currents-arrows',
-              'voyage-seasonal-gate-line',
-            ],
-          });
+          const higherHits = queryHigherLayers(e.point, [
+            'voyage-live-vessel-dot',
+            'voyage-logbook-pins-circle',
+            'voyage-custom-pins',
+            'voyage-markers-circle',
+            'voyage-weather-samples-circle',
+            'voyage-active-line',
+            'voyage-currents-line',
+            'voyage-currents-arrows',
+            'voyage-seasonal-gate-line',
+          ]);
           if (higherHits.length > 0) return;
 
           const feat = e.features?.[0];
@@ -1576,6 +1812,8 @@ export default function VoyageCorridorMap({
         map.on('click', 'voyage-hazard-outline', handleHazardClick);
 
         const interactiveLayers = [
+          'voyage-live-vessel-dot',
+          'voyage-logbook-pins-circle',
           'voyage-custom-pins',
           'voyage-markers-circle',
           'voyage-weather-samples-circle',
@@ -1786,6 +2024,45 @@ export default function VoyageCorridorMap({
     }
   }, [weatherSamplesData, mapLoaded]);
 
+  // Effect 4C (ISOLATED): Sync Live Boat Tracker actual GPS track, logbook pins, and vessel beacon
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !mapLoaded) return;
+
+    try {
+      const actualSrc = map.getSource(ACTUAL_TRACK_SOURCE_ID) as
+        | maplibregl.GeoJSONSource
+        | undefined;
+      actualSrc?.setData(actualTrackData);
+
+      const pinsSrc = map.getSource(LOGBOOK_PINS_SOURCE_ID) as
+        | maplibregl.GeoJSONSource
+        | undefined;
+      pinsSrc?.setData(logbookPinsData);
+
+      const vesselSrc = map.getSource(LIVE_VESSEL_SOURCE_ID) as
+        | maplibregl.GeoJSONSource
+        | undefined;
+      vesselSrc?.setData(liveVesselData);
+
+      const liveVis = showLiveTrack ? 'visible' : 'none';
+      const trackerLayerIds = [
+        'voyage-actual-track-halo',
+        'voyage-actual-track-line',
+        'voyage-logbook-pins-circle',
+        'voyage-live-vessel-pulse',
+        'voyage-live-vessel-dot',
+      ];
+      for (const layerId of trackerLayerIds) {
+        if (map.getLayer(layerId)) {
+          map.setLayoutProperty(layerId, 'visibility', liveVis);
+        }
+      }
+    } catch {
+      // Non-fatal tracker overlay sync error
+    }
+  }, [actualTrackData, logbookPinsData, liveVesselData, showLiveTrack, mapLoaded]);
+
   // Effect 5 (ISOLATED): Pin-drop crosshair cursor & coordinate capture while pinDropMode is active
   useEffect(() => {
     const map = mapRef.current;
@@ -1869,7 +2146,8 @@ export default function VoyageCorridorMap({
     (showWind ? 1 : 0) +
     (showCurrents ? 1 : 0) +
     (showHazards ? 1 : 0) +
-    (showBlocked ? 1 : 0);
+    (showBlocked ? 1 : 0) +
+    (showLiveTrack ? 1 : 0);
 
   const renderOverlayToggleButtons = (compactDesktop: boolean) => {
     const sizeClass = compactDesktop
@@ -1936,6 +2214,22 @@ export default function VoyageCorridorMap({
           <span className="h-2 w-2 rounded-full bg-[#D84F29] shrink-0" aria-hidden="true" />
           <Layers className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
           <span>{showBlocked ? 'Blocked On' : 'Blocked Off'}</span>
+        </button>
+
+        <button
+          type="button"
+          data-testid="voyages-live-track-toggle"
+          aria-pressed={showLiveTrack}
+          onClick={() => setShowLiveTrackOverride(!showLiveTrack)}
+          className={`inline-flex items-center gap-1.5 rounded-full border font-mono font-bold uppercase tracking-[0.08em] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E] focus-visible:ring-offset-1 ${sizeClass} ${
+            showLiveTrack
+              ? 'border-[#09384E] bg-[#09384E] text-[#FAFBF4] shadow-sm'
+              : 'border-[#D4D7C5] bg-[#FAFBF4] text-[#53717F] hover:bg-[#E3F0F0]'
+          }`}
+        >
+          <span className="h-2 w-2 rounded-full bg-[#1B7A5E] shrink-0" aria-hidden="true" />
+          <Satellite className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+          <span>Live Track</span>
         </button>
 
         {webglAvailable && (
@@ -2405,6 +2699,92 @@ export default function VoyageCorridorMap({
                   </g>
                 );
               })}
+
+              {/* SVG Fallback: Live Boat Tracker Actual GPS Track (#1B7A5E) */}
+              {showLiveTrack &&
+                actualTrackData.features.map((feat, idx) => {
+                  const segments =
+                    feat.geometry.type === 'LineString'
+                      ? [feat.geometry.coordinates]
+                      : feat.geometry.coordinates;
+                  const d = segments
+                    .filter((seg) => seg.length > 0)
+                    .map((seg) =>
+                      seg
+                        .map((pt, i) => {
+                          const [x, y] = svgFallbackProjection.project(pt[0], pt[1]);
+                          return `${i === 0 ? 'M' : 'L'}${x},${y}`;
+                        })
+                        .join(' ')
+                    )
+                    .join(' ');
+                  return (
+                    <path
+                      key={`live-track-${idx}`}
+                      data-testid="svg-actual-gps-track"
+                      d={d}
+                      fill="none"
+                      stroke="#1B7A5E"
+                      strokeWidth="3.2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+                  );
+                })}
+
+              {/* SVG Fallback: Geo-Pinned Logbook Dispatch Markers (#C39F58) */}
+              {showLiveTrack &&
+                logbookPinsData.features.map((feat) => {
+                  const [lon, lat] = feat.geometry.coordinates;
+                  const [cx, cy] = svgFallbackProjection.project(lon, lat);
+                  const props = feat.properties;
+                  return (
+                    <g
+                      key={`logpin-${props.id}`}
+                      data-testid={`svg-logbook-pin-${props.id}`}
+                    >
+                      <circle
+                        cx={cx}
+                        cy={cy}
+                        r={5}
+                        fill="#C39F58"
+                        stroke="#09384E"
+                        strokeWidth="1.6"
+                      />
+                    </g>
+                  );
+                })}
+
+              {/* SVG Fallback: Live Vessel Beacon (#D84F29) */}
+              {showLiveTrack &&
+                liveVesselData.features.map((feat) => {
+                  const [lon, lat] = feat.geometry.coordinates;
+                  const [cx, cy] = svgFallbackProjection.project(lon, lat);
+                  return (
+                    <g
+                      key="svg-live-vessel-beacon"
+                      data-testid="svg-live-vessel-beacon"
+                    >
+                      <circle
+                        cx={cx}
+                        cy={cy}
+                        r={11}
+                        fill="#D84F29"
+                        fillOpacity="0.22"
+                        stroke="#D84F29"
+                        strokeWidth="1.2"
+                      />
+                      <circle
+                        cx={cx}
+                        cy={cy}
+                        r={6}
+                        fill="#D84F29"
+                        stroke="#FAFBF4"
+                        strokeWidth="2"
+                      />
+                    </g>
+                  );
+                })}
             </svg>
 
             {fallbackSelectedMarker && (
@@ -2430,6 +2810,65 @@ export default function VoyageCorridorMap({
           </div>
         )}
       </div>
+
+      {/* Live Vessel XTE / Next Port ETA HUD Strip (visible when Live Track overlay is active) */}
+      {showLiveTrack && (
+        <div
+          data-testid="voyages-live-tracker-hud"
+          className="flex flex-wrap items-center justify-between gap-2.5 border-t border-[#1B7A5E]/50 bg-[#05202E] px-4 sm:px-5 py-2.5 font-mono text-[11px] text-[#FAFBF4] tabular-nums"
+        >
+          <div className="flex flex-wrap items-center gap-2.5 min-w-0">
+            <span className="inline-flex items-center gap-1 rounded-full border border-[#1B7A5E] bg-[#1B7A5E]/30 px-2 py-0.5 text-[9.5px] font-bold uppercase tracking-[0.1em] text-[#FAFBF4]">
+              <Satellite className="h-3 w-3 text-[#C39F58]" aria-hidden="true" />
+              <span>{liveTrackerSnapshot?.freshnessLabel ?? 'PRE-DEPARTURE'}</span>
+            </span>
+            <span className="font-semibold text-[#FAFBF4] truncate">
+              {liveTrackerSnapshot?.locationLabel ?? 'Santa Barbara Harbor • Marina 1'}
+            </span>
+            <span className="text-[#E5CC8F]">
+              {liveTrackerSnapshot?.formattedCoords ?? '34°24.4′N, 119°41.3′W'}
+            </span>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-3 text-[10.5px] text-[#CBE3E6]">
+            {liveTrackerSnapshot?.projection ? (
+              <>
+                <span>
+                  XTE:{' '}
+                  <strong className="text-[#FAFBF4]">
+                    {liveTrackerSnapshot.projection.xteSide === 'on-track'
+                      ? 'On Track'
+                      : `${liveTrackerSnapshot.projection.xteNM.toFixed(1)} NM ${liveTrackerSnapshot.projection.xteSide}`}
+                  </strong>
+                </span>
+                {liveTrackerSnapshot.projection.nextPortName && (
+                  <span>
+                    Next:{' '}
+                    <strong className="text-[#E5CC8F]">
+                      {liveTrackerSnapshot.projection.nextPortName} (
+                      {liveTrackerSnapshot.projection.distanceToNextPortNM.toFixed(0)} NM)
+                    </strong>
+                  </span>
+                )}
+                <span>
+                  ETA:{' '}
+                  <strong className="text-[#FAFBF4]">
+                    {new Date(liveTrackerSnapshot.projection.liveEtaIso).toLocaleDateString(
+                      'en-US',
+                      { month: 'short', day: 'numeric', timeZone: 'UTC' }
+                    )}{' '}
+                    ({liveTrackerSnapshot.projection.etaBasis === 'live-sog' ? 'Live SOG' : 'Polar'})
+                  </strong>
+                </span>
+              </>
+            ) : (
+              <span>
+                No underway fixes logged yet &bull; Actual track renders in Reef Emerald once underway
+              </span>
+            )}
+          </div>
+        </div>
+      )}
 
       {/* Integrated 12-Month Pelagic Climatology Scrubber Bar */}
       <div
@@ -2641,7 +3080,7 @@ export default function VoyageCorridorMap({
           </span>
           <span className="inline-flex items-center gap-1.5">
             <span className="h-2.5 w-2.5 rounded-full bg-[#1B7A5E]" aria-hidden="true" />
-            <span>Custom / Anchorage Stop</span>
+            <span>Custom / Live Track</span>
           </span>
         </div>
       </div>
