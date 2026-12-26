@@ -42,6 +42,7 @@ import {
 import { computeVoyageRegulatoryLedger } from '@/lib/regulatory-ledger';
 import {
   buildVoyageDossierData,
+  isTransientDossierScenarioId,
   loadVoyageDossierDraft,
   mapVesselIdToQueryParam,
 } from '@/lib/voyage-dossier';
@@ -241,12 +242,8 @@ export default function VoyageDossierPrintClient({
         hasExplicitVesselParam,
       });
       setScenario(hydrated.scenario);
-      if (!hasExplicitStartParam && hydrated.scenario.defaultStartDateIso) {
-        setStartDateIso(hydrated.scenario.defaultStartDateIso);
-      }
-      if (!hasExplicitVesselParam && fetched.vesselProfileId) {
-        setVesselKey(mapVesselIdToQueryParam(fetched.vesselProfileId));
-      }
+      setStartDateIso(hydrated.nextStartDateIso);
+      setVesselKey(hydrated.nextVesselKey);
       // Suppress the unsaved-draft warning if the remote saved scenario resolves cleanly
       setDraftNotice(null);
     };
@@ -391,8 +388,7 @@ export default function VoyageDossierPrintClient({
     params.set('dest', scenario.destinationNodeId);
     if (
       typeof scenario.id === 'string' &&
-      !scenario.id.endsWith('-custom') &&
-      !scenario.id.startsWith('dyn-')
+      !isTransientDossierScenarioId(scenario.id)
     ) {
       params.set('scenario', scenario.id);
     }

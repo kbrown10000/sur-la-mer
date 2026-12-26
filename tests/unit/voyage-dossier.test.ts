@@ -13,10 +13,13 @@ import { CORRIDOR_EDGE_MAP } from '@/data/network/corridors';
 import { FLAGSHIP_VOYAGE_SCENARIO } from '@/data/network/flagship-adapter';
 import { NAV_NODE_MAP, NAV_NODES } from '@/data/network/nodes';
 import {
+  buildScenarioWithAdjustedLayover,
   CURATED_VOYAGE_PRESETS,
+  getVariantScenarioById,
   VOYAGE_A2_SCENARIO,
   VOYAGE_B1_SCENARIO,
   VOYAGE_B2_SCENARIO,
+  VOYAGE_C1_SCENARIO,
 } from '@/data/network/voyage-presets';
 import { SUR_LA_MER_ENVELOPE } from '@/data/yacht-specs';
 import { computeVoyageTimeline } from '@/lib/layover-engine';
@@ -29,6 +32,7 @@ import {
   loadVoyageDossierDraft,
   normalizePrintablePortDossier,
   saveVoyageDossierDraft,
+  shouldPersistDossierDraft,
   type DossierSchematicData,
 } from '@/lib/voyage-dossier';
 import type { PlannerAnchorage } from '@/types/planner';
@@ -737,5 +741,187 @@ describe('Voyage Printable Passage Dossier Compiler & Vector Schematic', () => {
     });
     expect(withExplicit.nextStartDateIso).toBe('2028-09-01');
     expect(withExplicit.nextVesselKey).toBe('shoal-cruiser');
+  });
+
+  it('detects modified variant nights, adjusted layovers, and Pathfinder drafts while omitting drafts for unmodified routes', () => {
+    // Unmodified curated preset -> false
+    expect(
+      shouldPersistDossierDraft({
+        scenario: VOYAGE_B1_SCENARIO,
+        referenceMatch: VOYAGE_B1_SCENARIO,
+      })
+    ).toBe(false);
+
+    // Unmodified variant -> false
+    const variantA3 = getVariantScenarioById('variant-a3-sb-to-toronto-erie');
+    expect(variantA3).toBeDefined();
+    expect(
+      shouldPersistDossierDraft({
+        scenario: variantA3!,
+        referenceMatch: variantA3!,
+      })
+    ).toBe(false);
+
+    // Unmodified saved scenario (UUID with persisted anchorNightsAtDest > 0) -> false
+    const savedScenario: VoyageScenario = {
+      ...VOYAGE_B1_SCENARIO,
+      id: '22222222-2222-4222-8222-222222222222',
+      corridorRefs: VOYAGE_B1_SCENARIO.corridorRefs.map((ref, idx) =>
+        idx === 0 ? { ...ref, anchorNightsAtDest: 4 } : { ...ref }
+      ),
+    };
+    expect(
+      shouldPersistDossierDraft({
+        scenario: savedScenario,
+        referenceMatch: {
+          corridorRefs: savedScenario.corridorRefs,
+          layovers: savedScenario.layovers,
+        },
+      })
+    ).toBe(false);
+
+    // Edited variant anchor nights (keeps variant-* ID since isCuratedPreset is false) -> true
+    const editedVariantA3: VoyageScenario = {
+      ...variantA3!,
+      corridorRefs: variantA3!.corridorRefs.map((ref, idx) =>
+        idx === 0 ? { ...ref, anchorNightsAtDest: (ref.anchorNightsAtDest ?? 0) + 5 } : { ...ref }
+      ),
+    };
+    expect(
+      shouldPersistDossierDraft({
+        scenario: editedVariantA3,
+        referenceMatch: variantA3!,
+      })
+    ).toBe(true);
+
+    // Adjusted layover resume month/day on curated preset (preserves preset ID) -> true
+    expect(VOYAGE_C1_SCENARIO.layovers.length).toBeGreaterThan(0);
+    const currentResumeMonth = VOYAGE_C1_SCENARIO.layovers[0].targetResumeMonthIndex;
+    const adjustedLayoverPreset = buildScenarioWithAdjustedLayover(
+      VOYAGE_C1_SCENARIO,
+      (currentResumeMonth + 1) % 12,
+      20
+    );
+    expect(adjustedLayoverPreset.id).toBe(VOYAGE_C1_SCENARIO.id);
+    expect(
+      shouldPersistDossierDraft({
+        scenario: adjustedLayoverPreset,
+        referenceMatch: VOYAGE_C1_SCENARIO,
+      })
+    ).toBe(true);
+
+    // Pathfinder dyn-* route -> true
+    const pathfinderScenario: VoyageScenario = {
+      ...VOYAGE_B1_SCENARIO,
+      id: 'dyn-miami-to-toronto-1',
+    };
+    expect(
+      shouldPersistDossierDraft({
+        scenario: pathfinderScenario,
+        referenceMatch: pathfinderScenario,
+      })
+    ).toBe(true);
+
+    // Non-empty viaNodeIds -> true
+    expect(
+      shouldPersistDossierDraft({
+        scenario: VOYAGE_B1_SCENARIO,
+        referenceMatch: VOYAGE_B1_SCENARIO,
+        viaNodeIds: ['charleston'],
+      })
+    ).toBe(true);
+
+    // Transient -layover- ID -> true
+    const layoverSwitchScenario: VoyageScenario = {
+      ...VOYAGE_C1_SCENARIO,
+      id: 'gibraltar-to-toronto-layover-st-martin',
+    };
+    expect(
+      shouldPersistDossierDraft({
+        scenario: layoverSwitchScenario,
+        referenceMatch: layoverSwitchScenario,
+      })
+    ).toBe(true);
+
+    // Missing referenceMatch -> true
+    expect(
+      shouldPersistDossierDraft({
+        scenario: savedScenario,
+        referenceMatch: null,
+      })
+    ).toBe(true);
+  });
+
+  it('rejects tampered draft layovers missing required LayoverBlock fields while preserving valid layover drafts', () => {
+    const originalWindow = globalThis.window;
+    try {
+      const store = new Map<string, string>();
+      const mockStorage = {
+        getItem: (k: string) => store.get(k) ?? null,
+        setItem: (k: string, v: string) => {
+          store.set(k, v);
+        },
+        removeItem: (k: string) => {
+          store.delete(k);
+        },
+      };
+      Object.defineProperty(globalThis, 'window', {
+        value: { sessionStorage: mockStorage },
+        configurable: true,
+        writable: true,
+      });
+
+      // Tampered layovers missing recommendedHarbors & targetResumeMonthIndex -> rejected (null)
+      store.set(
+        `${DOSSIER_DRAFT_STORAGE_PREFIX}tampered-layover-missing-harbors`,
+        JSON.stringify({
+          scenario: {
+            ...VOYAGE_B1_SCENARIO,
+            layovers: [{ nodeId: 'miami' }],
+          },
+          startDateIso: '2028-05-15',
+          vesselKey: 'sur-la-mer',
+          createdAtIso: '2028-01-01T00:00:00.000Z',
+        })
+      );
+      expect(loadVoyageDossierDraft('tampered-layover-missing-harbors')).toBeNull();
+
+      // Tampered layover with non-array recommendedHarbors -> rejected (null)
+      store.set(
+        `${DOSSIER_DRAFT_STORAGE_PREFIX}tampered-layover-bad-harbors`,
+        JSON.stringify({
+          scenario: {
+            ...VOYAGE_B1_SCENARIO,
+            layovers: [
+              {
+                nodeId: 'miami',
+                targetResumeMonthIndex: 4,
+                recommendedHarbors: 'Miami Beach Marina',
+              },
+            ],
+          },
+          startDateIso: '2028-05-15',
+        })
+      );
+      expect(loadVoyageDossierDraft('tampered-layover-bad-harbors')).toBeNull();
+
+      // Valid scenario with full LayoverBlock (VOYAGE_C1_SCENARIO) -> accepted
+      const validLayoverToken = saveVoyageDossierDraft({
+        scenario: VOYAGE_C1_SCENARIO,
+        startDateIso: VOYAGE_C1_SCENARIO.defaultStartDateIso,
+        vesselKey: 'sur-la-mer',
+        createdAtIso: '2028-01-01T00:00:00.000Z',
+      });
+      expect(validLayoverToken).toMatch(/^draft-/);
+      const loadedLayover = loadVoyageDossierDraft(validLayoverToken!);
+      expect(loadedLayover?.scenario.id).toBe(VOYAGE_C1_SCENARIO.id);
+      expect(loadedLayover?.scenario.layovers.length).toBe(VOYAGE_C1_SCENARIO.layovers.length);
+    } finally {
+      Object.defineProperty(globalThis, 'window', {
+        value: originalWindow,
+        configurable: true,
+        writable: true,
+      });
+    }
   });
 });

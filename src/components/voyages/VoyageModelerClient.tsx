@@ -70,7 +70,9 @@ import { computeVoyageRegulatoryLedger } from '@/lib/regulatory-ledger';
 import { getCorridorAnchorageCatalog } from '@/lib/voyage-customizer';
 import {
   buildVoyageDossierUrl,
+  isTransientDossierScenarioId,
   saveVoyageDossierDraft,
+  shouldPersistDossierDraft,
 } from '@/lib/voyage-dossier';
 import { getOrCreateVoyageVoterKey } from '@/lib/voyage-voter';
 import type { LiveMarineWeatherResponse } from '@/types/pilotage';
@@ -1514,30 +1516,19 @@ export default function VoyageModelerClient() {
   };
 
   const handleOpenPrintableDossier = useCallback(() => {
-    const isCuratedPresetMatch = CURATED_VOYAGE_PRESETS.some(
-      (p) => p.id === activeScenario.id
-    );
-    const isVariantMatch = Boolean(getVariantScenarioById(activeScenario.id));
+    const presetMatch =
+      CURATED_VOYAGE_PRESETS.find((p) => p.id === activeScenario.id) ?? null;
+    const variantMatch = getVariantScenarioById(activeScenario.id) ?? null;
     const savedMatch =
       savedScenarios.find((s) => s.id === activeScenario.id) ?? null;
 
-    const isSavedModified = savedMatch
-      ? JSON.stringify(activeScenario.corridorRefs) !==
-          JSON.stringify(savedMatch.corridorRefs) ||
-        JSON.stringify(activeScenario.layovers) !==
-          JSON.stringify(savedMatch.layovers)
-      : false;
-
-    const isTransientId =
-      activeScenario.id.endsWith('-custom') ||
-      activeScenario.id.startsWith('dyn-') ||
-      activeScenario.id.includes('-layover-');
-
-    const isUnsavedDraft =
-      isTransientId ||
-      viaNodeIds.length > 0 ||
-      isSavedModified ||
-      (!isCuratedPresetMatch && !isVariantMatch && !savedMatch);
+    const referenceMatch = savedMatch ?? presetMatch ?? variantMatch;
+    const isTransientId = isTransientDossierScenarioId(activeScenario.id);
+    const isUnsavedDraft = shouldPersistDossierDraft({
+      scenario: activeScenario,
+      referenceMatch,
+      viaNodeIds,
+    });
 
     const draftKey = isUnsavedDraft
       ? saveVoyageDossierDraft({
@@ -1566,7 +1557,7 @@ export default function VoyageModelerClient() {
   }, [
     savedScenarios,
     activeScenario,
-    viaNodeIds.length,
+    viaNodeIds,
     startDateIso,
     vesselKey,
     namingMode,

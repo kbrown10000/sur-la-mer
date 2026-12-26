@@ -35,8 +35,10 @@ import {
 import type { VoyageRegulatoryLedger } from '@/lib/regulatory-ledger';
 import {
   buildVoyageDossierUrl,
+  isTransientDossierScenarioId,
   mapVesselIdToQueryParam,
   saveVoyageDossierDraft,
+  shouldPersistDossierDraft,
 } from '@/lib/voyage-dossier';
 import {
   getVerdictBadgeClasses,
@@ -232,25 +234,12 @@ export default function ScenarioComparatorDrawer({
       onOpenDossier();
       return;
     }
-    const isSavedUuid =
-      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
-        activeScenario.id
-      );
-    const isKnownStatic = Boolean(resolveKnownVoyageById(activeScenario.id));
-    const isTransientId =
-      activeScenario.id.endsWith('-custom') ||
-      activeScenario.id.startsWith('dyn-') ||
-      activeScenario.id.includes('-layover-');
-    const hasCustomStopEdits = activeScenario.corridorRefs.some(
-      (r) =>
-        (r.anchorNightsAtDest ?? 0) > 0 ||
-        (r.selectedAnchorageIds?.length ?? 0) > 0 ||
-        Object.keys(r.intermediateNightsByStop ?? {}).length > 0
-    );
-    const isCustomUnsaved =
-      isTransientId ||
-      (!isSavedUuid && !isKnownStatic) ||
-      (!isSavedUuid && hasCustomStopEdits);
+    const knownStatic = resolveKnownVoyageById(activeScenario.id) ?? null;
+    const isTransientId = isTransientDossierScenarioId(activeScenario.id);
+    const isCustomUnsaved = shouldPersistDossierDraft({
+      scenario: activeScenario,
+      referenceMatch: knownStatic,
+    });
     const draftKey = isCustomUnsaved
       ? saveVoyageDossierDraft({
           scenario: activeScenario,

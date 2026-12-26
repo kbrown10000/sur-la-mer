@@ -452,6 +452,47 @@ export function buildVoyageDossierUrl(options: BuildVoyageDossierUrlOptions): st
   return qs ? `/voyages/dossier?${qs}` : '/voyages/dossier';
 }
 
+export interface DossierDraftReferenceScenario {
+  corridorRefs: VoyageScenario['corridorRefs'];
+  layovers: VoyageScenario['layovers'];
+}
+
+export function isTransientDossierScenarioId(scenarioId: string): boolean {
+  return (
+    scenarioId.endsWith('-custom') ||
+    scenarioId.startsWith('dyn-') ||
+    scenarioId.includes('-layover-')
+  );
+}
+
+/**
+ * Determines whether launching `/voyages/dossier` requires persisting an unsaved
+ * working draft in `sessionStorage` so custom anchor nights, toggled intermediate
+ * anchorages, adjusted layover dates, or transient Pathfinder routes are preserved
+ * without needlessly polluting clean preset, variant, or saved-scenario links.
+ */
+export function shouldPersistDossierDraft(params: {
+  scenario: Pick<VoyageScenario, 'id' | 'corridorRefs' | 'layovers'>;
+  referenceMatch?: DossierDraftReferenceScenario | null;
+  viaNodeIds?: readonly string[];
+}): boolean {
+  const { scenario, referenceMatch = null, viaNodeIds } = params;
+  const isTransientId = isTransientDossierScenarioId(scenario.id);
+  const isReferenceModified = referenceMatch
+    ? JSON.stringify(scenario.corridorRefs) !==
+        JSON.stringify(referenceMatch.corridorRefs) ||
+      JSON.stringify(scenario.layovers) !==
+        JSON.stringify(referenceMatch.layovers)
+    : false;
+
+  return (
+    isTransientId ||
+    (viaNodeIds?.length ?? 0) > 0 ||
+    isReferenceModified ||
+    !referenceMatch
+  );
+}
+
 export function saveVoyageDossierDraft(payload: VoyageDossierDraftPayload): string | null {
   if (typeof window === 'undefined') {
     return null;
@@ -540,7 +581,14 @@ export function loadVoyageDossierDraft(draftKey: string): VoyageDossierDraftPayl
     }
 
     for (const lv of scenario.layovers) {
-      if (!isPlainRecord(lv)) {
+      if (
+        !isPlainRecord(lv) ||
+        typeof lv.nodeId !== 'string' ||
+        !lv.nodeId.trim() ||
+        typeof lv.targetResumeMonthIndex !== 'number' ||
+        !Number.isFinite(lv.targetResumeMonthIndex) ||
+        !Array.isArray(lv.recommendedHarbors)
+      ) {
         return null;
       }
     }
