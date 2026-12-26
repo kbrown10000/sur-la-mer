@@ -21,26 +21,44 @@ import type { VoyageScenario } from '@/types/routing';
 export interface CorridorPlaybookPanelProps {
   scenario: VoyageScenario;
   playbooks?: readonly CorridorPlaybook[];
+  requestedPlaybookId?: CorridorPlaybook['id'] | null;
+  onActivePlaybookChange?: (id: CorridorPlaybook['id']) => void;
 }
 
 export default function CorridorPlaybookPanel({
   scenario,
   playbooks,
+  requestedPlaybookId,
+  onActivePlaybookChange,
 }: CorridorPlaybookPanelProps) {
   const playbookList =
     playbooks && playbooks.length > 0 ? playbooks : CORRIDOR_PLAYBOOKS;
   const suggestedId = pickDefaultCorridorPlaybookId(scenario);
-  const [activeId, setActiveId] = useState<CorridorPlaybook['id']>(suggestedId);
+  const [activeId, setActiveId] = useState<CorridorPlaybook['id']>(
+    requestedPlaybookId ?? suggestedId
+  );
 
   useEffect(() => {
-    setActiveId(suggestedId);
-  }, [suggestedId, scenario.id]);
+    if (requestedPlaybookId) {
+      setActiveId(requestedPlaybookId);
+    }
+  }, [requestedPlaybookId]);
+
+  useEffect(() => {
+    if (!requestedPlaybookId) {
+      setActiveId(suggestedId);
+    }
+  }, [suggestedId, scenario.id, requestedPlaybookId]);
 
   const playbook =
     playbookList.find((pb) => pb.id === activeId) ??
     playbookList[0] ??
     CORRIDOR_PLAYBOOK_MAP.get(activeId) ??
     CORRIDOR_PLAYBOOKS[0];
+
+  useEffect(() => {
+    onActivePlaybookChange?.(playbook.id);
+  }, [playbook.id, onActivePlaybookChange]);
 
   const maxAbsLift = Math.max(
     1,
@@ -58,7 +76,10 @@ export default function CorridorPlaybookPanel({
         type="button"
         aria-pressed={isSelected}
         data-rail-active={isSelected ? 'true' : undefined}
-        onClick={() => setActiveId(pb.id)}
+        onClick={() => {
+          setActiveId(pb.id);
+          onActivePlaybookChange?.(pb.id);
+        }}
         className={`text-left min-h-[44px] rounded-xl border p-3.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E] cursor-pointer ${
           useScalableRail ? 'shrink-0 w-[240px] sm:w-[260px]' : 'w-full'
         } ${

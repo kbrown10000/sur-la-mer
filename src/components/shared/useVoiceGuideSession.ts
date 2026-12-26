@@ -17,7 +17,8 @@ import {
   VOICE_GUIDE_WS_BASE,
   buildVoiceGuideSystemInstruction,
 } from '@/lib/voice-guide-prompt';
-import { executeVoiceGuideTool } from '@/lib/voice-guide-tools';
+import { executeVoiceToolCall } from '@/lib/voyage-voice-actions';
+import { getVoyageVoiceSnapshot } from '@/lib/voyage-voice-bridge';
 import { playSunsetConch } from '@/lib/conch-audio';
 
 export type VoiceSessionStatus = 'idle' | 'connecting' | 'live' | 'error';
@@ -40,6 +41,8 @@ export interface UseVoiceGuideSessionResult {
   status: VoiceSessionStatus;
   error: string | null;
   isMuted: boolean;
+  micAvailable: boolean;
+  micNotice: string | null;
   isGuideSpeaking: boolean;
   micLevel: number;
   guideLevel: number;
@@ -49,7 +52,7 @@ export interface UseVoiceGuideSessionResult {
   startSession: (initialPrompt?: string) => Promise<void>;
   stopSession: () => void;
   toggleMute: () => void;
-  sendTextPrompt: (text: string) => void;
+  sendTextPrompt: (text: string) => boolean;
 }
 
 export function useVoiceGuideSession({
@@ -65,6 +68,8 @@ export function useVoiceGuideSession({
   const [status, setStatus] = useState<VoiceSessionStatus>('idle');
   const [error, setError] = useState<string | null>(null);
   const [isMuted, setIsMuted] = useState(false);
+  const [micAvailable, setMicAvailable] = useState(true);
+  const [micNotice, setMicNotice] = useState<string | null>(null);
   const [isGuideSpeaking, setIsGuideSpeaking] = useState(false);
   const [micLevel, setMicLevel] = useState(0);
   const [guideLevel, setGuideLevel] = useState(0);
@@ -140,6 +145,8 @@ export function useVoiceGuideSession({
     cleanupResources();
     setStatus('idle');
     setIsMuted(false);
+    setMicAvailable(true);
+    setMicNotice(null);
     setError(null);
     onStatusAnnouncement?.('Voice Guide disconnected.');
   }, [cleanupResources, onStatusAnnouncement]);
@@ -172,10 +179,10 @@ export function useVoiceGuideSession({
   }, [status]);
 
   const sendTextPrompt = useCallback(
-    (text: string) => {
+    (text: string): boolean => {
       const trimmed = text.trim();
       const ws = wsRef.current;
-      if (!trimmed || !ws || ws.readyState !== WebSocket.OPEN) return;
+      if (!trimmed || !ws || ws.readyState !== WebSocket.OPEN) return false;
 
       appendTranscript('user', trimmed, false);
       ws.send(
@@ -191,6 +198,7 @@ export function useVoiceGuideSession({
           },
         })
       );
+      return true;
     },
     [appendTranscript]
   );
@@ -213,6 +221,9 @@ export function useVoiceGuideSession({
       setupCompleteRef.current = false;
       pendingInitialPromptRef.current = initialPrompt ?? null;
       setError(null);
+      setMicAvailable(true);
+      setMicNotice(null);
+      setIsMuted(false);
       setStatus('connecting');
       setTranscript([]);
       onSessionStarted?.();
@@ -224,10 +235,14 @@ export function useVoiceGuideSession({
           setIsGuideSpeaking(speaking);
           setGuideLevel(level);
         });
-        await player.resume();
+        try {
+          await player.resume();
+        } catch {
+          // Allow live text/listen-only session even if AudioContext resume is restricted
+        }
         playerRef.current = player;
 
-        // 2. Request microphone permission early so failures surface cleanly
+        // 2. Prepare microphone capture instance (started after setupComplete)
         const mic = new GeminiLiveMicCapture();
         micRef.current = mic;
 
@@ -255,6 +270,7 @@ export function useVoiceGuideSession({
           const systemInstruction = buildVoiceGuideSystemInstruction({
             crewName: crew.displayName || crew.handle,
             currentPath: pathnameRef.current,
+            voyageSnapshot: getVoyageVoiceSnapshot(),
           });
           ws.send(
             JSON.stringify({
@@ -292,6 +308,7 @@ export function useVoiceGuideSession({
 
           if (msg.setupComplete && !setupCompleteRef.current) {
             setupCompleteRef.current = true;
+            let micStarted = false;
             try {
               await mic.start((base64Pcm16, rms) => {
                 setMicLevel(rms);
@@ -314,33 +331,53 @@ export function useVoiceGuideSession({
                   );
                 }
               });
+              micStarted = true;
+              setMicAvailable(true);
+              setMicNotice(null);
             } catch (micErr) {
-              const message =
-                micErr instanceof Error
+              // Non-fatal degradation (Decision D6 + Advisory 2):
+              // release any partial stream/context before entering live text & listen-only mode
+              void mic.stop();
+              micRef.current = null;
+              setMicAvailable(false);
+              setIsMuted(true);
+              const detail =
+                micErr instanceof Error && micErr.message
                   ? micErr.message
-                  : 'Microphone permission was denied.';
-              setError(message);
-              setStatus('error');
-              cleanupResources();
-              return;
+                  : 'Microphone permission was denied or no mic was found.';
+              const notice = `Live text & listen-only mode active (${detail}). Type commands below or tap a quick action.`;
+              setMicNotice(notice);
+              appendTranscript(
+                'system',
+                'Microphone unavailable — live text & listen-only mode active.',
+                false
+              );
+              onStatusAnnouncement?.(notice);
             }
 
             setStatus('live');
-            onStatusAnnouncement?.('Voice Guide is live. Speak anytime.');
+            if (micStarted) {
+              onStatusAnnouncement?.('Voice Guide is live. Speak anytime.');
+            }
 
             // Kick off a brief warm greeting or the user's selected starter prompt
+            const liveSnap = getVoyageVoiceSnapshot();
             const opener =
               pendingInitialPromptRef.current ||
-              `Greet ${crew.displayName || crew.handle} briefly (2 short sentences) as the S/V Sur La Mer Voice Guide, mention what page they are currently on, and ask what they would like to explore.`;
+              (liveSnap
+                ? `Greet ${crew.displayName || crew.handle} briefly (2 short sentences) as the S/V Sur La Mer First Mate linked to ${liveSnap.shortTitle} on Route Studio, and offer to load routes, scrub months, check kitty/deadlines, or read playbooks.`
+                : `Greet ${crew.displayName || crew.handle} briefly (2 short sentences) as the S/V Sur La Mer Voice Guide, mention what page they are currently on, and ask what they would like to explore.`);
             pendingInitialPromptRef.current = null;
-            ws.send(
-              JSON.stringify({
-                clientContent: {
-                  turns: [{ role: 'user', parts: [{ text: opener }] }],
-                  turnComplete: true,
-                },
-              })
-            );
+            if (ws.readyState === WebSocket.OPEN) {
+              ws.send(
+                JSON.stringify({
+                  clientContent: {
+                    turns: [{ role: 'user', parts: [{ text: opener }] }],
+                    turnComplete: true,
+                  },
+                })
+              );
+            }
           }
 
           if (msg.interrupted) {
@@ -359,27 +396,33 @@ export function useVoiceGuideSession({
           }
 
           if (msg.toolCalls.length > 0 && ws.readyState === WebSocket.OPEN) {
-            const functionResponses = await Promise.all(
-              msg.toolCalls.map(async (call) => {
-                const result = await executeVoiceGuideTool(call.name, call.args, {
-                  currentPath: pathnameRef.current,
-                  navigate: (path) => router.push(path),
-                  soundConch: () => playSunsetConch(),
-                  playRadioTrack: (trackId) => onPlayRadioTrack?.(trackId),
-                  stopRadio: () => onStopRadio?.(),
-                });
-                setLastAction(result.summary);
-                appendTranscript('system', result.summary, false);
-                onStatusAnnouncement?.(result.summary);
-                return {
-                  id: call.id,
-                  name: call.name,
-                  response: result.ok
-                    ? { ok: true, ...(result.data ?? {}) }
-                    : { ok: false, error: result.error ?? 'Tool failed.' },
-                };
-              })
-            );
+            const functionResponses: Array<{
+              id: string;
+              name: string;
+              response: Record<string, unknown>;
+            }> = [];
+
+            // Execute sequentially so batched calls like [load_voyage_preset, scrub_climatology_month]
+            // observe synchronous controller updates in order with zero race conditions.
+            for (const call of msg.toolCalls) {
+              const result = await executeVoiceToolCall(call, {
+                currentPath: pathnameRef.current,
+                router,
+                appendTranscript,
+                soundConch: () => playSunsetConch(),
+                playRadioTrack: (trackId) => onPlayRadioTrack?.(trackId),
+                stopRadio: () => onStopRadio?.(),
+              });
+              setLastAction(result.summary);
+              onStatusAnnouncement?.(result.summary);
+              functionResponses.push({
+                id: call.id,
+                name: call.name,
+                response: result.ok
+                  ? { ok: true, ...(result.data ?? {}) }
+                  : { ok: false, error: result.error ?? 'Tool failed.' },
+              });
+            }
 
             if (ws.readyState === WebSocket.OPEN) {
               ws.send(
@@ -432,6 +475,7 @@ export function useVoiceGuideSession({
   );
 
   const toggleMute = useCallback(() => {
+    if (!micRef.current) return;
     setIsMuted((prev) => {
       const next = !prev;
       micRef.current?.setMuted(next);
@@ -444,6 +488,8 @@ export function useVoiceGuideSession({
     status,
     error,
     isMuted,
+    micAvailable,
+    micNotice,
     isGuideSpeaking,
     micLevel,
     guideLevel,

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import * as maplibregl from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import {
@@ -94,6 +94,8 @@ export interface VoyageCorridorMapProps {
   pinDropMode?: boolean;
   onMapClickPin?: (lat: number, lon: number) => void;
   liveWeatherSamplePoints?: CorridorSamplePoint[];
+  previewMonth?: number | null;
+  onPreviewMonthChange?: (month: number | null) => void;
 }
 
 type MapMode = '3d-globe' | '2d-nautical';
@@ -538,6 +540,8 @@ export default function VoyageCorridorMap({
   pinDropMode = false,
   onMapClickPin,
   liveWeatherSamplePoints,
+  previewMonth: controlledPreviewMonth,
+  onPreviewMonthChange,
 }: VoyageCorridorMapProps) {
   const scrubberId = useId();
   const mobileLayersTrayId = useId();
@@ -559,7 +563,21 @@ export default function VoyageCorridorMap({
   const [fallbackSelectedMarker, setFallbackSelectedMarker] =
     useState<MapMarkerProperties | null>(null);
 
-  const [previewMonth, setPreviewMonth] = useState<number | null>(null);
+  const isControlledPreview = onPreviewMonthChange !== undefined;
+  const [internalPreviewMonth, setInternalPreviewMonth] = useState<number | null>(null);
+  const previewMonth = isControlledPreview
+    ? (controlledPreviewMonth ?? null)
+    : internalPreviewMonth;
+  const updatePreviewMonth = useCallback(
+    (next: number | null) => {
+      if (onPreviewMonthChange) {
+        onPreviewMonthChange(next);
+      } else {
+        setInternalPreviewMonth(next);
+      }
+    },
+    [onPreviewMonthChange]
+  );
   const [isPlaying, setIsPlaying] = useState<boolean>(false);
   const [prefersReducedMotion, setPrefersReducedMotion] = useState<boolean>(false);
 
@@ -598,26 +616,33 @@ export default function VoyageCorridorMap({
   const routeDerivedYear = routeDerivedDate.getUTCFullYear();
 
   const effectiveMonth = previewMonth ?? routeDerivedMonth;
+  const effectiveMonthRef = useRef<number>(effectiveMonth);
+  effectiveMonthRef.current = effectiveMonth;
+
   const isPreviewingOverride =
     previewMonth !== null && previewMonth !== routeDerivedMonth;
 
-  // Clear preview override whenever scenario, departure date, or selected leg changes so chart stays synced
+  // In uncontrolled mode, clear preview override when route context changes.
+  // When controlled, VoyageModelerClient resets previewMonth imperatively on user actions
+  // so batched voice actions [load_voyage_preset, scrub_climatology_month(9)] never get clobbered.
   useEffect(() => {
-    setPreviewMonth(null);
+    if (!isControlledPreview) {
+      setInternalPreviewMonth(null);
+    }
     setIsPlaying(false);
-  }, [activeScenario.id, startDateIso, selectedLegIndex]);
+  }, [isControlledPreview, activeScenario.id, startDateIso, selectedLegIndex]);
 
   // Month animation timer (strictly halted when prefersReducedMotion is enabled)
   useEffect(() => {
     if (!isPlaying || prefersReducedMotion) return;
     const timer = window.setInterval(() => {
-      setPreviewMonth((prev) => {
-        const current = prev ?? routeDerivedMonth;
-        return current >= 12 ? 1 : current + 1;
-      });
+      const current = effectiveMonthRef.current;
+      const next = current >= 12 ? 1 : current + 1;
+      effectiveMonthRef.current = next;
+      updatePreviewMonth(next);
     }, 1400);
     return () => window.clearInterval(timer);
-  }, [isPlaying, prefersReducedMotion, routeDerivedMonth]);
+  }, [isPlaying, prefersReducedMotion, updatePreviewMonth]);
 
   const bounds = useMemo(
     () => computeScenarioBounds(activeScenario, comparedCandidates),
@@ -1631,7 +1656,7 @@ export default function VoyageCorridorMap({
     const baseIso = startDateIso || activeScenario.defaultStartDateIso;
     const nextIso = buildShiftedIsoDate(baseIso, effectiveMonth);
     onApplyStartMonth(nextIso);
-    setPreviewMonth(null);
+    updatePreviewMonth(null);
     setIsPlaying(false);
   };
 
@@ -2313,7 +2338,7 @@ export default function VoyageCorridorMap({
               onChange={(e) => {
                 const next = Number(e.target.value);
                 setIsPlaying(false);
-                setPreviewMonth(next === routeDerivedMonth ? null : next);
+                updatePreviewMonth(next === routeDerivedMonth ? null : next);
               }}
               className="w-full h-2 cursor-pointer rounded-full accent-[#D84F29] bg-[#1B576E] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C39F58]"
             />
@@ -2324,7 +2349,7 @@ export default function VoyageCorridorMap({
               <button
                 type="button"
                 onClick={() => {
-                  setPreviewMonth(null);
+                  updatePreviewMonth(null);
                   setIsPlaying(false);
                 }}
                 className="inline-flex min-h-[44px] sm:min-h-[34px] items-center gap-1.5 rounded-full border border-[#C39F58]/70 bg-[#05202E] hover:bg-[#1B576E] px-3 py-1 font-mono text-[10px] font-bold uppercase tracking-[0.08em] text-[#FAFBF4] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C39F58]"
@@ -2366,7 +2391,7 @@ export default function VoyageCorridorMap({
                 aria-pressed={isActive}
                 onClick={() => {
                   setIsPlaying(false);
-                  setPreviewMonth(monthNum === routeDerivedMonth ? null : monthNum);
+                  updatePreviewMonth(monthNum === routeDerivedMonth ? null : monthNum);
                 }}
                 className={`relative flex flex-col items-center justify-center min-h-[44px] sm:min-h-[34px] rounded-lg border font-mono text-[10px] font-bold uppercase tracking-[0.08em] tabular-nums transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C39F58] ${
                   isActive

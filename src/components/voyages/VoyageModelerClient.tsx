@@ -66,6 +66,10 @@ import WatchBillChecklistPanel, {
 } from '@/components/voyages/WatchBillChecklistPanel';
 import { BASIN_BY_ID, BASIN_REGISTRY } from '@/data/network/basins-and-aliases';
 import {
+  pickDefaultCorridorPlaybookId,
+  type CorridorPlaybook,
+} from '@/data/network/corridor-playbooks';
+import {
   CORRIDOR_EDGE_MAP,
   CORRIDOR_EDGES,
   getRouteGraph,
@@ -91,7 +95,10 @@ import {
   type DestinationResolutionResult,
 } from '@/lib/alias-resolver';
 import { findNavigableRoutes } from '@/lib/corridor-router';
-import { computeVoyageTimeline } from '@/lib/layover-engine';
+import {
+  computeVoyageTimeline,
+  parseUtcIsoDate,
+} from '@/lib/layover-engine';
 import {
   generateMultiLegVoyageGpx,
   getVoyageGpxFilename,
@@ -100,6 +107,10 @@ import {
   buildPersonaPacingPlan,
   parsePersonaParam,
 } from '@/lib/persona-pacing';
+import {
+  buildPreDepartureChecklist,
+  summarizeReadinessProgress,
+} from '@/lib/readiness-checklist';
 import { computeVoyageRegulatoryLedger } from '@/lib/regulatory-ledger';
 import {
   computeVoyageBudget,
@@ -108,6 +119,7 @@ import {
 } from '@/lib/voyage-budget';
 import {
   computeFuelStopLedger,
+  computeLockDeadlineHeadroom,
   getCorridorAnchorageCatalog,
 } from '@/lib/voyage-customizer';
 import {
@@ -116,7 +128,19 @@ import {
   saveVoyageDossierDraft,
   shouldPersistDossierDraft,
 } from '@/lib/voyage-dossier';
+import {
+  notifyVoyageVoiceSnapshotChange,
+  registerVoyageVoiceController,
+  type VoyageDeepDiveTabKey,
+  type VoyageVoiceAction,
+  type VoyageVoiceActionResult,
+  type VoyageVoiceSnapshot,
+} from '@/lib/voyage-voice-bridge';
 import { getOrCreateVoyageVoterKey } from '@/lib/voyage-voter';
+import {
+  DEFAULT_WATCH_BILL_CONFIG,
+  WATCH_SYSTEM_META,
+} from '@/lib/watch-bill';
 import type { VoyageBudgetOptions } from '@/types/budget';
 import type {
   PersonaPacingPlan,
@@ -247,6 +271,16 @@ function parseValidStartDateIso(
     return fallback;
   }
   return trimmed;
+}
+
+function shiftIsoDateToMonth(baseIso: string, targetMonth: number): string {
+  const dt = parseUtcIsoDate(baseIso);
+  const year = dt.getUTCFullYear();
+  const day = dt.getUTCDate();
+  const clampedMonth = Math.max(1, Math.min(12, Math.round(targetMonth)));
+  const maxDayInMonth = new Date(Date.UTC(year, clampedMonth, 0)).getUTCDate();
+  const safeDay = Math.min(day, maxDayInMonth);
+  return `${year}-${String(clampedMonth).padStart(2, '0')}-${String(safeDay).padStart(2, '0')}`;
 }
 
 function parseValidViaParam(
@@ -439,14 +473,7 @@ function parseVariantCodeParam(raw?: string | null): ExtendedVariantCode | null 
   return null;
 }
 
-type DeepDiveTabKey =
-  | 'ports'
-  | 'customizer'
-  | 'budget'
-  | 'watchbill'
-  | 'playbooks'
-  | 'provisioning'
-  | 'crew';
+type DeepDiveTabKey = VoyageDeepDiveTabKey;
 
 export default function VoyageModelerClient() {
   const router = useRouter();
@@ -577,6 +604,15 @@ export default function VoyageModelerClient() {
   );
   const [selectedLegIndex, setSelectedLegIndex] = useState<number | null>(null);
   const [deepDiveTab, setDeepDiveTab] = useState<DeepDiveTabKey>('ports');
+  const [previewMonth, setPreviewMonth] = useState<number | null>(null);
+  const [requestedPlaybookId, setRequestedPlaybookId] =
+    useState<CorridorPlaybook['id'] | null>(null);
+  const [requestedNodeId, setRequestedNodeId] = useState<string | null>(null);
+  const [activePortId, setActivePortId] = useState<string>(initialDestId);
+  const [activePlaybookId, setActivePlaybookId] =
+    useState<CorridorPlaybook['id']>(() =>
+      pickDefaultCorridorPlaybookId(initialPreset)
+    );
   const [budgetOptions, setBudgetOptions] = useState<VoyageBudgetOptions>(() => ({
     ...DEFAULT_VOYAGE_BUDGET_OPTIONS,
   }));
@@ -588,9 +624,11 @@ export default function VoyageModelerClient() {
     );
   }, []);
   const readinessSnapshotRef = useRef<ReadinessDraftSnapshot | null>(null);
+  const [readinessVersion, setReadinessVersion] = useState<number>(0);
   const handleReadinessSnapshotChange = useCallback(
     (snapshot: ReadinessDraftSnapshot) => {
       readinessSnapshotRef.current = snapshot;
+      setReadinessVersion((prev) => prev + 1);
     },
     []
   );
@@ -856,6 +894,61 @@ export default function VoyageModelerClient() {
     budgetOptions,
   ]);
 
+  const activeLockDeadlines = useMemo(() => {
+    return computeLockDeadlineHeadroom(
+      activeScenario,
+      activeTimeline,
+      CORRIDOR_EDGE_MAP
+    );
+  }, [activeScenario, activeTimeline]);
+
+  const activeReadinessSummary = useMemo(() => {
+    const currentBaseId = activeScenario.id.replace(/-custom$/, '');
+    const liveSnap =
+      readinessSnapshotRef.current?.voyageId === currentBaseId
+        ? readinessSnapshotRef.current
+        : null;
+    const checklistItems = buildPreDepartureChecklist(
+      activeScenario,
+      activeTimeline,
+      activeLedger,
+      vessel,
+      liveSnap?.customChecklistItems
+    );
+    const progress = summarizeReadinessProgress(
+      checklistItems,
+      liveSnap?.checklistStatus ?? {}
+    );
+    const watchSystemId =
+      liveSnap?.watchBillConfig.system ?? DEFAULT_WATCH_BILL_CONFIG.system;
+    const watchSystem =
+      WATCH_SYSTEM_META[watchSystemId]?.label ?? watchSystemId;
+    return {
+      completionPct: progress.completionPct,
+      completedCount: progress.completed,
+      totalCount: progress.total,
+      watchSystem,
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeScenario, activeTimeline, activeLedger, vessel, readinessVersion]);
+
+  const activeLiveWeatherSummary = useMemo(() => {
+    if (!liveWeatherWindow || liveWeatherWindow.windows.length === 0) {
+      return null;
+    }
+    const best =
+      liveWeatherWindow.windows[liveWeatherWindow.bestWindowIndex] ??
+      liveWeatherWindow.windows[0];
+    if (!best) return null;
+    return {
+      edgeId: liveWeatherWindow.edgeId,
+      bestDayIso: best.departIso.slice(0, 10),
+      verdict: best.verdict,
+      peakWindKts: best.peakWindKts,
+      peakWaveFt: best.peakWaveFt,
+    };
+  }, [liveWeatherWindow]);
+
   const curatedPresetSummaries = useMemo(() => {
     return CURATED_VOYAGE_PRESETS.map((preset) => ({
       preset,
@@ -871,6 +964,7 @@ export default function VoyageModelerClient() {
 
   const handleChangeStartDate = useCallback((nextDate: string) => {
     setStartDateIso((prev) => parseValidStartDateIso(nextDate, prev));
+    setPreviewMonth(null);
     setAppliedPersonaKey(null);
   }, []);
 
@@ -901,6 +995,9 @@ export default function VoyageModelerClient() {
     setCustomLoadedScenario(plan.scenario);
     setSelectedCandidateId(plan.scenario.id);
     setSelectedLegIndex(null);
+    setPreviewMonth(null);
+    setRequestedPlaybookId(null);
+    setRequestedNodeId(null);
     setSearchNotice(null);
     setLastDestResolution(
       resolveDestinationQuery(
@@ -934,6 +1031,9 @@ export default function VoyageModelerClient() {
     setSelectedCandidateId(FLAGSHIP_VOYAGE_ID);
     setStartDateIso(FLAGSHIP_VOYAGE_SCENARIO.defaultStartDateIso);
     setSelectedLegIndex(null);
+    setPreviewMonth(null);
+    setRequestedPlaybookId(null);
+    setRequestedNodeId(null);
     setSearchNotice(null);
     setLastDestResolution(
       resolveDestinationQuery(
@@ -1314,6 +1414,9 @@ export default function VoyageModelerClient() {
     setViaNodeIds([]);
     setSelectedCandidateId(scenario.id);
     setSelectedLegIndex(null);
+    setPreviewMonth(null);
+    setRequestedPlaybookId(null);
+    setRequestedNodeId(null);
     setSearchNotice(null);
     if (saved.destinationNodeId === 'toronto') {
       setLastDestResolution(
@@ -1417,6 +1520,9 @@ export default function VoyageModelerClient() {
     setActiveVariantCode(null);
     setAppliedPersonaKey(null);
     setSelectedLegIndex(null);
+    setPreviewMonth(null);
+    setRequestedPlaybookId(null);
+    setRequestedNodeId(null);
 
     // Auto-select matching curated preset if one exists for this pair
     const matchingPreset =
@@ -1465,6 +1571,9 @@ export default function VoyageModelerClient() {
     setCustomLoadedScenario(null);
     setStartDateIso(preset.defaultStartDateIso);
     setSelectedLegIndex(null);
+    setPreviewMonth(null);
+    setRequestedPlaybookId(null);
+    setRequestedNodeId(null);
     setSearchNotice(null);
     if (preset.destinationNodeId === 'toronto') {
       setLastDestResolution(
@@ -1512,6 +1621,9 @@ export default function VoyageModelerClient() {
       setSelectedCandidateId(variantScenario.id);
       setStartDateIso(variantScenario.defaultStartDateIso);
       setSelectedLegIndex(null);
+      setPreviewMonth(null);
+      setRequestedPlaybookId(null);
+      setRequestedNodeId(null);
       setSearchNotice(null);
       if (variantScenario.destinationNodeId === 'toronto') {
         setLastDestResolution(
@@ -1542,6 +1654,7 @@ export default function VoyageModelerClient() {
     setCustomLoadedScenario(null);
     setSelectedCandidateId('');
     setSelectedLegIndex(null);
+    setPreviewMonth(null);
     setViaNodeIds((prev) => {
       if (prev.includes(nodeId)) {
         return prev.filter((id) => id !== nodeId);
@@ -1574,6 +1687,7 @@ export default function VoyageModelerClient() {
       );
       setSelectedCandidateId(nextScenario.id);
       setSelectedLegIndex(null);
+      setPreviewMonth(null);
     },
     [activeScenario]
   );
@@ -1609,6 +1723,9 @@ export default function VoyageModelerClient() {
     setCustomLoadedScenario(null);
     setSelectedCandidateId('');
     setSelectedLegIndex(null);
+    setPreviewMonth(null);
+    setRequestedPlaybookId(null);
+    setRequestedNodeId(null);
   };
 
   const handleVoteRoute = useCallback(
@@ -2110,12 +2227,459 @@ export default function VoyageModelerClient() {
   const handleSelectLegFromWorkspace = useCallback(
     (legIndex: number | null) => {
       setSelectedLegIndex(legIndex);
+      setPreviewMonth(null);
       if (legIndex !== null) {
         setInspectorTab('legs');
       }
     },
     []
   );
+
+  // Build referentially clean VoyageVoiceSnapshot for the First Mate bridge
+  const buildVoiceSnapshotForScenario = useCallback(
+    (opts: {
+      scenario: VoyageScenario;
+      startIso: string;
+      overlayMonth: number | null;
+      legIdx: number | null;
+      tab: DeepDiveTabKey;
+      portId: string;
+      playbookId: string;
+    }): VoyageVoiceSnapshot => {
+      const tl =
+        opts.scenario.id === activeScenario.id &&
+        opts.startIso === startDateIso &&
+        opts.scenario.corridorRefs === activeScenario.corridorRefs
+          ? activeTimeline
+          : computeVoyageTimeline(
+              opts.scenario,
+              CORRIDOR_EDGE_MAP,
+              NAV_NODE_MAP,
+              vessel,
+              opts.startIso
+            );
+      const ledger =
+        opts.scenario.id === activeScenario.id &&
+        opts.scenario.corridorRefs === activeScenario.corridorRefs
+          ? activeLedger
+          : computeVoyageRegulatoryLedger(
+              opts.scenario,
+              NAV_NODE_MAP,
+              CORRIDOR_EDGE_MAP,
+              vessel
+            );
+      const fuelLedger =
+        opts.scenario.id === activeScenario.id &&
+        opts.startIso === startDateIso &&
+        opts.scenario.corridorRefs === activeScenario.corridorRefs
+          ? activeFuelLedger
+          : computeFuelStopLedger(
+              opts.scenario,
+              tl,
+              vessel,
+              CORRIDOR_EDGE_MAP,
+              NAV_NODE_MAP
+            );
+      const lockDeadlines =
+        opts.scenario.id === activeScenario.id &&
+        opts.startIso === startDateIso &&
+        opts.scenario.corridorRefs === activeScenario.corridorRefs
+          ? activeLockDeadlines
+          : computeLockDeadlineHeadroom(opts.scenario, tl, CORRIDOR_EDGE_MAP);
+      const budget =
+        opts.scenario.id === activeScenario.id &&
+        opts.startIso === startDateIso &&
+        opts.scenario.corridorRefs === activeScenario.corridorRefs
+          ? activeBudgetSummary
+          : computeVoyageBudget(
+              opts.scenario,
+              tl,
+              vessel,
+              ledger,
+              fuelLedger,
+              budgetOptions,
+              NAV_NODE_MAP,
+              CORRIDOR_EDGE_MAP
+            );
+
+      const routeDateForOverlay =
+        opts.legIdx !== null && tl.legs[opts.legIdx]?.departDateIso
+          ? tl.legs[opts.legIdx].departDateIso
+          : opts.startIso || opts.scenario.defaultStartDateIso;
+      const derivedMonth = parseUtcIsoDate(routeDateForOverlay).getUTCMonth() + 1;
+      const activeOverlayMonth = opts.overlayMonth ?? derivedMonth;
+
+      const totalDieselLiters = fuelLedger.reduce(
+        (sum, leg) => sum + leg.estimatedBurnLiters,
+        0
+      );
+      const lowestReservePct =
+        fuelLedger.length > 0
+          ? Number(
+              Math.min(...fuelLedger.map((leg) => leg.endFuelPct)).toFixed(1)
+            )
+          : 100;
+
+      return {
+        voyageId: opts.scenario.id,
+        title: opts.scenario.title,
+        shortTitle: opts.scenario.shortTitle ?? opts.scenario.title,
+        originName:
+          NAV_NODE_MAP.get(opts.scenario.originNodeId)?.shortName ??
+          opts.scenario.originNodeId,
+        destinationName:
+          NAV_NODE_MAP.get(opts.scenario.destinationNodeId)?.shortName ??
+          opts.scenario.destinationNodeId,
+        startDateIso: opts.startIso.slice(0, 10),
+        activeOverlayMonth,
+        vesselName: vessel.name,
+        optMode,
+        overallVerdict: tl.overallVerdict,
+        totalDistanceNM: tl.totalDistanceNM,
+        totalUnderwayDays: tl.totalUnderwayDays,
+        totalLayoverDays: tl.totalLayoverDays,
+        totalLocks: tl.totalLocks,
+        mastUnstepRequired: tl.mastUnstepRequired,
+        tollsTotalUsd: Math.round(ledger.estimatedUsdSummary.netCostUsd),
+        selectedLegIndex: opts.legIdx,
+        deepDiveTab: opts.tab,
+        activePortId: opts.portId,
+        activePlaybookId: opts.playbookId,
+        legs: tl.legs.map((leg, idx) => {
+          const edge = CORRIDOR_EDGE_MAP.get(leg.edgeId);
+          const ref = opts.scenario.corridorRefs[leg.legIndex];
+          return {
+            legNumber: idx + 1,
+            edgeId: leg.edgeId,
+            fromNodeId: leg.fromNodeId,
+            toNodeId: leg.toNodeId,
+            fromName:
+              NAV_NODE_MAP.get(leg.fromNodeId)?.shortName ?? leg.fromNodeId,
+            toName: NAV_NODE_MAP.get(leg.toNodeId)?.shortName ?? leg.toNodeId,
+            distanceNM: leg.distanceNM,
+            underwayDays: leg.underwayDays,
+            departDateIso: leg.departDateIso,
+            arriveDateIso: leg.arriveDateIso,
+            anchorNightsAtDest: ref?.anchorNightsAtDest ?? 0,
+            verdict: tl.legFeasibility[idx]?.verdict ?? tl.overallVerdict,
+            minBridgeClearanceFt: edge?.constraints.maxFixedAirDraftFt ?? null,
+            minDepthFt: edge?.constraints.minControllingDepthFt ?? null,
+            lockCount: edge?.constraints.lockCount ?? 0,
+          };
+        }),
+        lockDeadlineSummary: lockDeadlines.map((d) => ({
+          corridorName: d.corridorName,
+          daysSlack: d.daysSlack,
+          status: d.status,
+          closingDateIso: d.deadlineDateIso,
+        })),
+        fuelLedgerSummary: {
+          totalDieselGal: Math.round(totalDieselLiters / 3.78541),
+          criticalStopsCount: fuelLedger.filter(
+            (leg) => leg.status === 'breach' || leg.status === 'caution'
+          ).length,
+          lowestReservePct,
+        },
+        liveWeatherSummary: activeLiveWeatherSummary,
+        budgetSummary: {
+          netTotalUsd: Math.round(budget.totalNetCostUsd),
+          upfrontUsd: Math.round(budget.totalUpfrontCashUsd),
+          perCrewUsd: Math.round(budget.costPerCrewTotalUsd),
+          perCrewPerDayUsd: Math.round(budget.costPerCrewPerDayUsd),
+          crewCount: budget.options.crewCount,
+        },
+        readinessSummary: activeReadinessSummary,
+      };
+    },
+    [
+      activeScenario,
+      startDateIso,
+      activeTimeline,
+      activeLedger,
+      activeFuelLedger,
+      activeLockDeadlines,
+      activeBudgetSummary,
+      activeLiveWeatherSummary,
+      activeReadinessSummary,
+      budgetOptions,
+      optMode,
+      vessel,
+    ]
+  );
+
+  const currentVoiceSnapshot = useMemo(
+    () =>
+      buildVoiceSnapshotForScenario({
+        scenario: activeScenario,
+        startIso: startDateIso,
+        overlayMonth: previewMonth,
+        legIdx: selectedLegIndex,
+        tab: deepDiveTab,
+        portId: activePortId,
+        playbookId: activePlaybookId,
+      }),
+    [
+      buildVoiceSnapshotForScenario,
+      activeScenario,
+      startDateIso,
+      previewMonth,
+      selectedLegIndex,
+      deepDiveTab,
+      activePortId,
+      activePlaybookId,
+    ]
+  );
+
+  // Synchronous ref-backed runtime for zero stale closures across batched voice tool calls
+  const voiceRuntimeRef = useRef({
+    snapshot: currentVoiceSnapshot,
+    scenario: activeScenario,
+    startDateIso,
+    previewMonth,
+    selectedLegIndex,
+    deepDiveTab,
+    activePortId,
+    activePlaybookId,
+    buildSnapshot: buildVoiceSnapshotForScenario,
+    selectPreset: handleSelectPreset,
+    loadVariant: handleLoadVariant,
+    changeStartDate: handleChangeStartDate,
+    updateCorridorRef: handleUpdateCorridorRef,
+    openPrintableDossier: handleOpenPrintableDossier,
+  });
+  voiceRuntimeRef.current = {
+    snapshot: currentVoiceSnapshot,
+    scenario: activeScenario,
+    startDateIso,
+    previewMonth,
+    selectedLegIndex,
+    deepDiveTab,
+    activePortId,
+    activePlaybookId,
+    buildSnapshot: buildVoiceSnapshotForScenario,
+    selectPreset: handleSelectPreset,
+    loadVariant: handleLoadVariant,
+    changeStartDate: handleChangeStartDate,
+    updateCorridorRef: handleUpdateCorridorRef,
+    openPrintableDossier: handleOpenPrintableDossier,
+  };
+
+  useEffect(() => {
+    const unregister = registerVoyageVoiceController({
+      getSnapshot: () => voiceRuntimeRef.current.snapshot,
+      dispatch: (action: VoyageVoiceAction): VoyageVoiceActionResult => {
+        const rt = voiceRuntimeRef.current;
+
+        switch (action.type) {
+          case 'load_preset': {
+            const preset = CURATED_VOYAGE_PRESETS.find(
+              (p) => p.id === action.presetId
+            );
+            if (!preset) {
+              return { ok: false, error: `Unknown preset "${action.presetId}".` };
+            }
+            setWorkspaceMode('studio');
+            rt.selectPreset(preset);
+            const nextPlaybook = pickDefaultCorridorPlaybookId(preset);
+            setActivePortId(preset.destinationNodeId);
+            setActivePlaybookId(nextPlaybook);
+            const nextSnap = rt.buildSnapshot({
+              scenario: preset,
+              startIso: preset.defaultStartDateIso,
+              overlayMonth: null,
+              legIdx: null,
+              tab: rt.deepDiveTab,
+              portId: preset.destinationNodeId,
+              playbookId: nextPlaybook,
+            });
+            rt.scenario = preset;
+            rt.startDateIso = preset.defaultStartDateIso;
+            rt.previewMonth = null;
+            rt.selectedLegIndex = null;
+            rt.activePortId = preset.destinationNodeId;
+            rt.activePlaybookId = nextPlaybook;
+            rt.snapshot = nextSnap;
+            return { ok: true, snapshot: nextSnap };
+          }
+
+          case 'load_variant': {
+            const variantScenario = buildScenarioFromVariant(action.variantCode);
+            setWorkspaceMode('studio');
+            rt.loadVariant(action.variantCode);
+            const nextPlaybook = pickDefaultCorridorPlaybookId(variantScenario);
+            setActivePortId(variantScenario.destinationNodeId);
+            setActivePlaybookId(nextPlaybook);
+            const nextSnap = rt.buildSnapshot({
+              scenario: variantScenario,
+              startIso: variantScenario.defaultStartDateIso,
+              overlayMonth: null,
+              legIdx: null,
+              tab: rt.deepDiveTab,
+              portId: variantScenario.destinationNodeId,
+              playbookId: nextPlaybook,
+            });
+            rt.scenario = variantScenario;
+            rt.startDateIso = variantScenario.defaultStartDateIso;
+            rt.previewMonth = null;
+            rt.selectedLegIndex = null;
+            rt.activePortId = variantScenario.destinationNodeId;
+            rt.activePlaybookId = nextPlaybook;
+            rt.snapshot = nextSnap;
+            return { ok: true, snapshot: nextSnap };
+          }
+
+          case 'scrub_climatology_month': {
+            const clampedMonth = Math.max(
+              1,
+              Math.min(12, Math.round(action.month))
+            );
+            setWorkspaceMode('studio');
+            if (action.applyAsDeparture) {
+              const nextDateIso = shiftIsoDateToMonth(
+                rt.startDateIso || rt.scenario.defaultStartDateIso,
+                clampedMonth
+              );
+              rt.changeStartDate(nextDateIso);
+              const nextSnap = rt.buildSnapshot({
+                scenario: rt.scenario,
+                startIso: nextDateIso,
+                overlayMonth: null,
+                legIdx: rt.selectedLegIndex,
+                tab: rt.deepDiveTab,
+                portId: rt.activePortId,
+                playbookId: rt.activePlaybookId,
+              });
+              rt.startDateIso = nextDateIso;
+              rt.previewMonth = null;
+              rt.snapshot = nextSnap;
+              return { ok: true, snapshot: nextSnap };
+            }
+            setPreviewMonth(clampedMonth);
+            const nextSnap = rt.buildSnapshot({
+              scenario: rt.scenario,
+              startIso: rt.startDateIso,
+              overlayMonth: clampedMonth,
+              legIdx: rt.selectedLegIndex,
+              tab: rt.deepDiveTab,
+              portId: rt.activePortId,
+              playbookId: rt.activePlaybookId,
+            });
+            rt.previewMonth = clampedMonth;
+            rt.snapshot = nextSnap;
+            return { ok: true, snapshot: nextSnap };
+          }
+
+          case 'adjust_stop_nights': {
+            const idx = action.legIndex;
+            if (idx < 0 || idx >= rt.scenario.corridorRefs.length) {
+              return { ok: false, error: 'Leg index out of range.' };
+            }
+            const currentNights =
+              rt.scenario.corridorRefs[idx]?.anchorNightsAtDest ?? 0;
+            const nextNights =
+              action.mode === 'add'
+                ? Math.max(0, Math.min(30, currentNights + action.nights))
+                : Math.max(0, Math.min(30, action.nights));
+
+            setWorkspaceMode('studio');
+            setDeepDiveTab('customizer');
+            rt.updateCorridorRef(idx, { anchorNightsAtDest: nextNights });
+
+            const nextRefs = rt.scenario.corridorRefs.map((ref, refIdx) =>
+              refIdx === idx
+                ? { ...ref, anchorNightsAtDest: nextNights }
+                : { ...ref }
+            );
+            const nextScenario: VoyageScenario = {
+              ...rt.scenario,
+              id: rt.scenario.isCuratedPreset
+                ? `${rt.scenario.id}-custom`
+                : rt.scenario.id,
+              isCuratedPreset: false,
+              corridorRefs: nextRefs,
+            };
+            const nextSnap = rt.buildSnapshot({
+              scenario: nextScenario,
+              startIso: rt.startDateIso,
+              overlayMonth: rt.previewMonth,
+              legIdx: rt.selectedLegIndex,
+              tab: 'customizer',
+              portId: rt.activePortId,
+              playbookId: rt.activePlaybookId,
+            });
+            rt.scenario = nextScenario;
+            rt.deepDiveTab = 'customizer';
+            rt.snapshot = nextSnap;
+            return { ok: true, snapshot: nextSnap };
+          }
+
+          case 'select_leg': {
+            const totalLegs = rt.snapshot.legs.length;
+            if (totalLegs === 0) {
+              return { ok: false, error: 'Active route has no legs.' };
+            }
+            const safeIdx = Math.max(0, Math.min(totalLegs - 1, action.legIndex));
+            setWorkspaceMode('studio');
+            setSelectedLegIndex(safeIdx);
+            setInspectorTab('legs');
+            const nextSnap: VoyageVoiceSnapshot = {
+              ...rt.snapshot,
+              selectedLegIndex: safeIdx,
+            };
+            rt.selectedLegIndex = safeIdx;
+            rt.snapshot = nextSnap;
+            return { ok: true, snapshot: nextSnap };
+          }
+
+          case 'open_panel': {
+            if (action.panel === 'dossier') {
+              rt.openPrintableDossier();
+              return {
+                ok: true,
+                snapshot: rt.snapshot,
+                data: { openedDossierWithDraft: true },
+              };
+            }
+            setWorkspaceMode('studio');
+            setDeepDiveTab(action.panel);
+            let nextPortId = rt.activePortId;
+            let nextPlaybookId = rt.activePlaybookId;
+            if (action.panel === 'ports' && action.portNodeId) {
+              setRequestedNodeId(action.portNodeId);
+              setActivePortId(action.portNodeId);
+              nextPortId = action.portNodeId;
+            }
+            if (action.panel === 'playbooks' && action.playbookId) {
+              setRequestedPlaybookId(action.playbookId);
+              setActivePlaybookId(action.playbookId);
+              nextPlaybookId = action.playbookId;
+            }
+            if (typeof window !== 'undefined') {
+              document
+                .getElementById('route-deep-dive-deck')
+                ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }
+            const nextSnap: VoyageVoiceSnapshot = {
+              ...rt.snapshot,
+              deepDiveTab: action.panel,
+              activePortId: nextPortId,
+              activePlaybookId: nextPlaybookId,
+            };
+            rt.deepDiveTab = action.panel;
+            rt.activePortId = nextPortId;
+            rt.activePlaybookId = nextPlaybookId;
+            rt.snapshot = nextSnap;
+            return { ok: true, snapshot: nextSnap };
+          }
+        }
+      },
+    });
+    return unregister;
+  }, []);
+
+  useEffect(() => {
+    notifyVoyageVoiceSnapshotChange();
+  }, [currentVoiceSnapshot]);
 
   const activeSelectionChips: ActiveSelectionChip[] = useMemo(() => {
     const verdictBadge = getVerdictBadgeClasses(activeTimeline.overallVerdict);
@@ -2612,6 +3176,8 @@ export default function VoyageModelerClient() {
                   pinDropMode={pinDropMode}
                   onMapClickPin={(lat, lon) => setPickedCoords({ lat, lon })}
                   liveWeatherSamplePoints={liveWeatherWindow?.samplePoints}
+                  previewMonth={previewMonth}
+                  onPreviewMonthChange={setPreviewMonth}
                 />
               </div>
 
@@ -2966,7 +3532,12 @@ export default function VoyageModelerClient() {
                 aria-labelledby={`deep-dive-tab-${deepDiveTab}`}
               >
                 {deepDiveTab === 'ports' && (
-                  <RoutePortDossiersPanel scenario={activeScenario} vessel={vessel} />
+                  <RoutePortDossiersPanel
+                    scenario={activeScenario}
+                    vessel={vessel}
+                    requestedNodeId={requestedNodeId}
+                    onActiveNodeChange={setActivePortId}
+                  />
                 )}
                 {deepDiveTab === 'customizer' && (
                   <StopCustomizerPanel
@@ -3016,7 +3587,11 @@ export default function VoyageModelerClient() {
                   />
                 )}
                 {deepDiveTab === 'playbooks' && (
-                  <CorridorPlaybookPanel scenario={activeScenario} />
+                  <CorridorPlaybookPanel
+                    scenario={activeScenario}
+                    requestedPlaybookId={requestedPlaybookId}
+                    onActivePlaybookChange={setActivePlaybookId}
+                  />
                 )}
                 {deepDiveTab === 'provisioning' && (
                   <VoyageProvisioningPanel
@@ -3109,6 +3684,7 @@ export default function VoyageModelerClient() {
                               : null
                 );
                 setSelectedLegIndex(null);
+                setPreviewMonth(null);
               }}
               vessel={vessel}
               shareUrl={shareUrl}

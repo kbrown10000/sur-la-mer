@@ -23,11 +23,15 @@ import type { VesselEnvelope } from '@/types/yacht';
 export interface RoutePortDossiersPanelProps {
   scenario: VoyageScenario;
   vessel: VesselEnvelope;
+  requestedNodeId?: string | null;
+  onActiveNodeChange?: (nodeId: string) => void;
 }
 
 export default function RoutePortDossiersPanel({
   scenario,
   vessel,
+  requestedNodeId,
+  onActiveNodeChange,
 }: RoutePortDossiersPanelProps) {
   // Ordered unique stop IDs along the active voyage
   const routeNodeIds = useMemo(() => {
@@ -55,18 +59,33 @@ export default function RoutePortDossiersPanel({
     return ordered;
   }, [scenario]);
 
-  // Default to the destination (so Toronto / Chicago / Amalfi shows immediately)
-  const [selectedNodeId, setSelectedNodeId] = useState<string>(
-    scenario.destinationNodeId
-  );
+  // Default to requested node (e.g. from Voice First Mate) or route destination
+  const initialNodeId =
+    requestedNodeId && NAV_NODE_MAP.has(requestedNodeId)
+      ? requestedNodeId
+      : scenario.destinationNodeId;
+  const [selectedNodeId, setSelectedNodeId] = useState<string>(initialNodeId);
 
   useEffect(() => {
+    if (requestedNodeId && NAV_NODE_MAP.has(requestedNodeId)) {
+      setSelectedNodeId(requestedNodeId);
+    }
+  }, [requestedNodeId]);
+
+  useEffect(() => {
+    if (requestedNodeId && NAV_NODE_MAP.has(requestedNodeId)) {
+      return;
+    }
     if (!routeNodeIds.includes(selectedNodeId)) {
       setSelectedNodeId(
         routeNodeIds[routeNodeIds.length - 1] ?? scenario.destinationNodeId
       );
     }
-  }, [routeNodeIds, selectedNodeId, scenario.destinationNodeId]);
+  }, [routeNodeIds, selectedNodeId, scenario.destinationNodeId, requestedNodeId]);
+
+  useEffect(() => {
+    onActiveNodeChange?.(selectedNodeId);
+  }, [selectedNodeId, onActiveNodeChange]);
 
   const activeNode = NAV_NODE_MAP.get(selectedNodeId);
   const networkDossier = getNetworkPortDossier(selectedNodeId);
@@ -92,7 +111,10 @@ export default function RoutePortDossiersPanel({
             <button
               key={id}
               type="button"
-              onClick={() => setSelectedNodeId(id)}
+              onClick={() => {
+                setSelectedNodeId(id);
+                onActiveNodeChange?.(id);
+              }}
               aria-pressed={isSelected}
               className={`rounded-full border px-3 py-1.5 font-mono text-[11px] font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E] cursor-pointer ${
                 isSelected
