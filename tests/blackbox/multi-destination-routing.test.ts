@@ -41,6 +41,7 @@ const VOYAGES_COMPONENT_FILES = [
   'src/components/voyages/VesselCompatibilityRibbon.tsx',
   'src/components/voyages/MultiSeasonTimeline.tsx',
   'src/components/voyages/ScenarioComparatorDrawer.tsx',
+  'src/components/voyages/StopCustomizerPanel.tsx',
   'src/components/voyages/VoyageCorridorMap.tsx',
   'src/components/voyages/VoyageModelerClient.tsx',
 ];

@@ -47,6 +47,7 @@ import {
   type SeasonalGateFeatureProperties,
   type SeasonalHazardFeatureProperties,
 } from '@/lib/voyage-chart-overlays';
+import type { PlannerAnchorage } from '@/types/planner';
 import type {
   CorridorEdge,
   GeoBounds,
@@ -65,6 +66,13 @@ import type {
   Point,
 } from 'geojson';
 
+export interface SelectedIntermediateStopMarker {
+  id: string;
+  name: string;
+  lat: number;
+  lon: number;
+}
+
 export interface VoyageCorridorMapProps {
   activeScenario: VoyageScenario;
   comparedCandidates: RankedRouteCandidate[];
@@ -75,6 +83,10 @@ export interface VoyageCorridorMapProps {
   startDateIso?: string;
   timeline?: VoyageTimelineResult;
   onApplyStartMonth?: (nextIsoDate: string) => void;
+  customAnchorages?: PlannerAnchorage[];
+  selectedIntermediateStops?: SelectedIntermediateStopMarker[];
+  pinDropMode?: boolean;
+  onMapClickPin?: (lat: number, lon: number) => void;
 }
 
 type MapMode = '3d-globe' | '2d-nautical';
@@ -88,6 +100,7 @@ const COMPARISON_TRACKS_SOURCE_ID = 'voyage-comparison-tracks';
 const BLOCKED_CORRIDORS_SOURCE_ID = 'voyage-blocked-corridors';
 const ACTIVE_TRACKS_SOURCE_ID = 'voyage-active-tracks';
 const MARKERS_SOURCE_ID = 'voyage-choke-port-markers';
+const CUSTOM_PINS_SOURCE_ID = 'voyage-custom-pins-source';
 
 const BLOCKED_REFERENCE_IDS = [
   'miami-to-norfolk-icw',
@@ -394,6 +407,67 @@ function renderSummaryBadgeIcon(iconKind: ClimatologySummaryBadge['iconKind']) {
   }
 }
 
+interface CustomPinProperties {
+  id: string;
+  pinKind: 'custom' | 'intermediate';
+  name: string;
+  subtitle: string;
+  coordsLabel: string;
+}
+
+function buildCustomPinsGeoJSON(
+  customAnchorages?: readonly PlannerAnchorage[],
+  selectedIntermediateStops?: readonly SelectedIntermediateStopMarker[]
+): FeatureCollection<Point, CustomPinProperties> {
+  const features: Feature<Point, CustomPinProperties>[] = [];
+  const seenIds = new Set<string>();
+
+  for (const stop of selectedIntermediateStops ?? []) {
+    if (!Number.isFinite(stop.lat) || !Number.isFinite(stop.lon)) continue;
+    if (seenIds.has(stop.id)) continue;
+    seenIds.add(stop.id);
+    features.push({
+      type: 'Feature',
+      properties: {
+        id: stop.id,
+        pinKind: 'intermediate',
+        name: stop.name,
+        subtitle: 'Selected Intermediate Stop',
+        coordsLabel: formatDDM(stop.lat, stop.lon),
+      },
+      geometry: {
+        type: 'Point',
+        coordinates: [stop.lon, stop.lat],
+      },
+    });
+  }
+
+  for (const pin of customAnchorages ?? []) {
+    if (!Number.isFinite(pin.lat) || !Number.isFinite(pin.lon)) continue;
+    if (seenIds.has(pin.id)) continue;
+    seenIds.add(pin.id);
+    const subtitleParts = ['Crew Custom Pin'];
+    if (pin.createdByHandle) subtitleParts.push(`@${pin.createdByHandle}`);
+    if (pin.depthFt) subtitleParts.push(`${pin.depthFt} ft`);
+    features.push({
+      type: 'Feature',
+      properties: {
+        id: pin.id,
+        pinKind: 'custom',
+        name: pin.name,
+        subtitle: subtitleParts.join(' • '),
+        coordsLabel: formatDDM(pin.lat, pin.lon),
+      },
+      geometry: {
+        type: 'Point',
+        coordinates: [pin.lon, pin.lat],
+      },
+    });
+  }
+
+  return { type: 'FeatureCollection', features };
+}
+
 export default function VoyageCorridorMap({
   activeScenario,
   comparedCandidates,
@@ -404,6 +478,10 @@ export default function VoyageCorridorMap({
   startDateIso,
   timeline,
   onApplyStartMonth,
+  customAnchorages,
+  selectedIntermediateStops,
+  pinDropMode = false,
+  onMapClickPin,
 }: VoyageCorridorMapProps) {
   const scrubberId = useId();
   const mobileLayersTrayId = useId();
@@ -512,6 +590,11 @@ export default function VoyageCorridorMap({
     [activeScenario, vessel]
   );
 
+  const customPinsData = useMemo(
+    () => buildCustomPinsGeoJSON(customAnchorages, selectedIntermediateStops),
+    [customAnchorages, selectedIntermediateStops]
+  );
+
   // Climatology & Seasonal Gate Overlay GeoJSONs (pure, memoized)
   const scenarioEdges = useMemo(() => {
     const edges: CorridorEdge[] = [];
@@ -549,6 +632,7 @@ export default function VoyageCorridorMap({
   const comparisonDataRef = useRef(comparisonTracksData);
   const blockedDataRef = useRef(blockedCorridorsData);
   const markersDataRef = useRef(markersData);
+  const customPinsDataRef = useRef(customPinsData);
   const hazardsDataRef = useRef(hazardsData);
   const seasonalGatesDataRef = useRef(seasonalGatesData);
   const currentsDataRef = useRef(currentsData);
@@ -556,6 +640,8 @@ export default function VoyageCorridorMap({
   const boundsRef = useRef(bounds);
   const boundsKeyRef = useRef(boundsKey);
   const onSelectLegRef = useRef(onSelectLeg);
+  const pinDropModeRef = useRef(pinDropMode);
+  const onMapClickPinRef = useRef(onMapClickPin);
   const showWindRef = useRef(showWind);
   const showCurrentsRef = useRef(showCurrents);
   const showHazardsRef = useRef(showHazards);
@@ -565,6 +651,7 @@ export default function VoyageCorridorMap({
   comparisonDataRef.current = comparisonTracksData;
   blockedDataRef.current = blockedCorridorsData;
   markersDataRef.current = markersData;
+  customPinsDataRef.current = customPinsData;
   hazardsDataRef.current = hazardsData;
   seasonalGatesDataRef.current = seasonalGatesData;
   currentsDataRef.current = currentsData;
@@ -572,6 +659,8 @@ export default function VoyageCorridorMap({
   boundsRef.current = bounds;
   boundsKeyRef.current = boundsKey;
   onSelectLegRef.current = onSelectLeg;
+  pinDropModeRef.current = pinDropMode;
+  onMapClickPinRef.current = onMapClickPin;
   showWindRef.current = showWind;
   showCurrentsRef.current = showCurrents;
   showHazardsRef.current = showHazards;
@@ -943,10 +1032,63 @@ export default function VoyageCorridorMap({
           },
         });
 
-        // Click handlers (priority: markers -> active route -> currents -> seasonal gates -> hazard zones)
+        map.addSource(CUSTOM_PINS_SOURCE_ID, {
+          type: 'geojson',
+          data: customPinsDataRef.current,
+        });
+        map.addLayer({
+          id: 'voyage-custom-pins',
+          type: 'circle',
+          source: CUSTOM_PINS_SOURCE_ID,
+          paint: {
+            'circle-radius': [
+              'match',
+              ['get', 'pinKind'],
+              'custom',
+              6.5,
+              5.5,
+            ],
+            'circle-color': [
+              'match',
+              ['get', 'pinKind'],
+              'custom',
+              '#1B576E',
+              '#1B7A5E',
+            ],
+            'circle-stroke-color': '#FAFBF4',
+            'circle-stroke-width': 2,
+          },
+        });
+
+        // Click handlers (bypass popups while pinDropMode is active so clicks capture coordinates cleanly)
+        map.on('click', 'voyage-custom-pins', (e: maplibregl.MapLayerMouseEvent) => {
+          if (pinDropModeRef.current) return;
+          const feat = e.features?.[0];
+          if (!feat || feat.geometry.type !== 'Point') return;
+          const props = feat.properties as unknown as CustomPinProperties;
+          const coords = feat.geometry.coordinates as [number, number];
+
+          popupRef.current?.remove();
+          const html = `
+            <div class="p-3 max-w-[260px] text-[#09384E]">
+              <div class="font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-[#1B7A5E]">${escapeXml(props.subtitle)} &bull; ${escapeXml(props.coordsLabel)}</div>
+              <div class="font-bold text-sm mt-0.5 leading-snug">${escapeXml(props.name)}</div>
+            </div>
+          `;
+          popupRef.current = new maplibregl.Popup({
+            className: 'chartroom-map-popup',
+            maxWidth: '280px',
+            offset: 10,
+          })
+            .setLngLat(coords)
+            .setHTML(html)
+            .addTo(map);
+        });
+
         map.on('click', 'voyage-active-line', (e: maplibregl.MapLayerMouseEvent) => {
+          if (pinDropModeRef.current) return;
           const markerHits = map.queryRenderedFeatures(e.point, {
-            layers: ['voyage-markers-circle'],
+            layers: ['voyage-markers-circle', 'voyage-custom-pins'],
           });
           if (markerHits.length > 0) return;
 
@@ -958,6 +1100,7 @@ export default function VoyageCorridorMap({
         });
 
         map.on('click', 'voyage-markers-circle', (e: maplibregl.MapLayerMouseEvent) => {
+          if (pinDropModeRef.current) return;
           const feat = e.features?.[0];
           if (!feat || feat.geometry.type !== 'Point') return;
           const props = feat.properties as unknown as MapMarkerProperties;
@@ -984,8 +1127,13 @@ export default function VoyageCorridorMap({
         });
 
         const handleCurrentClick = (e: maplibregl.MapLayerMouseEvent) => {
+          if (pinDropModeRef.current) return;
           const higherHits = map.queryRenderedFeatures(e.point, {
-            layers: ['voyage-markers-circle', 'voyage-active-line'],
+            layers: [
+              'voyage-custom-pins',
+              'voyage-markers-circle',
+              'voyage-active-line',
+            ],
           });
           if (higherHits.length > 0) return;
 
@@ -1019,8 +1167,10 @@ export default function VoyageCorridorMap({
         map.on('click', 'voyage-currents-arrows', handleCurrentClick);
 
         map.on('click', 'voyage-seasonal-gate-line', (e: maplibregl.MapLayerMouseEvent) => {
+          if (pinDropModeRef.current) return;
           const higherHits = map.queryRenderedFeatures(e.point, {
             layers: [
+              'voyage-custom-pins',
               'voyage-markers-circle',
               'voyage-active-line',
               'voyage-currents-line',
@@ -1054,8 +1204,10 @@ export default function VoyageCorridorMap({
         });
 
         const handleHazardClick = (e: maplibregl.MapLayerMouseEvent) => {
+          if (pinDropModeRef.current) return;
           const higherHits = map.queryRenderedFeatures(e.point, {
             layers: [
+              'voyage-custom-pins',
               'voyage-markers-circle',
               'voyage-active-line',
               'voyage-currents-line',
@@ -1098,6 +1250,7 @@ export default function VoyageCorridorMap({
         map.on('click', 'voyage-hazard-outline', handleHazardClick);
 
         const interactiveLayers = [
+          'voyage-custom-pins',
           'voyage-markers-circle',
           'voyage-active-line',
           'voyage-currents-line',
@@ -1106,10 +1259,14 @@ export default function VoyageCorridorMap({
         ];
         for (const layerId of interactiveLayers) {
           map.on('mouseenter', layerId, () => {
-            map.getCanvas().style.cursor = 'pointer';
+            if (!pinDropModeRef.current) {
+              map.getCanvas().style.cursor = 'pointer';
+            }
           });
           map.on('mouseleave', layerId, () => {
-            map.getCanvas().style.cursor = '';
+            map.getCanvas().style.cursor = pinDropModeRef.current
+              ? 'crosshair'
+              : '';
           });
         }
 
@@ -1271,6 +1428,53 @@ export default function VoyageCorridorMap({
     windGridData,
     prefersReducedMotion,
   ]);
+
+  // Effect 4 (ISOLATED): Sync custom crew pins & selected intermediate stops WITHOUT touching fitBounds or overlays
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !mapLoaded) return;
+
+    try {
+      const pinsSrc = map.getSource(CUSTOM_PINS_SOURCE_ID) as
+        | maplibregl.GeoJSONSource
+        | undefined;
+      pinsSrc?.setData(customPinsData);
+    } catch {
+      // Non-fatal custom pin sync error
+    }
+  }, [customPinsData, mapLoaded]);
+
+  // Effect 5 (ISOLATED): Pin-drop crosshair cursor & coordinate capture while pinDropMode is active
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !mapLoaded) return;
+
+    const canvas = map.getCanvas();
+    if (!pinDropMode) {
+      canvas.style.cursor = '';
+      return;
+    }
+
+    canvas.style.cursor = 'crosshair';
+    const handlePinDropClick = (e: maplibregl.MapMouseEvent) => {
+      if (!pinDropModeRef.current) return;
+      const lat = Number(e.lngLat.lat.toFixed(5));
+      const lon = Number(e.lngLat.lng.toFixed(5));
+      if (Number.isFinite(lat) && Number.isFinite(lon)) {
+        onMapClickPinRef.current?.(lat, lon);
+      }
+    };
+
+    map.on('click', handlePinDropClick);
+    return () => {
+      try {
+        map.off('click', handlePinDropClick);
+        canvas.style.cursor = '';
+      } catch {
+        // Ignore teardown errors
+      }
+    };
+  }, [pinDropMode, mapLoaded]);
 
   const handleResetView = () => {
     const map = mapRef.current;
@@ -1492,6 +1696,15 @@ export default function VoyageCorridorMap({
 
       {/* Interactive Map Canvas OR Static SVG Hydrographic Fallback */}
       <div className="relative h-[420px] sm:h-[480px] w-full bg-[#E3F0F0]">
+        {pinDropMode && (
+          <div
+            role="status"
+            aria-live="polite"
+            className="absolute top-3 left-1/2 -translate-x-1/2 z-20 rounded-full border border-[#D84F29] bg-[#09384E]/95 px-4 py-1.5 font-mono text-[11px] font-bold uppercase tracking-[0.1em] text-[#FAFBF4] shadow-md pointer-events-none"
+          >
+            Pin-Drop Mode Active &bull; Click Chart to Capture Coordinates
+          </div>
+        )}
         {webglAvailable ? (
           <>
             <div
@@ -1811,6 +2024,40 @@ export default function VoyageCorridorMap({
                   </g>
                 );
               })}
+
+              {/* SVG Fallback: Selected Intermediate & Crew Custom Pins */}
+              {customPinsData.features.map((feat) => {
+                const [lon, lat] = feat.geometry.coordinates;
+                const [cx, cy] = svgFallbackProjection.project(lon, lat);
+                const props = feat.properties;
+                const fill = props.pinKind === 'custom' ? '#1B576E' : '#1B7A5E';
+                return (
+                  <g
+                    key={`pin-${props.id}`}
+                    data-testid={`svg-custom-pin-${props.id}`}
+                    aria-label={props.name}
+                  >
+                    <circle
+                      cx={cx}
+                      cy={cy}
+                      r={props.pinKind === 'custom' ? 6 : 5}
+                      fill={fill}
+                      stroke="#FAFBF4"
+                      strokeWidth="2"
+                    />
+                    <text
+                      x={cx + 8}
+                      y={cy - 4}
+                      fontSize="9.5"
+                      fontFamily="monospace"
+                      fontWeight="700"
+                      fill={fill}
+                    >
+                      {props.name}
+                    </text>
+                  </g>
+                );
+              })}
             </svg>
 
             {fallbackSelectedMarker && (
@@ -2044,6 +2291,10 @@ export default function VoyageCorridorMap({
           <span className="inline-flex items-center gap-1.5">
             <span className="h-2.5 w-2.5 rounded-full bg-[#C39F58]" aria-hidden="true" />
             <span>Layover Hub</span>
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="h-2.5 w-2.5 rounded-full bg-[#1B7A5E]" aria-hidden="true" />
+            <span>Custom / Anchorage Stop</span>
           </span>
         </div>
       </div>

@@ -8,7 +8,10 @@ import {
   PATCH as planPATCH,
   DELETE as planDELETE,
 } from '@/app/api/passages/plans/[id]/route';
-import { POST as customPOST } from '@/app/api/passages/custom-anchorages/route';
+import {
+  GET as customGET,
+  POST as customPOST,
+} from '@/app/api/passages/custom-anchorages/route';
 import { DELETE as customDELETE } from '@/app/api/passages/custom-anchorages/[id]/route';
 import { POST as votesPOST } from '@/app/api/passages/votes/route';
 import { POST as notesPOST } from '@/app/api/passages/notes/route';
@@ -1137,5 +1140,143 @@ describe('Passages Collaboration APIs (Plans, Custom Anchorages, Votes, Notes & 
       voted: true,
       count: 1,
     });
+  });
+
+  it('supports GET /api/passages/custom-anchorages OR union with safe crew fields, validates corridorId (400), and enforces resolveVoyageMaxLegs precedence', async () => {
+    const sarah = await signupCrew('sarahp2', 'Sarah P2', 'seaway-pass-123', '10.20.44.1');
+
+    // Attach private note to prove GET /api/passages/custom-anchorages NEVER leaks it or passwordHash
+    await regsPUT(
+      makeReq(
+        'http://localhost:3000/api/legs/registrations',
+        'PUT',
+        {
+          legNumber: 1,
+          status: 'in',
+          participationRole: 'sail_crew',
+          partySize: 1,
+          note: 'Standing by',
+          privateNote: 'SUPER-SECRET-P2-CONTACT',
+        },
+        { cookie: sarah.cookie, ip: '10.20.44.1' }
+      )
+    );
+
+    // 1. Unknown corridorId rejects 400 on POST and GET
+    const badPost = await customPOST(
+      makeReq(
+        'http://localhost:3000/api/passages/custom-anchorages',
+        'POST',
+        {
+          voyageId: 'fl-to-toronto-seaway',
+          corridorId: 'non-existent-corridor-999',
+          legNumber: 1,
+          name: 'Bogus Pin',
+          lat: 45.0,
+          lon: -74.0,
+        },
+        { cookie: sarah.cookie, ip: '10.20.44.1' }
+      )
+    );
+    expect(badPost.status).toBe(400);
+
+    const badGetSingle = await customGET(
+      makeReq(
+        'http://localhost:3000/api/passages/custom-anchorages?corridorId=non-existent-corridor-999',
+        'GET'
+      )
+    );
+    expect(badGetSingle.status).toBe(400);
+
+    const badGetList = await customGET(
+      makeReq(
+        'http://localhost:3000/api/passages/custom-anchorages?voyageId=fl-to-toronto-seaway&corridorIds=montreal-to-kingston-seaway,unknown-edge-x',
+        'GET'
+      )
+    );
+    expect(badGetList.status).toBe(400);
+
+    // 2. Flagship sb-to-amalfi-2027 strictly enforces legNumber <= 11 EVEN when valid corridorId is supplied
+    const flagshipLeg12 = await customPOST(
+      makeReq(
+        'http://localhost:3000/api/passages/custom-anchorages',
+        'POST',
+        {
+          voyageId: 'sb-to-amalfi-2027',
+          corridorId: 'montreal-to-kingston-seaway',
+          legNumber: 12,
+          name: 'Should Reject Flagship Leg 12',
+          lat: 45.1,
+          lon: -74.5,
+        },
+        { cookie: sarah.cookie, ip: '10.20.44.1' }
+      )
+    );
+    expect(flagshipLeg12.status).toBe(400);
+
+    // 3. Unsaved dynamic route allows legNumber: 13 when valid corridorId is supplied
+    const dynamicLeg13 = await customPOST(
+      makeReq(
+        'http://localhost:3000/api/passages/custom-anchorages',
+        'POST',
+        {
+          voyageId: 'unsaved-dynamic-voyage-13',
+          corridorId: 'montreal-to-kingston-seaway',
+          legNumber: 13,
+          name: 'Thousand Islands Cove',
+          lat: 44.32,
+          lon: -75.95,
+          depthFt: 22,
+        },
+        { cookie: sarah.cookie, ip: '10.20.44.1' }
+      )
+    );
+    expect(dynamicLeg13.status).toBe(201);
+    const dynamicJson = await dynamicLeg13.json();
+    expect(dynamicJson.anchorage.voyageId).toBe('unsaved-dynamic-voyage-13');
+    expect(dynamicJson.anchorage.corridorId).toBe('montreal-to-kingston-seaway');
+    const pinByCorridorId = dynamicJson.anchorage.id as string;
+
+    // 4. Create another pin matching voyageId (different corridorId) to verify OR union deduplication
+    const voyageMatchPin = await customPOST(
+      makeReq(
+        'http://localhost:3000/api/passages/custom-anchorages',
+        'POST',
+        {
+          voyageId: 'fl-to-toronto-seaway',
+          corridorId: 'miami-to-halifax-offshore',
+          legNumber: 1,
+          name: 'Lunenburg Staging Bight',
+          lat: 44.37,
+          lon: -64.31,
+        },
+        { cookie: sarah.cookie, ip: '10.20.44.1' }
+      )
+    );
+    expect(voyageMatchPin.status).toBe(201);
+    const pinByVoyageId = (await voyageMatchPin.json()).anchorage.id as string;
+
+    // Query with BOTH voyageId=fl-to-toronto-seaway AND corridorIds=montreal-to-kingston-seaway,miami-to-halifax-offshore
+    // Expects union of both rows deduplicated by id
+    const unionRes = await customGET(
+      makeReq(
+        'http://localhost:3000/api/passages/custom-anchorages?voyageId=fl-to-toronto-seaway&corridorIds=montreal-to-kingston-seaway,miami-to-halifax-offshore',
+        'GET'
+      )
+    );
+    expect(unionRes.status).toBe(200);
+    const unionRaw = await unionRes.text();
+    expect(unionRaw).not.toContain('SUPER-SECRET-P2-CONTACT');
+    expect(unionRaw).not.toContain('passwordHash');
+    expect(unionRaw).not.toContain('password_hash');
+
+    const unionJson = JSON.parse(unionRaw);
+    expect(unionJson.success).toBe(true);
+    const returnedIds = unionJson.anchorages.map((a: { id: string }) => a.id);
+    expect(returnedIds).toContain(pinByCorridorId);
+    expect(returnedIds).toContain(pinByVoyageId);
+    expect(new Set(returnedIds).size).toBe(returnedIds.length);
+    expect(unionJson.anchorages[0].createdByHandle).toBe('sarahp2');
+    expect(unionJson.anchorages[0].voyageId).toBeDefined();
   });
 });

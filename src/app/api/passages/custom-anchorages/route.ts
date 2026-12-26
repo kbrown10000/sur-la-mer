@@ -1,9 +1,17 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
-import { getCrewFromRequest } from '@/lib/crew-auth';
+import { CORRIDOR_EDGE_MAP } from '@/data/network/corridors';
+import { FLAGSHIP_VOYAGE_ID } from '@/data/network/flagship-adapter';
+import {
+  getCrewFromRequest,
+  isSkipperHandle,
+  pickAvatarColor,
+} from '@/lib/crew-auth';
 import { formatDDM } from '@/lib/nautical-gpx';
 import {
   createFallbackCustomAnchorage,
+  findFallbackCrewById,
+  listFallbackCustomAnchorages,
   parseVoyageIdParam,
   resolveVoyageMaxLegs,
 } from '@/lib/planner-store';
@@ -13,6 +21,302 @@ import type { PlannerAnchorage } from '@/types/planner';
 export const dynamic = 'force-dynamic';
 
 const NO_STORE_HEADERS = { 'Cache-Control': 'no-store, max-age=0' };
+const MAX_CORRIDOR_IDS_QUERY = 30;
+
+interface SafeCrewMeta {
+  handle: string;
+  displayName: string;
+  isSkipper: boolean;
+  avatarColor: string;
+}
+
+interface RawCustomAnchorageRow {
+  id: string;
+  voyage_id?: string | null;
+  corridor_id?: string | null;
+  leg_number: number;
+  crew_id: string;
+  name: string;
+  lat: number | string;
+  lon: number | string;
+  milepost_nm: number | string | null;
+  depth_ft?: number | string | null;
+  shelter_note?: string | null;
+  vibe_note?: string | null;
+  created_at: string;
+}
+
+function mapSupabaseCustomRow(
+  row: RawCustomAnchorageRow,
+  author: SafeCrewMeta
+): PlannerAnchorage {
+  const lat = Number(row.lat);
+  const lon = Number(row.lon);
+  return {
+    id: row.id,
+    voyageId: row.voyage_id || FLAGSHIP_VOYAGE_ID,
+    corridorId: row.corridor_id ?? null,
+    legNumber: Number(row.leg_number),
+    tier: 'custom',
+    kind: 'anchorage',
+    name: row.name,
+    shortName: row.name,
+    subtitle: row.vibe_note || undefined,
+    lat,
+    lon,
+    formattedCoords: formatDDM(lat, lon),
+    milepostNM: Number(row.milepost_nm) || 0,
+    zoneLabel: 'Crew Custom Pin',
+    country: 'Custom Pin',
+    depthFt:
+      row.depth_ft !== null && row.depth_ft !== undefined
+        ? Number(row.depth_ft)
+        : undefined,
+    shelterQuality: row.shelter_note || undefined,
+    vibeBadge: row.vibe_note || 'Crew Pin',
+    createdByHandle: author.handle,
+    createdByDisplayName: author.displayName,
+    createdByCrewId: row.crew_id,
+  };
+}
+
+export async function GET(req: NextRequest): Promise<
+  NextResponse<{
+    success: boolean;
+    anchorages?: PlannerAnchorage[];
+    fallback?: boolean;
+    message?: string;
+  }>
+> {
+  try {
+    const rawVoyageId = req.nextUrl.searchParams.get('voyageId');
+    const rawCorridorId = req.nextUrl.searchParams.get('corridorId');
+    const rawCorridorIds = req.nextUrl.searchParams.get('corridorIds');
+
+    // Collect and validate corridorId / corridorIds (capped at 30)
+    const corridorIdList: string[] = [];
+    const seenCorridors = new Set<string>();
+
+    if (rawCorridorId !== null && rawCorridorId.trim() !== '') {
+      const id = rawCorridorId.trim();
+      seenCorridors.add(id);
+      corridorIdList.push(id);
+    }
+
+    if (rawCorridorIds !== null && rawCorridorIds.trim() !== '') {
+      const parts = rawCorridorIds
+        .split(',')
+        .map((s) => s.trim())
+        .filter((s) => s.length > 0);
+      for (const id of parts) {
+        if (!seenCorridors.has(id)) {
+          seenCorridors.add(id);
+          corridorIdList.push(id);
+        }
+      }
+    }
+
+    if (corridorIdList.length > MAX_CORRIDOR_IDS_QUERY) {
+      return NextResponse.json(
+        {
+          success: false,
+          message: `At most ${MAX_CORRIDOR_IDS_QUERY} corridorIds may be requested at once.`,
+        },
+        { status: 400, headers: NO_STORE_HEADERS }
+      );
+    }
+
+    for (const id of corridorIdList) {
+      if (!CORRIDOR_EDGE_MAP.has(id)) {
+        return NextResponse.json(
+          {
+            success: false,
+            message: `Unknown corridorId: ${id}.`,
+          },
+          { status: 400, headers: NO_STORE_HEADERS }
+        );
+      }
+    }
+
+    let effectiveVoyageId: string | undefined;
+    if (rawVoyageId !== null && rawVoyageId.trim() !== '') {
+      const parsedVoyageId = parseVoyageIdParam(rawVoyageId);
+      if (parsedVoyageId === 'invalid') {
+        return NextResponse.json(
+          {
+            success: false,
+            message: 'Invalid voyageId query parameter.',
+          },
+          { status: 400, headers: NO_STORE_HEADERS }
+        );
+      }
+      effectiveVoyageId = parsedVoyageId;
+    } else if (corridorIdList.length === 0) {
+      effectiveVoyageId = FLAGSHIP_VOYAGE_ID;
+    }
+
+    const supabase = getSupabaseServerClient();
+    if (supabase) {
+      const selectCols =
+        'id, voyage_id, corridor_id, leg_number, crew_id, name, lat, lon, milepost_nm, depth_ft, shelter_note, vibe_note, created_at';
+
+      const queries: Array<
+        PromiseLike<{ data: RawCustomAnchorageRow[] | null; error: unknown }>
+      > = [];
+
+      if (effectiveVoyageId) {
+        queries.push(
+          supabase
+            .from('custom_anchorages')
+            .select(selectCols)
+            .eq('voyage_id', effectiveVoyageId)
+            .order('milepost_nm', { ascending: true })
+            .order('created_at', { ascending: true }) as unknown as PromiseLike<{
+            data: RawCustomAnchorageRow[] | null;
+            error: unknown;
+          }>
+        );
+      }
+
+      if (corridorIdList.length > 0) {
+        queries.push(
+          supabase
+            .from('custom_anchorages')
+            .select(selectCols)
+            .in('corridor_id', corridorIdList)
+            .order('milepost_nm', { ascending: true })
+            .order('created_at', { ascending: true }) as unknown as PromiseLike<{
+            data: RawCustomAnchorageRow[] | null;
+            error: unknown;
+          }>
+        );
+      }
+
+      const results = await Promise.all(queries);
+      for (const res of results) {
+        if (res.error) {
+          console.error('Supabase custom_anchorages GET error:', res.error);
+          return NextResponse.json(
+            {
+              success: false,
+              message: 'Could not load custom anchorages.',
+            },
+            { status: 500, headers: NO_STORE_HEADERS }
+          );
+        }
+      }
+
+      const deduped = new Map<string, RawCustomAnchorageRow>();
+      for (const res of results) {
+        for (const row of res.data || []) {
+          if (!deduped.has(row.id)) {
+            deduped.set(row.id, row);
+          }
+        }
+      }
+
+      const mergedRows = Array.from(deduped.values()).sort((a, b) => {
+        const mpDiff = (Number(a.milepost_nm) || 0) - (Number(b.milepost_nm) || 0);
+        if (mpDiff !== 0) return mpDiff;
+        return Date.parse(a.created_at) - Date.parse(b.created_at);
+      });
+
+      const crewIds = Array.from(new Set(mergedRows.map((r) => r.crew_id)));
+      const crewMap = new Map<string, SafeCrewMeta>();
+      if (crewIds.length > 0) {
+        const { data: crewRows } = await supabase
+          .from('crew_accounts')
+          .select('id, handle, display_name, is_skipper, avatar_color')
+          .in('id', crewIds);
+
+        for (const c of crewRows || []) {
+          crewMap.set(c.id, {
+            handle: c.handle,
+            displayName: c.display_name,
+            isSkipper: Boolean(c.is_skipper) || isSkipperHandle(c.handle),
+            avatarColor: c.avatar_color || pickAvatarColor(c.handle),
+          });
+        }
+      }
+
+      const anchorages: PlannerAnchorage[] = mergedRows.map((row) => {
+        const author = crewMap.get(row.crew_id) || {
+          handle: 'crew',
+          displayName: 'Crew Member',
+          isSkipper: false,
+          avatarColor: '#1B576E',
+        };
+        return mapSupabaseCustomRow(row, author);
+      });
+
+      return NextResponse.json(
+        { success: true, anchorages, fallback: false },
+        { status: 200, headers: NO_STORE_HEADERS }
+      );
+    }
+
+    // Offline / test fallback mode
+    const rawRows = listFallbackCustomAnchorages({
+      voyageId: effectiveVoyageId,
+      corridorIds: corridorIdList.length > 0 ? corridorIdList : undefined,
+    });
+
+    const anchorages: PlannerAnchorage[] = rawRows.map((row) => {
+      const account = findFallbackCrewById(row.crewId);
+      const author: SafeCrewMeta = account
+        ? {
+            handle: account.handle,
+            displayName: account.displayName,
+            isSkipper: account.isSkipper || isSkipperHandle(account.handle),
+            avatarColor: account.avatarColor,
+          }
+        : {
+            handle: 'crew',
+            displayName: 'Crew Member',
+            isSkipper: false,
+            avatarColor: '#1B576E',
+          };
+
+      return {
+        id: row.id,
+        voyageId: row.voyageId || FLAGSHIP_VOYAGE_ID,
+        corridorId: row.corridorId ?? null,
+        legNumber: row.legNumber,
+        tier: 'custom',
+        kind: 'anchorage',
+        name: row.name,
+        shortName: row.name,
+        subtitle: row.vibeNote,
+        lat: row.lat,
+        lon: row.lon,
+        formattedCoords: formatDDM(row.lat, row.lon),
+        milepostNM: row.milepostNM,
+        zoneLabel: 'Crew Custom Pin',
+        country: 'Custom Pin',
+        depthFt: row.depthFt,
+        shelterQuality: row.shelterNote,
+        vibeBadge: row.vibeNote || 'Crew Pin',
+        createdByHandle: author.handle,
+        createdByDisplayName: author.displayName,
+        createdByCrewId: row.crewId,
+      };
+    });
+
+    return NextResponse.json(
+      { success: true, anchorages, fallback: true },
+      { status: 200, headers: NO_STORE_HEADERS }
+    );
+  } catch (error) {
+    console.error('Unexpected error listing custom anchorages:', error);
+    return NextResponse.json(
+      {
+        success: false,
+        message: 'Internal server error loading custom anchorages.',
+      },
+      { status: 500, headers: NO_STORE_HEADERS }
+    );
+  }
+}
 
 const CreateCustomAnchorageSchema = z.object({
   voyageId: z.string().trim().max(120).optional(),
@@ -86,8 +390,20 @@ export async function POST(req: NextRequest): Promise<
       );
     }
 
+    const corridorId = data.corridorId?.trim() || null;
+    if (corridorId !== null && !CORRIDOR_EDGE_MAP.has(corridorId)) {
+      return NextResponse.json(
+        {
+          success: false,
+          message: `Unknown corridorId: ${corridorId}.`,
+          errors: { corridorId: ['Unknown corridorId.'] },
+        },
+        { status: 400, headers: NO_STORE_HEADERS }
+      );
+    }
+
     const supabase = getSupabaseServerClient();
-    const maxLegs = await resolveVoyageMaxLegs(voyageId, supabase);
+    const maxLegs = await resolveVoyageMaxLegs(voyageId, supabase, corridorId);
     if (data.legNumber > maxLegs) {
       return NextResponse.json(
         {
@@ -101,7 +417,6 @@ export async function POST(req: NextRequest): Promise<
       );
     }
 
-    const corridorId = data.corridorId?.trim() || null;
     const depthFt =
       data.depthFt !== null && data.depthFt !== undefined
         ? data.depthFt
@@ -126,7 +441,7 @@ export async function POST(req: NextRequest): Promise<
           vibe_note: vibeNote ?? null,
         })
         .select(
-          'id, leg_number, crew_id, name, lat, lon, milepost_nm, depth_ft, shelter_note, vibe_note, created_at'
+          'id, voyage_id, corridor_id, leg_number, crew_id, name, lat, lon, milepost_nm, depth_ft, shelter_note, vibe_note, created_at'
         )
         .single();
 
@@ -142,6 +457,8 @@ export async function POST(req: NextRequest): Promise<
       const lon = Number(inserted.lon);
       const anchorage: PlannerAnchorage = {
         id: inserted.id,
+        voyageId: inserted.voyage_id || voyageId,
+        corridorId: inserted.corridor_id ?? corridorId,
         legNumber: Number(inserted.leg_number),
         tier: 'custom',
         kind: 'anchorage',
@@ -187,6 +504,8 @@ export async function POST(req: NextRequest): Promise<
 
     const anchorage: PlannerAnchorage = {
       id: saved.id,
+      voyageId: saved.voyageId || voyageId,
+      corridorId: saved.corridorId ?? null,
       legNumber: saved.legNumber,
       tier: 'custom',
       kind: 'anchorage',

@@ -195,7 +195,7 @@ export async function GET(req: NextRequest): Promise<
         supabase
           .from('custom_anchorages')
           .select(
-            'id, leg_number, crew_id, name, lat, lon, milepost_nm, depth_ft, shelter_note, vibe_note, created_at'
+            'id, voyage_id, corridor_id, leg_number, crew_id, name, lat, lon, milepost_nm, depth_ft, shelter_note, vibe_note, created_at'
           )
           .eq('voyage_id', voyageId)
           .eq('leg_number', legNumber)
@@ -395,6 +395,8 @@ export async function GET(req: NextRequest): Promise<
         const lon = Number(row.lon);
         return {
           id: row.id,
+          voyageId: row.voyage_id || voyageId,
+          corridorId: row.corridor_id ?? null,
           legNumber: Number(row.leg_number),
           tier: 'custom',
           kind: 'anchorage',
@@ -547,6 +549,8 @@ export async function GET(req: NextRequest): Promise<
       const author = resolveFallbackCrew(row.crewId);
       return {
         id: row.id,
+        voyageId: row.voyageId || voyageId,
+        corridorId: row.corridorId ?? null,
         legNumber: row.legNumber,
         tier: 'custom',
         kind: 'anchorage',
