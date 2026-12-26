@@ -49,6 +49,8 @@ const VOYAGES_COMPONENT_FILES = [
   'src/components/voyages/ScenarioComparatorDrawer.tsx',
   'src/components/voyages/StopCustomizerPanel.tsx',
   'src/components/voyages/VoyageCorridorMap.tsx',
+  'src/components/voyages/VoyageCorridorNotesPanel.tsx',
+  'src/components/voyages/VoyageCrewInterestPanel.tsx',
   'src/components/voyages/VoyageDossierPrintClient.tsx',
   'src/components/voyages/VoyageModelerClient.tsx',
   'src/components/voyages/VoyageRouteSchematicSvg.tsx',

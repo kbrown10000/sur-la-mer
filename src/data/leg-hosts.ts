@@ -37,6 +37,7 @@ export const LEG_HOST_THEMES: Array<{
 export const SEEDED_LEG_HOSTS: LegHostRecord[] = [
   {
     id: 'seed-host-leg-6-family',
+    voyageId: 'sb-to-amalfi-2027',
     legNumber: 6,
     hostName: 'Liam & Felicity (Miami Home Port)',
     theme: 'family',
@@ -48,6 +49,7 @@ export const SEEDED_LEG_HOSTS: LegHostRecord[] = [
   },
   {
     id: 'seed-host-leg-10-bots',
+    voyageId: 'sb-to-amalfi-2027',
     legNumber: 10,
     hostName: 'Kevin, Jeff & The AI Agent Fleet',
     theme: 'colleagues-bots',
@@ -67,17 +69,28 @@ export function getLegHostThemeMeta(theme: LegHostTheme) {
 
 export function buildHostedLegShareMessage(
   host: LegHostRecord,
-  originOverride?: string
+  originOverride?: string,
+  legLabel?: string
 ): string {
-  const passage = SAILOR_PASSAGES.find((p) => p.legNumber === host.legNumber);
-  const legTitle = passage
-    ? `Leg ${passage.legNumber} (${passage.shortTitle} · ${passage.plannedWindowLabel})`
-    : `Leg ${host.legNumber}`;
+  const isFlagship = !host.voyageId || host.voyageId === 'sb-to-amalfi-2027';
+  const passage = isFlagship
+    ? SAILOR_PASSAGES.find((p) => p.legNumber === host.legNumber)
+    : undefined;
+  const legTitle = legLabel
+    ? `Leg ${host.legNumber} (${legLabel})`
+    : passage
+      ? `Leg ${passage.legNumber} (${passage.shortTitle} · ${passage.plannedWindowLabel})`
+      : `Leg ${host.legNumber}`;
   const baseUrl = (originOverride || getSiteUrl()).replace(/\/+$/, '');
-  const shareUrl = `${baseUrl}/join?leg=${host.legNumber}`;
+  const shareUrl = isFlagship
+    ? `${baseUrl}/join?leg=${host.legNumber}`
+    : `${baseUrl}/join?voyage=${encodeURIComponent(host.voyageId)}&leg=${host.legNumber}`;
 
   if (host.theme === 'colleagues-bots') {
-    return `We're hosting "${host.title}" on ${legTitle} aboard S/V Sur La Mer! AI agents stay busy over Starlink while we sail the Med and trade sundowners at anchor. Claim a spot with our crew: ${shareUrl}`;
+    const sailingPhrase = isFlagship
+      ? 'while we sail the Med and trade sundowners at anchor'
+      : 'while we sail offshore and trade sundowners at anchor';
+    return `We're hosting "${host.title}" on ${legTitle} aboard S/V Sur La Mer! AI agents stay busy over Starlink ${sailingPhrase}. Claim a spot with our crew: ${shareUrl}`;
   }
 
   return `${host.hostName} is hosting "${host.title}" on ${legTitle} aboard S/V Sur La Mer! Come join our circle on the water or meet us at anchor: ${shareUrl}`;

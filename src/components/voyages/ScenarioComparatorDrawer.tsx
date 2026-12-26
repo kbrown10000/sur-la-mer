@@ -276,7 +276,7 @@ export default function ScenarioComparatorDrawer({
     >
       {/* Export & Action Bar */}
       <div className="rounded-2xl border border-[#1B576E] bg-[#09384E] p-5 sm:p-6 text-[#FAFBF4]">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div className="flex flex-col 2xl:flex-row 2xl:items-center justify-between gap-4">
           <div className="min-w-0">
             <p className="font-mono text-[11px] font-bold uppercase tracking-[0.18em] text-[#C39F58]">
               CHARTPLOTTER EXPORT &amp; FLOAT PLAN DOSSIER
@@ -293,7 +293,7 @@ export default function ScenarioComparatorDrawer({
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+          <div className="flex flex-wrap items-center gap-2.5 min-w-0">
             {onInspectOnMap && (
               <button
                 type="button"

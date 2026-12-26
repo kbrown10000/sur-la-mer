@@ -1,21 +1,23 @@
 import { NextRequest, NextResponse } from 'next/server';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { z } from 'zod';
-import {
-  CURATED_VOYAGE_PRESETS,
-  resolveKnownVoyageById,
-} from '@/data/network/voyage-presets';
+import { SEEDED_LEG_HOSTS } from '@/data/leg-hosts';
+import { FLAGSHIP_VOYAGE_ID } from '@/data/network/flagship-adapter';
+import { CURATED_VOYAGE_PRESETS } from '@/data/network/voyage-presets';
 import {
   getCrewFromRequest,
   isSkipperHandle,
   pickAvatarColor,
 } from '@/lib/crew-auth';
+import { getFallbackHostedLegCountsByVoyage } from '@/lib/leg-hosts-store';
 import {
   findFallbackCrewById,
+  getFallbackAnchorageNoteCountsByVoyage,
   getFallbackLegSignupCountsByVoyage,
-  getFallbackVoyageScenarioById,
-  getFallbackVoyageScenarioBySlug,
+  isRecognizedVoyageId,
+  isReservedObjectKey,
   listFallbackVoyageRouteVotes,
+  parseVoyageIdParam,
   removeFallbackVoyageRouteVote,
   upsertFallbackVoyageRouteVote,
 } from '@/lib/planner-store';
@@ -31,8 +33,6 @@ export const dynamic = 'force-dynamic';
 
 const NO_STORE_HEADERS = { 'Cache-Control': 'no-store, max-age=0' };
 
-const UUID_REGEX =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ANON_VOTER_KEY_REGEX = /^[a-zA-Z0-9_-]{4,64}$/;
 const VOYAGE_ID_REGEX = /^[a-z0-9][a-z0-9_-]{1,119}$/i;
 const FORBIDDEN_JSON_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
@@ -62,7 +62,7 @@ const VotePayloadSchema = z.object({
     .min(2)
     .max(120)
     .refine(
-      (id) => !FORBIDDEN_JSON_KEYS.has(id) && VOYAGE_ID_REGEX.test(id),
+      (id) => !isReservedObjectKey(id) && VOYAGE_ID_REGEX.test(id),
       { message: 'Invalid voyageId.' }
     ),
   action: z.enum(['set', 'remove']),
@@ -135,33 +135,6 @@ async function parseSafeJsonBody(
   return { ok: true, data: parsed };
 }
 
-async function isRecognizedVoyageId(
-  voyageId: string,
-  supabase: SupabaseClient | null
-): Promise<boolean> {
-  if (resolveKnownVoyageById(voyageId)) {
-    return true;
-  }
-
-  if (supabase) {
-    const col = UUID_REGEX.test(voyageId) ? 'id' : 'slug';
-    const { data, error } = await supabase
-      .from('voyage_scenarios')
-      .select('id')
-      .eq(col, voyageId)
-      .maybeSingle();
-    if (!error && data?.id) {
-      return true;
-    }
-    return false;
-  }
-
-  return Boolean(
-    getFallbackVoyageScenarioById(voyageId) ||
-      getFallbackVoyageScenarioBySlug(voyageId)
-  );
-}
-
 function createEmptyTally(voyageId: string): VoyageRouteTally {
   return {
     voyageId,
@@ -170,6 +143,8 @@ function createEmptyTally(voyageId: string): VoyageRouteTally {
     totalBackers: 0,
     legSignupCrewCount: 0,
     legSignupBerths: 0,
+    hostedLegCount: 0,
+    anchorageNoteCount: 0,
     recentEndorsements: [],
   };
 }
@@ -180,10 +155,33 @@ async function buildVotesSummaryResponse(
 ): Promise<VoyageVotesResponse> {
   let votes: RawVoteRow[] = [];
   const crewMap = new Map<string, SafeCrewMeta>();
-  let legCounts: Record<string, { crewCount: number; berths: number }> = {};
+  let legCounts: Record<string, { crewCount: number; berths: number }> = Object.create(null);
+  let hostedLegCounts: Record<string, number> = Object.create(null);
+  let anchorageNoteCounts: Record<string, number> = Object.create(null);
 
   if (supabase) {
-    const [voteRes, regRes] = await Promise.all([
+    const safeSelect = async (
+      table: string,
+      cols: string
+    ): Promise<{ data: Array<Record<string, unknown>> | null; error: unknown }> => {
+      try {
+        const tbl = supabase.from(table);
+        if (!tbl || typeof tbl.select !== 'function') {
+          return { data: null, error: null };
+        }
+        const res = await tbl.select(cols);
+        return {
+          data: Array.isArray(res.data)
+            ? (res.data as unknown as Array<Record<string, unknown>>)
+            : null,
+          error: res.error ?? null,
+        };
+      } catch {
+        return { data: null, error: null };
+      }
+    };
+
+    const [voteRes, regRes, hostRes, noteRes] = await Promise.all([
       supabase
         .from('voyage_route_votes')
         .select(
@@ -193,6 +191,8 @@ async function buildVotesSummaryResponse(
       supabase
         .from('leg_registrations')
         .select('voyage_id, crew_id, party_size'),
+      safeSelect('leg_hosts', 'voyage_id, leg_number'),
+      safeSelect('anchorage_notes', 'voyage_id'),
     ]);
 
     if (voteRes.error) {
@@ -254,10 +254,63 @@ async function buildVotesSummaryResponse(
         berthSums.set(vId, (berthSums.get(vId) ?? 0) + partySize);
       }
       for (const [vId, set] of crewSets.entries()) {
+        if (isReservedObjectKey(vId) || parseVoyageIdParam(vId) === 'invalid') {
+          continue;
+        }
         legCounts[vId] = {
           crewCount: set.size,
           berths: berthSums.get(vId) ?? 0,
         };
+      }
+    }
+
+    // Aggregate hosted legs merged with seeded flagship hosts (deduped by voyage_id:leg_number)
+    const hostedByVoyage = new Map<string, Set<number>>();
+    for (const seeded of SEEDED_LEG_HOSTS) {
+      const vId = seeded.voyageId || FLAGSHIP_VOYAGE_ID;
+      let legs = hostedByVoyage.get(vId);
+      if (!legs) {
+        legs = new Set<number>();
+        hostedByVoyage.set(vId, legs);
+      }
+      legs.add(seeded.legNumber);
+    }
+    if (!hostRes.error && Array.isArray(hostRes.data)) {
+      for (const row of hostRes.data) {
+        const vId =
+          typeof row.voyage_id === 'string' && row.voyage_id.trim().length > 0
+            ? row.voyage_id.trim()
+            : FLAGSHIP_VOYAGE_ID;
+        if (isReservedObjectKey(vId) || parseVoyageIdParam(vId) === 'invalid') {
+          continue;
+        }
+        const legNum = Number(row.leg_number);
+        if (!Number.isInteger(legNum) || legNum < 1) continue;
+        let legs = hostedByVoyage.get(vId);
+        if (!legs) {
+          legs = new Set<number>();
+          hostedByVoyage.set(vId, legs);
+        }
+        legs.add(legNum);
+      }
+    }
+    for (const [vId, legs] of hostedByVoyage.entries()) {
+      if (isReservedObjectKey(vId) || parseVoyageIdParam(vId) === 'invalid') {
+        continue;
+      }
+      hostedLegCounts[vId] = legs.size;
+    }
+
+    if (!noteRes.error && Array.isArray(noteRes.data)) {
+      for (const row of noteRes.data) {
+        const vId =
+          typeof row.voyage_id === 'string' && row.voyage_id.trim().length > 0
+            ? row.voyage_id.trim()
+            : FLAGSHIP_VOYAGE_ID;
+        if (isReservedObjectKey(vId) || parseVoyageIdParam(vId) === 'invalid') {
+          continue;
+        }
+        anchorageNoteCounts[vId] = (anchorageNoteCounts[vId] ?? 0) + 1;
       }
     }
   } else {
@@ -276,15 +329,23 @@ async function buildVotesSummaryResponse(
       }
     }
     legCounts = getFallbackLegSignupCountsByVoyage();
+    hostedLegCounts = getFallbackHostedLegCountsByVoyage();
+    anchorageNoteCounts = getFallbackAnchorageNoteCountsByVoyage();
   }
 
-  const tallies: Record<string, VoyageRouteTally> = {};
+  const tallies: Record<string, VoyageRouteTally> = Object.create(null);
   for (const preset of CURATED_VOYAGE_PRESETS) {
     tallies[preset.id] = createEmptyTally(preset.id);
   }
 
-  const ensureTally = (voyageId: string): VoyageRouteTally => {
-    if (!tallies[voyageId]) {
+  const ensureTally = (voyageId: string): VoyageRouteTally | null => {
+    if (
+      isReservedObjectKey(voyageId) ||
+      parseVoyageIdParam(voyageId) === 'invalid'
+    ) {
+      return null;
+    }
+    if (!Object.prototype.hasOwnProperty.call(tallies, voyageId)) {
       tallies[voyageId] = createEmptyTally(voyageId);
     }
     return tallies[voyageId];
@@ -292,11 +353,24 @@ async function buildVotesSummaryResponse(
 
   for (const [voyageId, counts] of Object.entries(legCounts)) {
     const tally = ensureTally(voyageId);
+    if (!tally) continue;
     tally.legSignupCrewCount = counts.crewCount;
     tally.legSignupBerths = counts.berths;
   }
 
-  const myVotes: Record<string, RouteVoteTier> = {};
+  for (const [voyageId, count] of Object.entries(hostedLegCounts)) {
+    const tally = ensureTally(voyageId);
+    if (!tally) continue;
+    tally.hostedLegCount = count;
+  }
+
+  for (const [voyageId, count] of Object.entries(anchorageNoteCounts)) {
+    const tally = ensureTally(voyageId);
+    if (!tally) continue;
+    tally.anchorageNoteCount = count;
+  }
+
+  const myVotes: Record<string, RouteVoteTier> = Object.create(null);
   const uniqueBackers = new Set<string>();
   let totalTopPicks = 0;
 
@@ -307,6 +381,7 @@ async function buildVotesSummaryResponse(
 
   for (const vote of sortedVotes) {
     const tally = ensureTally(vote.voyageId);
+    if (!tally) continue;
     uniqueBackers.add(vote.voterKey);
     tally.totalBackers += 1;
 

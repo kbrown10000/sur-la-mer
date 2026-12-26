@@ -78,6 +78,62 @@ export const ALTERNATE_ROUTE_STORIES: Record<string, AlternateRouteStory> = {
     heroImage: '/images/leg-9/gibraltar-rock.jpg',
     heroImageAlt: 'Aerial view of the Rock of Gibraltar at the Mediterranean entrance',
   },
+  'sb-to-south-pacific': {
+    voyageId: 'sb-to-south-pacific',
+    shortTitle: 'South Pacific Trade-Wind Odyssey',
+    badgeLabel: 'Bluewater Pacific Arc',
+    pitchHeadline: 'Santa Barbara → Hawaii → Marquesas → Tahiti → Fiji',
+    whyChoose:
+      'Ride the classic Pacific trade winds across 7,060 NM of volcanic spires and turquoise atoll passes: Transpac to Honolulu, south across the ITCZ to Nuku Hiva, Society Islands lagoons, and across the 180° dateline to Fiji before cyclone season.',
+    bestForTags: ['True Bluewater', 'Atoll Lagoons', 'Mast-Up'],
+    signatureStops: ['Santa Barbara', 'Honolulu', 'Nuku Hiva', 'Tahiti', 'Fiji'],
+    commitmentLabel: '~4–5 mos • 4 ocean legs • Mast-Up',
+    seasonSummary: 'Apr – Sep 2028 (Pre-cyclone)',
+    heroImage: '/images/vessel/turquoise-cove-bluff.jpg',
+    heroImageAlt: 'S/V Sur La Mer anchored inside a sunlit turquoise island cove viewed from an overlooking bluff',
+  },
+  'gibraltar-to-greece-croatia': {
+    voyageId: 'gibraltar-to-greece-croatia',
+    shortTitle: 'Eastern Med & Adriatic Grand Tour',
+    badgeLabel: 'Sunlit Med & Islands',
+    pitchHeadline: 'Gibraltar → Mallorca → Amalfi → Sicily → Corfu → Split',
+    whyChoose:
+      'Link five of Europe’s most iconic cruising grounds in one manageable 1,820 NM summer season: Balearic calas, Positano cliffs, the Strait of Messina tidal gate, Ionian Greece tavernas, and Dalmatian walled harbors to Split.',
+    bestForTags: ['Easy Flights', 'Island Hopping', 'Summer Med'],
+    signatureStops: ['Mallorca', 'Amalfi', 'Syracuse', 'Corfu', 'Split'],
+    commitmentLabel: '~6–8 wks • 5 legs • Mast-Up',
+    seasonSummary: 'May – Jul 2028 (Pre-Meltemi peak)',
+    heroImage: '/images/lifestyle/amalfi-italy/capri-faraglioni.jpg',
+    heroImageAlt: 'Sunlit Mediterranean limestone sea stacks rising above deep blue coastal water',
+  },
+  'caribbean-island-hop': {
+    voyageId: 'caribbean-island-hop',
+    shortTitle: 'Caribbean Leewards to ABCs Arc',
+    badgeLabel: 'Winter Trade-Wind Reach',
+    pitchHeadline: 'BVI → St. Martin → Antigua → St. Lucia → Grenadines → Curaçao',
+    whyChoose:
+      'Escape winter with 940 NM of warm beam-reaching down the Lesser Antilles: Tortola anchorages, Nelson’s Dockyard, Pitons sunsets, Tobago Cays reefs, and a fast downwind sleigh ride into hurricane-safe Grenada and Curaçao.',
+    bestForTags: ['Short Hops', 'Warm Winter', 'Fly-In Friendly'],
+    signatureStops: ['Tortola', 'Antigua', 'St. Lucia', 'Grenadines', 'Curaçao'],
+    commitmentLabel: '~4–6 wks • 6 legs • Mast-Up',
+    seasonSummary: 'Jan – Mar 2028 (Prime winter trades)',
+    heroImage: '/images/lifestyle/exuma-cays/exuma-sandbar.jpg',
+    heroImageAlt: 'Crystal-clear Caribbean sandbar and turquoise reef flats in warm winter trade winds',
+  },
+  'maine-to-greenland': {
+    voyageId: 'maine-to-greenland',
+    shortTitle: 'High-Latitude: Maine to Greenland',
+    badgeLabel: 'Subarctic Expedition',
+    pitchHeadline: "Bar Harbor → Halifax → St. John's → Qaqortoq → Nuuk",
+    whyChoose:
+      'Trade palm trees for granite fjords, humpback whales, and midnight twilight: cruise Downeast Maine and Nova Scotia, stage in Newfoundland’s Iceberg Alley, and cross the Labrador Sea into Greenland’s dramatic West Coast fjords.',
+    bestForTags: ['High Latitude', 'Fjords & Whales', 'Midnight Sun'],
+    signatureStops: ['Bar Harbor', 'Halifax', "St. John's", 'Qaqortoq', 'Nuuk'],
+    commitmentLabel: '~5–7 wks • 4 legs • Summer Window',
+    seasonSummary: 'Jun – Aug 2028 (Ice-clear window)',
+    heroImage: '/images/whales/humpback-whale.jpg',
+    heroImageAlt: 'Humpback whale breaching in cool North Atlantic expedition waters',
+  },
 };
 
 const NODE_HERO_IMAGES: Record<string, { src: string; alt: string }> = {

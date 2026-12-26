@@ -149,7 +149,7 @@ describe('Alternate Routes: Variant Scenarios, Via-Waypoint Routing, Stories & L
     );
   });
 
-  it('adapts all 5 curated presets and 5 variants to joinable legs with layover annotations', () => {
+  it('adapts all 9 curated presets and 5 variants to joinable legs with layover annotations', () => {
     for (const scenario of [...CURATED_VOYAGE_PRESETS, ...ALL_VARIANT_SCENARIOS]) {
       const { legs, timeline } = adaptVoyageToJoinableLegs(scenario);
       expect(legs).toHaveLength(scenario.corridorRefs.length);
@@ -176,7 +176,7 @@ describe('Alternate Routes: Variant Scenarios, Via-Waypoint Routing, Stories & L
   });
 
   it('verifies every curated & variant route story uses an existing public image and zero raw emojis', () => {
-    expect(Object.keys(ALTERNATE_ROUTE_STORIES)).toHaveLength(5);
+    expect(Object.keys(ALTERNATE_ROUTE_STORIES)).toHaveLength(9);
     for (const scenario of [...CURATED_VOYAGE_PRESETS, ...ALL_VARIANT_SCENARIOS]) {
       const story = getAlternateRouteStory(scenario, 'dual');
       expect(story.heroImage.startsWith('/images/')).toBe(true);

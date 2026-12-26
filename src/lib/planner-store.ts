@@ -19,14 +19,25 @@ import type {
   RouteVoteTier,
 } from '@/types/routing';
 
-const RESERVED_VOYAGE_ID_KEYS = new Set([
+export const RESERVED_VOYAGE_ID_KEYS = new Set<string>([
   '__proto__',
   'constructor',
   'prototype',
-  'toString',
-  'valueOf',
-  'hasOwnProperty',
+  'tostring',
+  'tolocalestring',
+  'valueof',
+  'hasownproperty',
+  'isprototypeof',
+  'propertyisenumerable',
+  '__definegetter__',
+  '__definesetter__',
+  '__lookupgetter__',
+  '__lookupsetter__',
 ]);
+
+export function isReservedObjectKey(key: string): boolean {
+  return RESERVED_VOYAGE_ID_KEYS.has(key.toLowerCase());
+}
 
 const VOYAGE_ID_REGEX = /^[a-z0-9][a-z0-9_-]{0,119}$/i;
 const VOYAGE_UUID_REGEX =
@@ -44,7 +55,7 @@ export function parseVoyageIdParam(
     return FLAGSHIP_VOYAGE_ID;
   }
   const trimmed = raw.trim();
-  if (RESERVED_VOYAGE_ID_KEYS.has(trimmed) || !VOYAGE_ID_REGEX.test(trimmed)) {
+  if (isReservedObjectKey(trimmed) || !VOYAGE_ID_REGEX.test(trimmed)) {
     return 'invalid';
   }
   return trimmed;
@@ -123,6 +134,7 @@ export interface FallbackAnchorageVote {
 export interface FallbackAnchorageNote {
   id: string;
   voyageId?: string;
+  corridorId?: string | null;
   anchorageId: string;
   legNumber: number;
   crewId: string;
@@ -274,6 +286,48 @@ export async function resolveVoyageMaxLegs(
 
   // Precedence 3: Legacy default (11)
   return getVoyageLegCount(normalized);
+}
+
+/**
+ * Shared verifier checking whether a voyageId refers to a known curated preset,
+ * reference variant, or persisted voyage_scenarios record (DB or offline fallback).
+ */
+export async function isRecognizedVoyageId(
+  voyageId: string,
+  supabase: SupabaseClient | null
+): Promise<boolean> {
+  const clean = typeof voyageId === 'string' ? voyageId.trim() : '';
+  if (!clean || clean === 'all' || isReservedObjectKey(clean)) {
+    return false;
+  }
+
+  if (resolveKnownVoyageById(clean)) {
+    return true;
+  }
+
+  if (supabase) {
+    try {
+      const tableQuery = supabase.from('voyage_scenarios');
+      if (tableQuery && typeof tableQuery.select === 'function') {
+        const col = VOYAGE_UUID_REGEX.test(clean) ? 'id' : 'slug';
+        const { data, error } = await tableQuery
+          .select('id')
+          .eq(col, clean)
+          .maybeSingle();
+        if (!error && data?.id) {
+          return true;
+        }
+      }
+      return false;
+    } catch {
+      return false;
+    }
+  }
+
+  return Boolean(
+    getFallbackVoyageScenarioById(clean) ||
+      getFallbackVoyageScenarioBySlug(clean)
+  );
 }
 
 export function toSafeCrewProfile(
@@ -785,6 +839,53 @@ export function listFallbackAnchorageNotes(
     .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
 }
 
+export function listFallbackAnchorageNotesByVoyageOrCorridors(params: {
+  voyageId?: string;
+  corridorIds?: string[];
+  anchorageId?: string;
+}): FallbackAnchorageNote[] {
+  const store = getFallbackPlannerStore();
+  const targetVoyageId = params.voyageId ? normalizeVoyageId(params.voyageId) : undefined;
+  const corridorSet =
+    params.corridorIds && params.corridorIds.length > 0
+      ? new Set(params.corridorIds)
+      : null;
+  const targetAnchorageId = params.anchorageId?.trim() || undefined;
+
+  const deduped = new Map<string, FallbackAnchorageNote>();
+  for (const note of store.anchorageNotes) {
+    if (targetAnchorageId && note.anchorageId !== targetAnchorageId) {
+      continue;
+    }
+    const matchesVoyage = Boolean(
+      targetVoyageId && normalizeVoyageId(note.voyageId) === targetVoyageId
+    );
+    const matchesCorridor = Boolean(
+      corridorSet && note.corridorId && corridorSet.has(note.corridorId)
+    );
+    if (matchesVoyage || matchesCorridor) {
+      if (!deduped.has(note.id)) {
+        deduped.set(note.id, note);
+      }
+    }
+  }
+
+  return Array.from(deduped.values()).sort(
+    (a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt)
+  );
+}
+
+export function getFallbackAnchorageNoteCountsByVoyage(): Record<string, number> {
+  const store = getFallbackPlannerStore();
+  const counts: Record<string, number> = Object.create(null);
+  for (const note of store.anchorageNotes) {
+    const vId = normalizeVoyageId(note.voyageId);
+    if (isReservedObjectKey(vId)) continue;
+    counts[vId] = (counts[vId] ?? 0) + 1;
+  }
+  return counts;
+}
+
 export function findFallbackAnchorageNoteById(
   id: string
 ): FallbackAnchorageNote | null {
@@ -795,6 +896,7 @@ export function findFallbackAnchorageNoteById(
 export function createFallbackAnchorageNote(input: {
   anchorageId: string;
   voyageId?: string;
+  corridorId?: string | null;
   legNumber: number;
   crewId: string;
   body: string;
@@ -803,6 +905,7 @@ export function createFallbackAnchorageNote(input: {
   const note: FallbackAnchorageNote = {
     id: crypto.randomUUID(),
     voyageId: normalizeVoyageId(input.voyageId),
+    corridorId: input.corridorId?.trim() || null,
     anchorageId: input.anchorageId,
     legNumber: input.legNumber,
     crewId: input.crewId,
@@ -842,7 +945,7 @@ function cloneCorridorRef(ref: CorridorRef): CorridorRef {
   ) {
     const cleanNights: Record<string, number> = {};
     for (const [k, v] of Object.entries(ref.intermediateNightsByStop)) {
-      if (RESERVED_VOYAGE_ID_KEYS.has(k)) continue;
+      if (isReservedObjectKey(k)) continue;
       if (typeof v === 'number' && Number.isFinite(v)) {
         cleanNights[k] = v;
       }
@@ -1076,8 +1179,9 @@ export function getFallbackLegSignupCountsByVoyage(): Record<
     berthSums.set(voyageId, (berthSums.get(voyageId) ?? 0) + (reg.partySize || 1));
   }
 
-  const out: Record<string, { crewCount: number; berths: number }> = {};
+  const out: Record<string, { crewCount: number; berths: number }> = Object.create(null);
   for (const [voyageId, set] of crewSets.entries()) {
+    if (isReservedObjectKey(voyageId)) continue;
     out[voyageId] = {
       crewCount: set.size,
       berths: berthSums.get(voyageId) ?? 0,

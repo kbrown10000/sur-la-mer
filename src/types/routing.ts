@@ -472,6 +472,8 @@ export interface VoyageRouteTally {
   totalBackers: number;
   legSignupCrewCount: number;
   legSignupBerths: number;
+  hostedLegCount?: number;
+  anchorageNoteCount?: number;
   recentEndorsements: RouteEndorsementRecord[];
 }
 
