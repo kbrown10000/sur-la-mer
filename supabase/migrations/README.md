@@ -5,7 +5,7 @@
 
 ## Applied Migrations Ledger
 
-All repository migrations below are verified **100% applied** in production Supabase (`izojvprhlhxbmsoncpzl`), with all **17** `public.*` tables confirmed to have `rowsecurity = true`:
+All repository migrations below are verified **100% applied** in production Supabase (`izojvprhlhxbmsoncpzl`), with all **18** `public.*` tables confirmed to have `rowsecurity = true`:
 
 | Migration File | Scope / Summary | Production Status |
 |---|---|---|
@@ -16,6 +16,7 @@ All repository migrations below are verified **100% applied** in production Supa
 | `20261225000000_leg_hosts.sql` | Leg hosts and private host contact tables | Applied |
 | `20261225010000_voyage_route_votes.sql` | Alternate route ballot & crew endorsements (`public.voyage_route_votes`; merged on `main` in `8f5763b` / PR #3 after the initial 5-file audit) | Applied |
 | `20261226000000_global_voyage_collaboration.sql` | Multi-voyage `leg_hosts` (`voyage_id`, `corridor_id`, `unique (voyage_id, leg_number)`, `leg_number >= 1`) and `corridor_id` + indexes on `anchorage_notes`; strict RLS preserved | Applied |
+| `20261226010000_voyage_readiness_and_watches.sql` | Offshore watch bill config & pre-departure readiness checklist state (`public.voyage_readiness_state`, `unique (voyage_id, leg_number)`, public `SELECT`-only RLS, service-role writes) | Applied |
 
 ## Production Guardrails
 
