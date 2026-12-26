@@ -15,9 +15,11 @@ import {
   type CorridorPlaybook,
 } from '@/data/network/corridor-playbooks';
 import { CORRIDOR_EDGES, getRouteGraph } from '@/data/network/corridors';
+import { FLAGSHIP_CORRIDOR_EDGES } from '@/data/network/flagship-adapter';
 import { NAV_NODES } from '@/data/network/nodes';
 import { NETWORK_PORT_DOSSIERS } from '@/data/network/port-dossiers';
 import { CURATED_VOYAGE_PRESETS } from '@/data/network/voyage-presets';
+import { CANONICAL_PORTS } from '@/data/ports';
 import { SUR_LA_MER_ENVELOPE } from '@/data/yacht-specs';
 import {
   getBasinHazardHeat,
@@ -701,14 +703,70 @@ describe('Phase 4A: Global Engine, Antimeridian Bounds, Climatology, Sovereign L
       }
     });
 
-    it('strictly preserves all locked Phase 4A zero-count-change invariants', () => {
-      expect(NAV_NODES).toHaveLength(34);
-      expect(CORRIDOR_EDGES).toHaveLength(46);
-      expect(CURATED_VOYAGE_PRESETS).toHaveLength(5);
-      expect(Object.keys(NETWORK_PORT_DOSSIERS)).toHaveLength(22);
-      expect(CORRIDOR_TACTICAL_BRIEFINGS.size).toBe(35);
-      expect(CORRIDOR_PLAYBOOKS).toHaveLength(3);
+    it('strictly preserves locked flagship invariants and verifies post-Phase 4B global network totals & routing across all 4 new cruising grounds', () => {
+      expect(FLAGSHIP_CORRIDOR_EDGES).toHaveLength(11);
+      expect(CANONICAL_PORTS).toHaveLength(12);
+      expect(NAV_NODES).toHaveLength(50);
+      expect(CORRIDOR_EDGES).toHaveLength(70);
+      expect(CURATED_VOYAGE_PRESETS).toHaveLength(9);
+      expect(Object.keys(NETWORK_PORT_DOSSIERS)).toHaveLength(38);
+      expect(CORRIDOR_TACTICAL_BRIEFINGS.size).toBe(59);
+      expect(CORRIDOR_PLAYBOOKS).toHaveLength(7);
       expect(buildStormZonesGeoJSON(9).features).toHaveLength(2);
+
+      // Verify all 4 new cruising grounds route cleanly on the live 50-node / 70-edge graph
+      const liveGraph = getRouteGraph();
+      const queries = [
+        {
+          originNodeId: 'santa-barbara',
+          destinationNodeId: 'denarau-fiji',
+          startDateIso: '2028-04-20',
+          expectAntimeridian: true,
+        },
+        {
+          originNodeId: 'gibraltar',
+          destinationNodeId: 'split-croatia',
+          startDateIso: '2028-05-15',
+          expectAntimeridian: false,
+        },
+        {
+          originNodeId: 'tortola-bvi',
+          destinationNodeId: 'curacao-abc',
+          startDateIso: '2028-01-15',
+          expectAntimeridian: false,
+        },
+        {
+          originNodeId: 'bar-harbor-maine',
+          destinationNodeId: 'nuuk-greenland',
+          startDateIso: '2028-06-28',
+          expectAntimeridian: false,
+        },
+      ] as const;
+
+      for (const q of queries) {
+        const result = findNavigableRoutes(
+          {
+            originNodeId: q.originNodeId,
+            destinationNodeId: q.destinationNodeId,
+            startDateIso: q.startDateIso,
+            mode: 'mast-up-only',
+            maxCandidates: 2,
+          },
+          liveGraph,
+          SUR_LA_MER_ENVELOPE
+        );
+        expect(
+          result.candidates.length,
+          `No candidates for ${q.originNodeId} -> ${q.destinationNodeId}`
+        ).toBeGreaterThanOrEqual(1);
+        const top = result.candidates[0];
+        expect(top.overallVerdict).not.toBe('BLOCKED');
+        expect(top.mastUnstepRequired).toBe(false);
+        if (q.expectAntimeridian) {
+          expect(top.scenario.bounds.lonMin).toBeGreaterThan(165);
+          expect(top.scenario.bounds.lonMax).toBeGreaterThan(235);
+        }
+      }
     });
   });
 

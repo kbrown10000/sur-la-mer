@@ -87,7 +87,9 @@ describe('Multi-Leg GPX 1.1 & Float Plan Exporter', () => {
     expect(fromArrays).toBe(fromMaps);
   });
 
-  it('generates valid GPX 1.1 across all 5 curated presets with layovers, locks, and fuel stops', () => {
+  it('generates valid GPX 1.1 across all 9 curated presets with layovers, locks, fuel stops, and smooth ±180° Fiji antimeridian crossing', () => {
+    expect(CURATED_VOYAGE_PRESETS).toHaveLength(9);
+
     for (const preset of CURATED_VOYAGE_PRESETS) {
       const xml = generateMultiLegVoyageGpx(
         preset,
@@ -107,6 +109,39 @@ describe('Multi-Leg GPX 1.1 & Float Plan Exporter', () => {
       expect(rteCount).toBe(preset.corridorRefs.length);
       expect(xml).toContain(`<surLaMer:layoverCount>${preset.layovers.length}</surLaMer:layoverCount>`);
     }
+
+    // Explicit antimeridian verification for sb-to-south-pacific (Tahiti -149.57°W -> Fiji +177.381°E)
+    const pacificPreset = CURATED_VOYAGE_PRESETS.find((p) => p.id === 'sb-to-south-pacific')!;
+    expect(pacificPreset).toBeDefined();
+    const pacificXml = generateMultiLegVoyageGpx(
+      pacificPreset,
+      CORRIDOR_EDGE_MAP,
+      NAV_NODE_MAP,
+      SUR_LA_MER_ENVELOPE,
+      fixedDate
+    );
+    const pacificRteBlocks = pacificXml.match(/<rte>[\s\S]*?<\/rte>/g) ?? [];
+    expect(pacificRteBlocks).toHaveLength(4);
+    const fijiLegBlock = pacificRteBlocks[pacificRteBlocks.length - 1];
+    const fijiRtePts = [...fijiLegBlock.matchAll(/<rtept lat="([^"]+)" lon="([^"]+)">/g)].map(
+      (m) => ({ lat: Number(m[1]), lon: Number(m[2]) })
+    );
+    expect(fijiRtePts.length).toBeGreaterThanOrEqual(6);
+    expect(fijiRtePts[0].lon).toBeCloseTo(-149.57, 2);
+    expect(fijiRtePts[fijiRtePts.length - 1].lon).toBeCloseTo(177.381, 2);
+    // Crossing step between -179°W and +179°E spans smoothly across ±180° (shortest arc = 2°), never across Greenwich
+    let sawDatelineCross = false;
+    for (let i = 0; i < fijiRtePts.length - 1; i += 1) {
+      const a = fijiRtePts[i].lon;
+      const b = fijiRtePts[i + 1].lon;
+      if (a < -170 && b > 170) {
+        sawDatelineCross = true;
+        const wrappedStep = Math.abs(b - (a + 360));
+        expect(wrappedStep).toBeLessThan(10);
+      }
+      expect(Math.abs(a)).toBeGreaterThan(140);
+    }
+    expect(sawDatelineCross).toBe(true);
 
     // Voyage C1 includes St. Martin winter layover annotation in waypoint metadata
     const c1Xml = generateMultiLegVoyageGpx(

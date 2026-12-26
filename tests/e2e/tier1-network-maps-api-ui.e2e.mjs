@@ -112,16 +112,16 @@ describe('Tier 1 — Seeded Network, Maps, Weather, APIs, UI & Presets (M2–M5)
   });
 
   // =========================================================================
-  // Feature 3 Part B: Seeded 34-Node / 46-Edge Maritime Graph (6 tests)
+  // Feature 3 Part B: Seeded 50-Node / 70-Edge Maritime Graph (6 tests)
   // =========================================================================
-  describe('Feature 3B — Seeded 34-Node / 46-Edge Connected Maritime Graph', () => {
-    it('seeds exactly 34 NAV_NODES including all 12 flagship ports, Toronto, Welland, Chicago, and St. Martin', async () => {
+  describe('Feature 3B — Seeded 50-Node / 70-Edge Connected Maritime Graph', () => {
+    it('seeds exactly 50 NAV_NODES including all 12 flagship ports, Toronto, Welland, Chicago, St. Martin, and Phase 4B global hubs', async () => {
       const { NAV_NODES } = await loadModule('@/data/network/nodes');
       const { CANONICAL_PORT_SLUGS } = await loadModule('@/types/ports');
 
-      expect(NAV_NODES).toHaveLength(34);
+      expect(NAV_NODES).toHaveLength(50);
       const nodeIds = new Set(NAV_NODES.map((n) => n.id));
-      expect(nodeIds.size).toBe(34);
+      expect(nodeIds.size).toBe(50);
 
       for (const flagshipSlug of CANONICAL_PORT_SLUGS) {
         expect(nodeIds.has(flagshipSlug)).toBe(true);
@@ -149,16 +149,32 @@ describe('Tier 1 — Seeded Network, Maps, Weather, APIs, UI & Presets (M2–M5)
         'antigua',
         'st-martin',
         'nassau-bahamas',
+        'honolulu-hawaii',
+        'nuku-hiva-marquesas',
+        'tahiti-papeete',
+        'denarau-fiji',
+        'syracuse-sicily',
+        'corfu-ionian',
+        'split-croatia',
+        'athens-cyclades',
+        'tortola-bvi',
+        'bequia-grenadines',
+        'grenada',
+        'curacao-abc',
+        'bar-harbor-maine',
+        'st-johns-newfoundland',
+        'qaqortoq-greenland',
+        'nuuk-greenland',
       ]) {
         expect(nodeIds.has(requiredId)).toBe(true);
       }
     });
 
-    it('seeds 46 CORRIDOR_EDGES with 100% referential integrity and zero orphaned nodes', async () => {
+    it('seeds 70 CORRIDOR_EDGES with 100% referential integrity and zero orphaned nodes', async () => {
       const { NAV_NODES } = await loadModule('@/data/network/nodes');
       const { CORRIDOR_EDGES } = await loadModule('@/data/network/corridors');
 
-      expect(CORRIDOR_EDGES).toHaveLength(46);
+      expect(CORRIDOR_EDGES).toHaveLength(70);
       const nodeIds = new Set(NAV_NODES.map((n) => n.id));
       const degree = new Map([...nodeIds].map((id) => [id, 0]));
 
@@ -852,13 +868,13 @@ describe('Tier 1 — Seeded Network, Maps, Weather, APIs, UI & Presets (M2–M5)
   });
 
   // =========================================================================
-  // Feature 13: All 5 Curated Presets (Voyages A, B, C + Flagship) (6 tests)
+  // Feature 13: All 9 Curated Presets (Flagship + Voyages A/B/C + Phase 4B Global)
   // =========================================================================
-  describe('Feature 13 — All 5 Curated Voyage Presets & Exact Corridor Sums', () => {
-    it('exports exactly 5 canonical CURATED_VOYAGE_PRESETS with exact required IDs', async () => {
+  describe('Feature 13 — All 9 Curated Voyage Presets & Exact Corridor Sums', () => {
+    it('exports exactly 9 canonical CURATED_VOYAGE_PRESETS with exact required IDs', async () => {
       const { CURATED_VOYAGE_PRESETS } = await loadModule('@/data/network/voyage-presets');
 
-      expect(CURATED_VOYAGE_PRESETS).toHaveLength(5);
+      expect(CURATED_VOYAGE_PRESETS).toHaveLength(9);
       const ids = CURATED_VOYAGE_PRESETS.map((p) => p.id);
       expect(ids).toEqual(
         expect.arrayContaining([
@@ -867,6 +883,10 @@ describe('Tier 1 — Seeded Network, Maps, Weather, APIs, UI & Presets (M2–M5)
           'fl-to-toronto-seaway',
           'fl-to-toronto-erie',
           'gibraltar-to-toronto-trades',
+          'sb-to-south-pacific',
+          'gibraltar-to-greece-croatia',
+          'caribbean-island-hop',
+          'maine-to-greenland',
         ])
       );
     });

@@ -236,6 +236,138 @@ export const BASIN_REGISTRY: BasinRecord[] = [
       },
     ],
   },
+  {
+    id: 'central-pacific',
+    canonicalName: 'Central Pacific Ocean',
+    waterType: 'ocean',
+    aliases: [
+      {
+        label: 'Central Pacific Ocean',
+        jurisdiction: 'international',
+        authorityNote: 'IHO / NOAA Pacific Ocean Sailing Directions',
+      },
+      {
+        label: 'Central Pacific',
+        jurisdiction: 'colloquial',
+      },
+      {
+        label: 'Hawaii',
+        jurisdiction: 'us-federal',
+        authorityNote: 'NOAA Coast Pilot 10 — Hawaiian Islands',
+      },
+      {
+        label: 'Hawaiian Islands',
+        jurisdiction: 'international',
+      },
+      {
+        label: 'Oahu',
+        jurisdiction: 'colloquial',
+      },
+    ],
+  },
+  {
+    id: 'south-pacific',
+    canonicalName: 'South Pacific Ocean',
+    waterType: 'ocean',
+    aliases: [
+      {
+        label: 'South Pacific Ocean',
+        jurisdiction: 'international',
+        authorityNote: 'IHO / SHOM French Polynesia & Fiji Hydrographic Office',
+      },
+      {
+        label: 'South Pacific',
+        jurisdiction: 'colloquial',
+      },
+      {
+        label: 'French Polynesia',
+        jurisdiction: 'international',
+      },
+      {
+        label: 'Polynesia',
+        jurisdiction: 'colloquial',
+      },
+      {
+        label: 'Pacific Puddle Jump',
+        jurisdiction: 'colloquial',
+      },
+    ],
+  },
+  {
+    id: 'eastern-mediterranean',
+    canonicalName: 'Eastern Mediterranean (Ionian & Aegean Seas)',
+    waterType: 'ocean',
+    aliases: [
+      {
+        label: 'Eastern Mediterranean',
+        jurisdiction: 'international',
+      },
+      {
+        label: 'Eastern Med',
+        jurisdiction: 'colloquial',
+      },
+      {
+        label: 'Greece',
+        jurisdiction: 'international',
+      },
+      {
+        label: 'Aegean Sea',
+        jurisdiction: 'international',
+      },
+      {
+        label: 'Ionian Sea',
+        jurisdiction: 'international',
+      },
+      {
+        label: 'Cyclades',
+        jurisdiction: 'colloquial',
+      },
+    ],
+  },
+  {
+    id: 'adriatic',
+    canonicalName: 'Adriatic Sea',
+    waterType: 'coastal',
+    aliases: [
+      {
+        label: 'Adriatic Sea',
+        jurisdiction: 'international',
+        authorityNote: 'Hydrographic Institute of the Republic of Croatia (HHI)',
+      },
+      {
+        label: 'Croatia',
+        jurisdiction: 'international',
+      },
+      {
+        label: 'Dalmatian Coast',
+        jurisdiction: 'colloquial',
+      },
+    ],
+  },
+  {
+    id: 'subarctic-atlantic',
+    canonicalName: 'Subarctic North Atlantic (Labrador Sea & Davis Strait)',
+    waterType: 'ocean',
+    aliases: [
+      {
+        label: 'Subarctic North Atlantic',
+        jurisdiction: 'international',
+        authorityNote: 'Danish Geodata Agency (GST) / CHS Sailing Directions ATL 120',
+      },
+      {
+        label: 'Greenland',
+        jurisdiction: 'international',
+      },
+      {
+        label: 'Labrador Sea',
+        jurisdiction: 'international',
+      },
+      {
+        label: 'Davis Strait',
+        jurisdiction: 'international',
+      },
+    ],
+  },
 ];
 
 export const BASIN_BY_ID: ReadonlyMap<string, BasinRecord> = new Map(

@@ -328,6 +328,8 @@ export const FLAGSHIP_VOYAGE_SCENARIO: VoyageScenario = {
   id: FLAGSHIP_VOYAGE_ID,
   slug: FLAGSHIP_VOYAGE_ID,
   title: 'Santa Barbara → Capri & Amalfi Coast (Flagship)',
+  shortTitle: 'Flagship: Two Oceans to Amalfi',
+  regionGroup: 'flagship',
   tagline:
     'The canonical 9,350 NM, 12-milestone eastbound expedition across the Pacific, Panama Canal, Caribbean, Azores, and Mediterranean.',
   isFlagship: true,
