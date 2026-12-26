@@ -557,4 +557,108 @@ describe('Phase 2: Interactive Stop Customizer & Anchorage Planner Engine', () =
     expect(destWindow.suitability).toBe('ideal');
     expect(destWindow.suitabilityLabel).toBe('Ideal Crew Swap (Destination Hub)');
   });
+
+  it('orders corridor-curated stops ahead of port-dossier and fuel-stops, suppresses replaced synthetic fuel duplicates, and propagates media/vessel-fit metadata', () => {
+    // 1. Tahiti -> Fiji: all 3 intermediateFuelStops replaced by curated stops
+    const tahitiFiji = CORRIDOR_EDGE_MAP.get('tahiti-to-fiji')!;
+    const tahitiCatalog = getCorridorAnchorageCatalog(tahitiFiji);
+    const curatedStops = tahitiCatalog.filter((c) => c.source === 'corridor-curated');
+    expect(curatedStops.length).toBe(5);
+    expect(tahitiCatalog.some((c) => c.source === 'fuel-stop')).toBe(false);
+
+    const boraBora = curatedStops.find((c) => c.id === 'soc-bora-bora-vaitape-lagoon')!;
+    expect(boraBora).toBeDefined();
+    expect(boraBora.isFuelStop).toBe(true);
+    expect(boraBora.imageUrl).toBe('/images/anchorages/corridors/soc-bora-bora-vaitape-lagoon.jpg');
+    expect(boraBora.anchorageProfile).toBe('mooring-field');
+    expect(boraBora.mooringPolicy).toBe('mooring-only');
+    expect(boraBora.skipperTip?.length).toBeGreaterThan(20);
+
+    // Curated stops precede port-dossier stops
+    const lastCuratedIdx = tahitiCatalog.reduce(
+      (acc, item, idx) => (item.source === 'corridor-curated' ? idx : acc),
+      -1
+    );
+    const firstDossierIdx = tahitiCatalog.findIndex((item) => item.source === 'port-dossier');
+    expect(firstDossierIdx).toBeGreaterThan(lastCuratedIdx);
+
+    // 2. Miami -> Charleston (if present) or St. Lawrence Seaway preserves non-replaced fuel stops
+    const seawayCatalog = getCorridorAnchorageCatalog(
+      CORRIDOR_EDGE_MAP.get('montreal-to-kingston-seaway')!
+    );
+    expect(seawayCatalog.some((c) => c.id === 'corridor-thousand-islands')).toBe(true);
+    expect(
+      seawayCatalog.filter((c) => c.source === 'fuel-stop' && c.isFuelStop).length
+    ).toBe(3);
+
+    // 3. Custom pin metadata propagation (imageUrl, skipperTip, anchorageProfile, watermakerSafe)
+    const customEnrichedPin: PlannerAnchorage = {
+      id: 'pin-custom-enriched-1',
+      voyageId: 'fl-to-toronto-seaway',
+      corridorId: 'montreal-to-kingston-seaway',
+      legNumber: 6,
+      tier: 'custom',
+      kind: 'anchorage',
+      name: 'Crew Quiet Granite Bight',
+      shortName: 'Granite Bight',
+      lat: 44.34,
+      lon: -76.12,
+      formattedCoords: "44°20.40'N, 076°07.20'W",
+      milepostNM: 120,
+      zoneLabel: 'Crew Custom Pin',
+      country: 'Canada',
+      depthFt: 16,
+      vhfChannel: 'Ch 68',
+      skipperTip: 'Set anchor in center mud clear of granite ledges.',
+      anchorageProfile: 'wild-cove',
+      isFreshwaterOrTurbid: true,
+      watermakerSafe: false,
+      createdByHandle: 'skipper',
+    };
+    const withPin = getCorridorAnchorageCatalog(
+      CORRIDOR_EDGE_MAP.get('montreal-to-kingston-seaway')!,
+      [customEnrichedPin]
+    );
+    const pinItem = withPin.find((c) => c.id === 'pin-custom-enriched-1')!;
+    expect(pinItem.source).toBe('custom-pin');
+    expect(pinItem.vhfChannel).toBe('Ch 68');
+    expect(pinItem.anchorageProfile).toBe('wild-cove');
+    expect(pinItem.isFreshwaterOrTurbid).toBe(true);
+    expect(pinItem.watermakerSafe).toBe(false);
+    expect(pinItem.skipperTip).toContain('granite ledges');
+
+    // 4. Fuel ledger recognizes toggled curated fuel stop (Cap-a-l'Aigle on tadoussac-to-quebec-city)
+    const curatedFuelScenario: VoyageScenario = {
+      ...VOYAGE_B1_SCENARIO,
+      id: 'curated-fuel-stop-probe',
+      originNodeId: 'tadoussac',
+      destinationNodeId: 'quebec-city',
+      corridorRefs: [
+        {
+          edgeId: 'tadoussac-to-quebec-city',
+          direction: 'forward',
+          anchorNightsAtDest: 0,
+          selectedAnchorageIds: ['corridor-baie-saint-paul-cap-a-laigle'],
+        },
+      ],
+      layovers: [],
+    };
+    const tl = computeVoyageTimeline(
+      curatedFuelScenario,
+      CORRIDOR_EDGE_MAP,
+      NAV_NODE_MAP,
+      SUR_LA_MER_ENVELOPE,
+      '2028-07-01'
+    );
+    const ledger = computeFuelStopLedger(
+      curatedFuelScenario,
+      tl,
+      SUR_LA_MER_ENVELOPE,
+      CORRIDOR_EDGE_MAP,
+      NAV_NODE_MAP
+    );
+    expect(ledger).toHaveLength(1);
+    expect(ledger[0].refueledMidLeg).toBe(true);
+    expect(ledger[0].toggledFuelStops).toContain("Cap-à-l'Aigle");
+  });
 });

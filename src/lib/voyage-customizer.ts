@@ -1,4 +1,5 @@
 import { MILESTONE_TRAVEL_HUBS } from '@/data/airports-and-marinas';
+import { getCuratedCorridorAnchorages } from '@/data/network/corridor-anchorages';
 import { CORRIDOR_EDGE_MAP } from '@/data/network/corridors';
 import { NETWORK_PORT_DOSSIER_MAP } from '@/data/network/port-dossiers';
 import { evaluateOpposingCurrentFuelRange } from '@/lib/corridor-physics';
@@ -16,6 +17,7 @@ import {
   isFreshwaterOrInland,
   isMmDdInWindow,
 } from '@/lib/transit-constraints';
+import type { AnchorageVesselFitMetadata } from '@/types/anchorage-profile';
 import type { PlannerAnchorage } from '@/types/planner';
 import type { CanonicalPortSlug } from '@/types/ports';
 import type {
@@ -157,7 +159,7 @@ export interface CrewChangeWindow {
   suitabilityLabel: string;
 }
 
-export interface CorridorAnchorageCatalogItem {
+export interface CorridorAnchorageCatalogItem extends AnchorageVesselFitMetadata {
   id: string;
   corridorId: string;
   name: string;
@@ -168,8 +170,21 @@ export interface CorridorAnchorageCatalogItem {
   holding?: string;
   shelter?: string;
   note?: string;
+  vhfChannel?: string;
+  dinghyAndLanding?: string;
+  experienceStory?: string;
+  skipperTip?: string;
+  recommendedStay?: string;
+  imageUrl?: string;
+  imageAlt?: string;
+  imageCredit?: string;
   isFuelStop: boolean;
-  source: 'flagship-catalog' | 'port-dossier' | 'fuel-stop' | 'custom-pin';
+  source:
+    | 'flagship-catalog'
+    | 'corridor-curated'
+    | 'port-dossier'
+    | 'fuel-stop'
+    | 'custom-pin';
   createdByHandle?: string;
   createdByCrewId?: string;
   legNumber?: number;
@@ -737,14 +752,30 @@ export function computeFuelStopLedger(
       Math.max(0, motorHours * vessel.fuelBurnLph).toFixed(1)
     );
 
-    // Check whether crew toggled any intermediate fuel stop on this corridor
+    // Check whether crew toggled any intermediate fuel stop (synthetic or curated) on this corridor
     const selectedIds = new Set(ref?.selectedAnchorageIds ?? []);
     const recommendedFuelStops = edge.intermediateFuelStops ?? [];
+    const curatedFuelStops = getCuratedCorridorAnchorages(edge.id).filter(
+      (stop) => stop.isFuelStop && selectedIds.has(stop.id)
+    );
     const toggledFuelStops: string[] = [];
+    const matchedCuratedIds = new Set<string>();
     for (const stopName of recommendedFuelStops) {
       const expectedId = `fuel-${edge.id}-${slugifyId(stopName)}`;
-      if (selectedIds.has(expectedId)) {
+      const normLabel = stopName.trim().toLowerCase();
+      const matchingCurated = curatedFuelStops.find((stop) =>
+        stop.replacesFuelStopLabels?.some((l) => l.trim().toLowerCase() === normLabel)
+      );
+      if (selectedIds.has(expectedId) || matchingCurated) {
         toggledFuelStops.push(stopName);
+        if (matchingCurated) {
+          matchedCuratedIds.add(matchingCurated.id);
+        }
+      }
+    }
+    for (const curatedStop of curatedFuelStops) {
+      if (!matchedCuratedIds.has(curatedStop.id)) {
+        toggledFuelStops.push(curatedStop.shortName);
       }
     }
 
@@ -1174,12 +1205,56 @@ export function computeCrewChangeWindows(
 // 5. Corridor Intermediate Anchorage & Custom Pin Catalog Aggregation
 // ---------------------------------------------------------------------------
 
+const VESSEL_FIT_METADATA_KEYS: readonly (keyof AnchorageVesselFitMetadata)[] = [
+  'anchorageProfile',
+  'maritimeCharacter',
+  'bottomType',
+  'controllingDepthMlwFt',
+  'anchoringDepthRangeFt',
+  'tidalRangeFt',
+  'airDraftLimitFt',
+  'maxLoaFt',
+  'entranceWidthFt',
+  'hasAlternateUnobstructedApproach',
+  'alternateApproachNote',
+  'shiftingBarHazard',
+  'isFreshwaterOrTurbid',
+  'watermakerSafe',
+  'mooringPolicy',
+  'innerBasinNoGo',
+  'innerBasinNoGoReason',
+  'protectedFrom',
+  'exposedTo',
+  'swingRoom',
+  'swingRoomNote',
+  'approachDifficulty',
+  'dinghyLandingType',
+  'shoreServices',
+  'permitOrRestriction',
+  'photoFallback',
+  'canonicalPlaceId',
+];
+
+function pickVesselFitMetadata(
+  source: AnchorageVesselFitMetadata
+): AnchorageVesselFitMetadata {
+  const result: Record<string, unknown> = {};
+  for (const key of VESSEL_FIT_METADATA_KEYS) {
+    const val = source[key];
+    if (val !== undefined) {
+      result[key] = val;
+    }
+  }
+  return result as AnchorageVesselFitMetadata;
+}
+
 /**
  * Aggregates curated intermediate anchorages and crew-pinned custom stops for a
  * single CorridorEdge from:
  * 1. Flagship coastal anchorage catalog (when edge.legacyLegNumber is present)
+ * 1.5. Curated non-flagship corridor anchorages (CURATED_CORRIDOR_ANCHORAGES)
  * 2. NETWORK_PORT_DOSSIERS[destNodeId ?? edge.toNodeId].anchorages
- * 3. edge.intermediateFuelStops (interpolated cleanly along edge.waypoints)
+ * 3. edge.intermediateFuelStops (interpolated along edge.waypoints unless replaced by Step 1.5)
  * 4. Matching crew custom_anchorages rows (corridorId === edge.id or matching legacyLegNumber)
  */
 export function getCorridorAnchorageCatalog(
@@ -1190,6 +1265,7 @@ export function getCorridorAnchorageCatalog(
   const items: CorridorAnchorageCatalogItem[] = [];
   const seenIds = new Set<string>();
   const seenNames = new Set<string>();
+  const suppressedFuelLabels = new Set<string>();
 
   const pushItem = (item: CorridorAnchorageCatalogItem) => {
     const normName = item.name.trim().toLowerCase();
@@ -1208,6 +1284,7 @@ export function getCorridorAnchorageCatalog(
       if (stop.isDeparturePort) continue;
       if (!Number.isFinite(stop.lat) || !Number.isFinite(stop.lon)) continue;
       pushItem({
+        ...pickVesselFitMetadata(stop),
         id: stop.id,
         corridorId: edge.id,
         name: stop.name,
@@ -1218,11 +1295,54 @@ export function getCorridorAnchorageCatalog(
         holding: stop.holding,
         shelter: stop.shelterQuality,
         note: stop.subtitle || stop.skipperTip,
+        vhfChannel: stop.vhfChannel,
+        dinghyAndLanding: stop.dinghyAndLanding,
+        experienceStory: stop.experienceStory,
+        skipperTip: stop.skipperTip,
+        recommendedStay: stop.recommendedStay,
+        imageUrl: stop.imageUrl,
+        imageAlt: stop.imageAlt,
+        imageCredit: stop.imageCredit,
         isFuelStop: false,
         source: 'flagship-catalog',
         legNumber: edge.legacyLegNumber,
       });
     }
+  }
+
+  // 1.5. Curated non-flagship corridor anchorages (ahead of port-dossier & synthetic fuel-stops)
+  const curatedCorridorStops = getCuratedCorridorAnchorages(edge.id);
+  for (const curated of curatedCorridorStops) {
+    if (!Number.isFinite(curated.lat) || !Number.isFinite(curated.lon)) continue;
+    for (const replaced of curated.replacesFuelStopLabels ?? []) {
+      const normalized = replaced.trim().toLowerCase();
+      if (normalized) {
+        suppressedFuelLabels.add(normalized);
+      }
+    }
+    pushItem({
+      ...pickVesselFitMetadata(curated),
+      id: curated.id,
+      corridorId: edge.id,
+      name: curated.name,
+      shortName: curated.shortName || curated.name,
+      lat: curated.lat,
+      lon: curated.lon,
+      depthFt: curated.depthFt,
+      holding: curated.holding,
+      shelter: curated.shelter,
+      note: curated.note,
+      vhfChannel: curated.vhfChannel,
+      dinghyAndLanding: curated.dinghyAndLanding,
+      experienceStory: curated.experienceStory,
+      skipperTip: curated.skipperTip,
+      recommendedStay: curated.recommendedStay,
+      imageUrl: curated.imageUrl,
+      imageAlt: curated.imageAlt,
+      imageCredit: curated.imageCredit,
+      isFuelStop: Boolean(curated.isFuelStop),
+      source: 'corridor-curated',
+    });
   }
 
   // 2. Destination port dossier anchorages (supports reversed corridors via optional destNodeId)
@@ -1233,6 +1353,7 @@ export function getCorridorAnchorageCatalog(
       if (!Number.isFinite(spot.lat) || !Number.isFinite(spot.lon)) continue;
       const slug = slugifyId(spot.name);
       pushItem({
+        ...pickVesselFitMetadata(spot),
         id: `dossier-${targetDestNodeId}-${slug}`,
         corridorId: edge.id,
         name: spot.name,
@@ -1243,17 +1364,25 @@ export function getCorridorAnchorageCatalog(
         holding: spot.holding,
         shelter: spot.shelter,
         note: spot.note,
+        vhfChannel: spot.vhfChannel,
+        dinghyAndLanding: spot.dinghyAndLanding,
+        skipperTip: spot.skipperTip,
+        recommendedStay: spot.recommendedStay,
+        imageUrl: spot.imageUrl,
+        imageAlt: spot.imageAlt,
+        imageCredit: spot.imageCredit,
         isFuelStop: false,
         source: 'port-dossier',
       });
     }
   }
 
-  // 3. Corridor intermediate fuel / staging stops
+  // 3. Corridor intermediate fuel / staging stops (skip labels replaced by Step 1.5 curated stops)
   const fuelStops = edge.intermediateFuelStops ?? [];
   fuelStops.forEach((stopLabel, idx) => {
     const clean = stopLabel.trim();
     if (!clean) return;
+    if (suppressedFuelLabels.has(clean.toLowerCase())) return;
     const frac = (idx + 1) / (fuelStops.length + 1);
     const pt = interpolateCorridorPoint(edge.waypoints, frac);
     if (!pt) return;
@@ -1281,6 +1410,7 @@ export function getCorridorAnchorageCatalog(
     if (!matchesCorridor && !matchesLegacy) continue;
 
     pushItem({
+      ...pickVesselFitMetadata(pin),
       id: pin.id,
       corridorId: edge.id,
       name: pin.name,
@@ -1288,8 +1418,17 @@ export function getCorridorAnchorageCatalog(
       lat: pin.lat,
       lon: pin.lon,
       depthFt: pin.depthFt,
+      holding: pin.holding,
       shelter: pin.shelterQuality,
       note: pin.subtitle || pin.vibeBadge,
+      vhfChannel: pin.vhfChannel,
+      dinghyAndLanding: pin.dinghyAndLanding,
+      experienceStory: pin.experienceStory,
+      skipperTip: pin.skipperTip,
+      recommendedStay: pin.recommendedStay,
+      imageUrl: pin.imageUrl,
+      imageAlt: pin.imageAlt,
+      imageCredit: pin.imageCredit,
       isFuelStop: false,
       source: 'custom-pin',
       createdByHandle: pin.createdByHandle,
