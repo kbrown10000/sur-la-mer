@@ -199,8 +199,8 @@ describe('Challenger Gate 2: Visual Craft & Editorial Polish Regression Suite', 
   // 4. VESSEL PHOTO GALLERY & SCRIM DEPTH
   // =========================================================================
   describe('4. Vessel Photo Gallery & Photographic Scrim Standards', () => {
-    it('verifies all 9 gallery photos are configured with proper metadata', () => {
-      expect(VESSEL_GALLERY_PHOTOS).toHaveLength(9);
+    it('verifies all 10 gallery photos are configured with proper metadata', () => {
+      expect(VESSEL_GALLERY_PHOTOS).toHaveLength(10);
       for (const photo of VESSEL_GALLERY_PHOTOS) {
         expect(photo.id).toBeTruthy();
         expect(photo.title).toBeTruthy();

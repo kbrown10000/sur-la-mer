@@ -65,8 +65,8 @@ describe('Black-Box Acceptance: R1 — Live UI & Rendering Bugs', () => {
     expect(gallerySrc).not.toMatch(/h-3\/5\s+bg-gradient-to-t\s+from-\[#062535\]\/90/);
     expect(gallerySrc).toMatch(/h-\[(3[0-5]%)\]|h-1\/3/);
 
-    // All 9 photos are referenced or cataloged
-    expect(VESSEL_GALLERY_PHOTOS).toHaveLength(9);
+    // All 10 photos are referenced or cataloged
+    expect(VESSEL_GALLERY_PHOTOS).toHaveLength(10);
     expect(yachtPageSrc).toContain('VesselPhotoGallery');
   });
 });
