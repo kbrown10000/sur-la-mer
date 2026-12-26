@@ -17,6 +17,9 @@ import { CANONICAL_PORT_SLUGS } from '@/types/ports';
 import {
   getZoneTierForSpecies,
   getZonesForSpecies,
+  getLeadSpeciesColorForZone,
+  computeSpeciesZonesBounds,
+  FULL_VOYAGE_WHALE_BOUNDS,
   buildWhaleZonesGeoJSON,
   buildWhaleZoneCentroidsGeoJSON,
   buildMigrationCorridorsGeoJSON,
@@ -319,6 +322,47 @@ describe('Whales Data & GeoJSON Infrastructure', () => {
       const gibCell = orcaRow.cells.find((c) => c.portSlug === 'gibraltar')!;
       expect(gibCell.tier).toBe('peak');
       expect(gibCell.zoneId).toBe('cape-st-vincent-cadiz');
+    });
+  });
+
+  describe('Gray Whale Lead-Species Coloring & Bounds', () => {
+    it('uses lead species color (Burnished Brass #B08B4B) for Santa Barbara and Magdalena Bay in "all" mode', () => {
+      const geo = buildWhaleZonesGeoJSON(WHALE_ZONES, 'all');
+      const sb = geo.features.find((f) => f.properties?.id === 'santa-barbara-channel');
+      const magBay = geo.features.find((f) => f.properties?.id === 'magdalena-bay-outer-baja');
+      expect(sb?.properties?.activeSpeciesColor).toBe('#B08B4B');
+      expect(magBay?.properties?.activeSpeciesColor).toBe('#B08B4B');
+    });
+
+    it('uses lead species color in centroid GeoJSON and supports fallback in getLeadSpeciesColorForZone', () => {
+      const centroids = buildWhaleZoneCentroidsGeoJSON(WHALE_ZONES, 'all');
+      const sbCentroid = centroids.features.find((f) => f.properties?.id === 'santa-barbara-channel');
+      const magBayCentroid = centroids.features.find(
+        (f) => f.properties?.id === 'magdalena-bay-outer-baja'
+      );
+      expect(sbCentroid?.properties?.activeSpeciesColor).toBe('#B08B4B');
+      expect(magBayCentroid?.properties?.activeSpeciesColor).toBe('#B08B4B');
+
+      const gorda = WHALE_ZONES.find((z) => z.id === 'gorda-banks-cabo')!;
+      expect(getLeadSpeciesColorForZone(gorda)).toBe('#0E7490');
+      expect(getLeadSpeciesColorForZone({ ...gorda, speciesPresence: [] })).toBe('#0E7490');
+    });
+
+    it('computes Pacific-only bounding box for gray whales and returns null for empty zones', () => {
+      const bounds = computeSpeciesZonesBounds('gray', WHALE_ZONES);
+      expect(bounds).not.toBeNull();
+      expect(bounds![0][0]).toBeLessThanOrEqual(-120.4);
+      expect(bounds![1][0]).toBeGreaterThanOrEqual(-109.35);
+      expect(bounds![0][1]).toBeLessThanOrEqual(22.75);
+      expect(bounds![1][1]).toBeGreaterThanOrEqual(34.42);
+      expect(computeSpeciesZonesBounds('gray', [])).toBeNull();
+    });
+
+    it('exports FULL_VOYAGE_WHALE_BOUNDS covering the global voyage theater', () => {
+      expect(FULL_VOYAGE_WHALE_BOUNDS).toEqual([
+        [-122.5, 6.0],
+        [16.5, 43.0],
+      ]);
     });
   });
 });

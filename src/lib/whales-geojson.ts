@@ -16,6 +16,37 @@ const TIER_RANK: Record<OverlapTier, number> = {
   shoulder: 1,
 };
 
+export const FULL_VOYAGE_WHALE_BOUNDS: [[number, number], [number, number]] = [
+  [-122.5, 6.0],
+  [16.5, 43.0],
+];
+
+/**
+ * Selects the highest-tier species presence ('peak' > 'strong' > 'shoulder',
+ * tie-broken by first entry in zone.speciesPresence) and returns its WHALE_SPECIES color.
+ * Falls back to Coastal Teal (#0E7490) if no presence or species entry is found.
+ */
+export function getLeadSpeciesColorForZone(zone: WhaleZone): string {
+  if (!zone.speciesPresence || zone.speciesPresence.length === 0) {
+    return '#0E7490';
+  }
+
+  let leadPresence = zone.speciesPresence[0];
+  let highestRank = TIER_RANK[leadPresence.tier] || 0;
+
+  for (let i = 1; i < zone.speciesPresence.length; i++) {
+    const presence = zone.speciesPresence[i];
+    const rank = TIER_RANK[presence.tier] || 0;
+    if (rank > highestRank) {
+      highestRank = rank;
+      leadPresence = presence;
+    }
+  }
+
+  const sp = WHALE_SPECIES.find((s) => s.id === leadPresence.speciesId);
+  return sp ? sp.color : '#0E7490';
+}
+
 /**
  * Returns the species-specific OverlapTier when filtered to an individual species,
  * or the maximum present tier in the zone when viewing 'all'.
@@ -60,6 +91,52 @@ export function getZonesForSpecies(
 }
 
 /**
+ * Computes [[minLon, minLat], [maxLon, maxLat]] across all polygon vertices
+ * of zones matching activeSpecies, returning null when no zones match or no
+ * valid polygon vertices exist.
+ */
+export function computeSpeciesZonesBounds(
+  activeSpecies: WhaleSpeciesId | 'all',
+  zones: WhaleZone[] = WHALE_ZONES
+): [[number, number], [number, number]] | null {
+  const matchingZones = getZonesForSpecies(activeSpecies, zones);
+  if (matchingZones.length === 0) {
+    return null;
+  }
+
+  let minLon = Infinity;
+  let minLat = Infinity;
+  let maxLon = -Infinity;
+  let maxLat = -Infinity;
+  let hasPoint = false;
+
+  for (const zone of matchingZones) {
+    if (!zone.polygon || zone.polygon.length === 0) {
+      continue;
+    }
+    for (const [lon, lat] of zone.polygon) {
+      if (!Number.isFinite(lon) || !Number.isFinite(lat)) {
+        continue;
+      }
+      hasPoint = true;
+      if (lon < minLon) minLon = lon;
+      if (lon > maxLon) maxLon = lon;
+      if (lat < minLat) minLat = lat;
+      if (lat > maxLat) maxLat = lat;
+    }
+  }
+
+  if (!hasPoint) {
+    return null;
+  }
+
+  return [
+    [minLon, minLat],
+    [maxLon, maxLat],
+  ];
+}
+
+/**
  * Builds GeoJSON FeatureCollection of Polygons for active zones.
  * Each feature includes properties: { id, name, theaterId, portSlug, tier, speciesCount, activeSpeciesColor }.
  * Note guardrail: GeoJSON Feature<Polygon> coordinates must be [zone.polygon].
@@ -80,18 +157,8 @@ export function buildWhaleZonesGeoJSON(
 
   const features: Feature<Polygon>[] = activeZones.map((zone) => {
     const tier = getZoneTierForSpecies(zone, activeSpecies);
-    let activeSpeciesColor = defaultColor;
-
-    if (activeSpecies === 'all' && zone.speciesPresence.length > 0) {
-      // When viewing all, use coastal teal or first peak species color
-      const peakPresence = zone.speciesPresence.find((p) => p.tier === 'peak');
-      if (peakPresence) {
-        const peakSp = WHALE_SPECIES.find((s) => s.id === peakPresence.speciesId);
-        if (peakSp) {
-          activeSpeciesColor = peakSp.color;
-        }
-      }
-    }
+    const activeSpeciesColor =
+      activeSpecies === 'all' ? getLeadSpeciesColorForZone(zone) : defaultColor;
 
     return {
       type: 'Feature',
@@ -142,17 +209,8 @@ export function buildWhaleZoneCentroidsGeoJSON(
 
   const features: Feature<Point>[] = activeZones.map((zone) => {
     const tier = getZoneTierForSpecies(zone, activeSpecies);
-    let activeSpeciesColor = defaultColor;
-
-    if (activeSpecies === 'all' && zone.speciesPresence.length > 0) {
-      const peakPresence = zone.speciesPresence.find((p) => p.tier === 'peak');
-      if (peakPresence) {
-        const peakSp = WHALE_SPECIES.find((s) => s.id === peakPresence.speciesId);
-        if (peakSp) {
-          activeSpeciesColor = peakSp.color;
-        }
-      }
-    }
+    const activeSpeciesColor =
+      activeSpecies === 'all' ? getLeadSpeciesColorForZone(zone) : defaultColor;
 
     return {
       type: 'Feature',
