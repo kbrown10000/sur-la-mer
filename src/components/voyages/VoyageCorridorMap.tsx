@@ -24,6 +24,12 @@ import WindOverlayCanvas from '@/components/home/WindOverlayCanvas';
 import { CORRIDOR_EDGE_MAP } from '@/data/network/corridors';
 import { NAV_NODE_MAP } from '@/data/network/nodes';
 import {
+  computeAntimeridianSafeBounds,
+  normalizeLon180,
+  unwrapLonForBounds,
+  type AntimeridianSafeBounds,
+} from '@/lib/geo-antimeridian';
+import {
   densifyGreatCircleCoords,
   toAntimeridianSafeGeometry,
 } from '@/lib/globe-geojson';
@@ -50,7 +56,6 @@ import {
 import type { PlannerAnchorage } from '@/types/planner';
 import type {
   CorridorEdge,
-  GeoBounds,
   NavNode,
   RankedRouteCandidate,
   VoyageScenario,
@@ -140,12 +145,8 @@ function getOrderedWaypoints(
 function computeScenarioBounds(
   scenario: VoyageScenario,
   candidates: RankedRouteCandidate[]
-): GeoBounds {
-  let lonMin = 180;
-  let lonMax = -180;
-  let latMin = 90;
-  let latMax = -90;
-  let count = 0;
+): AntimeridianSafeBounds {
+  const coords: [number, number][] = [];
 
   const consume = (sc: VoyageScenario) => {
     for (const ref of sc.corridorRefs) {
@@ -153,11 +154,7 @@ function computeScenarioBounds(
       if (!edge) continue;
       for (const [lon, lat] of edge.waypoints) {
         if (!Number.isFinite(lon) || !Number.isFinite(lat)) continue;
-        lonMin = Math.min(lonMin, lon);
-        lonMax = Math.max(lonMax, lon);
-        latMin = Math.min(latMin, lat);
-        latMax = Math.max(latMax, lat);
-        count += 1;
+        coords.push([lon, lat]);
       }
     }
   };
@@ -165,15 +162,37 @@ function computeScenarioBounds(
   consume(scenario);
   candidates.slice(0, 3).forEach((c) => consume(c.scenario));
 
-  if (count === 0) {
-    return scenario.bounds;
+  if (coords.length === 0) {
+    const b = scenario.bounds;
+    const crosses = b.lonMax > 180 || b.lonMin > b.lonMax;
+    const unwrappedMax = b.lonMin > b.lonMax ? b.lonMax + 360 : b.lonMax;
+    return {
+      ...b,
+      lonMax: unwrappedMax,
+      sw: [b.lonMin, b.latMin],
+      ne: [unwrappedMax, b.latMax],
+      crossesAntimeridian: crosses,
+    };
   }
 
+  const safe = computeAntimeridianSafeBounds(coords, 3);
+  const clampedLatMin = Math.max(-75, safe.latMin);
+  const clampedLatMax = Math.min(75, safe.latMax);
+  const clampedLonMin = safe.crossesAntimeridian
+    ? Math.max(0, safe.lonMin)
+    : Math.max(-179, safe.lonMin);
+  const clampedLonMax = safe.crossesAntimeridian
+    ? Math.min(360, safe.lonMax)
+    : Math.min(179, safe.lonMax);
+
   return {
-    lonMin: Math.max(-179, lonMin - 3),
-    lonMax: Math.min(179, lonMax + 3),
-    latMin: Math.max(-75, latMin - 3),
-    latMax: Math.min(75, latMax + 3),
+    lonMin: clampedLonMin,
+    lonMax: clampedLonMax,
+    latMin: clampedLatMin,
+    latMax: clampedLatMax,
+    sw: [clampedLonMin, clampedLatMin],
+    ne: [clampedLonMax, clampedLatMax],
+    crossesAntimeridian: safe.crossesAntimeridian,
   };
 }
 
@@ -705,7 +724,7 @@ export default function VoyageCorridorMap({
           });
 
       const initBounds = boundsRef.current;
-      const centerLon = (initBounds.lonMin + initBounds.lonMax) / 2;
+      const centerLon = normalizeLon180((initBounds.lonMin + initBounds.lonMax) / 2);
       const centerLat = (initBounds.latMin + initBounds.latMax) / 2;
 
       map = new maplibregl.Map({
@@ -1509,7 +1528,8 @@ export default function VoyageCorridorMap({
     const latSpan = Math.max(4, bounds.latMax - bounds.latMin);
 
     const project = (lon: number, lat: number): [number, number] => {
-      const x = 40 + ((lon - bounds.lonMin) / lonSpan) * (width - 80);
+      const projectedLon = unwrapLonForBounds(lon, bounds);
+      const x = 40 + ((projectedLon - bounds.lonMin) / lonSpan) * (width - 80);
       const y = height - 40 - ((lat - bounds.latMin) / latSpan) * (height - 80);
       return [Number(x.toFixed(1)), Number(y.toFixed(1))];
     };
@@ -1729,7 +1749,7 @@ export default function VoyageCorridorMap({
                 <span>Hydrographic Schematic View (Static SVG Fallback)</span>
               </span>
               <span className="font-mono text-[10px] text-[#53717F] tabular-nums">
-                {climatologyBrief.monthShort} {routeDerivedYear} &bull; Lat {bounds.latMin.toFixed(1)}°..{bounds.latMax.toFixed(1)}° &bull; Lon {bounds.lonMin.toFixed(1)}°..{bounds.lonMax.toFixed(1)}°
+                {climatologyBrief.monthShort} {routeDerivedYear} &bull; Lat {bounds.latMin.toFixed(1)}°..{bounds.latMax.toFixed(1)}° &bull; Lon {normalizeLon180(bounds.lonMin).toFixed(1)}°..{normalizeLon180(bounds.lonMax).toFixed(1)}°
               </span>
             </div>
 
