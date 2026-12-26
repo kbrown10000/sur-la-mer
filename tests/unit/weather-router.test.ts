@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CORRIDOR_EDGE_MAP } from '@/data/network/corridors';
+import { CORRIDOR_EDGES, CORRIDOR_EDGE_MAP } from '@/data/network/corridors';
 import { SUR_LA_MER_ENVELOPE } from '@/data/yacht-specs';
 import { resolveVesselProfileByKey } from '@/lib/voyage-dossier';
 import {
@@ -853,5 +853,415 @@ describe('Weather Router Pure Engine (src/lib/weather-router.ts)', () => {
       expect(blockedAnalysis.windows[0].peakWaveFt).toBe(2);
     });
   });
+
+  describe('Iteration 3 Oscillation Guard (Two-Pillar Coverage-Integral & Bearing Persistence)', () => {
+    it('maintains 0 day-pair inversions, bestWindowIndex === 0, and 0 inland reaching emissions across all 70 corridors x 2 directions under uniform static weather', () => {
+      expect(CORRIDOR_EDGES).toHaveLength(70);
+
+      const timestamps = buildHourlyTimestamps(240);
+      const compassDirs = [0, 30, 60, 90, 120, 150, 180, 210, 240, 270, 300, 330];
+      const speeds = [12, 15, 18, 20, 21.9];
+      const presArr = new Array<number | null>(240).fill(1016);
+      const waveArr = Array.from({ length: 240 }, (_, h) => (h < 192 ? 4.0 : null));
+      const perArr = Array.from({ length: 240 }, (_, h) => (h < 192 ? 10 : null));
+      const swellDirArr = Array.from({ length: 240 }, (_, h) => (h < 192 ? 270 : null));
+
+      const buildFastForecasts = (
+        pointCount: number,
+        windKts: number,
+        windDirDeg: number
+      ): SamplePoint7DayForecast[] => {
+        const windArr = new Array<number | null>(240).fill(windKts);
+        const gustArr = new Array<number | null>(240).fill(windKts + 3);
+        const dirArr = new Array<number | null>(240).fill(windDirDeg);
+        return Array.from({ length: pointCount }, (_, pointIndex) => ({
+          pointIndex,
+          hourlyTimeUtc: timestamps,
+          windSpeedKts: windArr,
+          windDirectionDeg: dirArr,
+          windGustKts: gustArr,
+          pressureHpa: presArr,
+          waveHeightFt: waveArr,
+          wavePeriodSec: perArr,
+          swellHeightFt: waveArr,
+          swellPeriodSec: perArr,
+          swellDirectionDeg: swellDirArr,
+        }));
+      };
+
+      const prebuiltByDirSpeed = new Map<string, SamplePoint7DayForecast[]>();
+      for (const wd of compassDirs) {
+        for (const ws of speeds) {
+          prebuiltByDirSpeed.set(`${wd}:${ws}`, buildFastForecasts(5, ws, wd));
+        }
+      }
+
+      let dayPairInversions = 0;
+      let bestWindowInversions = 0;
+      let inlandReachingViolations = 0;
+      let emojiViolations = 0;
+      let evaluatedCases = 0;
+
+      for (const edge of CORRIDOR_EDGES) {
+        for (const direction of ['forward', 'reverse'] as const) {
+          const pts = sampleCorridorWeatherPoints(edge, direction, 5);
+          const beamDir = (pts[0].bearingDeg + 90) % 360;
+
+          for (const ws of speeds) {
+            const scenarios: Array<{ wd: number; forecasts: SamplePoint7DayForecast[] }> = [
+              ...compassDirs.map((wd) => ({
+                wd,
+                forecasts: prebuiltByDirSpeed.get(`${wd}:${ws}`)!.slice(0, pts.length),
+              })),
+              {
+                wd: beamDir,
+                forecasts: buildFastForecasts(pts.length, ws, beamDir),
+              },
+            ];
+
+            for (const { forecasts } of scenarios) {
+              evaluatedCases += 1;
+              const analysis = evaluateDepartureWindows({
+                edge,
+                direction,
+                vessel: SUR_LA_MER_ENVELOPE,
+                samplePoints: pts,
+                sampleForecasts: forecasts,
+              });
+
+              if (analysis.bestWindowIndex !== 0) {
+                bestWindowInversions += 1;
+              }
+              for (let i = 0; i < 7; i++) {
+                const reasonText = analysis.windows[i].reasons.join(' ');
+                if (
+                  analysis.isInlandCorridor &&
+                  /Favorable reaching angle/i.test(reasonText)
+                ) {
+                  inlandReachingViolations += 1;
+                }
+                if (EMOJI_OR_DINGBAT_REGEX.test(reasonText)) {
+                  emojiViolations += 1;
+                }
+                for (let j = i + 1; j < 7; j++) {
+                  if (analysis.windows[j].score > analysis.windows[i].score) {
+                    dayPairInversions += 1;
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+
+      expect(evaluatedCases).toBe(70 * 2 * 13 * 5);
+      expect(dayPairInversions).toBe(0);
+      expect(bestWindowInversions).toBe(0);
+      expect(inlandReachingViolations).toBe(0);
+      expect(emojiViolations).toBe(0);
+    }, 30_000);
+
+    it('holds strict non-increasing monotonicity on all 11 previously inverting curved/shifted corridors', () => {
+      const cases: Array<{
+        edgeId: string;
+        direction: 'forward' | 'reverse';
+        windKts: number;
+        windDirDeg: number;
+      }> = [
+        { edgeId: 'panama-to-key-west', direction: 'reverse', windKts: 15, windDirDeg: 316 },
+        { edgeId: 'halifax-to-st-johns', direction: 'forward', windKts: 15, windDirDeg: 0 },
+        { edgeId: 'cabo-to-zihua', direction: 'forward', windKts: 12, windDirDeg: 60 },
+        { edgeId: 'cayman-to-exumas', direction: 'reverse', windKts: 20, windDirDeg: 120 },
+        { edgeId: 'sb-to-cabo', direction: 'reverse', windKts: 20, windDirDeg: 30 },
+        { edgeId: 'panama-to-mobile', direction: 'forward', windKts: 20, windDirDeg: 30 },
+        { edgeId: 'azores-to-halifax-direct', direction: 'reverse', windKts: 20, windDirDeg: 150 },
+        { edgeId: 'bermuda-to-horta', direction: 'forward', windKts: 12, windDirDeg: 120 },
+        { edgeId: 'sb-to-hawaii', direction: 'reverse', windKts: 15, windDirDeg: 180 },
+        { edgeId: 'tahiti-to-fiji', direction: 'reverse', windKts: 15, windDirDeg: 30 },
+        { edgeId: 'cabot-to-tadoussac', direction: 'reverse', windKts: 18, windDirDeg: 300 },
+      ];
+
+      for (const c of cases) {
+        const edge = CORRIDOR_EDGE_MAP.get(c.edgeId)!;
+        expect(edge).toBeDefined();
+        const pts = sampleCorridorWeatherPoints(edge, c.direction, 5);
+        const analysis = evaluateDepartureWindows({
+          edge,
+          direction: c.direction,
+          vessel: SUR_LA_MER_ENVELOPE,
+          samplePoints: pts,
+          sampleForecasts: makeConstantForecasts(pts.length, {
+            hours: 240,
+            marineHours: 192,
+            windKts: c.windKts,
+            gustKts: c.windKts + 3,
+            windDirDeg: c.windDirDeg,
+            waveFt: 4.0,
+            wavePeriodSec: 10,
+          }),
+        });
+
+        expect(analysis.bestWindowIndex).toBe(0);
+        for (let i = 0; i < 6; i++) {
+          expect(analysis.windows[i + 1].score).toBeLessThanOrEqual(
+            analysis.windows[i].score
+          );
+        }
+      }
+    });
+
+    it('preserves real-world sailing utility: healthy sb-to-hawaii Day 0 >= 75 and calm Day 6 beats Day 0 NO_GO gale or CAUTION front', () => {
+      const hawaiiEdge = CORRIDOR_EDGE_MAP.get('sb-to-hawaii')!;
+      const hawaiiPts = sampleCorridorWeatherPoints(hawaiiEdge, 'forward', 5);
+      const beamDir = (hawaiiPts[0].bearingDeg + 90) % 360;
+      const runDir = (hawaiiPts[0].bearingDeg + 180) % 360;
+      const headDir = hawaiiPts[0].bearingDeg;
+
+      // Healthy sb-to-hawaii Day 0 across beam reach, dead run, and headwind motoring
+      for (const wd of [beamDir, runDir, headDir]) {
+        const healthy = evaluateDepartureWindows({
+          edge: hawaiiEdge,
+          direction: 'forward',
+          vessel: SUR_LA_MER_ENVELOPE,
+          samplePoints: hawaiiPts,
+          sampleForecasts: makeConstantForecasts(hawaiiPts.length, {
+            hours: 240,
+            marineHours: 192,
+            windKts: 14,
+            gustKts: 17,
+            windDirDeg: wd,
+            waveFt: 4.0,
+            wavePeriodSec: 10,
+          }),
+        });
+        expect(healthy.windows[0].verdict).toBe('GO');
+        expect(healthy.windows[0].score).toBeGreaterThanOrEqual(75);
+        expect(healthy.windows[6].score).toBeLessThanOrEqual(healthy.windows[0].score);
+        expect(healthy.bestWindowIndex).toBe(0);
+      }
+
+      // Day 0..5 NO_GO gale (40 kt, 14 ft) clearing to calm Day 6 (14 kt, 4 ft) on sb-to-hawaii
+      const hawaiiClearingGale = evaluateDepartureWindows({
+        edge: hawaiiEdge,
+        direction: 'forward',
+        vessel: SUR_LA_MER_ENVELOPE,
+        samplePoints: hawaiiPts,
+        sampleForecasts: makeConstantForecasts(hawaiiPts.length, {
+          hours: 240,
+          marineHours: 192,
+          windKts: 14,
+          gustKts: 17,
+          windDirDeg: beamDir,
+          waveFt: 4.0,
+          wavePeriodSec: 10,
+          mutateHour: (h) =>
+            h < 152
+              ? { windKts: 40, gustKts: 48, waveFt: 14.0, swellFt: 14.0 }
+              : {},
+        }),
+      });
+      expect(hawaiiClearingGale.windows[0].verdict).toBe('NO_GO');
+      expect(hawaiiClearingGale.windows[6].verdict).toBe('GO');
+      expect(hawaiiClearingGale.bestWindowIndex).toBe(6);
+
+      // Day 0..5 NO_GO gale clearing to calm Day 6 on panama-to-key-west
+      const panamaEdge = CORRIDOR_EDGE_MAP.get('panama-to-key-west')!;
+      const panamaPts = sampleCorridorWeatherPoints(panamaEdge, 'forward', 5);
+      const panamaBeam = (panamaPts[0].bearingDeg + 90) % 360;
+      const panamaClearingGale = evaluateDepartureWindows({
+        edge: panamaEdge,
+        direction: 'forward',
+        vessel: SUR_LA_MER_ENVELOPE,
+        samplePoints: panamaPts,
+        sampleForecasts: makeConstantForecasts(panamaPts.length, {
+          hours: 240,
+          marineHours: 192,
+          windKts: 14,
+          gustKts: 17,
+          windDirDeg: panamaBeam,
+          waveFt: 4.0,
+          wavePeriodSec: 10,
+          mutateHour: (h) =>
+            h < 152
+              ? { windKts: 40, gustKts: 48, waveFt: 14.0, swellFt: 14.0 }
+              : {},
+        }),
+      });
+      expect(panamaClearingGale.windows[0].verdict).toBe('NO_GO');
+      expect(panamaClearingGale.windows[6].verdict).toBe('GO');
+      expect(panamaClearingGale.bestWindowIndex).toBe(6);
+
+      // Day 0..5 CAUTION front (27 kt gusts, 9.5 ft seas) clearing to calm Day 6 (14 kt, 4 ft)
+      const panamaClearingFront = evaluateDepartureWindows({
+        edge: panamaEdge,
+        direction: 'forward',
+        vessel: SUR_LA_MER_ENVELOPE,
+        samplePoints: panamaPts,
+        sampleForecasts: makeConstantForecasts(panamaPts.length, {
+          hours: 240,
+          marineHours: 192,
+          windKts: 14,
+          gustKts: 17,
+          windDirDeg: panamaBeam,
+          waveFt: 4.0,
+          wavePeriodSec: 10,
+          mutateHour: (h) =>
+            h < 152
+              ? { windKts: 20, gustKts: 27, waveFt: 9.5, swellFt: 9.5 }
+              : {},
+        }),
+      });
+      expect(panamaClearingFront.windows[0].verdict).toBe('CAUTION');
+      expect(panamaClearingFront.windows[6].verdict).toBe('GO');
+      expect(panamaClearingFront.bestWindowIndex).toBe(6);
+    });
+
+    it('lets Day 6 stay GO and beat Day 0 upwind-beat CAUTION when wind eases to 12 kt, shifts to 120 deg, or has a 1-hour puff at h=239', () => {
+      const panamaEdge = CORRIDOR_EDGE_MAP.get('panama-to-key-west')!;
+      const pts = sampleCorridorWeatherPoints(panamaEdge, 'forward', 5);
+
+      // Case A: 18 kt @ 060° upwind beat on seg 3 eases to 12 kt @ 060° by hour 150
+      const easing = evaluateDepartureWindows({
+        edge: panamaEdge,
+        direction: 'forward',
+        vessel: SUR_LA_MER_ENVELOPE,
+        samplePoints: pts,
+        sampleForecasts: makeConstantForecasts(pts.length, {
+          hours: 240,
+          marineHours: 192,
+          windKts: 18,
+          gustKts: 21,
+          windDirDeg: 60,
+          waveFt: 4.0,
+          wavePeriodSec: 10,
+          mutateHour: (h) => (h >= 150 ? { windKts: 12, gustKts: 15 } : {}),
+        }),
+      });
+      expect(easing.windows[0].verdict).toBe('CAUTION');
+      expect(easing.windows[6].verdict).toBe('GO');
+      expect(easing.windows[6].score).toBeGreaterThan(easing.windows[0].score);
+
+      // Case B: 18 kt @ 060° shifts to 18 kt @ 120° by hour 150
+      const shifting = evaluateDepartureWindows({
+        edge: panamaEdge,
+        direction: 'forward',
+        vessel: SUR_LA_MER_ENVELOPE,
+        samplePoints: pts,
+        sampleForecasts: makeConstantForecasts(pts.length, {
+          hours: 240,
+          marineHours: 192,
+          windKts: 18,
+          gustKts: 21,
+          windDirDeg: 60,
+          waveFt: 4.0,
+          wavePeriodSec: 10,
+          mutateHour: (h) => (h >= 150 ? { windDirDeg: 120 } : {}),
+        }),
+      });
+      expect(shifting.windows[0].verdict).toBe('CAUTION');
+      expect(shifting.windows[6].verdict).toBe('GO');
+      expect(shifting.windows[6].score).toBeGreaterThan(shifting.windows[0].score);
+
+      // Case C: Trailing <=6h vector-mean wind smooths out a single-hour 19 kt puff at hour 239 after steady 12 kt
+      const singleHourPuff = evaluateDepartureWindows({
+        edge: panamaEdge,
+        direction: 'forward',
+        vessel: SUR_LA_MER_ENVELOPE,
+        samplePoints: pts,
+        sampleForecasts: makeConstantForecasts(pts.length, {
+          hours: 240,
+          marineHours: 192,
+          windKts: 18,
+          gustKts: 21,
+          windDirDeg: 60,
+          waveFt: 4.0,
+          wavePeriodSec: 10,
+          mutateHour: (h) =>
+            h === 239
+              ? { windKts: 19, gustKts: 22 }
+              : h >= 150
+                ? { windKts: 12, gustKts: 15 }
+                : {},
+        }),
+      });
+      expect(singleHourPuff.windows[0].verdict).toBe('CAUTION');
+      expect(singleHourPuff.windows[6].verdict).toBe('GO');
+      expect(singleHourPuff.windows[6].score).toBeGreaterThan(
+        singleHourPuff.windows[0].score
+      );
+    });
+
+    it('strictly obeys D1 (never reads out-of-horizon cells at unreached segments)', () => {
+      const hawaiiEdge = CORRIDOR_EDGE_MAP.get('sb-to-hawaii')!;
+      const pts = sampleCorridorWeatherPoints(hawaiiEdge, 'forward', 5);
+      const beamDir = (pts[0].bearingDeg + 90) % 360;
+
+      // 30h forecast: Day 0 covers only ~150 NM inside seg 0 (seg 0 is 555 NM), never reaches pointIndex >= 2
+      const forecasts = makeConstantForecasts(pts.length, {
+        hours: 30,
+        marineHours: 30,
+        windKts: 14,
+        gustKts: 17,
+        windDirDeg: beamDir,
+        waveFt: 4.0,
+        wavePeriodSec: 10,
+        mutateHour: (h, pointIdx) =>
+          pointIdx >= 1 && h >= 15
+            ? { windKts: 45, gustKts: 55, waveFt: 16.0, swellFt: 16.0 }
+            : {},
+      });
+
+      const analysis = evaluateDepartureWindows({
+        edge: hawaiiEdge,
+        direction: 'forward',
+        vessel: SUR_LA_MER_ENVELOPE,
+        samplePoints: pts,
+        sampleForecasts: forecasts,
+      });
+
+      expect(analysis.windows[0].horizonTruncated).toBe(true);
+      expect(analysis.windows[0].verdict).toBe('GO');
+      expect(analysis.windows[0].peakGustKts).toBe(17);
+      expect(analysis.windows[0].peakWaveFt).toBe(4.0);
+    });
+
+    it('Challenge 2: preserves gust and wave caution reasons when windSpeedKts is all-null', () => {
+      const shortCoastalEdge = CORRIDOR_EDGE_MAP.get('gibraltar-to-mallorca')!;
+      const pts = sampleCorridorWeatherPoints(shortCoastalEdge, 'forward', 5);
+      const forecasts = makeConstantForecasts(pts.length, {
+        hours: 240,
+        marineHours: 192,
+        waveFt: 9.5,
+        wavePeriodSec: 10,
+        mutateHour: () => ({
+          windKts: null,
+          gustKts: 27,
+          windDirDeg: null,
+          pressureHpa: 1015,
+        }),
+      });
+
+      const analysis = evaluateDepartureWindows({
+        edge: shortCoastalEdge,
+        direction: 'forward',
+        vessel: SUR_LA_MER_ENVELOPE,
+        samplePoints: pts,
+        sampleForecasts: forecasts,
+      });
+
+      const day0 = analysis.windows[0];
+      expect(day0.verdict).toBe('CAUTION');
+      expect(day0.score).toBe(35);
+      expect(day0.reasons).toContain(
+        'No live forecast data available within this departure window.'
+      );
+      expect(day0.reasons).toContain('Fresh gusts to 27 kt along corridor.');
+      expect(day0.reasons).toContain('Elevated seas to 9.5 ft.');
+      for (const r of day0.reasons) {
+        expect(r).not.toMatch(EMOJI_OR_DINGBAT_REGEX);
+      }
+    });
+  });
 });
+
 
