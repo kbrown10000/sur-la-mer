@@ -73,6 +73,7 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
         fallback,
         feeds: configs.map((cfg) => ({
           ...sanitizeFeedConfigForPublic(cfg),
+          lastSyncStatus: cfg.lastSyncStatus,
           feedUrl: cfg.feedUrl,
           vesselMmsi: cfg.vesselMmsi,
         })),

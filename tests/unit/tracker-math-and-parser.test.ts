@@ -18,6 +18,7 @@ import {
   parseAisResponse,
   parseGarminInReachKml,
   parsePredictWindFeed,
+  parseTrackerTimestampIso,
   parseVelocityToKnots,
   validateTrackerFeedUrl,
 } from '@/lib/tracker-feed-parser';
@@ -495,5 +496,48 @@ describe('Tracker Feed Parser — Garmin KML, PredictWind, AIS, XXE, Streaming 2
         mockStreamTooLarge
       )
     ).rejects.toThrow(/maximum allowed size/i);
+  });
+
+  it('preserves strict <gx:Track> when/coord index alignment when an earlier <gx:coord> is invalid', () => {
+    const kml = `<?xml version="1.0" encoding="UTF-8"?>
+<kml xmlns="http://www.opengis.net/kml/2.2" xmlns:gx="http://www.google.com/kml/ext/2.2">
+  <Document>
+    <Placemark id="gx-align">
+      <gx:Track>
+        <when>2027-10-28T10:00:00Z</when>
+        <when>2027-10-28T11:00:00Z</when>
+        <when>2027-10-28T12:00:00Z</when>
+        <gx:coord>999 999 0</gx:coord>
+        <gx:coord>-119.5 34.2 0</gx:coord>
+        <gx:coord>not-a-coord</gx:coord>
+      </gx:Track>
+    </Placemark>
+  </Document>
+</kml>`;
+
+    const fixes = parseGarminInReachKml(kml, 'sb-to-amalfi-2027');
+    expect(fixes).toHaveLength(1);
+    expect(fixes[0].lat).toBe(34.2);
+    expect(fixes[0].lon).toBe(-119.5);
+    expect(fixes[0].recordedAt).toBe('2027-10-28T11:00:00.000Z');
+  });
+
+  it('returns { ok: false } without throwing when validateTrackerFeedUrl receives a prototype key as provider', () => {
+    const result = validateTrackerFeedUrl(
+      'https://share.garmin.com/Feed/Share/SVSurLaMer',
+      'constructor' as never
+    );
+    expect(result.ok).toBe(false);
+  });
+
+  it('rejects out-of-range and rollover Garmin US timestamps cleanly without rolling over', () => {
+    expect(parseTrackerTimestampIso('13/45/2027 99:99:99 PM')).toBeNull();
+    expect(parseTrackerTimestampIso('02/30/2027 10:00:00 AM')).toBeNull();
+    expect(parseTrackerTimestampIso('04/31/2027 12:00:00 PM')).toBeNull();
+    expect(parseTrackerTimestampIso('10/28/2027 13:00:00 PM')).toBeNull();
+    expect(parseTrackerTimestampIso('10/28/2027 0:15:00 AM')).toBeNull();
+    expect(parseTrackerTimestampIso('10/28/2027 3:15:00 PM')).toBe(
+      '2027-10-28T15:15:00.000Z'
+    );
   });
 });

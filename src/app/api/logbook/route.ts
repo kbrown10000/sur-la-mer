@@ -15,8 +15,11 @@ import { getCrewFromRequest } from '@/lib/crew-auth';
 import { parseFormattedCoords } from '@/lib/globe-geojson';
 import { FLAGSHIP_VOYAGE_ID } from '@/data/network/flagship-adapter';
 import { parseVoyageIdParam } from '@/lib/planner-store';
+import { parseSafeTrackerJsonBody } from '@/lib/tracker-store';
 
 export const dynamic = 'force-dynamic';
+
+const MAX_LOGBOOK_BODY_BYTES = 64 * 1024;
 
 export async function GET(): Promise<
   NextResponse<LogbookListResponse | { success: false; message: string }>
@@ -195,15 +198,14 @@ export async function POST(
       }
     }
 
-    let body: unknown;
-    try {
-      body = await req.json();
-    } catch {
+    const bodyResult = await parseSafeTrackerJsonBody(req, MAX_LOGBOOK_BODY_BYTES);
+    if (!bodyResult.ok) {
       return NextResponse.json(
-        { success: false, message: 'Invalid JSON request payload' },
-        { status: 400 }
+        { success: false, message: bodyResult.message },
+        { status: bodyResult.status }
       );
     }
+    const body = bodyResult.data;
 
     const rawWebsite = (body as Record<string, unknown>)?.website;
     if (typeof rawWebsite === 'string' && rawWebsite.trim().length > 0) {

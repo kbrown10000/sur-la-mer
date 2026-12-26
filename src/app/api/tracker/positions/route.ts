@@ -7,6 +7,7 @@ import { getCrewFromRequest } from '@/lib/crew-auth';
 import { DISPATCH_CATEGORIES } from '@/lib/logbook-schema';
 import {
   addFallbackLogbookDispatch,
+  getFallbackLogbookDispatches,
   getNextLogNumber,
 } from '@/lib/logbook-store';
 import { formatDDM } from '@/lib/nautical-gpx';
@@ -34,6 +35,39 @@ const NO_STORE_HEADERS = { 'Cache-Control': 'no-store, max-age=0' };
 const MAX_BODY_BYTES = 64 * 1024;
 const CANONICAL_PORT_SLUG_SET = new Set<string>(CANONICAL_PORT_SLUGS);
 
+function preprocessRequiredNumber(val: unknown): unknown {
+  if (typeof val === 'number') return val;
+  if (typeof val === 'string') {
+    const trimmed = val.trim();
+    if (trimmed === '') return undefined;
+    return Number(trimmed);
+  }
+  return val;
+}
+
+function preprocessNullableOptionalNumber(val: unknown): unknown {
+  if (val === undefined) return undefined;
+  if (val === null) return null;
+  if (typeof val === 'number') return val;
+  if (typeof val === 'string') {
+    const trimmed = val.trim();
+    if (trimmed === '') return null;
+    return Number(trimmed);
+  }
+  return val;
+}
+
+function preprocessDefaultZeroNumber(val: unknown): unknown {
+  if (val === undefined || val === null) return undefined;
+  if (typeof val === 'number') return val;
+  if (typeof val === 'string') {
+    const trimmed = val.trim();
+    if (trimmed === '') return undefined;
+    return Number(trimmed);
+  }
+  return val;
+}
+
 const TrackerPositionCreateSchema = z.object({
   voyageId: z.string().trim().max(120).optional(),
   corridorId: z.string().trim().max(120).nullable().optional(),
@@ -44,19 +78,34 @@ const TrackerPositionCreateSchema = z.object({
       message: 'recordedAt must be a valid ISO timestamp.',
     })
     .optional(),
-  lat: z.coerce.number().finite().min(-90).max(90),
-  lon: z.coerce.number().finite().min(-180).max(180),
-  sogKts: z.coerce.number().finite().min(0).max(40).nullable().optional(),
-  cogDeg: z.coerce.number().finite().min(0).max(360).nullable().optional(),
-  twsKts: z.coerce.number().finite().min(0).max(120).nullable().optional(),
-  twdDeg: z.coerce.number().finite().min(0).max(360).nullable().optional(),
-  barometerHpa: z.coerce
-    .number()
-    .finite()
-    .min(870)
-    .max(1080)
-    .nullable()
-    .optional(),
+  lat: z.preprocess(
+    preprocessRequiredNumber,
+    z.number().finite().min(-90).max(90)
+  ),
+  lon: z.preprocess(
+    preprocessRequiredNumber,
+    z.number().finite().min(-180).max(180)
+  ),
+  sogKts: z.preprocess(
+    preprocessNullableOptionalNumber,
+    z.number().finite().min(0).max(40).nullable().optional()
+  ),
+  cogDeg: z.preprocess(
+    preprocessNullableOptionalNumber,
+    z.number().finite().min(0).max(360).nullable().optional()
+  ),
+  twsKts: z.preprocess(
+    preprocessNullableOptionalNumber,
+    z.number().finite().min(0).max(120).nullable().optional()
+  ),
+  twdDeg: z.preprocess(
+    preprocessNullableOptionalNumber,
+    z.number().finite().min(0).max(360).nullable().optional()
+  ),
+  barometerHpa: z.preprocess(
+    preprocessNullableOptionalNumber,
+    z.number().finite().min(870).max(1080).nullable().optional()
+  ),
   vesselStatus: z
     .enum(VESSEL_OPERATIONAL_STATUSES)
     .optional()
@@ -70,7 +119,10 @@ const TrackerPositionCreateSchema = z.object({
   logbookSummary: z.string().trim().min(12).max(260).optional(),
   logbookBody: z.string().trim().min(20).max(2000).optional(),
   logbookCategory: z.enum(DISPATCH_CATEGORIES).optional().default('passage-log'),
-  cumulativeNM: z.coerce.number().finite().min(0).max(50000).optional().default(0),
+  cumulativeNM: z.preprocess(
+    preprocessDefaultZeroNumber,
+    z.number().finite().min(0).max(50000).optional().default(0)
+  ),
   seaState: z.string().trim().min(2).max(50).optional(),
   portSlug: z
     .string()
@@ -222,131 +274,246 @@ export async function POST(
       supabase
     );
 
+    const mapSupabaseDispatchRow = (
+      row: Record<string, unknown>,
+      fallbackSource: VoyageDispatch['source'],
+      fallbackBarometer: number
+    ): VoyageDispatch => ({
+      id: String(row.id),
+      logNumber: String(row.log_number),
+      title: String(row.title),
+      author: String(row.author),
+      role: String(row.role),
+      category: row.category as VoyageDispatch['category'],
+      publishedAt: String(row.published_at),
+      locationLabel: String(row.location_label),
+      formattedCoords: String(row.formatted_coords),
+      cumulativeNM: Number(row.cumulative_nm) || 0,
+      windTelemetry: String(row.wind_telemetry),
+      seaState: String(row.sea_state),
+      barometerHpa: Number(row.barometer_hpa) || fallbackBarometer,
+      source: (row.source as VoyageDispatch['source']) || fallbackSource,
+      summary: String(row.summary),
+      body: String(row.body),
+      portSlug: typeof row.port_slug === 'string' ? row.port_slug : undefined,
+      lat: Number(row.lat),
+      lon: Number(row.lon),
+      voyageId:
+        typeof row.voyage_id === 'string' && row.voyage_id
+          ? row.voyage_id
+          : position.voyageId,
+      corridorId:
+        typeof row.corridor_id === 'string' ? row.corridor_id : undefined,
+      positionFixId:
+        typeof row.position_fix_id === 'string'
+          ? row.position_fix_id
+          : position.id,
+    });
+
     let linkedDispatch: VoyageDispatch | undefined;
     if (data.publishToLogbook) {
-      const formattedCoords = formatDDM(position.lat, position.lon);
       const dispatchSource = mapTrackerSourceToDispatchSource(position.source);
       const safeBarometerHpa = clampDispatchBarometerHpa(position.barometerHpa);
-      const authorName = crew?.displayName || 'Skipper • S/V Sur La Mer';
-      const authorRole = crew?.isSkipper
-        ? 'Skipper • S/V Sur La Mer'
-        : 'Automated Vessel Telemetry';
-      const locationText =
-        position.locationLabel || `At Sea (${formattedCoords})`;
-      const dispatchTitle =
-        data.logbookTitle ||
-        `Position Check-In: ${locationText}`.slice(0, 120);
-      const dispatchSummary =
-        data.logbookSummary ||
-        (position.note && position.note.length >= 12
-          ? position.note.slice(0, 260)
-          : `Live position report from ${locationText} (${position.vesselStatus}${position.sogKts !== null ? `, ${position.sogKts.toFixed(1)} kts SOG` : ''}).`);
-      const dispatchBody =
-        data.logbookBody ||
-        `${position.note ? `${position.note} ` : ''}Logged at ${formattedCoords} (${position.vesselStatus}${position.sogKts !== null ? `, SOG ${position.sogKts.toFixed(1)} kts` : ''}${position.cogDeg !== null ? `, COG ${Math.round(position.cogDeg)}°T` : ''}).`;
-      const windTelemetry = formatWindTelemetry(position.twsKts, position.twdDeg);
-      const seaState = data.seaState || 'Logged underway';
-      const cumulativeNM = Math.round(data.cumulativeNM ?? 0);
 
-      let insertedLive = false;
-      if (supabase) {
-        try {
-          let liveLogNumber = getNextLogNumber();
-          const { count } = await supabase
-            .from('voyage_dispatches')
-            .select('*', { count: 'exact', head: true });
-          if (typeof count === 'number' && Number.isFinite(count)) {
-            liveLogNumber = `LOG #${String(count + 1).padStart(3, '0')}`;
+      if (deduplicated) {
+        // Idempotent retry: never create a duplicate voyage_dispatches row; return existing if present
+        if (supabase) {
+          try {
+            const { data: existingRow } = await supabase
+              .from('voyage_dispatches')
+              .select('*')
+              .eq('position_fix_id', position.id)
+              .limit(1)
+              .maybeSingle();
+            if (existingRow) {
+              linkedDispatch = mapSupabaseDispatchRow(
+                existingRow as unknown as Record<string, unknown>,
+                dispatchSource,
+                safeBarometerHpa
+              );
+            }
+          } catch (err) {
+            console.warn('Existing voyage_dispatches lookup failed:', err);
           }
+        }
+        if (!linkedDispatch) {
+          linkedDispatch = getFallbackLogbookDispatches().find(
+            (d) => d.positionFixId === position.id
+          );
+        }
+      } else {
+        const formattedCoords = formatDDM(position.lat, position.lon).slice(0, 40);
+        const rawAuthor = (crew?.displayName || 'S/V Sur La Mer')
+          .trim()
+          .slice(0, 60)
+          .trim();
+        const authorName = rawAuthor.length >= 2 ? rawAuthor : 'S/V Sur La Mer';
+        const authorRole = (
+          crew?.isSkipper
+            ? 'Skipper • S/V Sur La Mer'
+            : 'Automated Vessel Telemetry'
+        ).slice(0, 60);
 
-          const { data: insertedRow, error } = await supabase
-            .from('voyage_dispatches')
-            .insert({
-              log_number: liveLogNumber,
+        const defaultLoc = `At Sea (${formattedCoords})`.slice(0, 80);
+        const rawLoc = (position.locationLabel ?? '').trim();
+        const slicedLoc = rawLoc.slice(0, 80).trim();
+        const dispatchLocationLabel =
+          slicedLoc.length >= 3 ? slicedLoc : defaultLoc;
+
+        const defaultTitle = `Position Check-In: ${dispatchLocationLabel}`.slice(
+          0,
+          120
+        );
+        const rawTitle = (data.logbookTitle || defaultTitle)
+          .trim()
+          .slice(0, 120)
+          .trim();
+        const dispatchTitle = rawTitle.length >= 5 ? rawTitle : defaultTitle;
+
+        const fallbackSummary =
+          `Live position report from ${dispatchLocationLabel} (${position.vesselStatus}${position.sogKts !== null ? `, ${position.sogKts.toFixed(1)} kts SOG` : ''}).`.slice(
+            0,
+            260
+          );
+        const rawSummary = (
+          data.logbookSummary ||
+          (position.note && position.note.trim().length >= 12
+            ? position.note.trim()
+            : fallbackSummary)
+        )
+          .trim()
+          .slice(0, 260)
+          .trim();
+        const dispatchSummary =
+          rawSummary.length >= 12 ? rawSummary : fallbackSummary;
+
+        const fallbackBody =
+          `${position.note ? `${position.note.trim()} ` : ''}Logged at ${formattedCoords} (${position.vesselStatus}${position.sogKts !== null ? `, SOG ${position.sogKts.toFixed(1)} kts` : ''}${position.cogDeg !== null ? `, COG ${Math.round(position.cogDeg)}°T` : ''}).`.slice(
+            0,
+            2000
+          );
+        const rawBody = (data.logbookBody || fallbackBody)
+          .trim()
+          .slice(0, 2000)
+          .trim();
+        const dispatchBody = rawBody.length >= 20 ? rawBody : fallbackBody;
+
+        const windTelemetry = formatWindTelemetry(
+          position.twsKts,
+          position.twdDeg
+        ).slice(0, 40);
+        const seaState = (data.seaState || 'Logged underway')
+          .trim()
+          .slice(0, 50);
+        const dispatchCumulativeNM = Math.max(
+          0,
+          Math.min(12000, Math.round(data.cumulativeNM ?? 0))
+        );
+
+        let insertedLive = false;
+        if (supabase) {
+          try {
+            const { data: existingRow } = await supabase
+              .from('voyage_dispatches')
+              .select('*')
+              .eq('position_fix_id', position.id)
+              .limit(1)
+              .maybeSingle();
+
+            if (existingRow) {
+              insertedLive = true;
+              linkedDispatch = mapSupabaseDispatchRow(
+                existingRow as unknown as Record<string, unknown>,
+                dispatchSource,
+                safeBarometerHpa
+              );
+            } else {
+              let liveLogNumber = getNextLogNumber();
+              const { count } = await supabase
+                .from('voyage_dispatches')
+                .select('*', { count: 'exact', head: true });
+              if (typeof count === 'number' && Number.isFinite(count)) {
+                liveLogNumber = `LOG #${String(count + 1).padStart(3, '0')}`;
+              }
+
+              const { data: insertedRow, error } = await supabase
+                .from('voyage_dispatches')
+                .insert({
+                  log_number: liveLogNumber,
+                  title: dispatchTitle,
+                  author: authorName,
+                  role: authorRole,
+                  category: data.logbookCategory,
+                  published_at: recordedAt,
+                  location_label: dispatchLocationLabel,
+                  formatted_coords: formattedCoords,
+                  cumulative_nm: dispatchCumulativeNM,
+                  wind_telemetry: windTelemetry,
+                  sea_state: seaState,
+                  barometer_hpa: safeBarometerHpa,
+                  source: dispatchSource,
+                  summary: dispatchSummary,
+                  body: dispatchBody,
+                  port_slug: data.portSlug || null,
+                  lat: position.lat,
+                  lon: position.lon,
+                  voyage_id: position.voyageId,
+                  corridor_id: position.corridorId,
+                  position_fix_id: position.id,
+                })
+                .select()
+                .single();
+
+              if (!error && insertedRow) {
+                insertedLive = true;
+                linkedDispatch = mapSupabaseDispatchRow(
+                  insertedRow as unknown as Record<string, unknown>,
+                  dispatchSource,
+                  safeBarometerHpa
+                );
+              }
+            }
+          } catch (err) {
+            console.warn('Linked voyage_dispatches insert fell back:', err);
+          }
+        }
+
+        if (!insertedLive) {
+          const existingFallback = getFallbackLogbookDispatches().find(
+            (d) => d.positionFixId === position.id
+          );
+          if (existingFallback) {
+            linkedDispatch = existingFallback;
+          } else {
+            const logNumber = getNextLogNumber();
+            const fallbackDispatch: VoyageDispatch = {
+              id: crypto.randomUUID(),
+              logNumber,
               title: dispatchTitle,
               author: authorName,
               role: authorRole,
               category: data.logbookCategory,
-              published_at: recordedAt,
-              location_label: locationText,
-              formatted_coords: formattedCoords,
-              cumulative_nm: cumulativeNM,
-              wind_telemetry: windTelemetry,
-              sea_state: seaState,
-              barometer_hpa: safeBarometerHpa,
+              publishedAt: recordedAt,
+              locationLabel: dispatchLocationLabel,
+              formattedCoords,
+              cumulativeNM: dispatchCumulativeNM,
+              windTelemetry,
+              seaState,
+              barometerHpa: safeBarometerHpa,
               source: dispatchSource,
               summary: dispatchSummary,
               body: dispatchBody,
-              port_slug: data.portSlug || null,
+              portSlug: data.portSlug,
               lat: position.lat,
               lon: position.lon,
-              voyage_id: position.voyageId,
-              corridor_id: position.corridorId,
-              position_fix_id: position.id,
-            })
-            .select()
-            .single();
-
-          if (!error && insertedRow) {
-            insertedLive = true;
-            linkedDispatch = {
-              id: insertedRow.id,
-              logNumber: insertedRow.log_number,
-              title: insertedRow.title,
-              author: insertedRow.author,
-              role: insertedRow.role,
-              category: insertedRow.category,
-              publishedAt: insertedRow.published_at,
-              locationLabel: insertedRow.location_label,
-              formattedCoords: insertedRow.formatted_coords,
-              cumulativeNM: Number(insertedRow.cumulative_nm) || 0,
-              windTelemetry: insertedRow.wind_telemetry,
-              seaState: insertedRow.sea_state,
-              barometerHpa: Number(insertedRow.barometer_hpa) || safeBarometerHpa,
-              source: insertedRow.source || dispatchSource,
-              summary: insertedRow.summary,
-              body: insertedRow.body,
-              portSlug: insertedRow.port_slug || undefined,
-              lat: Number(insertedRow.lat),
-              lon: Number(insertedRow.lon),
-              voyageId: insertedRow.voyage_id || position.voyageId,
-              corridorId: insertedRow.corridor_id || undefined,
-              positionFixId: insertedRow.position_fix_id || position.id,
+              voyageId: position.voyageId,
+              corridorId: position.corridorId ?? undefined,
+              positionFixId: position.id,
             };
+            addFallbackLogbookDispatch(fallbackDispatch);
+            linkedDispatch = fallbackDispatch;
           }
-        } catch (err) {
-          console.warn('Linked voyage_dispatches insert fell back:', err);
         }
-      }
-
-      if (!insertedLive) {
-        const logNumber = getNextLogNumber();
-        const fallbackDispatch: VoyageDispatch = {
-          id: crypto.randomUUID(),
-          logNumber,
-          title: dispatchTitle,
-          author: authorName,
-          role: authorRole,
-          category: data.logbookCategory,
-          publishedAt: recordedAt,
-          locationLabel: locationText,
-          formattedCoords,
-          cumulativeNM,
-          windTelemetry,
-          seaState,
-          barometerHpa: safeBarometerHpa,
-          source: dispatchSource,
-          summary: dispatchSummary,
-          body: dispatchBody,
-          portSlug: data.portSlug,
-          lat: position.lat,
-          lon: position.lon,
-          voyageId: position.voyageId,
-          corridorId: position.corridorId ?? undefined,
-          positionFixId: position.id,
-        };
-        addFallbackLogbookDispatch(fallbackDispatch);
-        linkedDispatch = fallbackDispatch;
       }
     }
 

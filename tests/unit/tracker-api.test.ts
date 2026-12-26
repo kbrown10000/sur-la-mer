@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
 import { POST as signupPOST } from '@/app/api/crew/signup/route';
-import { GET as logbookGET } from '@/app/api/logbook/route';
+import { GET as logbookGET, POST as logbookPOST } from '@/app/api/logbook/route';
 import { GET as trackerLiveGET } from '@/app/api/tracker/live/route';
 import { POST as trackerPositionsPOST } from '@/app/api/tracker/positions/route';
 import {
@@ -11,9 +11,13 @@ import {
 } from '@/app/api/tracker/sync/route';
 import { resetFallbackPlannerStore } from '@/lib/planner-store';
 import {
+  getPassiveSyncDebugState,
   resetFallbackTrackerStoreForTests,
   TRACKER_FORBIDDEN_PROTO_KEYS,
+  triggerSingleFlightPassiveSync,
+  upsertTrackerFeedConfig,
 } from '@/lib/tracker-store';
+import type { SupabaseClient } from '@supabase/supabase-js';
 
 const ORIGINAL_FETCH = global.fetch;
 const ORIGINAL_WEBHOOK_SECRET = process.env.TRACKER_WEBHOOK_SECRET;
@@ -523,5 +527,369 @@ describe('Live Boat Tracker API Routes (/api/tracker/live, /positions, /sync)', 
       })
     );
     expect(oversizedRes.status).toBe(413);
+  });
+
+  it('never leaks private feedUrl, query tokens, or vesselMmsi via GET /api/tracker/live after upstream fetch errors', async () => {
+    const kevinCookie = await signup('kevin', 'Kevin Brown', '10.66.6.1');
+    process.env.CRON_SECRET = 'valid-cron-secret-token-2027';
+
+    await trackerSyncPATCH(
+      makeReq('/api/tracker/sync', {
+        method: 'PATCH',
+        cookie: kevinCookie,
+        body: {
+          provider: 'ais',
+          feedUrl:
+            'https://api.vesselfinder.com/vessels?userkey=SECRET_VF_KEY_777&mmsi=368012345',
+          vesselMmsi: '368012345',
+          activeVoyageId: 'sb-to-amalfi-2027',
+          enabled: true,
+        },
+        ip: '10.66.6.2',
+      })
+    );
+
+    global.fetch = (async (input: RequestInfo | URL) => {
+      throw new Error(`fetch failed for ${String(input)} (mmsi 368012345)`);
+    }) as typeof fetch;
+
+    const syncRes = await trackerSyncPOST(
+      makeReq('/api/tracker/sync', {
+        method: 'POST',
+        auth: `Bearer ${process.env.CRON_SECRET}`,
+        body: { provider: 'ais' },
+        ip: '10.66.6.3',
+      })
+    );
+    expect(syncRes.status).toBe(200);
+    const syncText = await syncRes.text();
+    expect(syncText).not.toContain('SECRET_VF_KEY_777');
+    expect(syncText).not.toContain('368012345');
+    expect(syncText).not.toContain('api.vesselfinder.com');
+
+    // Public GET /api/tracker/live must return coarse error status and zero secrets
+    const liveRes = await trackerLiveGET(makeReq('/api/tracker/live'));
+    expect(liveRes.status).toBe(200);
+    const liveText = await liveRes.text();
+    expect(liveText).not.toContain('SECRET_VF_KEY_777');
+    expect(liveText).not.toContain('368012345');
+    expect(liveText).not.toContain('api.vesselfinder.com');
+    const liveJson = JSON.parse(liveText);
+    const aisPublic = liveJson.feeds.find(
+      (f: { provider: string }) => f.provider === 'ais'
+    );
+    expect(aisPublic?.lastSyncStatus).toBe('Sync error');
+
+    // Skipper-only GET /api/tracker/sync keeps redacted diagnostic detail
+    const skipperGet = await trackerSyncGET(
+      makeReq('/api/tracker/sync', { cookie: kevinCookie })
+    );
+    const skipperJson = await skipperGet.json();
+    const aisPrivate = skipperJson.feeds.find(
+      (f: { provider: string }) => f.provider === 'ais'
+    );
+    expect(aisPrivate?.lastSyncStatus).toContain('error:');
+    expect(aisPrivate?.lastSyncStatus).not.toContain('SECRET_VF_KEY_777');
+    expect(aisPrivate?.lastSyncStatus).not.toContain('368012345');
+  });
+
+  it('preserves existing feedUrl and vesselMmsi on partial PATCH /api/tracker/sync in both fallback and Supabase modes', async () => {
+    const kevinCookie = await signup('kevin', 'Kevin Brown', '10.66.7.1');
+
+    // Initial full config in fallback store
+    const initialPatch = await trackerSyncPATCH(
+      makeReq('/api/tracker/sync', {
+        method: 'PATCH',
+        cookie: kevinCookie,
+        body: {
+          provider: 'ais',
+          feedUrl: 'https://api.vesselfinder.com/vessels?userkey=keepme',
+          vesselMmsi: '368111222',
+          activeVoyageId: 'sb-to-amalfi-2027',
+          enabled: true,
+        },
+        ip: '10.66.7.2',
+      })
+    );
+    expect(initialPatch.status).toBe(200);
+
+    // Partial PATCH toggling enabled=false without feedUrl/vesselMmsi
+    const partialPatch = await trackerSyncPATCH(
+      makeReq('/api/tracker/sync', {
+        method: 'PATCH',
+        cookie: kevinCookie,
+        body: {
+          provider: 'ais',
+          enabled: false,
+        },
+        ip: '10.66.7.3',
+      })
+    );
+    expect(partialPatch.status).toBe(200);
+
+    const skipperGet = await trackerSyncGET(
+      makeReq('/api/tracker/sync', { cookie: kevinCookie })
+    );
+    const skipperJson = await skipperGet.json();
+    const aisFeed = skipperJson.feeds.find(
+      (f: { provider: string }) => f.provider === 'ais'
+    );
+    expect(aisFeed.enabled).toBe(false);
+    expect(aisFeed.feedUrl).toBe('https://api.vesselfinder.com/vessels?userkey=keepme');
+    expect(aisFeed.vesselMmsi).toBe('368111222');
+
+    // Mocked Supabase upsert payload check: omitted feedUrl/vesselMmsi must NOT be sent as null
+    const capturedPayloads: Record<string, unknown>[] = [];
+    const mockSupabase = {
+      from: () => ({
+        upsert: (payload: Record<string, unknown>) => {
+          capturedPayloads.push(payload);
+          return {
+            select: () => ({
+              single: async () => ({
+                data: {
+                  id: 'sb-row-1',
+                  provider: payload.provider,
+                  feed_url:
+                    'feed_url' in payload
+                      ? payload.feed_url
+                      : 'https://api.vesselfinder.com/vessels?userkey=keepme',
+                  vessel_mmsi:
+                    'vessel_mmsi' in payload ? payload.vessel_mmsi : '368111222',
+                  active_voyage_id: payload.active_voyage_id,
+                  enabled: payload.enabled,
+                  last_synced_at: null,
+                  last_sync_status: null,
+                  updated_at: payload.updated_at,
+                },
+                error: null,
+              }),
+            }),
+          };
+        },
+      }),
+    } as unknown as SupabaseClient;
+
+    const supaPartial = await upsertTrackerFeedConfig(
+      {
+        provider: 'ais',
+        activeVoyageId: 'sb-to-amalfi-2027',
+        enabled: false,
+      },
+      mockSupabase
+    );
+    expect(supaPartial.fallback).toBe(false);
+    expect(capturedPayloads).toHaveLength(1);
+    expect('feed_url' in capturedPayloads[0]).toBe(false);
+    expect('vessel_mmsi' in capturedPayloads[0]).toBe(false);
+    expect(supaPartial.config.feedUrl).toBe(
+      'https://api.vesselfinder.com/vessels?userkey=keepme'
+    );
+    expect(supaPartial.config.vesselMmsi).toBe('368111222');
+  });
+
+  it('rejects > 64 KB payloads (413) and all 13 mixed-case prototype keys (400) on POST /api/logbook', async () => {
+    const hugeBody = JSON.stringify({
+      title: 'Oversized Logbook Payload Test',
+      author: 'Kevin Brown',
+      category: 'passage-log',
+      locationLabel: 'Santa Barbara Harbor',
+      formattedCoords: '34°24.4′N, 119°41.3′W',
+      cumulativeNM: 100,
+      windTelemetry: 'NW 12 kts',
+      seaState: '2 ft swell',
+      summary: 'Summary exceeding twelve characters cleanly.',
+      body: 'Body content exceeding twenty characters cleanly.',
+      extra: 'A'.repeat(70 * 1024),
+    });
+
+    const tooLargeRes = await logbookPOST(
+      makeReq('/api/logbook', {
+        method: 'POST',
+        rawBody: hugeBody,
+        ip: '10.66.8.1',
+      })
+    );
+    expect(tooLargeRes.status).toBe(413);
+
+    const mixedCaseKeys = [
+      '__PrOtO__',
+      'CoNsTrUcToR',
+      'PrOtOtYpE',
+      'ToStRiNg',
+      'ToLoCaLeStRiNg',
+      'VaLuEoF',
+      'HaSoWnPrOpErTy',
+      'IsPrOtOtYpEoF',
+      'PrOpErTyIsEnUmErAbLe',
+      '__DeFiNeGeTtEr__',
+      '__DeFiNeSeTtEr__',
+      '__LoOkUpGeTtEr__',
+      '__LoOkUpSeTtEr__',
+    ];
+
+    let ipIdx = 10;
+    for (const key of mixedCaseKeys) {
+      const rawBody = `{"title":"Valid Dispatch Title","author":"Kevin","category":"passage-log","locationLabel":"Santa Barbara","formattedCoords":"34°24.4′N, 119°41.3′W","cumulativeNM":10,"windTelemetry":"NW 12 kts","seaState":"2 ft swell","summary":"Valid summary text here.","body":"Valid body content that is longer than twenty chars.","${key}":{"polluted":true}}`;
+      const res = await logbookPOST(
+        makeReq('/api/logbook', {
+          method: 'POST',
+          rawBody,
+          ip: `10.66.8.${ipIdx++}`,
+        })
+      );
+      expect(res.status, `POST /api/logbook must reject proto key ${key}`).toBe(400);
+    }
+  });
+
+  it('enforces voyage_dispatches CHECK bounds and deduplicates linked dispatches on retried externalFixId', async () => {
+    const kevinCookie = await signup('kevin', 'Kevin Brown', '10.66.9.1');
+
+    // 1. 2-char locationLabel -> fallback At Sea (...) (3..80 chars) & cumulativeNM 40000 -> clamped 12000
+    const shortLocRes = await trackerPositionsPOST(
+      makeReq('/api/tracker/positions', {
+        method: 'POST',
+        cookie: kevinCookie,
+        body: {
+          lat: 34.0,
+          lon: -119.5,
+          locationLabel: 'SB',
+          cumulativeNM: 40000,
+          publishToLogbook: true,
+        },
+        ip: '10.66.9.2',
+      })
+    );
+    expect(shortLocRes.status).toBe(201);
+    const shortLocJson = await shortLocRes.json();
+    expect(shortLocJson.dispatch).toBeDefined();
+    expect(shortLocJson.dispatch.locationLabel.length).toBeGreaterThanOrEqual(3);
+    expect(shortLocJson.dispatch.locationLabel.length).toBeLessThanOrEqual(80);
+    expect(shortLocJson.dispatch.locationLabel).toContain('At Sea');
+    expect(shortLocJson.dispatch.cumulativeNM).toBe(12000);
+
+    // 2. 95-char locationLabel -> clamped <= 80 chars
+    const longLocRes = await trackerPositionsPOST(
+      makeReq('/api/tracker/positions', {
+        method: 'POST',
+        cookie: kevinCookie,
+        body: {
+          lat: 33.8,
+          lon: -119.2,
+          locationLabel: 'X'.repeat(95),
+          publishToLogbook: true,
+        },
+        ip: '10.66.9.3',
+      })
+    );
+    expect(longLocRes.status).toBe(201);
+    const longLocJson = await longLocRes.json();
+    expect(longLocJson.dispatch.locationLabel.length).toBe(80);
+
+    // 3. Idempotent retry with same (source, externalFixId) creates ONLY ONE voyage_dispatches row
+    const beforeCount = (await (await logbookGET()).json()).dispatches.length;
+    const retryPayload = {
+      lat: 33.1,
+      lon: -118.1,
+      source: 'starlink-webhook',
+      externalFixId: 'dup-dispatch-fix-001',
+      locationLabel: 'San Clemente Basin',
+      publishToLogbook: true,
+    };
+
+    const firstPost = await trackerPositionsPOST(
+      makeReq('/api/tracker/positions', {
+        method: 'POST',
+        cookie: kevinCookie,
+        body: retryPayload,
+        ip: '10.66.9.4',
+      })
+    );
+    expect(firstPost.status).toBe(201);
+    const firstJson = await firstPost.json();
+    expect(firstJson.deduplicated).toBe(false);
+    expect(firstJson.dispatch).toBeDefined();
+
+    const secondPost = await trackerPositionsPOST(
+      makeReq('/api/tracker/positions', {
+        method: 'POST',
+        cookie: kevinCookie,
+        body: retryPayload,
+        ip: '10.66.9.5',
+      })
+    );
+    expect(secondPost.status).toBe(201);
+    const secondJson = await secondPost.json();
+    expect(secondJson.deduplicated).toBe(true);
+    expect(secondJson.dispatch?.id).toBe(firstJson.dispatch.id);
+
+    const afterCount = (await (await logbookGET()).json()).dispatches.length;
+    expect(afterCount).toBe(beforeCount + 1);
+  });
+
+  it('rejects empty-string and boolean lat/lon coercion to Null Island (0, 0) on POST /api/tracker/positions', async () => {
+    const kevinCookie = await signup('kevin', 'Kevin Brown', '10.66.10.1');
+
+    const emptyStrRes = await trackerPositionsPOST(
+      makeReq('/api/tracker/positions', {
+        method: 'POST',
+        cookie: kevinCookie,
+        body: { lat: '', lon: '', sogKts: '' },
+        ip: '10.66.10.2',
+      })
+    );
+    expect(emptyStrRes.status).toBe(400);
+
+    const boolCoordRes = await trackerPositionsPOST(
+      makeReq('/api/tracker/positions', {
+        method: 'POST',
+        cookie: kevinCookie,
+        body: { lat: false, lon: true },
+        ip: '10.66.10.3',
+      })
+    );
+    expect(boolCoordRes.status).toBe(400);
+
+    const boolTelemetryRes = await trackerPositionsPOST(
+      makeReq('/api/tracker/positions', {
+        method: 'POST',
+        cookie: kevinCookie,
+        body: { lat: 34.4, lon: -119.7, sogKts: false },
+        ip: '10.66.10.4',
+      })
+    );
+    expect(boolTelemetryRes.status).toBe(400);
+
+    // Optional telemetry empty strings normalize cleanly to null (not 0)
+    const emptyTelemetryRes = await trackerPositionsPOST(
+      makeReq('/api/tracker/positions', {
+        method: 'POST',
+        cookie: kevinCookie,
+        body: { lat: 34.4, lon: -119.7, sogKts: '', cogDeg: '   ' },
+        ip: '10.66.10.5',
+      })
+    );
+    expect(emptyTelemetryRes.status).toBe(201);
+    const emptyTelemetryJson = await emptyTelemetryRes.json();
+    expect(emptyTelemetryJson.position.sogKts).toBeNull();
+    expect(emptyTelemetryJson.position.cogDeg).toBeNull();
+  });
+
+  it('cleans up passiveSyncInFlight even when triggerSingleFlightPassiveSync task throws synchronously', async () => {
+    const syncThrowTask = (() => {
+      throw new Error('synchronous explosion');
+    }) as unknown as () => Promise<void>;
+
+    const { started, promise } = triggerSingleFlightPassiveSync(
+      'passive:sync-throw-test',
+      syncThrowTask,
+      { cooldownMs: 1000, nowMs: Date.now() }
+    );
+    expect(started).toBe(true);
+    expect(promise).not.toBeNull();
+    await promise;
+
+    const debugState = getPassiveSyncDebugState();
+    expect(debugState.inFlightKeys).not.toContain('passive:sync-throw-test');
   });
 });

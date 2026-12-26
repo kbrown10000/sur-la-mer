@@ -134,15 +134,38 @@ function mapFeedRow(row: Record<string, unknown>): TrackerFeedConfigRecord {
   };
 }
 
+export function redactTrackerSyncStatus(raw: string): string {
+  return raw
+    .replace(/https?:\/\/[^\s"'<>]+/gi, '[redacted-url]')
+    .replace(/\?[^\s"'<>]+/g, '[redacted-query]')
+    .replace(
+      /\b(?:userkey|apikey|api_key|token|secret|password|key|mmsi)=[^\s&;,"']+/gi,
+      '[redacted]'
+    )
+    .replace(/\b\d{9}\b/g, '[redacted-mmsi]')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 200);
+}
+
 export function sanitizeFeedConfigForPublic(
   config: TrackerFeedConfigRecord
 ): TrackerFeedConfigPublic {
+  let publicStatus: string | null = null;
+  if (config.lastSyncStatus) {
+    const trimmed = config.lastSyncStatus.trim();
+    if (/^error\b/i.test(trimmed)) {
+      publicStatus = 'Sync error';
+    } else {
+      publicStatus = redactTrackerSyncStatus(trimmed) || 'ok';
+    }
+  }
   return {
     provider: config.provider,
     enabled: config.enabled,
     activeVoyageId: config.activeVoyageId,
     lastSyncedAt: config.lastSyncedAt,
-    lastSyncStatus: config.lastSyncStatus,
+    lastSyncStatus: publicStatus,
     configured: Boolean(config.feedUrl || config.vesselMmsi),
   };
 }
@@ -497,19 +520,22 @@ export async function upsertTrackerFeedConfig(
 
   if (supabase) {
     try {
+      const upsertPayload: Record<string, unknown> = {
+        provider: input.provider,
+        active_voyage_id: input.activeVoyageId,
+        enabled: input.enabled,
+        updated_at: nowIso,
+      };
+      if (input.feedUrl !== undefined) {
+        upsertPayload.feed_url = input.feedUrl;
+      }
+      if (input.vesselMmsi !== undefined) {
+        upsertPayload.vessel_mmsi = input.vesselMmsi;
+      }
+
       const { data, error } = await supabase
         .from('vessel_tracker_feeds')
-        .upsert(
-          {
-            provider: input.provider,
-            feed_url: input.feedUrl ?? null,
-            vessel_mmsi: input.vesselMmsi ?? null,
-            active_voyage_id: input.activeVoyageId,
-            enabled: input.enabled,
-            updated_at: nowIso,
-          },
-          { onConflict: 'provider' }
-        )
+        .upsert(upsertPayload, { onConflict: 'provider' })
         .select()
         .single();
 
@@ -555,7 +581,7 @@ export async function updateTrackerFeedSyncResult(
   supabase: SupabaseClient | null
 ): Promise<void> {
   const nowIso = new Date().toISOString();
-  const cleanStatus = statusText.slice(0, 200);
+  const cleanStatus = redactTrackerSyncStatus(statusText);
 
   if (supabase) {
     try {
@@ -617,6 +643,7 @@ export function triggerSingleFlightPassiveSync(
 
   let runPromise: Promise<void> | undefined;
   runPromise = (async () => {
+    await Promise.resolve();
     try {
       await task();
     } catch (err) {
@@ -883,11 +910,13 @@ export async function syncConfiguredTrackerFeeds(options: {
         message: summary,
       });
     } catch (err) {
-      const errMsg =
+      const rawErrMsg =
         err instanceof Error ? err.message : 'External feed sync failed.';
+      const safeErrMsg =
+        redactTrackerSyncStatus(rawErrMsg) || 'External feed sync failed.';
       await updateTrackerFeedSyncResult(
         cfg.provider,
-        `error: ${errMsg}`,
+        `error: ${safeErrMsg}`,
         null,
         options.supabase
       );
@@ -896,7 +925,7 @@ export async function syncConfiguredTrackerFeeds(options: {
         status: 'error',
         insertedCount: 0,
         deduplicatedCount: 0,
-        message: errMsg,
+        message: safeErrMsg,
       });
     }
   }

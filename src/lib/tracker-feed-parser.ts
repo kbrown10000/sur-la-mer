@@ -135,7 +135,12 @@ export function validateTrackerFeedUrl(
     };
   }
 
-  const allowedHosts = ALLOWED_TRACKER_FEED_HOSTS[provider];
+  const allowedHosts = Object.prototype.hasOwnProperty.call(
+    ALLOWED_TRACKER_FEED_HOSTS,
+    provider
+  )
+    ? ALLOWED_TRACKER_FEED_HOSTS[provider]
+    : undefined;
   if (!allowedHosts || !allowedHosts.includes(hostname)) {
     return {
       ok: false,
@@ -252,18 +257,50 @@ export function parseTrackerTimestampIso(raw: string | null | undefined): string
     const month = Number(garminUs[1]);
     const day = Number(garminUs[2]);
     const year = Number(garminUs[3]);
-    let hour = Number(garminUs[4]);
+    const rawHour = Number(garminUs[4]);
     const minute = Number(garminUs[5]);
     const second = garminUs[6] ? Number(garminUs[6]) : 0;
     const ampm = garminUs[7]?.toUpperCase();
 
+    if (
+      month < 1 ||
+      month > 12 ||
+      day < 1 ||
+      day > 31 ||
+      year < 1970 ||
+      year > 2100 ||
+      minute < 0 ||
+      minute > 59 ||
+      second < 0 ||
+      second > 59
+    ) {
+      return null;
+    }
+
+    if (ampm) {
+      if (rawHour < 1 || rawHour > 12) return null;
+    } else if (rawHour < 0 || rawHour > 23) {
+      return null;
+    }
+
+    let hour = rawHour;
     if (ampm === 'PM' && hour < 12) hour += 12;
     if (ampm === 'AM' && hour === 12) hour = 0;
 
     const ms = Date.UTC(year, month - 1, day, hour, minute, second);
-    if (Number.isFinite(ms)) {
-      return new Date(ms).toISOString();
+    if (!Number.isFinite(ms)) return null;
+    const dt = new Date(ms);
+    if (
+      dt.getUTCFullYear() !== year ||
+      dt.getUTCMonth() !== month - 1 ||
+      dt.getUTCDate() !== day ||
+      dt.getUTCHours() !== hour ||
+      dt.getUTCMinutes() !== minute ||
+      dt.getUTCSeconds() !== second
+    ) {
+      return null;
     }
+    return dt.toISOString();
   }
 
   // Space-separated ISO without timezone -> treat as UTC
@@ -364,7 +401,7 @@ export function parseGarminInReachKml(
       handledGxTrack = true;
       const trackBody = gxMatch[1];
       const whens: string[] = [];
-      const coords: [number, number][] = [];
+      const coords: Array<[number, number] | null> = [];
 
       const whenRe = /<when>([\s\S]*?)<\/when>/gi;
       let wMatch: RegExpExecArray | null;
@@ -376,6 +413,7 @@ export function parseGarminInReachKml(
       let cMatch: RegExpExecArray | null;
       while ((cMatch = coordRe.exec(trackBody)) !== null) {
         const parts = decodeXmlEntities(cMatch[1]).split(/\s+/);
+        let parsedCoord: [number, number] | null = null;
         if (parts.length >= 2) {
           const lon = Number(parts[0]);
           const lat = Number(parts[1]);
@@ -385,16 +423,19 @@ export function parseGarminInReachKml(
             Math.abs(lat) <= 90 &&
             Math.abs(lon) <= 180
           ) {
-            coords.push([normalizeLon180(lon), lat]);
+            parsedCoord = [normalizeLon180(lon), lat];
           }
         }
+        coords.push(parsedCoord);
       }
 
       const pairCount = Math.min(whens.length, coords.length);
       for (let i = 0; i < pairCount; i++) {
+        const coord = coords[i];
+        if (!coord) continue;
         const recordedAt = parseTrackerTimestampIso(whens[i]);
         if (!recordedAt) continue;
-        const [lon, lat] = coords[i];
+        const [lon, lat] = coord;
         const fixId = placemarkId
           ? `${placemarkId}:${i}`
           : makeDeterministicFixId(sourceOverride, recordedAt, lat, lon);

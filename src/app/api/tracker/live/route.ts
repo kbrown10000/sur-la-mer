@@ -174,9 +174,9 @@ export async function GET(
       loadGeoPinnedDispatches(voyageId, supabase),
     ]);
 
-    // Non-blocking passive refresh if any enabled feed is stale (> 15 min)
+    // Non-blocking passive refresh if any enabled feed for this voyage is stale (> 15 min)
     const nowMs = Date.now();
-    const staleFeed = configs.find((cfg) => {
+    const staleFeeds = configs.filter((cfg) => {
       if (!cfg.enabled || !cfg.feedUrl) return false;
       if (cfg.activeVoyageId !== voyageId) return false;
       if (!cfg.lastSyncedAt) return true;
@@ -184,11 +184,14 @@ export async function GET(
       return !Number.isFinite(lastMs) || nowMs - lastMs > PASSIVE_SYNC_STALE_MS;
     });
 
-    if (staleFeed) {
+    for (const staleFeed of staleFeeds) {
       triggerSingleFlightPassiveSync(
-        `passive:${voyageId}`,
+        `passive:${staleFeed.provider}`,
         async () => {
-          await syncConfiguredTrackerFeeds({ supabase });
+          await syncConfiguredTrackerFeeds({
+            supabase,
+            provider: staleFeed.provider,
+          });
         },
         { cooldownMs: PASSIVE_SYNC_COOLDOWN_MS, nowMs }
       );

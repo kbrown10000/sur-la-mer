@@ -301,6 +301,9 @@ export default function SatelliteGlobeMap({
   const progressRef = useRef(progress);
   progressRef.current = progress;
 
+  const liveTrackerModeRef = useRef(liveTrackerMode);
+  liveTrackerModeRef.current = liveTrackerMode;
+
   const selectedAnchorageRef = useRef(selectedAnchorage);
   selectedAnchorageRef.current = selectedAnchorage;
 
@@ -942,9 +945,11 @@ export default function SatelliteGlobeMap({
       activeScenario.track,
       activeScenario.portIndices
     );
-    boatMarkerRef.current?.setLngLat(
-      boatFeat.geometry.coordinates as [number, number]
-    );
+    if (!liveTrackerModeRef.current) {
+      boatMarkerRef.current?.setLngLat(
+        boatFeat.geometry.coordinates as [number, number]
+      );
+    }
 
     // Throttle GeoJSON sailed-track worker updates to ~15Hz during continuous playback
     // while flushing immediately on start, end, or manual scrubbing
@@ -972,6 +977,7 @@ export default function SatelliteGlobeMap({
     // During orbital playback, smoothly keep the Blue Dot framed on the 3D globe
     if (
       isPlaying &&
+      !liveTrackerModeRef.current &&
       !isHarborViewRef.current &&
       !isUserDraggingRef.current &&
       now >= playbackCameraCooldownUntilRef.current

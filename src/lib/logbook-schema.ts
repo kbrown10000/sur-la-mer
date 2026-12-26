@@ -9,6 +9,17 @@ import {
 
 const CANONICAL_PORT_SLUG_SET = new Set<string>(CANONICAL_PORT_SLUGS);
 
+function preprocessOptionalNumber(val: unknown): unknown {
+  if (val === undefined || val === null) return undefined;
+  if (typeof val === 'number') return val;
+  if (typeof val === 'string') {
+    const trimmed = val.trim();
+    if (trimmed === '') return undefined;
+    return Number(trimmed);
+  }
+  return val;
+}
+
 export const DISPATCH_CATEGORIES = [
   'refit-prep',
   'route-weather',
@@ -83,8 +94,14 @@ export const LogbookSubmissionSchema = z.object({
       }
     )
     .optional(),
-  lat: z.coerce.number().finite().min(-90).max(90).optional(),
-  lon: z.coerce.number().finite().min(-180).max(180).optional(),
+  lat: z.preprocess(
+    preprocessOptionalNumber,
+    z.number().finite().min(-90).max(90).optional()
+  ),
+  lon: z.preprocess(
+    preprocessOptionalNumber,
+    z.number().finite().min(-180).max(180).optional()
+  ),
   voyageId: z
     .string()
     .trim()

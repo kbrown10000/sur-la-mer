@@ -2388,16 +2388,30 @@ export default function VoyageModelerClient() {
     let cancelled = false;
     const baseVoyageId = activeScenario.id.replace(/-custom$/, '');
 
+    // Clear stale snapshot from any prior voyage immediately on switch
+    setLiveTrackerSnapshot((prev) =>
+      prev && prev.voyageId.replace(/-custom$/, '') === baseVoyageId
+        ? prev
+        : null
+    );
+
     const loadTracker = async () => {
       try {
         const res = await fetch(
           `/api/tracker/live?voyageId=${encodeURIComponent(baseVoyageId)}`,
           { cache: 'no-store', signal: controller.signal }
         );
-        if (!res.ok) return;
+        if (!res.ok) {
+          if (!cancelled) setLiveTrackerSnapshot(null);
+          return;
+        }
         const data = (await res.json()) as LiveTrackerSnapshot;
-        if (!cancelled && data.success) {
-          setLiveTrackerSnapshot(data);
+        if (!cancelled) {
+          if (data.success) {
+            setLiveTrackerSnapshot(data);
+          } else {
+            setLiveTrackerSnapshot(null);
+          }
         }
       } catch {
         // Ignore aborts and offline fetch errors gracefully
@@ -2415,6 +2429,14 @@ export default function VoyageModelerClient() {
       window.removeEventListener('slm:tracker-updated', onUpdated);
     };
   }, [activeScenario.id]);
+
+  // Voyage-scoped snapshot guard so prior voyage tracks/HUD never bleed during switch or errors
+  const scopedLiveTrackerSnapshot = useMemo(() => {
+    if (!liveTrackerSnapshot) return null;
+    const activeBase = activeScenario.id.replace(/-custom$/, '');
+    const snapBase = liveTrackerSnapshot.voyageId.replace(/-custom$/, '');
+    return activeBase === snapBase ? liveTrackerSnapshot : null;
+  }, [liveTrackerSnapshot, activeScenario.id]);
 
   // Build referentially clean VoyageVoiceSnapshot for the First Mate bridge
   const buildVoiceSnapshotForScenario = useCallback(
@@ -3425,7 +3447,7 @@ export default function VoyageModelerClient() {
                   liveWeatherSamplePoints={liveWeatherWindow?.samplePoints}
                   previewMonth={previewMonth}
                   onPreviewMonthChange={setPreviewMonth}
-                  liveTrackerSnapshot={liveTrackerSnapshot}
+                  liveTrackerSnapshot={scopedLiveTrackerSnapshot}
                 />
               </div>
 
