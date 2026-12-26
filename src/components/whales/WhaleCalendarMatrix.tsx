@@ -91,124 +91,191 @@ export default function WhaleCalendarMatrix({
         </div>
       </div>
 
-      {/* Responsive Horizontal Scroll Matrix Container */}
-      <div className="rounded-2xl border border-[#D4D7C5] bg-[#FAFBF4] shadow-sm overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse min-w-[960px]">
-            <thead>
-              <tr className="border-b border-[#D4D7C5] bg-[#E3F0F0]/60">
-                <th
-                  scope="col"
-                  className="sticky left-0 z-20 bg-[#E3F0F0] py-3.5 px-4 font-mono text-[11px] font-bold uppercase tracking-wider text-[#09384E] border-r border-[#D4D7C5] min-w-[180px] shadow-[2px_0_4px_rgba(0,0,0,0.03)]"
-                >
-                  Cetacean Species
-                </th>
-                {rows[0]?.cells.map((cell) => (
-                  <th
-                    key={cell.portSlug}
-                    scope="col"
-                    className="py-3 px-3 font-mono text-[10px] uppercase tracking-wider text-[#09384E] border-r border-[#D4D7C5]/60 text-center min-w-[82px]"
-                  >
-                    <span className="block font-bold text-[#8C6B2C] tabular-nums">
-                      {cell.orderNumber}
-                    </span>
-                    <span className="block font-bold truncate max-w-[84px] mx-auto text-[#09384E]" title={cell.portName}>
-                      {cell.portName}
-                    </span>
-                    <span className="block text-[9px] text-[#53717F] font-normal truncate">
-                      {cell.arrivalWindow.split(' ')[0]}
-                    </span>
-                  </th>
-                ))}
-              </tr>
-            </thead>
+      {/* Mobile (<md) Zero-Scroll Stacked Species Cards */}
+      <div className="md:hidden space-y-3">
+        {rows.map((row) => {
+          const isSpeciesActive = selectedSpecies === row.species.id;
+          const activeCells = row.cells.filter((cell) => cell.tier !== null);
 
-            <tbody className="divide-y divide-[#D4D7C5]/60">
-              {rows.map((row) => {
-                const isSpeciesActive = selectedSpecies === row.species.id;
+          return (
+            <div
+              key={row.species.id}
+              className={`rounded-2xl border p-4 shadow-xs transition-colors ${
+                isSpeciesActive
+                  ? 'border-[#09384E] bg-[#E3F0F0]/45'
+                  : 'border-[#D4D7C5] bg-[#FAFBF4]'
+              }`}
+            >
+              <button
+                type="button"
+                onClick={() => handleCellClick(row.species.id, null)}
+                className="flex items-center gap-2.5 text-left w-full mb-3 group"
+              >
+                <span
+                  className="w-2.5 h-2.5 rounded-full flex-shrink-0"
+                  style={{ backgroundColor: row.species.color }}
+                  aria-hidden="true"
+                />
+                <div className="min-w-0">
+                  <span className="font-sans font-bold text-sm text-[#09384E] block group-hover:text-[#1B576E] transition-colors truncate">
+                    {row.species.commonName}
+                  </span>
+                  <span className="font-sans italic text-[11px] text-[#53717F] block truncate">
+                    {row.species.scientificName}
+                  </span>
+                </div>
+              </button>
 
-                return (
-                  <tr
-                    key={row.species.id}
-                    className={`transition-colors hover:bg-[#F2F4E7]/60 ${
-                      isSpeciesActive ? 'bg-[#E3F0F0]/40' : ''
-                    }`}
-                  >
-                    {/* Sticky Species Header Cell */}
-                    <th
-                      scope="row"
-                      className={`sticky left-0 z-10 py-3 px-4 border-r border-[#D4D7C5] shadow-[2px_0_4px_rgba(0,0,0,0.03)] ${
-                        isSpeciesActive ? 'bg-[#E3F0F0]' : 'bg-[#FAFBF4]'
+              <div className="flex flex-wrap gap-1.5">
+                {activeCells.map((cell) => {
+                  const style = TIER_STYLES[cell.tier!];
+                  const isCellSelected =
+                    isSpeciesActive &&
+                    cell.zoneId !== null &&
+                    selectedZoneId === cell.zoneId;
+
+                  return (
+                    <button
+                      key={cell.portSlug}
+                      type="button"
+                      onClick={() => handleCellClick(cell.speciesId, cell.zoneId)}
+                      title={`${row.species.commonName} at ${cell.portName}: ${style.label} (${cell.seasonalNote || cell.arrivalWindow})`}
+                      className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg font-mono text-[10px] font-bold tracking-wide border transition-colors ${style.badge} ${
+                        isCellSelected ? 'ring-2 ring-[#09384E]' : 'hover:opacity-90'
                       }`}
                     >
-                      <button
-                        type="button"
-                        onClick={() => handleCellClick(row.species.id, null)}
-                        className="flex items-center gap-2.5 text-left w-full group"
-                      >
-                        <span
-                          className="w-2.5 h-2.5 rounded-full flex-shrink-0"
-                          style={{ backgroundColor: row.species.color }}
-                          aria-hidden="true"
-                        />
-                        <div className="truncate">
-                          <span className="font-sans font-bold text-xs text-[#09384E] block group-hover:text-[#1B576E] transition-colors truncate">
-                            {row.species.commonName}
-                          </span>
-                          <span className="font-sans italic text-[10px] text-[#53717F] block truncate">
-                            {row.species.scientificName}
-                          </span>
-                        </div>
-                      </button>
-                    </th>
+                      <span className="tabular-nums opacity-80">{cell.orderNumber}</span>
+                      <span>{cell.portName}</span>
+                      <span className="opacity-70">&middot;</span>
+                      <span>{style.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          );
+        })}
+      </div>
 
-                    {/* Milestone Cells */}
-                    {row.cells.map((cell) => {
-                      const tier = cell.tier;
-                      const isCellSelected =
-                        isSpeciesActive &&
-                        cell.zoneId !== null &&
-                        selectedZoneId === cell.zoneId;
+      {/* Desktop & Tablet (md+) Zero-Scroll Full 7×12 Matrix */}
+      <div className="hidden md:block rounded-2xl border border-[#D4D7C5] bg-[#FAFBF4] shadow-sm overflow-hidden">
+        <table className="w-full table-fixed text-left border-collapse">
+          <thead>
+            <tr className="border-b border-[#D4D7C5] bg-[#E3F0F0]/60">
+              <th
+                scope="col"
+                className="w-[132px] lg:w-[152px] xl:w-[168px] bg-[#E3F0F0] py-3 px-2.5 xl:px-3.5 font-mono text-[10px] xl:text-[11px] font-bold uppercase tracking-wider text-[#09384E] border-r border-[#D4D7C5]"
+              >
+                Cetacean Species
+              </th>
+              {rows[0]?.cells.map((cell) => (
+                <th
+                  key={cell.portSlug}
+                  scope="col"
+                  className="py-2.5 px-0.5 lg:px-1 font-mono text-[9px] lg:text-[10px] uppercase tracking-tight lg:tracking-wider text-[#09384E] border-r border-[#D4D7C5]/60 last:border-r-0 text-center"
+                >
+                  <span className="block font-bold text-[#8C6B2C] tabular-nums">
+                    {cell.orderNumber}
+                  </span>
+                  <span
+                    className="block font-bold truncate text-[#09384E]"
+                    title={cell.portName}
+                  >
+                    {cell.portName}
+                  </span>
+                  <span className="block text-[8px] lg:text-[9px] text-[#53717F] font-normal truncate">
+                    {cell.arrivalWindow.split(' ')[0]}
+                  </span>
+                </th>
+              ))}
+            </tr>
+          </thead>
 
-                      if (!tier) {
-                        return (
-                          <td
-                            key={cell.portSlug}
-                            className="py-3 px-2 text-center border-r border-[#D4D7C5]/40 text-[#D4D7C5] font-mono text-xs"
-                          >
-                            &mdash;
-                          </td>
-                        );
-                      }
+          <tbody className="divide-y divide-[#D4D7C5]/60">
+            {rows.map((row) => {
+              const isSpeciesActive = selectedSpecies === row.species.id;
 
-                      const style = TIER_STYLES[tier];
+              return (
+                <tr
+                  key={row.species.id}
+                  className={`transition-colors hover:bg-[#F2F4E7]/60 ${
+                    isSpeciesActive ? 'bg-[#E3F0F0]/40' : ''
+                  }`}
+                >
+                  {/* Species Header Cell */}
+                  <th
+                    scope="row"
+                    className={`py-2.5 px-2.5 xl:px-3.5 border-r border-[#D4D7C5] ${
+                      isSpeciesActive ? 'bg-[#E3F0F0]' : 'bg-[#FAFBF4]'
+                    }`}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => handleCellClick(row.species.id, null)}
+                      className="flex items-center gap-2 text-left w-full min-w-0 group"
+                    >
+                      <span
+                        className="w-2.5 h-2.5 rounded-full flex-shrink-0"
+                        style={{ backgroundColor: row.species.color }}
+                        aria-hidden="true"
+                      />
+                      <div className="min-w-0">
+                        <span className="font-sans font-bold text-[11px] xl:text-xs text-[#09384E] block group-hover:text-[#1B576E] transition-colors truncate">
+                          {row.species.commonName}
+                        </span>
+                        <span className="font-sans italic text-[9px] xl:text-[10px] text-[#53717F] block truncate">
+                          {row.species.scientificName}
+                        </span>
+                      </div>
+                    </button>
+                  </th>
 
+                  {/* Milestone Cells */}
+                  {row.cells.map((cell) => {
+                    const tier = cell.tier;
+                    const isCellSelected =
+                      isSpeciesActive &&
+                      cell.zoneId !== null &&
+                      selectedZoneId === cell.zoneId;
+
+                    if (!tier) {
                       return (
                         <td
                           key={cell.portSlug}
-                          className={`py-2 px-1 text-center border-r border-[#D4D7C5]/40 ${
-                            isCellSelected ? 'bg-[#09384E]/10' : ''
-                          }`}
+                          className="py-2.5 px-0.5 text-center border-r border-[#D4D7C5]/40 last:border-r-0 text-[#D4D7C5] font-mono text-xs"
                         >
-                          <button
-                            type="button"
-                            onClick={() => handleCellClick(cell.speciesId, cell.zoneId)}
-                            title={`${row.species.commonName} at ${cell.portName}: ${style.label} (${cell.seasonalNote || cell.arrivalWindow})`}
-                            className={`w-full py-1.5 px-1 rounded font-mono text-[9px] font-bold tracking-wider border transition-all transform active:scale-95 flex flex-col items-center justify-center ${style.badge} ${
-                              isCellSelected ? 'ring-2 ring-[#09384E]' : 'hover:opacity-90'
-                            }`}
-                          >
-                            <span>{style.label}</span>
-                          </button>
+                          &mdash;
                         </td>
                       );
-                    })}
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
+                    }
+
+                    const style = TIER_STYLES[tier];
+
+                    return (
+                      <td
+                        key={cell.portSlug}
+                        className={`py-1.5 px-0.5 lg:px-1 text-center border-r border-[#D4D7C5]/40 last:border-r-0 ${
+                          isCellSelected ? 'bg-[#09384E]/10' : ''
+                        }`}
+                      >
+                        <button
+                          type="button"
+                          onClick={() => handleCellClick(cell.speciesId, cell.zoneId)}
+                          title={`${row.species.commonName} at ${cell.portName}: ${style.label} (${cell.seasonalNote || cell.arrivalWindow})`}
+                          className={`w-full py-1.5 px-0.5 rounded font-mono text-[8px] lg:text-[9px] font-bold tracking-tighter lg:tracking-normal xl:tracking-wider border transition-colors flex flex-col items-center justify-center truncate ${style.badge} ${
+                            isCellSelected ? 'ring-2 ring-[#09384E]' : 'hover:opacity-90'
+                          }`}
+                        >
+                          <span className="truncate max-w-full">{style.label}</span>
+                        </button>
+                      </td>
+                    );
+                  })}
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
       </div>
     </section>
   );
