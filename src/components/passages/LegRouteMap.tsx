@@ -916,7 +916,7 @@ export default function LegRouteMap({
       )}
 
       {/* Main Chart Viewport (Explicit Height Required for MapLibre & CoastalStopCoveMap) */}
-      <div className="relative h-[430px] sm:h-[480px] w-full bg-[#E3F0F0]">
+      <div className="relative h-[380px] sm:h-[420px] lg:h-[clamp(420px,calc(100dvh-260px),560px)] w-full bg-[#E3F0F0]">
         {show3DCove && canView3DCove && coastalLegGuide && inspectedStop ? (
           <CoastalStopCoveMap
             leg={coastalLegGuide}
