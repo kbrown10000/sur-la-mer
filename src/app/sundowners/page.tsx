@@ -35,11 +35,11 @@ export default function SundownersPage() {
   return (
     <div className="min-h-screen bg-[#F2F4E7] text-[#09384E] pb-24">
       {/* Band 1: Sunlit Hydrographic Hero */}
-      <section className="relative border-b border-[#D4D7C5] bg-[#FAFBF4] chart-grid-bg py-12 lg:py-16">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-10">
-          <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6">
+      <section className="relative border-b border-[#D4D7C5] bg-[#FAFBF4] chart-grid-bg py-6 lg:py-8">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
+          <div className="space-y-5">
             <div className="space-y-3 max-w-3xl">
-              <p className="font-mono text-[11px] font-bold uppercase tracking-[0.2em] text-[#8C6B2C]">
+              <p className="font-mono text-[11px] font-bold uppercase tracking-[0.2em] text-[#6E521F]">
                 CRUISING CULTURE &bull; COCKPIT FIELD GUIDE
               </p>
               <h1 className="font-display text-5xl sm:text-6xl lg:text-7xl tracking-[0.04em] text-[#09384E] leading-[0.94] uppercase">
@@ -53,31 +53,31 @@ export default function SundownersPage() {
               </p>
             </div>
 
-            <div className="flex flex-wrap items-center gap-3 shrink-0">
+            <div className="flex flex-wrap items-center gap-3">
               <Link
                 href="/join"
-                className="inline-flex items-center gap-2 rounded-full bg-[#D84F29] px-6 py-3 font-mono text-xs font-bold uppercase tracking-[0.14em] text-white shadow-sm transition-colors hover:bg-[#BD3F1D]"
+                className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-[#D84F29] px-6 py-3 font-mono text-xs font-bold uppercase tracking-[0.14em] text-white shadow-sm transition-colors hover:bg-[#BD3F1D] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D84F29] focus-visible:ring-offset-2"
               >
                 <span>Save a Seat in the Cockpit</span>
-                <ArrowRight className="h-4 w-4" />
+                <ArrowRight className="h-4 w-4" aria-hidden="true" />
               </Link>
               <a
                 href="#drink-locker"
-                className="inline-flex items-center gap-2 rounded-full border border-[#D4D7C5] bg-[#FAFBF4] px-5 py-3 font-mono text-xs font-bold uppercase tracking-[0.12em] text-[#09384E] transition-colors hover:bg-[#E3F0F0]"
+                className="inline-flex min-h-[44px] items-center gap-2 rounded-full border border-[#D4D7C5] bg-[#FAFBF4] px-5 py-3 font-mono text-xs font-bold uppercase tracking-[0.12em] text-[#09384E] transition-colors hover:bg-[#E3F0F0] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E] focus-visible:ring-offset-2"
               >
                 <Sun className="h-3.5 w-3.5 text-[#8C6B2C]" aria-hidden="true" />
                 <span>Jump to Drink Locker</span>
               </a>
               <a
                 href="#cockpit-jukebox"
-                className="inline-flex items-center gap-2 rounded-full border border-[#D4D7C5] bg-[#FAFBF4] px-5 py-3 font-mono text-xs font-bold uppercase tracking-[0.12em] text-[#09384E] transition-colors hover:bg-[#E3F0F0]"
+                className="inline-flex min-h-[44px] items-center gap-2 rounded-full border border-[#D4D7C5] bg-[#FAFBF4] px-5 py-3 font-mono text-xs font-bold uppercase tracking-[0.12em] text-[#09384E] transition-colors hover:bg-[#E3F0F0] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E] focus-visible:ring-offset-2"
               >
                 <Radio className="h-3.5 w-3.5 text-[#1B576E]" aria-hidden="true" />
                 <span>Buffett Jukebox &amp; Coach</span>
               </a>
               <a
                 href="#cockpit-arcade"
-                className="inline-flex items-center gap-2 rounded-full border border-[#D4D7C5] bg-[#FAFBF4] px-5 py-3 font-mono text-xs font-bold uppercase tracking-[0.12em] text-[#09384E] transition-colors hover:bg-[#E3F0F0]"
+                className="inline-flex min-h-[44px] items-center gap-2 rounded-full border border-[#D4D7C5] bg-[#FAFBF4] px-5 py-3 font-mono text-xs font-bold uppercase tracking-[0.12em] text-[#09384E] transition-colors hover:bg-[#E3F0F0] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E] focus-visible:ring-offset-2"
               >
                 <Award className="h-3.5 w-3.5 text-[#8C6B2C]" aria-hidden="true" />
                 <span>Cockpit Arcade</span>
@@ -167,8 +167,8 @@ export default function SundownersPage() {
       {/* Band 6: Sunlit Seafoam Closing Invitation */}
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-14">
         <div className="rounded-2xl border border-[#C8B484] bg-[#E3F0F0] p-8 sm:p-10 text-[#09384E] flex flex-col lg:flex-row lg:items-center justify-between gap-6 shadow-sm">
-          <div className="space-y-2 max-w-2xl">
-            <p className="font-mono text-[11px] font-bold uppercase tracking-[0.2em] text-[#8C6B2C]">
+          <div className="space-y-2 max-w-2xl min-w-0">
+            <p className="font-mono text-[11px] font-bold uppercase tracking-[0.2em] text-[#6E521F]">
               SUN OVER THE YARDARM &bull; OCT 2027 – AUG 2028
             </p>
             <h2 className="font-display text-3xl sm:text-4xl lg:text-5xl tracking-[0.04em] text-[#09384E] leading-none uppercase">
@@ -179,19 +179,19 @@ export default function SundownersPage() {
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-3 shrink-0">
+          <div className="flex flex-wrap items-center gap-3">
             <Link
               href="/join"
-              className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-[#D84F29] px-6 py-3 font-mono text-xs font-bold uppercase tracking-[0.14em] text-[#FAFBF4] transition-colors hover:bg-[#BD3F1D] shadow-sm"
+              className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-[#D84F29] px-6 py-3 font-mono text-xs font-bold uppercase tracking-[0.14em] text-[#FAFBF4] transition-colors hover:bg-[#BD3F1D] shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D84F29] focus-visible:ring-offset-2"
             >
-              <Anchor className="h-4 w-4" />
+              <Anchor className="h-4 w-4" aria-hidden="true" />
               <span>Claim a Berth</span>
             </Link>
             <Link
               href="/ports"
-              className="inline-flex min-h-[44px] items-center gap-2 rounded-full border border-[#D4D7C5] bg-[#FAFBF4] px-5 py-3 font-mono text-xs font-bold uppercase tracking-[0.12em] text-[#09384E] transition-colors hover:bg-[#F2F4E7]"
+              className="inline-flex min-h-[44px] items-center gap-2 rounded-full border border-[#D4D7C5] bg-[#FAFBF4] px-5 py-3 font-mono text-xs font-bold uppercase tracking-[0.12em] text-[#09384E] transition-colors hover:bg-[#F2F4E7] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E] focus-visible:ring-offset-2"
             >
-              <Compass className="h-4 w-4 text-[#1B576E]" />
+              <Compass className="h-4 w-4 text-[#1B576E]" aria-hidden="true" />
               <span>Browse 12 Milestones</span>
             </Link>
           </div>
