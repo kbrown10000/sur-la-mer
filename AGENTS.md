@@ -15,7 +15,7 @@ Follow `design-system/MASTER.md` and `DESIGN.md` ("The Sunlit Hydrographic Chart
 - **Signal-Buoy Coral Discipline:** Reserve `coral-500` (`#D84F29`) strictly for primary CTAs, live route beacons, and urgent alerts.
 - **Tabular Telemetry:** Apply `tabular-nums` (`font-mono` or `font-display`) to all coordinates, nautical miles, wind speeds, polar tables, and counters.
 - **Clean Vector Icons:** Use `lucide-react` or custom maritime SVGs—never raw Unicode emojis in UI controls, tabs, or badges.
-- **No Thick Left-Border Callouts or Pill Kickers:** Keep section kickers as bare uppercase monospace text (`brass-600` on light, `brass-400` on pelagic) and cards with crisp `1px` `sailcloth-300` rules.
+- **No Thick Left-Border Callouts or Pill Kickers:** Keep section kickers as bare uppercase monospace text (`brass-700` on `sailcloth-100` ground, `brass-600` on `sailcloth-50` cards, `brass-400` on pelagic) and cards with crisp `1px` `sailcloth-300` rules. Follow `design-system/MASTER.md` §6.1 for canonical selected-state contrast across tabs, toggles, cards, table rows, and `<ChartSelect>` dropdowns.
 
 ## Verification Before Completion
 

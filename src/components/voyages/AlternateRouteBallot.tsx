@@ -481,10 +481,10 @@ export default function AlternateRouteBallot({
           return (
             <article
               key={entry.id}
-              className={`flex flex-col justify-between overflow-hidden rounded-2xl border bg-[#FAFBF4] transition-colors ${
+              className={`flex flex-col justify-between overflow-hidden rounded-2xl border transition-colors ${
                 isSelected
-                  ? 'border-[#09384E] ring-2 ring-[#1B576E]/25'
-                  : 'border-[#D4D7C5]'
+                  ? 'border-[#09384E] bg-[#E3F0F0]/55 ring-1 ring-[#09384E] shadow-sm'
+                  : 'border-[#D4D7C5] bg-[#FAFBF4] hover:border-[#8C6B2C]'
               }`}
             >
               <div>
@@ -503,16 +503,20 @@ export default function AlternateRouteBallot({
                         ? `@${entry.authorHandle ?? 'crew'}${entry.isOfficial ? ' • Official' : ''}`
                         : story.badgeLabel}
                     </span>
-                    {isLeader ? (
-                      <span className="inline-flex items-center gap-1 rounded-md border border-[#C39F58] bg-[#09384E] px-2 py-0.5 font-mono text-[10px] font-bold uppercase tracking-[0.08em] text-[#FAFBF4]">
-                        <Trophy className="h-3 w-3 text-[#C39F58]" aria-hidden="true" />
-                        <span>Most Backed</span>
-                      </span>
-                    ) : isSelected ? (
-                      <span className="rounded-md bg-[#09384E] px-2 py-0.5 font-mono text-[10px] font-bold uppercase tracking-[0.08em] text-[#FAFBF4]">
-                        On Chart
-                      </span>
-                    ) : null}
+                    <div className="flex flex-wrap items-center justify-end gap-1.5">
+                      {isLeader && (
+                        <span className="inline-flex items-center gap-1 rounded-md border border-[#C39F58] bg-[#09384E] px-2 py-0.5 font-mono text-[10px] font-bold uppercase tracking-[0.08em] text-[#FAFBF4]">
+                          <Trophy className="h-3 w-3 text-[#C39F58]" aria-hidden="true" />
+                          <span>Most Backed</span>
+                        </span>
+                      )}
+                      {isSelected && (
+                        <span className="inline-flex items-center gap-1 rounded-md border border-[#E5CC8F] bg-[#09384E] px-2 py-0.5 font-mono text-[10px] font-bold uppercase tracking-[0.08em] text-[#FAFBF4] shadow-sm">
+                          <Check className="h-3 w-3 text-[#C39F58]" aria-hidden="true" />
+                          <span>On Chart</span>
+                        </span>
+                      )}
+                    </div>
                   </div>
                   <div className="absolute bottom-2.5 left-3 right-3 flex items-center justify-between gap-2 font-mono text-[11px] font-bold text-[#FAFBF4] tabular-nums">
                     <span>

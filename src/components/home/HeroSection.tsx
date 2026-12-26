@@ -13,6 +13,7 @@ import {
   Pause,
   ArrowUpRight,
 } from 'lucide-react';
+import ChartSelect from '@/components/shared/ChartSelect';
 
 interface HeroSectionProps {
   progress: number;
@@ -37,7 +38,7 @@ const FEATURED_STAMPS = [
   { portIndex: 1, title: 'Cabo San Lucas', sub: 'BAJA SUR', accent: '#EDF1ED' },
   { portIndex: 4, title: 'San Blas Islands', sub: 'GUNA YALA', accent: '#EDF1ED' },
   { portIndex: 8, title: 'Horta Azores', sub: 'ATLANTIC', accent: '#EDF1ED' },
-  { portIndex: 11, title: 'Amalfi Coast', sub: 'ITALY', accent: '#E56540' },
+  { portIndex: 11, title: 'Amalfi Coast', sub: 'ITALY', accent: '#EDF1ED' },
 ];
 
 function formatCoord(lat: number, lon: number) {
@@ -72,6 +73,7 @@ function HarborPostmarkStamp({
     <button
       type="button"
       onClick={onClick}
+      aria-pressed={active}
       className={`group relative flex h-[74px] w-[74px] sm:h-[84px] sm:w-[84px] shrink-0 snap-center flex-col items-center justify-center rounded-full border-2 text-center transition-all hover:scale-105 ${
         active
           ? 'border-[#E56540] bg-[#062535] shadow-lg ring-2 ring-[#E56540]/40'
@@ -194,18 +196,20 @@ export default function HeroSection({
                 <ChevronLeft className="h-4 w-4" />
               </button>
 
-              <select
+              <ChartSelect
                 aria-label="Select voyage milestone"
                 value={activePortIndex}
                 onChange={(e) => onSelectPort(Number(e.target.value))}
-                className="h-10 flex-1 min-w-0 rounded-lg border border-[#D4D7C5] bg-[#F2F4E7] px-2.5 text-xs font-semibold text-[#09384E] focus:border-[#09384E] focus:outline-none"
+                selectSize="sm"
+                wrapperClassName="flex-1 min-w-0"
+                className="h-10 rounded-lg"
               >
                 {PASSAGE_LEGS.map((leg, idx) => (
                   <option key={leg.id} value={idx}>
                     {String(idx + 1).padStart(2, '0')}. {leg.short} ({leg.monthLabel})
                   </option>
                 ))}
-              </select>
+              </ChartSelect>
 
               <button
                 type="button"
@@ -287,7 +291,7 @@ export default function HeroSection({
             <span className="text-[#C39F58]">&bull;</span>
             <span>{activeLeg.boatSpeed.toFixed(1)} KT AVG</span>
             <span className="text-[#C39F58]">&bull;</span>
-            <span className="text-[#1B7A5E]">{activeLeg.hurricaneRisk}% HURRICANE RISK</span>
+            <span className="text-[#E5CC8F]">{activeLeg.hurricaneRisk}% HURRICANE RISK</span>
           </div>
 
           {/* Clickable Engraved Harbor Postmark Stamps */}

@@ -26,6 +26,7 @@ import {
   ShieldCheck,
   Check,
 } from 'lucide-react';
+import ChartSelect from '@/components/shared/ChartSelect';
 
 interface RsvpFormProps {
   initialPortSlug?: CanonicalPortSlug | null;
@@ -471,18 +472,17 @@ export default function RsvpForm({
           <p className="text-xs text-[#53717F] mb-3">
             Zero sailing experience needed for harbor visits:
           </p>
-          <select
+          <ChartSelect
             id="rsvp-sailing-experience"
             value={sailingExperience}
             onChange={(e) => setSailingExperience(e.target.value as SailingExperience)}
-            className="w-full rounded-lg border border-[#D4D7C5] bg-[#F2F4E7] px-3.5 py-2.5 text-sm font-semibold text-[#09384E] focus:border-[#C39F58] focus:ring-1 focus:ring-[#C39F58] focus:outline-none"
           >
             {(Object.keys(EXPERIENCE_LABELS) as SailingExperience[]).map((exp) => (
               <option key={exp} value={exp}>
                 {EXPERIENCE_LABELS[exp].label}
               </option>
             ))}
-          </select>
+          </ChartSelect>
           <p className="mt-1.5 text-[11px] text-[#53717F]">{EXPERIENCE_LABELS[sailingExperience].hint}</p>
         </div>
       </div>
@@ -500,7 +500,7 @@ export default function RsvpForm({
             value={displayName}
             onChange={(e) => setDisplayName(e.target.value)}
             placeholder="e.g. Elena Rostova or The Millers"
-            className={`w-full rounded-lg border px-3.5 py-2.5 text-sm text-[#09384E] bg-[#F2F4E7] placeholder:text-[#78929E] focus:outline-none ${
+            className={`w-full rounded-lg border px-3.5 py-2.5 text-sm text-[#09384E] bg-[#F2F4E7] placeholder:text-[#78929E] focus-visible:outline-none focus-visible:ring-2 ${
               formErrors.displayName ? 'border-[#D84F29] focus:ring-1 focus:ring-[#D84F29]' : 'border-[#D4D7C5] focus:border-[#C39F58] focus:ring-1 focus:ring-[#C39F58]'
             }`}
           />
@@ -519,7 +519,7 @@ export default function RsvpForm({
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             placeholder="captain@example.com"
-            className={`w-full rounded-lg border px-3.5 py-2.5 text-sm text-[#09384E] bg-[#F2F4E7] placeholder:text-[#78929E] focus:outline-none ${
+            className={`w-full rounded-lg border px-3.5 py-2.5 text-sm text-[#09384E] bg-[#F2F4E7] placeholder:text-[#78929E] focus-visible:outline-none focus-visible:ring-2 ${
               formErrors.email ? 'border-[#D84F29] focus:ring-1 focus:ring-[#D84F29]' : 'border-[#D4D7C5] focus:border-[#C39F58] focus:ring-1 focus:ring-[#C39F58]'
             }`}
           />

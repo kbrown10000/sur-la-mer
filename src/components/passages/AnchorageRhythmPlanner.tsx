@@ -16,6 +16,7 @@ import {
   Sailboat,
   Wind,
 } from 'lucide-react';
+import ChartSelect from '@/components/shared/ChartSelect';
 
 type VibePreset = 'keep-moving' | 'balanced' | 'linger';
 
@@ -41,7 +42,7 @@ const DEPARTURE_OPTIONS = [
 ];
 
 export default function AnchorageRhythmPlanner() {
-  const [preset, setPreset] = useState<VibePreset>('balanced');
+  const [preset, setPreset] = useState<VibePreset | 'custom'>('balanced');
   const [anchorDays, setAnchorDays] = useState<Record<string, number>>(() =>
     buildPresetAllocations('balanced')
   );
@@ -67,6 +68,7 @@ export default function AnchorageRhythmPlanner() {
   };
 
   const handleLegDaysChange = (id: string, days: number) => {
+    setPreset('custom');
     setAnchorDays((prev) => ({ ...prev, [id]: days }));
   };
 
@@ -98,6 +100,7 @@ export default function AnchorageRhythmPlanner() {
             <button
               key={item.id}
               type="button"
+              aria-pressed={preset === item.id}
               onClick={() => handleApplyPreset(item.id)}
               className={`rounded-full px-4 py-2 font-mono text-xs font-bold uppercase tracking-[0.08em] transition-colors cursor-pointer border ${
                 preset === item.id
@@ -108,6 +111,11 @@ export default function AnchorageRhythmPlanner() {
               {item.label}
             </button>
           ))}
+          {preset === 'custom' && (
+            <span className="rounded-full border border-[#8C6B2C]/50 bg-[#E3F0F0] px-3 py-1 font-mono text-[10px] font-bold uppercase tracking-[0.08em] text-[#09384E]">
+              Custom Mix
+            </span>
+          )}
         </div>
       </div>
 
@@ -142,18 +150,17 @@ export default function AnchorageRhythmPlanner() {
             >
               Rough Santa Barbara Launch
             </label>
-            <select
+            <ChartSelect
               id="departure-window-select"
               value={departIdx}
               onChange={(e) => setDepartIdx(Number(e.target.value))}
-              className="w-full rounded-xl border border-[#D4D7C5] bg-[#FAFBF4] px-3.5 py-2.5 text-sm font-semibold text-[#09384E] focus:border-[#1B576E] focus:outline-none"
             >
               {DEPARTURE_OPTIONS.map((opt, idx) => (
                 <option key={opt.label} value={idx}>
                   {opt.label}
                 </option>
               ))}
-            </select>
+            </ChartSelect>
           </div>
 
           {/* Pacific Cruising Style Toggle */}

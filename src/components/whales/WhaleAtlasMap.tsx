@@ -88,14 +88,19 @@ export default function WhaleAtlasMap({
         </div>
 
         {/* Mode Switcher Pill */}
-        <div className="inline-flex items-center p-1 rounded-full bg-[#E3F0F0] border border-[#D4D7C5]">
+        <div
+          role="group"
+          aria-label="Whale atlas display mode"
+          className="inline-flex items-center p-1 rounded-full bg-[#E3F0F0] border border-[#D4D7C5]"
+        >
           <button
             type="button"
+            aria-pressed={isSatelliteActive}
             onClick={() => onChangeMapMode('satellite')}
             disabled={!hasWebGL}
             className={`flex items-center gap-1.5 px-3 py-1 rounded-full font-mono text-xs font-bold uppercase tracking-wider transition-all ${
               isSatelliteActive
-                ? 'bg-[#09384E] text-[#FAFBF4] shadow-xs'
+                ? 'bg-[#09384E] text-[#FAFBF4] shadow-sm'
                 : hasWebGL
                 ? 'text-[#2D4E5E] hover:text-[#09384E]'
                 : 'text-[#D4D7C5] cursor-not-allowed opacity-50'
@@ -108,10 +113,11 @@ export default function WhaleAtlasMap({
 
           <button
             type="button"
+            aria-pressed={!isSatelliteActive}
             onClick={() => onChangeMapMode('chart')}
             className={`flex items-center gap-1.5 px-3 py-1 rounded-full font-mono text-xs font-bold uppercase tracking-wider transition-all ${
               !isSatelliteActive
-                ? 'bg-[#09384E] text-[#FAFBF4] shadow-xs'
+                ? 'bg-[#09384E] text-[#FAFBF4] shadow-sm'
                 : 'text-[#2D4E5E] hover:text-[#09384E]'
             }`}
             title="Sunlit Hydrographic Flat Chart"

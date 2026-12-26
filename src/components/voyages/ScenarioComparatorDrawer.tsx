@@ -397,15 +397,16 @@ export default function ScenarioComparatorDrawer({
                 const isSelected = cand.id === selectedCandidateId;
                 const badge = getVerdictBadgeClasses(cand.overallVerdict);
                 const peakRisk = computePeakHazardRiskPct(cand.timeline);
+                const selectedCellBorder = isSelected ? 'border-y border-[#09384E]' : '';
                 return (
                   <tr
                     key={cand.id}
                     onClick={() => onSelectCandidate(cand)}
                     className={`cursor-pointer transition-colors ${
-                      isSelected ? 'bg-[#E3F0F0]' : 'hover:bg-[#F2F4E7]/80'
+                      isSelected ? 'bg-[#CBE3E6]/65' : 'hover:bg-[#F2F4E7]/80'
                     }`}
                   >
-                    <td className="py-3 pr-3">
+                    <td className={`py-3 pr-3 ${selectedCellBorder}`}>
                       <button
                         type="button"
                         onClick={(e) => {
@@ -422,6 +423,11 @@ export default function ScenarioComparatorDrawer({
                           aria-hidden="true"
                         />
                         <span className="font-bold text-[#09384E]">{cand.label}</span>
+                        {isSelected && (
+                          <span className="ml-1.5 inline-flex items-center rounded-full bg-[#09384E] px-2 py-0.5 font-mono text-[9px] font-bold uppercase tracking-wider text-[#FAFBF4]">
+                            Active
+                          </span>
+                        )}
                       </button>
                       {cand.paretoTags.length > 0 && (
                         <div className="mt-1 flex flex-wrap gap-1.5 pl-4">
@@ -436,29 +442,29 @@ export default function ScenarioComparatorDrawer({
                         </div>
                       )}
                     </td>
-                    <td className="py-3 pr-3 text-right font-mono font-bold text-[#09384E] tabular-nums whitespace-nowrap">
+                    <td className={`py-3 pr-3 text-right font-mono font-bold text-[#09384E] tabular-nums whitespace-nowrap ${selectedCellBorder}`}>
                       {cand.totalDistanceNM.toLocaleString()} NM
                     </td>
-                    <td className="py-3 pr-3 text-right font-mono text-[#2D4E5E] tabular-nums whitespace-nowrap">
+                    <td className={`py-3 pr-3 text-right font-mono text-[#2D4E5E] tabular-nums whitespace-nowrap ${selectedCellBorder}`}>
                       {cand.totalUnderwayDays}d
                     </td>
-                    <td className="py-3 pr-3 text-right font-mono text-[#2D4E5E] tabular-nums whitespace-nowrap">
+                    <td className={`py-3 pr-3 text-right font-mono text-[#2D4E5E] tabular-nums whitespace-nowrap ${selectedCellBorder}`}>
                       {cand.totalLayoverDays > 0 ? `${cand.totalLayoverDays}d` : '—'}
                     </td>
-                    <td className="py-3 pr-3 text-right font-mono font-bold text-[#09384E] tabular-nums">
+                    <td className={`py-3 pr-3 text-right font-mono font-bold text-[#09384E] tabular-nums ${selectedCellBorder}`}>
                       {cand.totalLocks}
                     </td>
-                    <td className="py-3 pr-3 font-mono text-[11px] whitespace-nowrap">
+                    <td className={`py-3 pr-3 font-mono text-[11px] whitespace-nowrap ${selectedCellBorder}`}>
                       {cand.mastUnstepRequired ? (
                         <span className="font-bold text-[#B45309]">Unstep Required</span>
                       ) : (
                         <span className="font-bold text-[#1B7A5E]">Mast-Up</span>
                       )}
                     </td>
-                    <td className="py-3 pr-3 text-right font-mono text-[#2D4E5E] tabular-nums whitespace-nowrap">
+                    <td className={`py-3 pr-3 text-right font-mono text-[#2D4E5E] tabular-nums whitespace-nowrap ${selectedCellBorder}`}>
                       {peakRisk}%
                     </td>
-                    <td className="py-3 text-right whitespace-nowrap">
+                    <td className={`py-3 text-right whitespace-nowrap ${selectedCellBorder}`}>
                       <span
                         className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase tracking-[0.06em] ${badge.bg} ${badge.text} ${badge.border}`}
                       >
@@ -496,7 +502,7 @@ export default function ScenarioComparatorDrawer({
                     key={variant.code}
                     className={`flex flex-col justify-between gap-3 rounded-xl border p-3.5 transition-colors ${
                       isActiveVariant
-                        ? 'border-[#09384E] bg-[#E3F0F0]'
+                        ? 'border-[#09384E] bg-[#E3F0F0]/55 ring-1 ring-[#09384E] shadow-sm'
                         : 'border-[#D4D7C5] bg-[#F2F4E7]/70'
                     }`}
                   >
@@ -505,13 +511,20 @@ export default function ScenarioComparatorDrawer({
                         <span className="font-mono text-xs font-bold text-[#09384E] tabular-nums">
                           {displayCode} &bull; {variant.distanceNM.toLocaleString()} NM
                         </span>
-                        <span
-                          className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 font-mono text-[9px] font-bold uppercase ${vBadge.bg} ${vBadge.text} ${vBadge.border}`}
-                        >
-                          {variant.expectedVerdict === 'CONDITIONAL_MAST_DOWN'
-                            ? 'MAST DOWN'
-                            : variant.expectedVerdict}
-                        </span>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          {isActiveVariant && (
+                            <span className="inline-flex items-center rounded-full bg-[#09384E] px-2 py-0.5 font-mono text-[9px] font-bold uppercase tracking-wider text-[#FAFBF4]">
+                              Active
+                            </span>
+                          )}
+                          <span
+                            className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 font-mono text-[9px] font-bold uppercase ${vBadge.bg} ${vBadge.text} ${vBadge.border}`}
+                          >
+                            {variant.expectedVerdict === 'CONDITIONAL_MAST_DOWN'
+                              ? 'MAST DOWN'
+                              : variant.expectedVerdict}
+                          </span>
+                        </div>
                       </div>
                       <p className="mt-1 text-xs font-bold text-[#09384E] leading-snug">
                         {variant.title}

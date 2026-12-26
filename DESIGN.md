@@ -12,6 +12,7 @@ colors:
   shoal-teal: "#367684"
   nautical-brass: "#B08B4B"
   burnished-brass: "#8C6B2C"
+  brass-deep: "#6E521F"
   sunlit-brass: "#C39F58"
   signal-coral: "#D84F29"
   signal-coral-deep: "#BD3F1D"
@@ -122,7 +123,7 @@ The palette balances warm sunlit chart paper and cool bathymetric water washes a
 
 ### Secondary
 - **Coastal Teal** (`coastal-teal`) & **Shoal Teal** (`shoal-teal`): Secondary maritime links, active vector icons, ocean current ribbons, and polar curve lines.
-- **Nautical Brass** (`nautical-brass`), **Burnished Brass** (`burnished-brass`), & **Sunlit Brass** (`sunlit-brass`): Latitude tick-rulers, compass rose marks, map frame bezels, section kickers, and milestone highlights on dark pelagic bands.
+- **Nautical Brass** (`nautical-brass`), **Burnished Brass** (`burnished-brass`), **Deep Brass** (`brass-deep`, `#6E521F` / `brass-700`), & **Sunlit Brass** (`sunlit-brass`): Latitude tick-rulers, compass rose marks, map frame bezels, section kickers (`brass-deep` on `sailcloth-paper` ground, `burnished-brass` on `elevated-vellum` cards, `sunlit-brass` on `pelagic-navy`), and milestone highlights on dark pelagic bands.
 
 ### Tertiary
 - **Reef Emerald** (`reef-emerald`): Safe-window climatology zones, nominal system readiness, fresh-water surplus badges, and compliant Schengen status.
@@ -157,7 +158,7 @@ The palette balances warm sunlit chart paper and cool bathymetric water washes a
 ### Named Rules
 **The Tabular Telemetry Rule.** Every latitude, longitude, nautical mile count, knot speed, fuel liter, and Schengen day counter uses `tabular-nums` in `JetBrains Mono` or `Bebas Neue` so live scrubbing never causes horizontal layout jitter.
 
-**The Plain-Text Kicker Rule.** Uppercase monospace kickers sit cleanly above display headings as bare text in burnished brass—never wrapped in pill badges or glowing chips.
+**The Plain-Text Kicker Rule.** Uppercase monospace kickers sit cleanly above display headings as bare text—using `brass-700` (`#6E521F`, `brass-deep`) on `sailcloth-paper` ground, `brass-600` (`#8C6B2C`, `burnished-brass`) on `elevated-vellum` cards, and `brass-400` (`#C39F58`, `sunlit-brass`) on `pelagic-navy` bands—never wrapped in pill badges or glowing chips.
 
 ## Layout
 
@@ -195,7 +196,10 @@ Tactile, unambiguous nautical actions with immediate contrast shifts.
 - **Range Sliders:** Full-width track in Seafoam/Chart Rule accented with Signal-Buoy Coral or Pelagic Navy thumb.
 
 ### Navigation
-Sticky Sailcloth bar (`64px` height) featuring the custom brass Compass Rose emblem + `S/V SUR LA MER` logotype on the left, 4 clean links (`Passage Map`, `12 Milestones`, `The Yacht`, `Playbooks`) in the center, and a single-line coral `Claim a Berth` CTA on the right. Anchored along its full bottom edge by the engraved horizontal Brass Latitude Tick-Ruler. Collapses cleanly to a mobile drawer below `768px`.
+Sticky Sailcloth bar (`84px` total height: `68px` bar + `16px` brass latitude tick-ruler, controlled via the `--nav-height` CSS custom property) featuring the custom brass Compass Rose emblem + `S/V SUR LA MER` logotype on the left, 4 clean links (`Passage Map`, `12 Milestones`, `The Yacht`, `Playbooks`) in the center, and a single-line coral `Claim a Berth` CTA on the right. Anchored along its full bottom edge by the engraved horizontal Brass Latitude Tick-Ruler. Collapses cleanly to a mobile drawer below `768px`.
+
+### Selected / Active States
+Active selections across tabs, filter pills, multi-layer toggles, dark instrument docks, selectable cards, ledger rows, and native `<select>` controls (`ChartSelect`) follow the polarity-inversion and contrast rules codified in `design-system/MASTER.md` §6.1: solid Pelagic Navy (`#09384E`) with Elevated Vellum (`#FAFBF4`) text on light grounds, Sunlit Brass (`#C39F58`) with Pelagic Navy ink for active dark-dock layer toggles, zero-layout-shift `ring-1 ring-[#09384E]` + solid status badges on selectable cards, WebKit-safe `<td>` borders on active table rows, and consistent `aria-pressed` / `aria-selected` / `aria-sort` + `focus-visible:ring-2` semantics.
 
 ### Interactive 3D Globe & Flat Chart Switcher
 HiDPI HTML5 `<canvas>` anchored in the hero with orthographic 3D Earth projection, drag-to-spin controls, smooth camera fly-to on milestone selection, zoom/reset buttons, and a brushed-brass top-right toggle switching seamlessly between `3D GLOBE` and sunlit bathymetric `FLAT CHART`.

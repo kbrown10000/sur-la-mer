@@ -100,14 +100,15 @@ export default function WhaleCalendarMatrix({
           return (
             <div
               key={row.species.id}
-              className={`rounded-2xl border p-4 shadow-xs transition-colors ${
+              className={`rounded-2xl border p-4 shadow-sm transition-colors ${
                 isSpeciesActive
-                  ? 'border-[#09384E] bg-[#E3F0F0]/45'
+                  ? 'border-[#09384E] bg-[#CBE3E6]/55 ring-1 ring-[#09384E]'
                   : 'border-[#D4D7C5] bg-[#FAFBF4]'
               }`}
             >
               <button
                 type="button"
+                aria-pressed={isSpeciesActive}
                 onClick={() => handleCellClick(row.species.id, null)}
                 className="flex items-center gap-2.5 text-left w-full mb-3 group"
               >
@@ -138,10 +139,11 @@ export default function WhaleCalendarMatrix({
                     <button
                       key={cell.portSlug}
                       type="button"
+                      aria-pressed={isCellSelected}
                       onClick={() => handleCellClick(cell.speciesId, cell.zoneId)}
                       title={`${row.species.commonName} at ${cell.portName}: ${style.label} (${cell.seasonalNote || cell.arrivalWindow})`}
                       className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg font-mono text-[10px] font-bold tracking-wide border transition-colors ${style.badge} ${
-                        isCellSelected ? 'ring-2 ring-[#09384E]' : 'hover:opacity-90'
+                        isCellSelected ? 'ring-2 ring-[#09384E] ring-offset-1' : 'hover:opacity-90'
                       }`}
                     >
                       <span className="tabular-nums opacity-80">{cell.orderNumber}</span>
@@ -199,18 +201,19 @@ export default function WhaleCalendarMatrix({
                 <tr
                   key={row.species.id}
                   className={`transition-colors hover:bg-[#F2F4E7]/60 ${
-                    isSpeciesActive ? 'bg-[#E3F0F0]/40' : ''
+                    isSpeciesActive ? 'bg-[#CBE3E6]/60' : ''
                   }`}
                 >
                   {/* Species Header Cell */}
                   <th
                     scope="row"
                     className={`py-2.5 px-2.5 xl:px-3.5 border-r border-[#D4D7C5] ${
-                      isSpeciesActive ? 'bg-[#E3F0F0]' : 'bg-[#FAFBF4]'
+                      isSpeciesActive ? 'bg-[#CBE3E6] border-y border-[#09384E]' : 'bg-[#FAFBF4]'
                     }`}
                   >
                     <button
                       type="button"
+                      aria-pressed={isSpeciesActive}
                       onClick={() => handleCellClick(row.species.id, null)}
                       className="flex items-center gap-2 text-left w-full min-w-0 group"
                     >
@@ -242,7 +245,9 @@ export default function WhaleCalendarMatrix({
                       return (
                         <td
                           key={cell.portSlug}
-                          className="py-2.5 px-0.5 text-center border-r border-[#D4D7C5]/40 last:border-r-0 text-[#D4D7C5] font-mono text-xs"
+                          className={`py-2.5 px-0.5 text-center border-r border-[#D4D7C5]/40 last:border-r-0 text-[#D4D7C5] font-mono text-xs ${
+                            isSpeciesActive ? 'border-y border-[#09384E]' : ''
+                          }`}
                         >
                           &mdash;
                         </td>
@@ -255,15 +260,18 @@ export default function WhaleCalendarMatrix({
                       <td
                         key={cell.portSlug}
                         className={`py-1.5 px-0.5 lg:px-1 text-center border-r border-[#D4D7C5]/40 last:border-r-0 ${
-                          isCellSelected ? 'bg-[#09384E]/10' : ''
+                          isSpeciesActive ? 'border-y border-[#09384E]' : ''
+                        } ${
+                          isCellSelected ? 'bg-[#09384E]/20' : ''
                         }`}
                       >
                         <button
                           type="button"
+                          aria-pressed={isCellSelected}
                           onClick={() => handleCellClick(cell.speciesId, cell.zoneId)}
                           title={`${row.species.commonName} at ${cell.portName}: ${style.label} (${cell.seasonalNote || cell.arrivalWindow})`}
                           className={`w-full py-1.5 px-0.5 rounded font-mono text-[8px] lg:text-[9px] font-bold tracking-tighter lg:tracking-normal xl:tracking-wider border transition-colors flex flex-col items-center justify-center truncate ${style.badge} ${
-                            isCellSelected ? 'ring-2 ring-[#09384E]' : 'hover:opacity-90'
+                            isCellSelected ? 'ring-2 ring-[#09384E] ring-offset-1' : 'hover:opacity-90'
                           }`}
                         >
                           <span className="truncate max-w-full">{style.label}</span>

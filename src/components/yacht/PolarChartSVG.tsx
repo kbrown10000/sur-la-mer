@@ -117,6 +117,12 @@ export function PolarChartSVG() {
   const noGoXLeft = cx - maxRadius * Math.sin(noGoRad);
   const noGoY = cy - maxRadius * Math.cos(noGoRad);
 
+  const nearestTwa = JEANNEAU_49_POLARS.reduce(
+    (best, r) =>
+      Math.abs(r.twa - activeTwa) < Math.abs(best.twa - activeTwa) ? r : best,
+    JEANNEAU_49_POLARS[0]
+  ).twa;
+
   return (
     <div className="bg-[#FAFBF4] border border-[#D4D7C5] rounded-2xl p-6 lg:p-8 shadow-sm">
       {/* Header */}
@@ -484,24 +490,36 @@ export function PolarChartSVG() {
                   </tr>
                 </thead>
                 <tbody className="text-[#2D4E5E]">
-                  {JEANNEAU_49_POLARS.map((row) => (
-                    <tr
-                      key={row.twa}
-                      className={`border-b border-[#D4D7C5]/60 hover:bg-[#E3F0F0] cursor-pointer transition-colors ${
-                        Math.abs(activeTwa - row.twa) <= 10
-                          ? 'bg-[#E3F0F0] font-bold text-[#09384E]'
-                          : ''
-                      }`}
-                      onClick={() => setActiveTwa(row.twa)}
-                    >
-                      <td className="py-1.5 font-mono">{row.twa}°</td>
-                      <td className="text-[11px] truncate max-w-[90px]">{row.pointOfSail}</td>
-                      <td className="font-mono">{row.tws10}</td>
-                      <td className="font-mono">{row.tws15}</td>
-                      <td className="font-mono">{row.tws20}</td>
-                      <td className="font-mono">{row.tws25}</td>
-                    </tr>
-                  ))}
+                  {JEANNEAU_49_POLARS.map((row) => {
+                    const isNearest = row.twa === nearestTwa;
+                    const cellBorder = isNearest ? 'border-y border-[#09384E]' : '';
+                    return (
+                      <tr
+                        key={row.twa}
+                        className={`border-b border-[#D4D7C5]/60 hover:bg-[#E3F0F0] cursor-pointer transition-colors ${
+                          isNearest ? 'bg-[#CBE3E6]/75 font-bold text-[#09384E]' : ''
+                        }`}
+                        onClick={() => setActiveTwa(row.twa)}
+                      >
+                        <td className={`py-1.5 font-mono ${cellBorder}`}>
+                          {row.twa}°
+                          {isNearest && (
+                            <span
+                              className="ml-1 inline-block h-1.5 w-1.5 rounded-full bg-[#09384E]"
+                              aria-hidden="true"
+                            />
+                          )}
+                        </td>
+                        <td className={`text-[11px] truncate max-w-[90px] ${cellBorder}`}>
+                          {row.pointOfSail}
+                        </td>
+                        <td className={`font-mono ${cellBorder}`}>{row.tws10}</td>
+                        <td className={`font-mono ${cellBorder}`}>{row.tws15}</td>
+                        <td className={`font-mono ${cellBorder}`}>{row.tws20}</td>
+                        <td className={`font-mono ${cellBorder}`}>{row.tws25}</td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>

@@ -14,7 +14,7 @@ import {
   buildCoastalLegGeoJSON,
   type ResolvedCoastalStop,
 } from '@/lib/globe-geojson';
-import { Mountain, Eye, RotateCcw, Globe } from 'lucide-react';
+import { Check, Mountain, Eye, RotateCcw, Globe } from 'lucide-react';
 
 export interface CoastalStopCoveMapProps {
   leg: CoastalLegGuide;
@@ -123,7 +123,7 @@ export default function CoastalStopCoveMap({
         source: 'coastal-leg-track',
         layout: { 'line-cap': 'round', 'line-join': 'round' },
         paint: {
-          'line-color': '#79F0FA',
+          'line-color': '#E5CC8F',
           'line-width': 6,
           'line-blur': 4,
           'line-opacity': 0.25,
@@ -178,7 +178,7 @@ export default function CoastalStopCoveMap({
     legGeo.stops.forEach((stop) => {
       const btn = document.createElement('button');
       btn.type = 'button';
-      btn.className = 'group relative flex items-center gap-1.5 focus:outline-none';
+      btn.className = 'group relative flex items-center gap-1.5 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C39F58]';
       btn.style.cursor = 'pointer';
       btn.setAttribute('aria-label', `Fly 3D satellite map to ${stop.name}`);
 
@@ -294,7 +294,7 @@ export default function CoastalStopCoveMap({
       {!isLoaded && (
         <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center bg-[#E3F0F0]/75">
           <div className="flex items-center gap-2 rounded-full border border-[#B08B4B] bg-[#09384E] px-3.5 py-1.5 font-mono text-[11px] text-[#FAFBF4] shadow">
-            <Globe className="h-3.5 w-3.5 animate-spin text-[#79F0FA]" />
+            <Globe className="h-3.5 w-3.5 animate-spin text-[#E5CC8F]" />
             <span>Loading 3D Cove&hellip;</span>
           </div>
         </div>
@@ -307,12 +307,13 @@ export default function CoastalStopCoveMap({
           onClick={() => setTerrainEnabled((v) => !v)}
           className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 font-mono text-[10px] font-bold uppercase tracking-wider backdrop-blur-sm transition-colors ${
             terrainEnabled
-              ? 'border-[#E5CC8F] bg-[#09384E]/90 text-[#E5CC8F]'
-              : 'border-[#C39F58]/50 bg-[#09384E]/65 text-[#CBE3E6]'
+              ? 'border-[#E5CC8F] bg-[#C39F58] text-[#09384E] font-bold shadow-sm'
+              : 'border-[#367684] bg-[#09384E]/80 text-[#CBE3E6] hover:border-[#C39F58] hover:text-[#FAFBF4]'
           }`}
           aria-pressed={terrainEnabled}
         >
-          <Mountain className="h-3 w-3" />
+          {terrainEnabled && <Check className="h-3 w-3" aria-hidden="true" />}
+          <Mountain className="h-3 w-3" aria-hidden="true" />
           <span>3D Terrain</span>
         </button>
         <button
@@ -320,7 +321,7 @@ export default function CoastalStopCoveMap({
           onClick={handleTogglePitch}
           className="inline-flex items-center gap-1 rounded-full border border-[#C39F58]/70 bg-[#09384E]/90 px-2.5 py-1 font-mono text-[10px] font-bold uppercase tracking-wider text-[#FAFBF4] backdrop-blur-sm hover:bg-[#09384E]"
         >
-          <Eye className="h-3 w-3 text-[#79F0FA]" />
+          <Eye className="h-3 w-3 text-[#E5CC8F]" />
           <span>{isTilted ? 'Top-Down' : '3D Tilt'}</span>
         </button>
         <button

@@ -108,7 +108,7 @@ export default function WhaleSightingDossier({
               <p className="font-sans italic text-xs text-[#53717F] mb-3">
                 {activeSpeciesObj.scientificName} &middot; {activeSpeciesObj.family}
               </p>
-              <figure className="relative aspect-[16/10] w-full overflow-hidden rounded-xl border border-[#D4D7C5] bg-[#062535] mb-3 shadow-xs">
+              <figure className="relative aspect-[16/10] w-full overflow-hidden rounded-xl border border-[#D4D7C5] bg-[#062535] mb-3 shadow-sm">
                 <img
                   src={activeSpeciesObj.imageUrl}
                   alt={activeSpeciesObj.imageAlt}
@@ -128,7 +128,7 @@ export default function WhaleSightingDossier({
                   speciesId={activeSpeciesObj.id}
                   color={activeSpeciesObj.color}
                   strokeColor={activeSpeciesObj.strokeColor}
-                  className="w-24 h-auto flex-shrink-0 drop-shadow-xs"
+                  className="w-24 h-auto flex-shrink-0 drop-shadow-sm"
                 />
               </div>
               <p className="font-sans text-xs sm:text-sm text-[#2D4E5E] leading-relaxed mb-4">
@@ -244,7 +244,7 @@ export default function WhaleSightingDossier({
 
         {/* Featured Whale Species Photograph for this Zone */}
         {featuredSpecies && (
-          <figure className="relative aspect-[16/9] w-full overflow-hidden rounded-xl border border-[#D4D7C5] bg-[#062535] mb-4 shadow-xs">
+          <figure className="relative aspect-[16/9] w-full overflow-hidden rounded-xl border border-[#D4D7C5] bg-[#062535] mb-4 shadow-sm">
             <img
               src={featuredSpecies.imageUrl}
               alt={featuredSpecies.imageAlt}

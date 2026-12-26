@@ -284,14 +284,14 @@ export function SchengenClock() {
         <div className="flex flex-wrap items-center gap-2 shrink-0">
           <Link
             href="/ports/gibraltar"
-            className="inline-flex items-center gap-1.5 rounded-full border border-[#09384E] bg-[#FAFBF4] hover:bg-[#09384E] hover:text-[#FAFBF4] text-[#09384E] px-4 py-2 text-xs font-bold whitespace-nowrap transition-colors shadow-2xs"
+            className="inline-flex items-center gap-1.5 rounded-full border border-[#09384E] bg-[#FAFBF4] hover:bg-[#09384E] hover:text-[#FAFBF4] text-[#09384E] px-4 py-2 text-xs font-bold whitespace-nowrap transition-colors shadow-sm"
           >
             <span>Gibraltar Pilotage</span>
             <ArrowRight className="w-3.5 h-3.5" />
           </Link>
           <Link
             href="/ports/amalfi-italy"
-            className="inline-flex items-center gap-1.5 rounded-full bg-[#D84F29] hover:bg-[#BD3F1D] text-[#FAFBF4] px-4 py-2 text-xs font-bold whitespace-nowrap transition-colors shadow-2xs"
+            className="inline-flex items-center gap-1.5 rounded-full bg-[#D84F29] hover:bg-[#BD3F1D] text-[#FAFBF4] px-4 py-2 text-xs font-bold whitespace-nowrap transition-colors shadow-sm"
           >
             <span>Amalfi Finale Dossier</span>
             <ArrowRight className="w-3.5 h-3.5" />

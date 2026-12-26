@@ -444,7 +444,7 @@ export default function LiveMarineStrip({
               return (
                 <div
                   key={block.timeIso || idx}
-                  className="flex-shrink-0 w-32 rounded-xl border border-[#D4D7C5] bg-[#FAFBF4] p-2.5 flex flex-col justify-between shadow-xs hover:border-[#1B576E]/60 transition-colors"
+                  className="flex-shrink-0 w-32 rounded-xl border border-[#D4D7C5] bg-[#FAFBF4] p-2.5 flex flex-col justify-between shadow-sm hover:border-[#1B576E]/60 transition-colors"
                 >
                   {/* Time badge */}
                   <div className="flex items-center justify-between border-b border-[#E6E8D8] pb-1.5">

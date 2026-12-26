@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import dynamic from 'next/dynamic';
 import {
+  Check,
   Globe,
   Map as MapIcon,
   Wind,
@@ -167,6 +168,7 @@ export default function OceanMapCanvas({
           <button
             type="button"
             onClick={() => setMapMode('globe')}
+            aria-pressed={mapMode === 'globe'}
             className={`inline-flex items-center gap-1.5 rounded-full px-3 sm:px-3.5 py-1.5 font-display text-[13px] sm:text-[15px] tracking-[0.08em] transition-all ${
               mapMode === 'globe'
                 ? 'bg-[#09384E] text-[#FAFBF4] shadow-sm'
@@ -179,6 +181,7 @@ export default function OceanMapCanvas({
           <button
             type="button"
             onClick={() => setMapMode('flat')}
+            aria-pressed={mapMode === 'flat'}
             className={`inline-flex items-center gap-1.5 rounded-full px-3 sm:px-3.5 py-1.5 font-display text-[13px] sm:text-[15px] tracking-[0.08em] transition-all ${
               mapMode === 'flat'
                 ? 'bg-[#09384E] text-[#FAFBF4] shadow-sm'
@@ -221,13 +224,14 @@ export default function OceanMapCanvas({
                   type="button"
                   onClick={onToggleWind}
                   aria-pressed={showWind}
-                  className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold transition-colors ${
+                  className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] transition-colors ${
                     showWind
-                      ? 'bg-[#1B576E] text-[#FAFBF4] border border-[#C39F58]/50'
-                      : 'bg-[#062535]/75 text-[#A5CED4] border border-transparent hover:text-[#FAFBF4]'
+                      ? 'border-[#E5CC8F] bg-[#C39F58] text-[#09384E] font-bold shadow-sm'
+                      : 'border-[#367684]/70 bg-[#05202E]/75 text-[#CBE3E6] font-semibold hover:border-[#C39F58] hover:text-[#FAFBF4]'
                   }`}
                 >
-                  <Wind className="h-3 w-3" />
+                  {showWind && <Check className="h-3 w-3 shrink-0" aria-hidden="true" />}
+                  <Wind className="h-3 w-3 shrink-0" aria-hidden="true" />
                   <span>Wind</span>
                 </button>
               )}
@@ -237,13 +241,14 @@ export default function OceanMapCanvas({
                   type="button"
                   onClick={onToggleCurrents}
                   aria-pressed={showCurrents}
-                  className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold transition-colors ${
+                  className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] transition-colors ${
                     showCurrents
-                      ? 'bg-[#1B576E] text-[#FAFBF4] border border-[#C39F58]/50'
-                      : 'bg-[#062535]/75 text-[#A5CED4] border border-transparent hover:text-[#FAFBF4]'
+                      ? 'border-[#E5CC8F] bg-[#C39F58] text-[#09384E] font-bold shadow-sm'
+                      : 'border-[#367684]/70 bg-[#05202E]/75 text-[#CBE3E6] font-semibold hover:border-[#C39F58] hover:text-[#FAFBF4]'
                   }`}
                 >
-                  <Waves className="h-3 w-3" />
+                  {showCurrents && <Check className="h-3 w-3 shrink-0" aria-hidden="true" />}
+                  <Waves className="h-3 w-3 shrink-0" aria-hidden="true" />
                   <span>Currents</span>
                 </button>
               )}
@@ -253,13 +258,14 @@ export default function OceanMapCanvas({
                   type="button"
                   onClick={onToggleStorms}
                   aria-pressed={showStorms}
-                  className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold transition-colors ${
+                  className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] transition-colors ${
                     showStorms
-                      ? 'bg-[#C39F58] text-[#09384E] border border-[#C39F58]'
-                      : 'bg-[#062535]/75 text-[#A5CED4] border border-transparent hover:text-[#FAFBF4]'
+                      ? 'border-[#E5CC8F] bg-[#C39F58] text-[#09384E] font-bold shadow-sm'
+                      : 'border-[#367684]/70 bg-[#05202E]/75 text-[#CBE3E6] font-semibold hover:border-[#C39F58] hover:text-[#FAFBF4]'
                   }`}
                 >
-                  <ShieldAlert className="h-3 w-3" />
+                  {showStorms && <Check className="h-3 w-3 shrink-0" aria-hidden="true" />}
+                  <ShieldAlert className="h-3 w-3 shrink-0" aria-hidden="true" />
                   <span>Storms</span>
                 </button>
               )}
@@ -306,15 +312,16 @@ export default function OceanMapCanvas({
                 <button
                   type="button"
                   onClick={() => setTerrainEnabled((v) => !v)}
-                  className={`hidden md:inline-flex items-center gap-1 rounded-full border px-2.5 py-1 font-mono text-[10px] font-bold uppercase tracking-wider transition-colors whitespace-nowrap ${
+                  className={`hidden md:inline-flex items-center gap-1 rounded-full border px-2.5 py-1 font-mono text-[10px] uppercase tracking-wider transition-colors whitespace-nowrap ${
                     terrainEnabled
-                      ? 'border-[#C39F58]/70 bg-[#062535]/90 text-[#E5CC8F]'
-                      : 'border-[#1B576E] bg-[#062535]/50 text-[#A5CED4]/80 hover:text-[#FAFBF4]'
+                      ? 'border-[#E5CC8F] bg-[#C39F58] text-[#09384E] font-bold shadow-sm'
+                      : 'border-[#367684]/70 bg-[#05202E]/75 text-[#CBE3E6] font-semibold hover:border-[#C39F58] hover:text-[#FAFBF4]'
                   }`}
                   title="Toggle 3D coastal mountain & cliff terrain when zoomed into harbors"
                   aria-pressed={terrainEnabled}
                 >
-                  <Mountain className="h-3 w-3 shrink-0" />
+                  {terrainEnabled && <Check className="h-3 w-3 shrink-0" aria-hidden="true" />}
+                  <Mountain className="h-3 w-3 shrink-0" aria-hidden="true" />
                   <span>3D Terrain</span>
                 </button>
               </>

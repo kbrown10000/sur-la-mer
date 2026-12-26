@@ -9,6 +9,7 @@ import {
   Users,
 } from 'lucide-react';
 import { useCrew } from '@/components/crew/CrewProvider';
+import ChartSelect from '@/components/shared/ChartSelect';
 import { NAV_NODE_MAP } from '@/data/network/nodes';
 import { CURATED_VOYAGE_PRESETS } from '@/data/network/voyage-presets';
 import type {
@@ -280,10 +281,11 @@ export default function VoyageCrewInterestPanel({
 
                 <button
                   type="button"
+                  aria-pressed={Boolean(myReg)}
                   onClick={() => (isEditing ? setEditingLeg(null) : openEditor(legNumber))}
                   className={`inline-flex min-h-[38px] shrink-0 items-center gap-1.5 rounded-full border px-4 py-1.5 font-mono text-[11px] font-bold uppercase tracking-[0.08em] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E] cursor-pointer ${
                     myReg
-                      ? 'border-[#1B7A5E]/50 bg-[#1B7A5E]/12 text-[#145F49] hover:bg-[#1B7A5E]/20'
+                      ? 'border-[#1B7A5E] bg-[#1B7A5E] text-[#FAFBF4] hover:bg-[#145F49] shadow-sm'
                       : 'border-[#B08B4B] bg-[#F2F4E7] text-[#09384E] hover:bg-[#E3F0F0]'
                   }`}
                 >
@@ -313,15 +315,16 @@ export default function VoyageCrewInterestPanel({
                     >
                       Status
                     </label>
-                    <select
+                    <ChartSelect
                       id={`leg-${legNumber}-status`}
+                      selectSize="sm"
                       value={status}
                       onChange={(e) => setStatus(e.target.value as LegRegistrationStatus)}
-                      className="w-full rounded-lg border border-[#D4D7C5] bg-[#F2F4E7] px-2.5 py-2 text-[#09384E] focus:border-[#1B576E] focus:outline-none focus:ring-2 focus:ring-[#1B576E]/25"
+                      className="rounded-lg"
                     >
                       <option value="in">I&apos;m In</option>
                       <option value="maybe">Interested / Maybe</option>
-                    </select>
+                    </ChartSelect>
                   </div>
 
                   <div>
@@ -331,16 +334,17 @@ export default function VoyageCrewInterestPanel({
                     >
                       Role
                     </label>
-                    <select
+                    <ChartSelect
                       id={`leg-${legNumber}-role`}
+                      selectSize="sm"
                       value={role}
                       onChange={(e) => setRole(e.target.value as LegParticipationRole)}
-                      className="w-full rounded-lg border border-[#D4D7C5] bg-[#F2F4E7] px-2.5 py-2 text-[#09384E] focus:border-[#1B576E] focus:outline-none focus:ring-2 focus:ring-[#1B576E]/25"
+                      className="rounded-lg"
                     >
                       <option value="sail_crew">Sail Crew</option>
                       <option value="meet_at_anchor">Meet in Port</option>
                       <option value="both">Both</option>
-                    </select>
+                    </ChartSelect>
                   </div>
 
                   <div>

@@ -262,7 +262,7 @@ function PortsDirectoryContent() {
                     ? 'Search airports, marinas, or hotels'
                     : 'Search milestones or winds'
                 }
-                className="w-full bg-[#F2F4E7] border border-[#D4D7C5] rounded-lg pl-9 pr-3 py-2 text-xs text-[#09384E] placeholder:text-[#53717F] focus:outline-none focus:border-[#09384E]"
+                className="w-full bg-[#F2F4E7] border border-[#D4D7C5] rounded-lg pl-9 pr-3 py-2 text-xs text-[#09384E] placeholder:text-[#53717F] focus-visible:outline-none focus:border-[#09384E] focus-visible:ring-2 focus-visible:ring-[#1B576E]/35"
               />
             </div>
 
@@ -284,7 +284,7 @@ function PortsDirectoryContent() {
             ))}
           </div>
         ) : viewMode === 'table' ? (
-          <PortComparisonTable ports={filteredPorts} />
+          <PortComparisonTable ports={filteredPorts} hideFilters />
         ) : (
           <AirportsAndMarinasGuide
             selectedBasin={selectedRegion}

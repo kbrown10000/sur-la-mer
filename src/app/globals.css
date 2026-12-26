@@ -21,6 +21,7 @@
   --chart-rule: #D4D7C5;
   --chart-hairline: rgba(212, 215, 197, 0.7);
   --chart-reef: #1B7A5E;
+  --nav-height: 84px;
 }
 
 @layer base {
@@ -28,6 +29,7 @@
     background-color: var(--background);
     color: var(--foreground);
     scroll-behavior: smooth;
+    scroll-padding-top: calc(var(--nav-height) + 24px);
   }
 
   body {

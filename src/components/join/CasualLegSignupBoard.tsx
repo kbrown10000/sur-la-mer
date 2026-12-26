@@ -907,7 +907,7 @@ export default function CasualLegSignupBoard({
                 value={privateNoteDraft}
                 onChange={(e) => setPrivateNoteDraft(e.target.value)}
                 placeholder="Optional: text me on WhatsApp, flying in from Denver, dietary quirks, flexible dates..."
-                className="flex-1 rounded-xl border border-[#D4D7C5] bg-[#F2F4E7] px-3.5 py-2.5 text-xs sm:text-sm text-[#09384E] placeholder:text-[#78929E] focus:border-[#09384E] focus:bg-[#FAFBF4] focus:outline-none"
+                className="flex-1 rounded-xl border border-[#D4D7C5] bg-[#F2F4E7] px-3.5 py-2.5 text-xs sm:text-sm text-[#09384E] placeholder:text-[#78929E] focus:border-[#09384E] focus:bg-[#FAFBF4] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E]/35"
               />
               <button
                 type="button"
@@ -1499,7 +1499,7 @@ export default function CasualLegSignupBoard({
                           updateDraftForLeg(passage.legNumber, { note: e.target.value })
                         }
                         placeholder="e.g. Ready for night watches and lobster tacos in Turtle Bay!"
-                        className="w-full rounded-lg border border-[#D4D7C5] bg-[#FAFBF4] px-3 py-2 text-xs text-[#09384E] placeholder:text-[#78929E] focus:border-[#09384E] focus:outline-none"
+                        className="w-full rounded-lg border border-[#D4D7C5] bg-[#FAFBF4] px-3 py-2 text-xs text-[#09384E] placeholder:text-[#78929E] focus:border-[#09384E] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E]/35"
                       />
                     </div>
 

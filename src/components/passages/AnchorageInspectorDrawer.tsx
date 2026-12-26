@@ -258,13 +258,13 @@ export default function AnchorageInspectorDrawer({
           type="button"
           disabled={isStartStop}
           onClick={() => onSetPointA(stop.id)}
-          className={`min-h-[36px] px-3 py-1.5 rounded-full font-mono text-[11px] font-bold uppercase tracking-wider border transition-colors inline-flex items-center gap-1 cursor-pointer disabled:opacity-60 ${
+          className={`min-h-[36px] px-3 py-1.5 rounded-full font-mono text-[11px] font-bold uppercase tracking-wider border transition-colors inline-flex items-center gap-1 cursor-pointer ${
             isStartStop
-              ? 'bg-[#E3F0F0] border-[#1B576E] text-[#09384E]'
-              : 'bg-[#FAFBF4] border-[#D4D7C5] text-[#2D4E5E] hover:bg-[#E3F0F0]'
+              ? 'bg-[#09384E] border-[#09384E] text-[#FAFBF4] shadow-sm disabled:opacity-100'
+              : 'bg-[#FAFBF4] border-[#D4D7C5] text-[#2D4E5E] hover:bg-[#E3F0F0] disabled:opacity-60'
           }`}
         >
-          <Flag className="w-3 h-3 text-[#1B7A5E]" />
+          <Flag className={`w-3 h-3 ${isStartStop ? 'text-[#E5CC8F]' : 'text-[#1B7A5E]'}`} />
           <span>{isStartStop ? 'Point A' : 'Set as Point A'}</span>
         </button>
 
@@ -272,13 +272,13 @@ export default function AnchorageInspectorDrawer({
           type="button"
           disabled={isEndStop}
           onClick={() => onSetPointB(stop.id)}
-          className={`min-h-[36px] px-3 py-1.5 rounded-full font-mono text-[11px] font-bold uppercase tracking-wider border transition-colors inline-flex items-center gap-1 cursor-pointer disabled:opacity-60 ${
+          className={`min-h-[36px] px-3 py-1.5 rounded-full font-mono text-[11px] font-bold uppercase tracking-wider border transition-colors inline-flex items-center gap-1 cursor-pointer ${
             isEndStop
-              ? 'bg-[#E3F0F0] border-[#1B576E] text-[#09384E]'
-              : 'bg-[#FAFBF4] border-[#D4D7C5] text-[#2D4E5E] hover:bg-[#E3F0F0]'
+              ? 'bg-[#09384E] border-[#09384E] text-[#FAFBF4] shadow-sm disabled:opacity-100'
+              : 'bg-[#FAFBF4] border-[#D4D7C5] text-[#2D4E5E] hover:bg-[#E3F0F0] disabled:opacity-60'
           }`}
         >
-          <Flag className="w-3 h-3 text-[#D84F29]" />
+          <Flag className={`w-3 h-3 ${isEndStop ? 'text-[#E5CC8F]' : 'text-[#D84F29]'}`} />
           <span>{isEndStop ? 'Point B' : 'Set as Point B'}</span>
         </button>
 
@@ -289,13 +289,13 @@ export default function AnchorageInspectorDrawer({
           aria-pressed={voteSummary.votedByMe}
           className={`min-h-[36px] px-3.5 py-1.5 rounded-full font-mono text-[11px] font-bold tabular-nums border transition-colors inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 ${
             voteSummary.votedByMe
-              ? 'bg-[#D84F29]/12 border-[#D84F29] text-[#D84F29]'
+              ? 'bg-[#D84F29] border-[#D84F29] text-[#FAFBF4]'
               : 'bg-[#FAFBF4] border-[#D4D7C5] text-[#2D4E5E] hover:border-[#D84F29]/60 hover:text-[#D84F29]'
           }`}
         >
           <Heart
             className={`w-3.5 h-3.5 ${
-              voteSummary.votedByMe ? 'fill-current text-[#D84F29]' : ''
+              voteSummary.votedByMe ? 'fill-current' : ''
             }`}
           />
           <span>{voteSummary.count}</span>
@@ -570,7 +570,7 @@ export default function AnchorageInspectorDrawer({
                 ? `Add a tip or note for ${stop.shortName}...`
                 : 'Add a crew tip (prompts quick crew sign-in)...'
             }
-            className="flex-1 rounded-full border border-[#D4D7C5] bg-[#FAFBF4] px-3.5 py-2 text-xs text-[#09384E] placeholder:text-[#53717F]/70 focus:outline-none focus:border-[#1B576E]"
+            className="flex-1 rounded-full border border-[#D4D7C5] bg-[#FAFBF4] px-3.5 py-2 text-xs text-[#09384E] placeholder:text-[#53717F]/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E]/35 focus:border-[#1B576E]"
           />
           <button
             type="submit"

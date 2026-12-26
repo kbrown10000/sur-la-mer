@@ -124,7 +124,7 @@ export default function CockpitEtiquette() {
                   <Award className="h-4 w-4" />
                   <span>COCKPIT RANK</span>
                 </span>
-                <span className="font-mono text-xs font-bold tabular-nums text-[#7BE4C4]">
+                <span className="font-mono text-xs font-bold tabular-nums text-[#E5CC8F]">
                   {readiness.checked}/{readiness.total} ({readiness.percent}%)
                 </span>
               </div>
