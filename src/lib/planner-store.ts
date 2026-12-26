@@ -19,14 +19,25 @@ import type {
   RouteVoteTier,
 } from '@/types/routing';
 
-const RESERVED_VOYAGE_ID_KEYS = new Set([
+export const RESERVED_VOYAGE_ID_KEYS = new Set<string>([
   '__proto__',
   'constructor',
   'prototype',
-  'toString',
-  'valueOf',
-  'hasOwnProperty',
+  'tostring',
+  'tolocalestring',
+  'valueof',
+  'hasownproperty',
+  'isprototypeof',
+  'propertyisenumerable',
+  '__definegetter__',
+  '__definesetter__',
+  '__lookupgetter__',
+  '__lookupsetter__',
 ]);
+
+export function isReservedObjectKey(key: string): boolean {
+  return RESERVED_VOYAGE_ID_KEYS.has(key.toLowerCase());
+}
 
 const VOYAGE_ID_REGEX = /^[a-z0-9][a-z0-9_-]{0,119}$/i;
 const VOYAGE_UUID_REGEX =
@@ -44,7 +55,7 @@ export function parseVoyageIdParam(
     return FLAGSHIP_VOYAGE_ID;
   }
   const trimmed = raw.trim();
-  if (RESERVED_VOYAGE_ID_KEYS.has(trimmed) || !VOYAGE_ID_REGEX.test(trimmed)) {
+  if (isReservedObjectKey(trimmed) || !VOYAGE_ID_REGEX.test(trimmed)) {
     return 'invalid';
   }
   return trimmed;
@@ -286,7 +297,7 @@ export async function isRecognizedVoyageId(
   supabase: SupabaseClient | null
 ): Promise<boolean> {
   const clean = typeof voyageId === 'string' ? voyageId.trim() : '';
-  if (!clean || clean === 'all' || RESERVED_VOYAGE_ID_KEYS.has(clean)) {
+  if (!clean || clean === 'all' || isReservedObjectKey(clean)) {
     return false;
   }
 
@@ -866,9 +877,10 @@ export function listFallbackAnchorageNotesByVoyageOrCorridors(params: {
 
 export function getFallbackAnchorageNoteCountsByVoyage(): Record<string, number> {
   const store = getFallbackPlannerStore();
-  const counts: Record<string, number> = {};
+  const counts: Record<string, number> = Object.create(null);
   for (const note of store.anchorageNotes) {
     const vId = normalizeVoyageId(note.voyageId);
+    if (isReservedObjectKey(vId)) continue;
     counts[vId] = (counts[vId] ?? 0) + 1;
   }
   return counts;
@@ -933,7 +945,7 @@ function cloneCorridorRef(ref: CorridorRef): CorridorRef {
   ) {
     const cleanNights: Record<string, number> = {};
     for (const [k, v] of Object.entries(ref.intermediateNightsByStop)) {
-      if (RESERVED_VOYAGE_ID_KEYS.has(k)) continue;
+      if (isReservedObjectKey(k)) continue;
       if (typeof v === 'number' && Number.isFinite(v)) {
         cleanNights[k] = v;
       }
@@ -1167,8 +1179,9 @@ export function getFallbackLegSignupCountsByVoyage(): Record<
     berthSums.set(voyageId, (berthSums.get(voyageId) ?? 0) + (reg.partySize || 1));
   }
 
-  const out: Record<string, { crewCount: number; berths: number }> = {};
+  const out: Record<string, { crewCount: number; berths: number }> = Object.create(null);
   for (const [voyageId, set] of crewSets.entries()) {
+    if (isReservedObjectKey(voyageId)) continue;
     out[voyageId] = {
       crewCount: set.size,
       berths: berthSums.get(voyageId) ?? 0,

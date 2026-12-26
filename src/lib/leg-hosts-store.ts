@@ -4,6 +4,7 @@ import { getSupabaseServerClient } from '@/lib/supabase/server';
 import { SEEDED_LEG_HOSTS } from '@/data/leg-hosts';
 import { FLAGSHIP_VOYAGE_ID } from '@/data/network/flagship-adapter';
 import { sanitizePlainText } from '@/data/store-products';
+import { isReservedObjectKey } from '@/lib/planner-store';
 import type { LegHostRecord, LegHostTheme, LegHostsResponse } from '@/types/leg-hosts';
 
 const HOST_THEMES = [
@@ -103,9 +104,10 @@ function mergeWithSeeded(
 
 export function getFallbackHostedLegCountsByVoyage(): Record<string, number> {
   const merged = mergeWithSeeded(Array.from(getFallbackHostMap().values()), true);
-  const counts: Record<string, number> = {};
+  const counts: Record<string, number> = Object.create(null);
   for (const host of merged) {
     const vId = host.voyageId || FLAGSHIP_VOYAGE_ID;
+    if (isReservedObjectKey(vId)) continue;
     counts[vId] = (counts[vId] ?? 0) + 1;
   }
   return counts;

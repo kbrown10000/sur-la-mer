@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
   Anchor,
@@ -42,6 +42,7 @@ export default function AlternateRoutesShowcase() {
   const [totalUniqueBackers, setTotalUniqueBackers] = useState<number>(0);
   const [savedScenarios, setSavedScenarios] = useState<SavedScenarioSummary[]>([]);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const voteRequestSeqRef = useRef(0);
   const [statusMessage, setStatusMessage] = useState<{
     type: 'success' | 'error';
     text: string;
@@ -91,6 +92,7 @@ export default function AlternateRoutesShowcase() {
     const key = getOrCreateVoyageVoterKey();
     setVoterKey(key);
 
+    const reqSeq = ++voteRequestSeqRef.current;
     const controller = new AbortController();
     Promise.all([
       fetch(`/api/voyages/votes?voterKey=${encodeURIComponent(key)}`, {
@@ -107,7 +109,7 @@ export default function AlternateRoutesShowcase() {
         .catch(() => null),
     ]).then(([votesData, scenariosData]) => {
       if (controller.signal.aborted) return;
-      if (votesData?.success) {
+      if (votesData?.success && voteRequestSeqRef.current === reqSeq) {
         setTallies(votesData.tallies ?? {});
         setMyVotes(votesData.myVotes ?? {});
         setTotalUniqueBackers(votesData.totalUniqueBackers ?? 0);
@@ -126,6 +128,7 @@ export default function AlternateRoutesShowcase() {
       if (!voterKey) setVoterKey(effectiveKey);
       const current = myVotes[voyageId];
       const action: 'set' | 'remove' = current === tier ? 'remove' : 'set';
+      const reqSeq = ++voteRequestSeqRef.current;
 
       setBusyId(voyageId);
       setStatusMessage(null);
@@ -141,6 +144,7 @@ export default function AlternateRoutesShowcase() {
           }),
         });
         const data = (await res.json()) as VoyageVotesResponse;
+        if (voteRequestSeqRef.current !== reqSeq) return;
         if (!res.ok || !data.success) {
           setStatusMessage({
             type: 'error',
@@ -161,12 +165,15 @@ export default function AlternateRoutesShowcase() {
                 : 'Added your "I\'d Join" vote to the expedition ballot.',
         });
       } catch {
+        if (voteRequestSeqRef.current !== reqSeq) return;
         setStatusMessage({
           type: 'error',
           text: 'Network error recording your vote. Please try again.',
         });
       } finally {
-        setBusyId(null);
+        if (voteRequestSeqRef.current === reqSeq) {
+          setBusyId(null);
+        }
       }
     },
     [voterKey, myVotes]
@@ -221,6 +228,7 @@ export default function AlternateRoutesShowcase() {
             const tally = tallies[preset.id];
             const myTier = myVotes[preset.id];
             const isBusy = busyId === preset.id;
+            const anyVoteBusy = busyId !== null;
             const rank = cardIdx + 1;
             const score = computeVoyageMomentumScore(tally);
 
@@ -299,25 +307,29 @@ export default function AlternateRoutesShowcase() {
                   <div className="grid grid-cols-2 gap-1.5">
                     <button
                       type="button"
-                      disabled={isBusy}
+                      disabled={anyVoteBusy}
+                      aria-busy={isBusy || undefined}
                       aria-pressed={myTier === 'top_pick'}
                       onClick={() => void handleVote(preset.id, 'top_pick')}
-                      className={`inline-flex min-h-[44px] items-center justify-center gap-1 rounded-full border px-2 py-1.5 font-mono text-[10px] font-bold uppercase tracking-[0.04em] transition-colors cursor-pointer disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D84F29] ${
+                      className={`inline-flex min-h-[44px] items-center justify-center gap-1 rounded-full border px-2 py-1.5 font-mono text-[10px] font-bold uppercase tracking-[0.04em] transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D84F29] ${
                         myTier === 'top_pick'
                           ? 'border-[#D84F29] bg-[#D84F29] text-white'
                           : 'border-[#B08B4B] bg-[#F2F4E7] text-[#09384E] hover:bg-[#E3F0F0]'
                       }`}
                     >
                       <Star className="h-3 w-3 shrink-0" aria-hidden="true" />
-                      <span>{myTier === 'top_pick' ? '#1 Pick' : 'My #1 Pick'}</span>
+                      <span>
+                        {isBusy ? 'Saving…' : myTier === 'top_pick' ? '#1 Pick' : 'My #1 Pick'}
+                      </span>
                     </button>
 
                     <button
                       type="button"
-                      disabled={isBusy}
+                      disabled={anyVoteBusy}
+                      aria-busy={isBusy || undefined}
                       aria-pressed={myTier === 'would_join' || myTier === 'top_pick'}
                       onClick={() => void handleVote(preset.id, 'would_join')}
-                      className={`inline-flex min-h-[44px] items-center justify-center gap-1 rounded-full border px-2 py-1.5 font-mono text-[10px] font-bold uppercase tracking-[0.04em] transition-colors cursor-pointer disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B7A5E] ${
+                      className={`inline-flex min-h-[44px] items-center justify-center gap-1 rounded-full border px-2 py-1.5 font-mono text-[10px] font-bold uppercase tracking-[0.04em] transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B7A5E] ${
                         myTier === 'would_join'
                           ? 'border-[#1B7A5E] bg-[#1B7A5E] text-white'
                           : myTier === 'top_pick'

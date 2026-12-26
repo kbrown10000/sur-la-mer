@@ -95,9 +95,11 @@ export default function VoyageCrewInterestPanel({
 
   const activeVoyageIdRef = useRef(effectiveVoyageId);
   const sessionEpochRef = useRef(0);
+  const mutationSeqRef = useRef(0);
   if (activeVoyageIdRef.current !== effectiveVoyageId) {
     activeVoyageIdRef.current = effectiveVoyageId;
     sessionEpochRef.current += 1;
+    mutationSeqRef.current += 1;
   }
   const regsSeqRef = useRef(0);
   const hostsSeqRef = useRef(0);
@@ -254,17 +256,25 @@ export default function VoyageCrewInterestPanel({
     [timeline.legs]
   );
 
+  const closeEditor = () => {
+    mutationSeqRef.current += 1;
+    setEditingLeg(null);
+    setFeedback({ kind: 'idle' });
+  };
+
   const openEditor = (legNumber: number) => {
     if (!crew) {
       openAuthModal({
         mode: 'login',
         reason: 'Sign in with your crew account to raise your hand for specific legs on this voyage.',
         onAuthenticated: () => {
+          mutationSeqRef.current += 1;
           setEditingLeg(legNumber);
         },
       });
       return;
     }
+    mutationSeqRef.current += 1;
     const mine = (regsByLeg.get(legNumber) ?? []).find((r) => r.crewId === crew.id);
     setStatus(mine?.status === 'confirmed' ? 'in' : mine?.status ?? 'in');
     setRole(mine?.participationRole ?? 'sail_crew');
@@ -279,6 +289,7 @@ export default function VoyageCrewInterestPanel({
     if (!crew) return;
     const targetVoyageId = effectiveVoyageId;
     const requestEpoch = sessionEpochRef.current;
+    const reqSeq = ++mutationSeqRef.current;
     setFeedback({ kind: 'saving' });
     try {
       const res = await fetch('/api/legs/registrations', {
@@ -302,22 +313,27 @@ export default function VoyageCrewInterestPanel({
         return;
       }
       if (!res.ok) {
-        setFeedback({
-          kind: 'error',
-          text: data?.message || 'Could not update leg signup.',
-        });
+        if (mutationSeqRef.current === reqSeq) {
+          setFeedback({
+            kind: 'error',
+            text: data?.message || 'Could not update leg signup.',
+          });
+        }
         return;
       }
-      setFeedback({
-        kind: 'ok',
-        text: `Signed up for Leg ${legNumber}.`,
-      });
-      setEditingLeg(null);
-      await fetchRegs();
+      if (mutationSeqRef.current === reqSeq) {
+        setFeedback({
+          kind: 'ok',
+          text: `Signed up for Leg ${legNumber}.`,
+        });
+        setEditingLeg((prev) => (prev === legNumber ? null : prev));
+      }
+      void fetchRegs();
     } catch {
       if (
         activeVoyageIdRef.current === targetVoyageId &&
-        sessionEpochRef.current === requestEpoch
+        sessionEpochRef.current === requestEpoch &&
+        mutationSeqRef.current === reqSeq
       ) {
         setFeedback({ kind: 'error', text: 'Network error saving signup.' });
       }
@@ -328,6 +344,7 @@ export default function VoyageCrewInterestPanel({
     if (!crew) return;
     const targetVoyageId = effectiveVoyageId;
     const requestEpoch = sessionEpochRef.current;
+    const reqSeq = ++mutationSeqRef.current;
     setFeedback({ kind: 'saving' });
     try {
       const res = await fetch(
@@ -341,16 +358,19 @@ export default function VoyageCrewInterestPanel({
         return;
       }
       if (res.ok) {
-        setFeedback({ kind: 'ok', text: `Withdrew from Leg ${legNumber}.` });
-        setEditingLeg(null);
-        await fetchRegs();
-      } else {
+        if (mutationSeqRef.current === reqSeq) {
+          setFeedback({ kind: 'ok', text: `Withdrew from Leg ${legNumber}.` });
+          setEditingLeg((prev) => (prev === legNumber ? null : prev));
+        }
+        void fetchRegs();
+      } else if (mutationSeqRef.current === reqSeq) {
         setFeedback({ kind: 'error', text: 'Unable to remove signup.' });
       }
     } catch {
       if (
         activeVoyageIdRef.current === targetVoyageId &&
-        sessionEpochRef.current === requestEpoch
+        sessionEpochRef.current === requestEpoch &&
+        mutationSeqRef.current === reqSeq
       ) {
         setFeedback({ kind: 'error', text: 'Network error removing signup.' });
       }
@@ -645,7 +665,7 @@ export default function VoyageCrewInterestPanel({
                   <button
                     type="button"
                     aria-pressed={Boolean(myReg)}
-                    onClick={() => (isEditing ? setEditingLeg(null) : openEditor(legNumber))}
+                    onClick={() => (isEditing ? closeEditor() : openEditor(legNumber))}
                     className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-full border px-4 py-1.5 font-mono text-[11px] font-bold uppercase tracking-[0.08em] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E] cursor-pointer ${
                       myReg
                         ? 'border-[#1B7A5E] bg-[#1B7A5E] text-[#FAFBF4] hover:bg-[#145F49] shadow-sm'
@@ -753,8 +773,9 @@ export default function VoyageCrewInterestPanel({
                     {myReg ? (
                       <button
                         type="button"
+                        disabled={feedback.kind === 'saving'}
                         onClick={() => handleWithdraw(legNumber)}
-                        className="inline-flex items-center gap-1 font-mono text-[11px] font-bold text-[#D84F29] hover:underline cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D84F29] rounded"
+                        className="inline-flex items-center gap-1 font-mono text-[11px] font-bold text-[#D84F29] hover:underline disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D84F29] rounded"
                       >
                         <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                         <span>Remove My Signup</span>
@@ -767,7 +788,7 @@ export default function VoyageCrewInterestPanel({
                     <div className="flex items-center gap-2">
                       <button
                         type="button"
-                        onClick={() => setEditingLeg(null)}
+                        onClick={closeEditor}
                         className="rounded-full border border-[#D4D7C5] bg-[#F2F4E7] px-4 py-1.5 font-mono text-[11px] font-bold uppercase text-[#2D4E5E] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E]"
                       >
                         Cancel

@@ -23,14 +23,25 @@ const NO_STORE_HEADERS = { 'Cache-Control': 'no-store, max-age=0' };
 
 const MAX_CORRIDOR_IDS_PARAM = 30;
 
-const RESERVED_OBJECT_KEYS = new Set([
+const RESERVED_OBJECT_KEYS = new Set<string>([
   '__proto__',
   'constructor',
   'prototype',
-  'toString',
-  'valueOf',
-  'hasOwnProperty',
+  'tostring',
+  'tolocalestring',
+  'valueof',
+  'hasownproperty',
+  'isprototypeof',
+  'propertyisenumerable',
+  '__definegetter__',
+  '__definesetter__',
+  '__lookupgetter__',
+  '__lookupsetter__',
 ]);
+
+function isReservedObjectKey(key: string): boolean {
+  return RESERVED_OBJECT_KEYS.has(key.toLowerCase());
+}
 
 interface RawAnchorageNoteRow {
   id: string;
@@ -58,7 +69,7 @@ const CreateAnchorageNoteSchema = z.object({
     .trim()
     .min(1)
     .max(120)
-    .refine((v) => !RESERVED_OBJECT_KEYS.has(v), {
+    .refine((v) => !isReservedObjectKey(v), {
       message: 'Invalid anchorage identifier.',
     }),
   legNumber: z.number().int().min(1),
@@ -82,7 +93,7 @@ export async function GET(req: NextRequest): Promise<
     let effectiveAnchorageId: string | undefined;
     if (rawAnchorageId !== null && rawAnchorageId.trim() !== '') {
       const trimmed = rawAnchorageId.trim();
-      if (trimmed.length > 120 || RESERVED_OBJECT_KEYS.has(trimmed)) {
+      if (trimmed.length > 120 || isReservedObjectKey(trimmed)) {
         return NextResponse.json(
           { success: false, message: 'Invalid anchorageId query parameter.' },
           { status: 400, headers: NO_STORE_HEADERS }
@@ -109,7 +120,7 @@ export async function GET(req: NextRequest): Promise<
         );
       }
       for (const cid of unique) {
-        if (RESERVED_OBJECT_KEYS.has(cid) || !CORRIDOR_EDGE_MAP.has(cid)) {
+        if (isReservedObjectKey(cid) || !CORRIDOR_EDGE_MAP.has(cid)) {
           return NextResponse.json(
             {
               success: false,
@@ -349,7 +360,7 @@ export async function POST(req: NextRequest): Promise<
     }
 
     const corridorId = rawCorridorId?.trim() || null;
-    if (corridorId && (RESERVED_OBJECT_KEYS.has(corridorId) || !CORRIDOR_EDGE_MAP.has(corridorId))) {
+    if (corridorId && (isReservedObjectKey(corridorId) || !CORRIDOR_EDGE_MAP.has(corridorId))) {
       return NextResponse.json(
         {
           success: false,

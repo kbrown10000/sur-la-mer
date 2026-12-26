@@ -639,6 +639,7 @@ export default function AlternateRouteBallot({
           const rank = rankById.get(entry.id);
           const myTier = myVotes[entry.id];
           const isBusy = busyVoyageId === entry.id;
+          const anyVoteBusy = busyVoyageId !== null;
           const tally = tallies[entry.id] ?? {
             voyageId: entry.id,
             topPickCount: 0,
@@ -831,25 +832,29 @@ export default function AlternateRouteBallot({
                 <div className="flex flex-wrap items-center gap-2">
                   <button
                     type="button"
-                    disabled={isBusy}
+                    disabled={anyVoteBusy}
+                    aria-busy={isBusy || undefined}
                     aria-pressed={myTier === 'top_pick'}
                     onClick={() => handleToggleTopPick(entry.id)}
-                    className={`inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-full border px-3 py-2 font-mono text-[11px] font-bold uppercase tracking-[0.06em] transition-colors cursor-pointer disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D84F29] focus-visible:ring-offset-2 ${
+                    className={`inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-full border px-3 py-2 font-mono text-[11px] font-bold uppercase tracking-[0.06em] transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D84F29] focus-visible:ring-offset-2 ${
                       myTier === 'top_pick'
                         ? 'border-[#D84F29] bg-[#D84F29] text-white'
                         : 'border-[#B08B4B] bg-[#FAFBF4] text-[#09384E] hover:bg-[#E3F0F0]'
                     }`}
                   >
                     <Star className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                    <span>{myTier === 'top_pick' ? '#1 Pick' : 'My #1 Pick'}</span>
+                    <span>
+                      {isBusy ? 'Saving…' : myTier === 'top_pick' ? '#1 Pick' : 'My #1 Pick'}
+                    </span>
                   </button>
 
                   <button
                     type="button"
-                    disabled={isBusy}
+                    disabled={anyVoteBusy}
+                    aria-busy={isBusy || undefined}
                     aria-pressed={myTier === 'would_join' || myTier === 'top_pick'}
                     onClick={() => handleToggleWouldJoin(entry.id)}
-                    className={`inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-full border px-3 py-2 font-mono text-[11px] font-bold uppercase tracking-[0.06em] transition-colors cursor-pointer disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B7A5E] focus-visible:ring-offset-2 ${
+                    className={`inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-full border px-3 py-2 font-mono text-[11px] font-bold uppercase tracking-[0.06em] transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B7A5E] focus-visible:ring-offset-2 ${
                       myTier === 'would_join'
                         ? 'border-[#1B7A5E] bg-[#1B7A5E] text-white'
                         : myTier === 'top_pick'
@@ -966,8 +971,9 @@ export default function AlternateRouteBallot({
                     </div>
                     <button
                       type="submit"
-                      disabled={isBusy}
-                      className="inline-flex min-h-[40px] w-full items-center justify-center rounded-full bg-[#09384E] px-4 py-2 font-mono text-[11px] font-bold uppercase tracking-[0.1em] text-[#FAFBF4] hover:bg-[#1B576E] transition-colors disabled:opacity-50 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E] focus-visible:ring-offset-2"
+                      disabled={anyVoteBusy}
+                      aria-busy={isBusy || undefined}
+                      className="inline-flex min-h-[40px] w-full items-center justify-center rounded-full bg-[#09384E] px-4 py-2 font-mono text-[11px] font-bold uppercase tracking-[0.1em] text-[#FAFBF4] hover:bg-[#1B576E] transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E] focus-visible:ring-offset-2"
                     >
                       {isBusy ? 'Saving…' : 'Save Vote & Pitch'}
                     </button>

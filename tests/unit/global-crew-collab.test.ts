@@ -38,7 +38,11 @@ import {
 import { CORRIDOR_EDGES } from '@/data/network/corridors';
 import { CURATED_VOYAGE_PRESETS } from '@/data/network/voyage-presets';
 import { resetFallbackLegHostsForTests } from '@/lib/leg-hosts-store';
-import { resetFallbackPlannerStore } from '@/lib/planner-store';
+import {
+  getFallbackPlannerStore,
+  parseVoyageIdParam,
+  resetFallbackPlannerStore,
+} from '@/lib/planner-store';
 import * as supabaseServer from '@/lib/supabase/server';
 import type { LegHostRecord } from '@/types/leg-hosts';
 import type { AnchorageNoteRecord } from '@/types/planner';
@@ -893,6 +897,187 @@ describe('Phase 2: Global Crew Collaboration Across All 9 Voyages', () => {
       expect(sql).not.toMatch(/create policy .* on public\.leg_host_contacts/i);
       expect(sql).not.toMatch(/drop table .*voyage_route_votes/i);
       expect(sql).not.toMatch(/alter table .*voyage_route_votes/i);
+    });
+  });
+
+  describe('Prototype-key security & runtime integrity hardening', () => {
+    it('rejects all Object.prototype keys and mixed-case variants in parseVoyageIdParam, POST /api/passages/notes, and PUT /api/legs/registrations', async () => {
+      const { cookie } = await signupCrew('proto-guard', 'Proto Guard', '10.92.0.55');
+      const blockedKeys = [
+        'toLocaleString',
+        'isPrototypeOf',
+        'propertyIsEnumerable',
+        '__defineGetter__',
+        '__defineSetter__',
+        '__lookupGetter__',
+        '__lookupSetter__',
+        '__proto__',
+        'constructor',
+        'prototype',
+        'toString',
+        'valueOf',
+        'hasOwnProperty',
+        'ToLocaleString',
+        'ISPROTOTYPEOF',
+        'PropertyIsEnumerable',
+        '__DEFINEGETTER__',
+        'CoNsTrUcToR',
+      ];
+
+      for (const key of blockedKeys) {
+        expect(parseVoyageIdParam(key)).toBe('invalid');
+
+        const noteVoyageRes = await notesPOST(
+          makeReq(
+            'http://localhost:3000/api/passages/notes',
+            'POST',
+            {
+              voyageId: key,
+              anchorageId: 'test-cove',
+              legNumber: 1,
+              body: 'Probing reserved voyageId key.',
+            },
+            { cookie }
+          )
+        );
+        expect(noteVoyageRes.status).toBe(400);
+
+        const noteAnchorageRes = await notesPOST(
+          makeReq(
+            'http://localhost:3000/api/passages/notes',
+            'POST',
+            {
+              voyageId: 'sb-to-south-pacific',
+              anchorageId: key,
+              legNumber: 1,
+              body: 'Probing reserved anchorageId key.',
+            },
+            { cookie }
+          )
+        );
+        expect(noteAnchorageRes.status).toBe(400);
+
+        const regRes = await regsPUT(
+          makeReq(
+            'http://localhost:3000/api/legs/registrations',
+            'PUT',
+            {
+              voyageId: key,
+              legNumber: 1,
+              status: 'in',
+              participationRole: 'sail_crew',
+              partySize: 1,
+              note: 'Probing reserved voyageId key.',
+            },
+            { cookie }
+          )
+        );
+        expect(regRes.status).toBe(400);
+      }
+    });
+
+    it('GET /api/voyages/votes never mutates Object.prototype.toLocaleString or coerces counts in fallback or Supabase mode even with legacy prototype-key rows', async () => {
+      const beforeProtoKeys = Object.getOwnPropertyNames(
+        Object.prototype.toLocaleString
+      );
+
+      // Defense-in-depth fallback path: inject legacy rows directly into fallback store
+      const store = getFallbackPlannerStore();
+      store.anchorageNotes.push({
+        id: 'legacy-proto-note',
+        voyageId: 'toLocaleString',
+        corridorId: null,
+        anchorageId: 'legacy-cove',
+        legNumber: 1,
+        crewId: 'crew-legacy',
+        body: 'Legacy note row',
+        createdAt: '2026-12-26T00:00:00.000Z',
+      });
+      store.legRegistrations.push({
+        id: 'legacy-proto-reg',
+        crewId: 'crew-legacy',
+        voyageId: 'toLocaleString',
+        corridorId: null,
+        legNumber: 1,
+        status: 'in',
+        participationRole: 'sail_crew',
+        partySize: 1,
+        note: 'Legacy reg row',
+        updatedAt: '2026-12-26T00:00:00.000Z',
+      });
+
+      const fallbackRes = await votesGET(
+        makeReq('http://localhost:3000/api/voyages/votes', 'GET')
+      );
+      expect(fallbackRes.status).toBe(200);
+      const fallbackData = await fallbackRes.json();
+      expect(fallbackData.success).toBe(true);
+      expect(Object.prototype.hasOwnProperty.call(fallbackData.tallies, 'toLocaleString')).toBe(false);
+      expect(Object.getOwnPropertyNames(Object.prototype.toLocaleString)).toEqual(
+        beforeProtoKeys
+      );
+      expect(JSON.stringify(fallbackData)).not.toContain('function toLocaleString');
+
+      // Defense-in-depth Supabase path: mocked Supabase returns legacy prototype-key rows
+      const mockTables: Record<string, Array<Record<string, unknown>>> = {
+        voyage_route_votes: [
+          {
+            id: 'v-proto',
+            voyage_id: 'toLocaleString',
+            voter_key: 'anon_legacy',
+            crew_id: null,
+            voter_name: 'Legacy',
+            preference_tier: 'top_pick',
+            pitch_note: null,
+            updated_at: '2026-12-26T00:00:00.000Z',
+          },
+        ],
+        leg_registrations: [
+          { voyage_id: 'toLocaleString', crew_id: 'crew-1', party_size: 2 },
+          { voyage_id: 'isPrototypeOf', crew_id: 'crew-2', party_size: 1 },
+        ],
+        leg_hosts: [
+          { voyage_id: 'propertyIsEnumerable', leg_number: 1 },
+        ],
+        anchorage_notes: [
+          { voyage_id: 'toLocaleString' },
+          { voyage_id: 'isPrototypeOf' },
+        ],
+      };
+
+      const makeMockBuilder = (table: string) => {
+        const rows = mockTables[table] ?? [];
+        const builder = {
+          select: vi.fn(() => {
+            if (table === 'voyage_route_votes') return builder;
+            return Promise.resolve({ data: rows, error: null });
+          }),
+          order: vi.fn(() => Promise.resolve({ data: rows, error: null })),
+          in: vi.fn(() => Promise.resolve({ data: [], error: null })),
+        };
+        return builder;
+      };
+
+      vi.spyOn(supabaseServer, 'getSupabaseServerClient').mockReturnValue({
+        from: vi.fn((table: string) => makeMockBuilder(table)),
+      } as unknown as ReturnType<typeof supabaseServer.getSupabaseServerClient>);
+
+      const supaRes = await votesGET(
+        makeReq('http://localhost:3000/api/voyages/votes', 'GET')
+      );
+      expect(supaRes.status).toBe(200);
+      const supaData = await supaRes.json();
+      expect(supaData.success).toBe(true);
+      expect(supaData.fallback).toBe(false);
+      expect(Object.prototype.hasOwnProperty.call(supaData.tallies, 'toLocaleString')).toBe(false);
+      expect(Object.prototype.hasOwnProperty.call(supaData.tallies, 'isPrototypeOf')).toBe(false);
+      expect(
+        Object.prototype.hasOwnProperty.call(supaData.tallies, 'propertyIsEnumerable')
+      ).toBe(false);
+      expect(Object.getOwnPropertyNames(Object.prototype.toLocaleString)).toEqual(
+        beforeProtoKeys
+      );
+      expect(JSON.stringify(supaData)).not.toContain('function toLocaleString');
     });
   });
 });

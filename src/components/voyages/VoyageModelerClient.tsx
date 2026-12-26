@@ -603,6 +603,7 @@ export default function VoyageModelerClient() {
   const [totalUniqueBackers, setTotalUniqueBackers] = useState<number>(0);
   const [totalTopPicks, setTotalTopPicks] = useState<number>(0);
   const [busyVoyageId, setBusyVoyageId] = useState<string | null>(null);
+  const voteRequestSeqRef = useRef(0);
   const [voteFeedback, setVoteFeedback] = useState<{
     type: 'success' | 'error';
     text: string;
@@ -986,6 +987,7 @@ export default function VoyageModelerClient() {
 
   const loadRouteVotes = useCallback(async (activeVoterKey?: string) => {
     const effectiveKey = activeVoterKey ?? voterKey;
+    const reqSeq = ++voteRequestSeqRef.current;
     try {
       const qs = effectiveKey
         ? `?voterKey=${encodeURIComponent(effectiveKey)}`
@@ -993,6 +995,7 @@ export default function VoyageModelerClient() {
       const res = await fetch(`/api/voyages/votes${qs}`, { cache: 'no-store' });
       if (!res.ok) return;
       const data = (await res.json()) as VoyageVotesResponse;
+      if (voteRequestSeqRef.current !== reqSeq) return;
       if (data.success) {
         setTallies(data.tallies ?? {});
         setMyVotes(data.myVotes ?? {});
@@ -1001,13 +1004,18 @@ export default function VoyageModelerClient() {
       }
     } catch {
       // Graceful offline fallback keeps ballot usable without console errors
+    } finally {
+      if (voteRequestSeqRef.current === reqSeq) {
+        setBusyVoyageId(null);
+      }
     }
   }, [voterKey]);
 
+  const crewId = crew?.id ?? null;
   useEffect(() => {
-    if (!voterKey && !crew) return;
+    if (!voterKey && !crewId) return;
     void loadRouteVotes(voterKey);
-  }, [voterKey, crew?.id, loadRouteVotes]);
+  }, [voterKey, crewId, loadRouteVotes]);
 
   // Fetch live destination marine/inland weather gracefully (zero console errors)
   useEffect(() => {
@@ -1542,6 +1550,7 @@ export default function VoyageModelerClient() {
     ) => {
       const effectiveKey = voterKey || getOrCreateVoyageVoterKey();
       if (!voterKey) setVoterKey(effectiveKey);
+      const reqSeq = ++voteRequestSeqRef.current;
       setBusyVoyageId(voyageId);
       setVoteFeedback(null);
       try {
@@ -1560,6 +1569,7 @@ export default function VoyageModelerClient() {
           body: JSON.stringify(body),
         });
         const data = (await res.json()) as VoyageVotesResponse;
+        if (voteRequestSeqRef.current !== reqSeq) return;
         if (!res.ok || !data.success) {
           setVoteFeedback({
             type: 'error',
@@ -1579,12 +1589,15 @@ export default function VoyageModelerClient() {
               : 'Added your "I\'d Join" vote to the expedition ballot.',
         });
       } catch {
+        if (voteRequestSeqRef.current !== reqSeq) return;
         setVoteFeedback({
           type: 'error',
           text: 'Network error recording your vote. Please try again.',
         });
       } finally {
-        setBusyVoyageId(null);
+        if (voteRequestSeqRef.current === reqSeq) {
+          setBusyVoyageId(null);
+        }
       }
     },
     [voterKey]
@@ -1594,6 +1607,7 @@ export default function VoyageModelerClient() {
     async (voyageId: string) => {
       const effectiveKey = voterKey || getOrCreateVoyageVoterKey();
       if (!voterKey) setVoterKey(effectiveKey);
+      const reqSeq = ++voteRequestSeqRef.current;
       setBusyVoyageId(voyageId);
       setVoteFeedback(null);
       try {
@@ -1607,6 +1621,7 @@ export default function VoyageModelerClient() {
           }),
         });
         const data = (await res.json()) as VoyageVotesResponse;
+        if (voteRequestSeqRef.current !== reqSeq) return;
         if (!res.ok || !data.success) {
           setVoteFeedback({
             type: 'error',
@@ -1623,12 +1638,15 @@ export default function VoyageModelerClient() {
           text: 'Removed your vote from this route.',
         });
       } catch {
+        if (voteRequestSeqRef.current !== reqSeq) return;
         setVoteFeedback({
           type: 'error',
           text: 'Network error removing your vote. Please try again.',
         });
       } finally {
-        setBusyVoyageId(null);
+        if (voteRequestSeqRef.current === reqSeq) {
+          setBusyVoyageId(null);
+        }
       }
     },
     [voterKey]
