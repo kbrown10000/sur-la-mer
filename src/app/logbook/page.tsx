@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import DepartureCountdownBanner from '@/components/logbook/DepartureCountdownBanner';
+import SkipperTrackerPanel from '@/components/logbook/SkipperTrackerPanel';
 import ExpeditionCalendarMatrix from '@/components/logbook/ExpeditionCalendarMatrix';
 import CaptainsLogbookFeed from '@/components/logbook/CaptainsLogbookFeed';
 import { SEEDED_LOGBOOK_DISPATCHES } from '@/data/expedition-calendar';
@@ -21,6 +22,7 @@ export default function LogbookPage() {
   return (
     <div className="min-h-screen bg-[#F2F4E7]">
       <DepartureCountdownBanner />
+      <SkipperTrackerPanel />
       <ExpeditionCalendarMatrix />
       <CaptainsLogbookFeed initialDispatches={SEEDED_LOGBOOK_DISPATCHES} />
     </div>

@@ -28,6 +28,12 @@ import { PASSAGE_LEGS } from './passage-data';
 import { CANONICAL_PORTS } from '@/data/ports';
 import type { GeoBounds, RouteTrackPoint } from '@/types/voyage';
 import type { VoyageScenario } from '@/types/routing';
+import type { LiveTrackerSnapshot } from '@/types/tracker';
+import {
+  buildActualTrackGeoJSON,
+  buildGeoPinnedDispatchesGeoJSON,
+  type GeoPinnedDispatchFeatureProperties,
+} from '@/lib/tracker-math';
 import WindOverlayCanvas from './WindOverlayCanvas';
 import {
   Plus,
@@ -38,6 +44,7 @@ import {
   X,
   Radio,
   Globe,
+  BookOpen,
 } from 'lucide-react';
 
 export interface GlobeCustomFocusTarget {
@@ -63,6 +70,8 @@ export interface SatelliteGlobeMapProps {
   onWebGLError?: () => void;
   voyageScenario?: VoyageScenario;
   comparisonScenarios?: VoyageScenario[];
+  liveTrackerMode?: boolean;
+  liveTrackerSnapshot?: LiveTrackerSnapshot | null;
 }
 
 const SOURCE_IDS = {
@@ -73,6 +82,8 @@ const SOURCE_IDS = {
   storms: 'voyage-storms',
   milestones: 'voyage-milestones',
   anchorages: 'voyage-anchorages',
+  actualTrack: 'voyage-actual-gps-track',
+  logbookDispatches: 'voyage-logbook-dispatches',
 } as const;
 
 const LAYER_IDS = {
@@ -84,6 +95,9 @@ const LAYER_IDS = {
   plannedRoute: 'voyage-planned-route-line',
   sailedGlow: 'voyage-sailed-glow',
   sailedCore: 'voyage-sailed-core',
+  actualTrackGlow: 'voyage-actual-track-glow',
+  actualTrackCore: 'voyage-actual-track-core',
+  logbookPinDot: 'voyage-logbook-pins-dot',
   anchorageHalo: 'voyage-anchorage-halo',
   anchorageDot: 'voyage-anchorage-dot',
 } as const;
@@ -241,6 +255,8 @@ export default function SatelliteGlobeMap({
   onWebGLError,
   voyageScenario,
   comparisonScenarios,
+  liveTrackerMode = false,
+  liveTrackerSnapshot = null,
 }: SatelliteGlobeMapProps) {
   const scenarioTrackData = useMemo(
     () => buildScenarioTrackData(voyageScenario),
@@ -259,6 +275,8 @@ export default function SatelliteGlobeMap({
   const terrainEnabled = controlledTerrainEnabled;
   const [selectedAnchorage, setSelectedAnchorage] =
     useState<AnchorageFeatureProperties | null>(null);
+  const [selectedDispatchPin, setSelectedDispatchPin] =
+    useState<GeoPinnedDispatchFeatureProperties | null>(null);
   const [activeCoveIdx, setActiveCoveIdx] = useState<number>(0);
 
   const milestoneMarkersRef = useRef<
@@ -1244,6 +1262,149 @@ export default function SatelliteGlobeMap({
     syncTerrain(map, terrainEnabled);
   }, [terrainEnabled, isMapLoaded, syncTerrain]);
 
+  // Isolated effect for Live Boat Tracker actual GPS track (Reef Emerald #1B7A5E)
+  // and geo-pinned Captain's Logbook dispatch pins (Brass #C39F58)
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !isMapLoaded) return;
+
+    const actualGeo = buildActualTrackGeoJSON(liveTrackerSnapshot?.track ?? []);
+    const dispatchesGeo = buildGeoPinnedDispatchesGeoJSON(
+      liveTrackerSnapshot?.dispatches ?? []
+    );
+
+    const actualSrc = map.getSource(SOURCE_IDS.actualTrack) as
+      | maplibregl.GeoJSONSource
+      | undefined;
+    if (actualSrc) {
+      actualSrc.setData(actualGeo);
+    } else {
+      map.addSource(SOURCE_IDS.actualTrack, {
+        type: 'geojson',
+        data: actualGeo,
+      });
+      map.addLayer(
+        {
+          id: LAYER_IDS.actualTrackGlow,
+          type: 'line',
+          source: SOURCE_IDS.actualTrack,
+          layout: { 'line-cap': 'round', 'line-join': 'round' },
+          paint: {
+            'line-color': '#1B7A5E',
+            'line-width': 8,
+            'line-blur': 4,
+            'line-opacity': 0.35,
+          },
+        },
+        LAYER_IDS.anchorageHalo
+      );
+      map.addLayer(
+        {
+          id: LAYER_IDS.actualTrackCore,
+          type: 'line',
+          source: SOURCE_IDS.actualTrack,
+          layout: { 'line-cap': 'round', 'line-join': 'round' },
+          paint: {
+            'line-color': '#1B7A5E',
+            'line-width': 3.4,
+            'line-opacity': 0.96,
+          },
+        },
+        LAYER_IDS.anchorageHalo
+      );
+    }
+
+    const dispatchSrc = map.getSource(SOURCE_IDS.logbookDispatches) as
+      | maplibregl.GeoJSONSource
+      | undefined;
+    if (dispatchSrc) {
+      dispatchSrc.setData(dispatchesGeo);
+    } else {
+      map.addSource(SOURCE_IDS.logbookDispatches, {
+        type: 'geojson',
+        data: dispatchesGeo,
+      });
+      map.addLayer({
+        id: LAYER_IDS.logbookPinDot,
+        type: 'circle',
+        source: SOURCE_IDS.logbookDispatches,
+        paint: {
+          'circle-radius': [
+            'interpolate',
+            ['linear'],
+            ['zoom'],
+            1.5,
+            4.5,
+            8,
+            7,
+          ],
+          'circle-color': '#C39F58',
+          'circle-stroke-width': 2,
+          'circle-stroke-color': '#09384E',
+        },
+      });
+
+      map.on('mouseenter', LAYER_IDS.logbookPinDot, () => {
+        map.getCanvas().style.cursor = 'pointer';
+      });
+      map.on('mouseleave', LAYER_IDS.logbookPinDot, () => {
+        map.getCanvas().style.cursor = '';
+      });
+      map.on(
+        'click',
+        LAYER_IDS.logbookPinDot,
+        (e: maplibregl.MapLayerMouseEvent) => {
+          const feat = e.features?.[0];
+          if (!feat || !feat.properties) return;
+          const props =
+            feat.properties as unknown as GeoPinnedDispatchFeatureProperties;
+          setSelectedAnchorage(null);
+          setSelectedDispatchPin(props);
+        }
+      );
+    }
+
+    const showLiveLayers =
+      liveTrackerMode || Boolean(liveTrackerSnapshot?.hasUnderwayFixes);
+    const vis = showLiveLayers ? 'visible' : 'none';
+    if (map.getLayer(LAYER_IDS.actualTrackGlow)) {
+      map.setLayoutProperty(LAYER_IDS.actualTrackGlow, 'visibility', vis);
+    }
+    if (map.getLayer(LAYER_IDS.actualTrackCore)) {
+      map.setLayoutProperty(LAYER_IDS.actualTrackCore, 'visibility', vis);
+    }
+    if (map.getLayer(LAYER_IDS.logbookPinDot)) {
+      map.setLayoutProperty(
+        LAYER_IDS.logbookPinDot,
+        'visibility',
+        liveTrackerMode ? 'visible' : 'none'
+      );
+    }
+
+    if (liveTrackerMode) {
+      const liveLon =
+        liveTrackerSnapshot?.latestPosition?.lon ??
+        liveTrackerSnapshot?.baselineTelemetry.lon ??
+        -119.6883;
+      const liveLat =
+        liveTrackerSnapshot?.latestPosition?.lat ??
+        liveTrackerSnapshot?.baselineTelemetry.lat ??
+        34.4067;
+      boatMarkerRef.current?.setLngLat([liveLon, liveLat]);
+    } else {
+      setSelectedDispatchPin(null);
+      const activeScenario = scenarioTrackDataRef.current;
+      const boatFeat = buildBoatFeatureGeoJSON(
+        progressRef.current,
+        activeScenario.track,
+        activeScenario.portIndices
+      );
+      boatMarkerRef.current?.setLngLat(
+        boatFeat.geometry.coordinates as [number, number]
+      );
+    }
+  }, [liveTrackerMode, liveTrackerSnapshot, isMapLoaded]);
+
   const handleZoomStep = (delta: number) => {
     const map = mapRef.current;
     if (!map) return;
@@ -1397,6 +1558,53 @@ export default function SatelliteGlobeMap({
                 className="rounded-full bg-[#D84F29] hover:bg-[#BD3F1D] px-3 py-1 text-[11px] font-bold text-[#FAFBF4] transition-colors"
               >
                 Join Leg
+              </Link>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Selected Geo-Pinned Logbook Dispatch Card */}
+      {selectedDispatchPin && !selectedAnchorage && (
+        <div className="absolute bottom-3 left-3 sm:bottom-4 sm:left-4 z-30 w-[calc(100%-64px)] max-w-[300px] rounded-xl border border-[#C39F58] bg-[#FAFBF4] text-[#09384E] shadow-[0_14px_34px_rgba(9,56,78,0.34)] overflow-hidden">
+          <div className="flex items-center justify-between gap-2 bg-[#09384E] px-3.5 py-2 text-[#FAFBF4]">
+            <div className="flex items-center gap-1.5 min-w-0">
+              <BookOpen className="h-3.5 w-3.5 text-[#C39F58] shrink-0" aria-hidden="true" />
+              <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-[#E5CC8F] truncate">
+                {selectedDispatchPin.logNumber} &bull; {selectedDispatchPin.source}
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setSelectedDispatchPin(null)}
+              aria-label="Close dispatch preview"
+              className="rounded-full p-0.5 text-[#CBE3E6] hover:bg-white/15 hover:text-white transition-colors"
+            >
+              <X className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
+          </div>
+          <div className="p-3.5 space-y-2">
+            <div>
+              <h4 className="font-display text-lg leading-tight tracking-[0.02em] text-[#09384E]">
+                {selectedDispatchPin.title}
+              </h4>
+              <p className="font-mono text-[10px] text-[#53717F] mt-0.5 tabular-nums">
+                {selectedDispatchPin.locationLabel} &bull; {selectedDispatchPin.formattedCoords}
+              </p>
+            </div>
+            <p className="text-[11px] text-[#2D4E5E] leading-snug line-clamp-3">
+              {selectedDispatchPin.summary}
+            </p>
+            <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-[#E5E7D8]">
+              <span className="font-mono text-[10px] text-[#53717F] truncate">
+                {selectedDispatchPin.author}
+              </span>
+              <Link
+                href={selectedDispatchPin.href || `/logbook#dispatch-${selectedDispatchPin.id}`}
+                className="inline-flex items-center gap-1 rounded-full bg-[#09384E] hover:bg-[#0E465F] px-3 py-1 font-mono text-[10px] font-bold uppercase tracking-wider text-[#FAFBF4] transition-colors"
+              >
+                <span>Open Dispatch</span>
+                <ArrowUpRight className="h-3 w-3" aria-hidden="true" />
               </Link>
             </div>
           </div>

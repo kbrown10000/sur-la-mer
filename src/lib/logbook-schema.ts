@@ -83,6 +83,16 @@ export const LogbookSubmissionSchema = z.object({
       }
     )
     .optional(),
+  lat: z.coerce.number().finite().min(-90).max(90).optional(),
+  lon: z.coerce.number().finite().min(-180).max(180).optional(),
+  voyageId: z
+    .string()
+    .trim()
+    .min(1)
+    .max(120)
+    .regex(/^[a-z0-9][a-z0-9_-]{0,119}$/i, 'Invalid voyageId format')
+    .optional(),
+  corridorId: z.string().trim().min(1).max(120).optional(),
   website: z.string().optional(), // honeypot
 });
 

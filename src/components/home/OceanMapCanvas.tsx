@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import dynamic from 'next/dynamic';
+import Link from 'next/link';
 import {
   Check,
   Globe,
@@ -13,11 +14,14 @@ import {
   Compass,
   Mountain,
   SlidersHorizontal,
+  Radio,
+  Satellite,
 } from 'lucide-react';
 import FlatChartCanvas from './FlatChartCanvas';
 import type { GlobeCustomFocusTarget } from './SatelliteGlobeMap';
 import { PASSAGE_LEGS } from './passage-data';
 import { hasWebGL2Support } from '@/lib/maplibre-style';
+import type { LiveTrackerSnapshot } from '@/types/tracker';
 
 const SatelliteGlobeMap = dynamic(() => import('./SatelliteGlobeMap'), {
   ssr: false,
@@ -78,12 +82,42 @@ export default function OceanMapCanvas({
   const [isHarborView, setIsHarborView] = useState<boolean>(false);
   const [terrainEnabled, setTerrainEnabled] = useState<boolean>(true);
   const [orbitResetNonce, setOrbitResetNonce] = useState<number>(0);
+  const [trackerViewMode, setTrackerViewMode] = useState<'simulated' | 'live'>(
+    'simulated'
+  );
+  const [trackerSnapshot, setTrackerSnapshot] =
+    useState<LiveTrackerSnapshot | null>(null);
 
   const mapMode = controlledMapMode ?? internalMode;
   const activeLeg = PASSAGE_LEGS[activePortIndex] || PASSAGE_LEGS[0];
 
   useEffect(() => {
     setWebglReady(hasWebGL2Support());
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    const loadTracker = async () => {
+      try {
+        const res = await fetch('/api/tracker/live', { cache: 'no-store' });
+        if (!res.ok) return;
+        const data = (await res.json()) as LiveTrackerSnapshot;
+        if (!cancelled && data.success) {
+          setTrackerSnapshot(data);
+        }
+      } catch {
+        // Keep simulated default gracefully
+      }
+    };
+    void loadTracker();
+    const onUpdated = () => {
+      void loadTracker();
+    };
+    window.addEventListener('slm:tracker-updated', onUpdated);
+    return () => {
+      cancelled = true;
+      window.removeEventListener('slm:tracker-updated', onUpdated);
+    };
   }, []);
 
   const setMapMode = (mode: 'globe' | 'flat') => {
@@ -146,6 +180,8 @@ export default function OceanMapCanvas({
             onHarborViewChange={handleHarborViewChange}
             customFocusTarget={customFocusTarget}
             onWebGLError={handleWebGLError}
+            liveTrackerMode={trackerViewMode === 'live'}
+            liveTrackerSnapshot={trackerSnapshot}
           />
         ) : (
           <FlatChartCanvas
@@ -156,6 +192,8 @@ export default function OceanMapCanvas({
             showStorms={showStorms}
             activePortIndex={activePortIndex}
             onSelectPort={onSelectPort}
+            liveTrackerMode={trackerViewMode === 'live'}
+            liveTrackerSnapshot={trackerSnapshot}
           />
         )}
 
@@ -281,6 +319,40 @@ export default function OceanMapCanvas({
                 </button>
               )}
             </div>
+
+            {/* Simulated Route | Live Tracker Mode Switcher (Reef Emerald / Pelagic + Brass — zero coral) */}
+            <div
+              role="group"
+              aria-label="Track display mode"
+              className="inline-flex items-center rounded-full border border-[#367684]/80 bg-[#05202E]/90 p-0.5"
+            >
+              <button
+                type="button"
+                aria-pressed={trackerViewMode === 'simulated'}
+                onClick={() => setTrackerViewMode('simulated')}
+                className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 font-mono text-[10px] uppercase tracking-[0.08em] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C39F58] ${
+                  trackerViewMode === 'simulated'
+                    ? 'bg-[#1B576E] text-[#FAFBF4] font-bold shadow-sm'
+                    : 'text-[#CBE3E6] font-semibold hover:text-[#FAFBF4]'
+                }`}
+              >
+                <Radio className="h-3 w-3 text-[#C39F58] shrink-0" aria-hidden="true" />
+                <span>Simulated Route</span>
+              </button>
+              <button
+                type="button"
+                aria-pressed={trackerViewMode === 'live'}
+                onClick={() => setTrackerViewMode('live')}
+                className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 font-mono text-[10px] uppercase tracking-[0.08em] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C39F58] ${
+                  trackerViewMode === 'live'
+                    ? 'bg-[#1B7A5E] text-[#FAFBF4] font-bold shadow-sm'
+                    : 'text-[#CBE3E6] font-semibold hover:text-[#FAFBF4]'
+                }`}
+              >
+                <Satellite className="h-3 w-3 text-[#C39F58] shrink-0" aria-hidden="true" />
+                <span>Live Tracker</span>
+              </button>
+            </div>
           </div>
 
           {/* Right Group: Single Unified Space-to-Harbor Dive / Orbit + 3D Terrain */}
@@ -339,6 +411,44 @@ export default function OceanMapCanvas({
               )
             )}
           </div>
+        </div>
+      )}
+
+      {/* Compact Live Tracker Telemetry Strip when Live Tracker mode is toggled ON */}
+      {trackerViewMode === 'live' && (
+        <div
+          data-testid="home-live-tracker-strip"
+          className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#1B7A5E]/60 bg-[#05202E] px-3.5 py-2 font-mono text-[11px] text-[#FAFBF4] tabular-nums"
+        >
+          <div className="flex flex-wrap items-center gap-2 min-w-0">
+            <span className="inline-flex items-center gap-1 rounded-full border border-[#C39F58]/60 bg-[#1B7A5E]/30 px-2 py-0.5 text-[9.5px] font-bold uppercase tracking-[0.1em] text-[#E5CC8F]">
+              <Satellite className="h-2.5 w-2.5" aria-hidden="true" />
+              <span>{trackerSnapshot?.freshnessLabel ?? 'PRE-DEPARTURE'}</span>
+            </span>
+            <span className="font-semibold text-[#FAFBF4] truncate">
+              {trackerSnapshot?.locationLabel ?? 'Santa Barbara Harbor • Marina 1'}
+            </span>
+            <span className="text-[#C39F58]">
+              {trackerSnapshot?.formattedCoords ?? '34°24.4′N, 119°41.3′W'}
+            </span>
+            {trackerSnapshot?.latestPosition?.sogKts !== null &&
+              trackerSnapshot?.latestPosition?.sogKts !== undefined && (
+                <span className="text-[#CBE3E6]">
+                  &bull; {trackerSnapshot.latestPosition.sogKts.toFixed(1)} kts
+                </span>
+              )}
+            {trackerSnapshot?.projection && (
+              <span className="text-[#CBE3E6]">
+                &bull; XTE {trackerSnapshot.projection.xteNM.toFixed(1)} NM
+              </span>
+            )}
+          </div>
+          <Link
+            href="/logbook"
+            className="text-[10.5px] font-bold uppercase tracking-[0.1em] text-[#E5CC8F] hover:text-[#FAFBF4] underline underline-offset-2 shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C39F58] rounded"
+          >
+            Ship&apos;s Log &rarr;
+          </Link>
         </div>
       )}
     </div>

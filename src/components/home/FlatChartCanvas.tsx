@@ -13,6 +13,7 @@ import { projectMercator, getBoatPosition } from '@/lib/voyage-math';
 import { getStormHeat, getWindVectorAt } from '@/lib/globe-geojson';
 import { PASSAGE_LEGS } from './passage-data';
 import { PassageLeg } from '@/types/voyage';
+import type { LiveTrackerSnapshot } from '@/types/tracker';
 import { Plus, Minus, RotateCcw } from 'lucide-react';
 
 function projFlat(lon: number, lat: number, W: number, H: number): { x: number; y: number } {
@@ -107,6 +108,8 @@ export interface FlatChartCanvasProps {
   showStorms: boolean;
   activePortIndex: number;
   onSelectPort: (idx: number) => void;
+  liveTrackerMode?: boolean;
+  liveTrackerSnapshot?: LiveTrackerSnapshot | null;
 }
 
 /**
@@ -121,6 +124,8 @@ export default function FlatChartCanvas({
   showStorms,
   activePortIndex,
   onSelectPort,
+  liveTrackerMode = false,
+  liveTrackerSnapshot = null,
 }: FlatChartCanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -272,6 +277,8 @@ export default function FlatChartCanvas({
     showStorms,
     activePortIndex,
     isGlobeFallback,
+    liveTrackerMode,
+    liveTrackerSnapshot,
   });
   renderStateRef.current = {
     progress,
@@ -280,6 +287,8 @@ export default function FlatChartCanvas({
     showStorms,
     activePortIndex,
     isGlobeFallback,
+    liveTrackerMode,
+    liveTrackerSnapshot,
   };
 
   useEffect(() => {
@@ -295,6 +304,8 @@ export default function FlatChartCanvas({
         showStorms: curShowStorms,
         activePortIndex: curActivePortIndex,
         isGlobeFallback: curIsGlobeFallback,
+        liveTrackerMode: curLiveTrackerMode,
+        liveTrackerSnapshot: curLiveTrackerSnapshot,
       } = renderStateRef.current;
 
       const canvas = canvasRef.current;
@@ -512,11 +523,65 @@ export default function FlatChartCanvas({
           ctx.stroke();
         });
 
-        const boatGlobe = projectOrtho(boat.lon, boat.lat, cam.lon, cam.lat, cx, cy, R);
+        // Actual GPS track & geo-pinned logbook dispatches on 2D globe fallback
+        if (
+          curLiveTrackerSnapshot &&
+          (curLiveTrackerMode || curLiveTrackerSnapshot.hasUnderwayFixes)
+        ) {
+          if (curLiveTrackerSnapshot.track.length >= 2) {
+            ctx.save();
+            ctx.strokeStyle = '#1B7A5E';
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            let startedLive = false;
+            curLiveTrackerSnapshot.track.forEach((pt) => {
+              const p = projectOrtho(pt.lon, pt.lat, cam.lon, cam.lat, cx, cy, R);
+              if (p.visible) {
+                if (!startedLive) {
+                  ctx.moveTo(p.x, p.y);
+                  startedLive = true;
+                } else {
+                  ctx.lineTo(p.x, p.y);
+                }
+              } else {
+                startedLive = false;
+              }
+            });
+            ctx.stroke();
+            ctx.restore();
+          }
+
+          if (curLiveTrackerMode) {
+            curLiveTrackerSnapshot.dispatches.forEach((d) => {
+              const p = projectOrtho(d.lon, d.lat, cam.lon, cam.lat, cx, cy, R);
+              if (!p.visible) return;
+              ctx.beginPath();
+              ctx.arc(p.x, p.y, 4.5, 0, Math.PI * 2);
+              ctx.fillStyle = '#C39F58';
+              ctx.fill();
+              ctx.strokeStyle = '#09384E';
+              ctx.lineWidth = 1.4;
+              ctx.stroke();
+            });
+          }
+        }
+
+        const beaconLon = curLiveTrackerMode
+          ? (curLiveTrackerSnapshot?.latestPosition?.lon ??
+            curLiveTrackerSnapshot?.baselineTelemetry.lon ??
+            boat.lon)
+          : boat.lon;
+        const beaconLat = curLiveTrackerMode
+          ? (curLiveTrackerSnapshot?.latestPosition?.lat ??
+            curLiveTrackerSnapshot?.baselineTelemetry.lat ??
+            boat.lat)
+          : boat.lat;
+
+        const boatGlobe = projectOrtho(beaconLon, beaconLat, cam.lon, cam.lat, cx, cy, R);
         if (boatGlobe.visible) {
           ctx.beginPath();
           ctx.arc(boatGlobe.x, boatGlobe.y, 6.5, 0, Math.PI * 2);
-          ctx.fillStyle = '#09384E';
+          ctx.fillStyle = curLiveTrackerMode ? '#1B7A5E' : '#09384E';
           ctx.fill();
           ctx.lineWidth = 2.5;
           ctx.strokeStyle = '#C39F58';
@@ -740,12 +805,58 @@ export default function FlatChartCanvas({
           ctx.fillText(leg.short, p.x, p.y + dy);
         });
 
+        // Actual GPS track & geo-pinned logbook dispatches on Flat Chart
+        if (
+          curLiveTrackerSnapshot &&
+          (curLiveTrackerMode || curLiveTrackerSnapshot.hasUnderwayFixes)
+        ) {
+          if (curLiveTrackerSnapshot.track.length >= 2) {
+            ctx.save();
+            ctx.strokeStyle = '#1B7A5E';
+            ctx.lineWidth = 3.2;
+            ctx.beginPath();
+            curLiveTrackerSnapshot.track.forEach((pt, idx) => {
+              const p = projFlat(pt.lon, pt.lat, W, H);
+              if (idx === 0) ctx.moveTo(p.x, p.y);
+              else ctx.lineTo(p.x, p.y);
+            });
+            ctx.stroke();
+            ctx.restore();
+          }
+
+          if (curLiveTrackerMode) {
+            curLiveTrackerSnapshot.dispatches.forEach((d) => {
+              const p = projFlat(d.lon, d.lat, W, H);
+              ctx.beginPath();
+              ctx.arc(p.x, p.y, 4.5, 0, Math.PI * 2);
+              ctx.fillStyle = '#C39F58';
+              ctx.fill();
+              ctx.strokeStyle = '#09384E';
+              ctx.lineWidth = 1.4;
+              ctx.stroke();
+            });
+          }
+        }
+
         // Boat Marker on Flat Chart
+        const flatBeaconPos = curLiveTrackerMode
+          ? projFlat(
+              curLiveTrackerSnapshot?.latestPosition?.lon ??
+                curLiveTrackerSnapshot?.baselineTelemetry.lon ??
+                boat.lon,
+              curLiveTrackerSnapshot?.latestPosition?.lat ??
+                curLiveTrackerSnapshot?.baselineTelemetry.lat ??
+                boat.lat,
+              W,
+              H
+            )
+          : boatP;
+
         ctx.save();
-        ctx.translate(boatP.x, boatP.y);
+        ctx.translate(flatBeaconPos.x, flatBeaconPos.y);
         ctx.beginPath();
         ctx.arc(0, 0, 6, 0, Math.PI * 2);
-        ctx.fillStyle = '#D84F29';
+        ctx.fillStyle = curLiveTrackerMode ? '#1B7A5E' : '#D84F29';
         ctx.fill();
         ctx.strokeStyle = '#FAFBF4';
         ctx.lineWidth = 2;

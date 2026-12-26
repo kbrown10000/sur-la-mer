@@ -19,15 +19,29 @@ import {
   Wind,
 } from 'lucide-react';
 import { CANONICAL_PORTS } from '@/data/ports';
+import { NETWORK_DOSSIER_NODE_IDS } from '@/data/network/port-dossiers';
 import {
   DispatchCategory,
   LogbookListResponse,
   LogbookSubmissionResponse,
   VoyageDispatch,
 } from '@/types/logbook';
-import { CanonicalPortSlug } from '@/types/ports';
+import { CANONICAL_PORT_SLUGS, CanonicalPortSlug } from '@/types/ports';
 import { useCrew } from '@/components/crew/CrewProvider';
 import ChartSelect from '@/components/shared/ChartSelect';
+
+const CANONICAL_PORT_SLUG_SET = new Set<string>(CANONICAL_PORT_SLUGS);
+const NETWORK_DOSSIER_SET = new Set<string>(NETWORK_DOSSIER_NODE_IDS);
+
+function resolveDispatchPortHref(portSlug: string): string {
+  if (CANONICAL_PORT_SLUG_SET.has(portSlug)) {
+    return `/ports/${portSlug}`;
+  }
+  if (NETWORK_DOSSIER_SET.has(portSlug)) {
+    return `/voyages/ports/${portSlug}`;
+  }
+  return '/voyages';
+}
 
 const CATEGORY_LABELS: Record<DispatchCategory, string> = {
   'refit-prep': 'Refit & Prep',
@@ -108,8 +122,13 @@ export default function CaptainsLogbookFeed({
       }
     }
     loadLiveFeed();
+    const onTrackerUpdated = () => {
+      void loadLiveFeed();
+    };
+    window.addEventListener('slm:tracker-updated', onTrackerUpdated);
     return () => {
       cancelled = true;
+      window.removeEventListener('slm:tracker-updated', onTrackerUpdated);
     };
   }, []);
 
@@ -603,7 +622,8 @@ Content-Type: application/json
           {filteredDispatches.map((entry) => (
             <article
               key={entry.id}
-              className="flex flex-col overflow-hidden rounded-2xl border border-[#D4D7C5] bg-[#FDFDF9] shadow-sm transition-shadow hover:shadow-md"
+              id={`dispatch-${entry.id}`}
+              className="scroll-mt-24 flex flex-col overflow-hidden rounded-2xl border border-[#D4D7C5] bg-[#FDFDF9] shadow-sm transition-shadow hover:shadow-md"
             >
               {/* Optional Verified Photo Header */}
               {entry.imageUrl && (
@@ -715,8 +735,8 @@ Content-Type: application/json
                       </span>
                       {entry.portSlug && (
                         <Link
-                          href={`/ports/${entry.portSlug}`}
-                          className="font-mono text-xs font-bold text-[#D84F29] hover:underline"
+                          href={resolveDispatchPortHref(entry.portSlug)}
+                          className="font-mono text-xs font-bold text-[#D84F29] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E] rounded"
                         >
                           View Milestone &rarr;
                         </Link>

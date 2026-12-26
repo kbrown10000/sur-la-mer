@@ -81,6 +81,11 @@ export interface VoyageDispatch {
   imageUrl?: string;
   imageAlt?: string;
   portSlug?: CanonicalPortSlug | string;
+  lat?: number;
+  lon?: number;
+  voyageId?: string;
+  corridorId?: string;
+  positionFixId?: string;
 }
 
 export interface ReadinessMilestone {
