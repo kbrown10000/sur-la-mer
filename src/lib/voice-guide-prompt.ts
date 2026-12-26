@@ -146,30 +146,75 @@ const STATIC_ALLOWED_PATHS = new Set<string>([
 ]);
 const PORT_SLUGS_SET = new Set<string>(CANONICAL_PORT_SLUGS);
 const NETWORK_DOSSIER_NODE_SET = new Set<string>(NETWORK_DOSSIER_NODE_IDS);
+const MAX_GUIDE_PATH_LENGTH = 512;
 const CONTROL_CHAR_REGEX = /[\u0000-\u001F\u007F]/;
-const JAVASCRIPT_SCHEME_REGEX = /javascript\s*:/i;
+const DANGEROUS_SCHEME_REGEX = /(?:javascript|data|vbscript)\s*:/i;
+const ENCODED_DOT_DOT_REGEX = /(?:\.|%2e){2}/i;
+
+function hasUnsafeGuidePathToken(candidate: string): boolean {
+  const trimmedCandidate = candidate.trim();
+  return (
+    CONTROL_CHAR_REGEX.test(candidate) ||
+    candidate.includes('\\') ||
+    DANGEROUS_SCHEME_REGEX.test(candidate) ||
+    candidate.includes('..') ||
+    ENCODED_DOT_DOT_REGEX.test(candidate) ||
+    trimmedCandidate.startsWith('//')
+  );
+}
 
 export function isAllowedGuidePath(rawPath: string): boolean {
   if (typeof rawPath !== 'string') return false;
-  if (
-    CONTROL_CHAR_REGEX.test(rawPath) ||
-    rawPath.includes('\\') ||
-    JAVASCRIPT_SCHEME_REGEX.test(rawPath)
-  ) {
+  if (rawPath.length === 0 || rawPath.length > MAX_GUIDE_PATH_LENGTH) {
+    return false;
+  }
+  if (hasUnsafeGuidePathToken(rawPath)) {
     return false;
   }
 
+  let pass1: string;
+  try {
+    pass1 = decodeURIComponent(rawPath);
+  } catch {
+    return false;
+  }
+
+  if (pass1 !== rawPath) {
+    if (hasUnsafeGuidePathToken(pass1)) {
+      return false;
+    }
+    let pass2: string;
+    try {
+      pass2 = decodeURIComponent(pass1);
+    } catch {
+      return false;
+    }
+    if (pass2 !== pass1) {
+      if (hasUnsafeGuidePathToken(pass2)) {
+        return false;
+      }
+      // Reject triple-encoded (or deeper) payloads that still change on a 3rd decode pass
+      let pass3: string;
+      try {
+        pass3 = decodeURIComponent(pass2);
+      } catch {
+        return false;
+      }
+      if (pass3 !== pass2) {
+        return false;
+      }
+    }
+  }
+
   const trimmed = rawPath.trim();
-  if (
-    !trimmed.startsWith('/') ||
-    trimmed.startsWith('//') ||
-    trimmed.includes('..') ||
-    /%2e%2e/i.test(trimmed)
-  ) {
+  if (!trimmed.startsWith('/') || trimmed.startsWith('//')) {
     return false;
   }
 
   const [pathname] = trimmed.split(/[?#]/);
+  if (pathname.includes('%') || pathname.includes('//')) {
+    return false;
+  }
   if (STATIC_ALLOWED_PATHS.has(pathname)) {
     return true;
   }

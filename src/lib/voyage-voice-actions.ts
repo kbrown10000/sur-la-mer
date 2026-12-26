@@ -39,10 +39,24 @@ import {
 } from '@/lib/voice-guide-tools';
 import type { VoyageScenario } from '@/types/routing';
 
-const FORBIDDEN_PROTO_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+const FORBIDDEN_PROTO_KEYS = new Set([
+  '__proto__',
+  'constructor',
+  'prototype',
+  'tostring',
+  'valueof',
+  'tolocalestring',
+  'hasownproperty',
+  'isprototypeof',
+  'propertyisenumerable',
+  '__definegetter__',
+  '__definesetter__',
+  '__lookupgetter__',
+  '__lookupsetter__',
+]);
 
 const UNICODE_EMOJI_DINGBAT_REGEX =
-  /[\p{Extended_Pictographic}\u{1F1E6}-\u{1F1FF}\u{2600}-\u{27BF}\uFE0E\uFE0F\u200D]/gu;
+  /[\p{Extended_Pictographic}\u{1F1E6}-\u{1F1FF}\u{2600}-\u{27BF}\uFE0E\uFE0F\u200D\u20E3]/gu;
 
 export interface VoiceToolRouterLike {
   push: (path: string) => void;
@@ -80,7 +94,8 @@ export interface ResolvedRouteStop {
 }
 
 export function isForbiddenVoiceKey(key: string): boolean {
-  return FORBIDDEN_PROTO_KEYS.has(key);
+  if (typeof key !== 'string') return false;
+  return FORBIDDEN_PROTO_KEYS.has(key.trim().toLowerCase());
 }
 
 export function sanitizeToolArgs(
@@ -110,15 +125,54 @@ function normalizeQueryText(raw: unknown): string {
     .trim();
 }
 
+const ROUTE_CODE_QUALIFIERS = new Set([
+  'load',
+  'open',
+  'show',
+  'switch',
+  'variant',
+  'voyage',
+  'route',
+  'preset',
+  'corridor',
+  'scenario',
+]);
+
+function hasWholePhrase(haystack: string, needle: string): boolean {
+  if (!needle || haystack.length < needle.length) return false;
+  if (haystack === needle) return true;
+  return ` ${haystack} `.includes(` ${needle} `);
+}
+
+function hasWholeWordPrefix(label: string, query: string): boolean {
+  if (!query || label.length < query.length) return false;
+  return label === query || label.startsWith(`${query} `);
+}
+
+function hasRouteCodeQualifier(norm: string): boolean {
+  return norm.split(' ').some((token) => ROUTE_CODE_QUALIFIERS.has(token));
+}
+
+function matchesAliasPhrase(norm: string, phrase: string): boolean {
+  if (norm === phrase) return true;
+  if (phrase.length <= 2) {
+    return hasWholePhrase(norm, phrase) && hasRouteCodeQualifier(norm);
+  }
+  return hasWholePhrase(norm, phrase);
+}
+
 /**
  * Formats any text into concise spoken-friendly copy with zero markdown bullets,
  * asterisks, raw URLs, or emojis/dingbats.
  */
 export function toSpokenText(raw: string, maxLen = 280): string {
   if (typeof raw !== 'string') return '';
-  const cleaned = raw
-    .replace(/\[([^\]]+)\]\((https?:\/\/[^)]+)\)/gi, '$1')
-    .replace(/https?:\/\/\S+/gi, '')
+  const scanLimit = Math.max(4096, maxLen * 8);
+  const bounded = raw.length > scanLimit ? raw.slice(0, scanLimit) : raw;
+  const cleaned = bounded
+    .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
+    .replace(/(?:https?|ftp):\/\/\S+/gi, '')
+    .replace(/\b(?:javascript|data|vbscript):\S*/gi, '')
     .replace(/www\.\S+/gi, '')
     .replace(/(^|\n)\s*[-*•]+\s+/g, '$1')
     .replace(/[*_`~#>]+/g, '')
@@ -241,6 +295,7 @@ const PRESET_ALIAS_HINTS: ReadonlyArray<{
       'voyage a2',
       'a2',
       'lake america',
+      'great lakes',
     ],
   },
   {
@@ -376,7 +431,10 @@ export function resolvePresetQuery(
   const exactVariant = getVariantScenarioById(rawTrimmed);
   if (exactVariant) {
     const codeMatch = VARIANT_ALIAS_HINTS.find((v) =>
-      exactVariant.id.toLowerCase().includes(v.code.toLowerCase().replace('_chicago', ''))
+      hasWholePhrase(
+        normalizeQueryText(exactVariant.id),
+        v.code.toLowerCase().replace('_chicago', '')
+      )
     );
     if (codeMatch) {
       return {
@@ -393,7 +451,7 @@ export function resolvePresetQuery(
 
   // 3. Exact phrase match on variant aliases (prioritized if user specifically asks for A1/A3/A4/C2/C3/B3/Great Loop/Chicago)
   for (const hint of VARIANT_ALIAS_HINTS) {
-    if (hint.phrases.some((p) => norm === p || norm.includes(p))) {
+    if (hint.phrases.some((p) => matchesAliasPhrase(norm, p))) {
       const scenario = buildScenarioFromVariant(hint.code);
       return {
         kind: 'variant',
@@ -416,9 +474,9 @@ export function resolvePresetQuery(
       for (const phrase of aliasEntry.phrases) {
         if (norm === phrase) {
           score = Math.max(score, 100);
-        } else if (norm.includes(phrase)) {
+        } else if (matchesAliasPhrase(norm, phrase)) {
           score = Math.max(score, 65 + phrase.length);
-        } else if (phrase.includes(norm) && norm.length >= 4) {
+        } else if (hasWholePhrase(phrase, norm) && norm.length >= 4) {
           score = Math.max(score, 55);
         }
       }
@@ -427,7 +485,7 @@ export function resolvePresetQuery(
     const haystack = normalizeQueryText(
       `${preset.id} ${preset.shortTitle ?? ''} ${preset.title} ${preset.regionGroup ?? ''}`
     );
-    if (haystack.includes(norm) && norm.length >= 4) {
+    if (hasWholePhrase(haystack, norm) && norm.length >= 4) {
       score = Math.max(score, 60);
     }
 
@@ -472,7 +530,7 @@ export function resolvePresetQuery(
 
   // 6. Check VOYAGE_VARIANT_SUMMARIES title match as last resort
   for (const summary of VOYAGE_VARIANT_SUMMARIES) {
-    if (normalizeQueryText(summary.title).includes(norm) && norm.length >= 5) {
+    if (hasWholePhrase(normalizeQueryText(summary.title), norm) && norm.length >= 5) {
       const scenario = buildScenarioFromVariant(summary.code);
       return {
         kind: 'variant',
@@ -501,6 +559,7 @@ const PLAYBOOK_ALIAS_HINTS: ReadonlyArray<{
       'seven locks',
       'montreal to kingston',
       'seaway lock',
+      'great lakes',
     ],
   },
   {
@@ -610,13 +669,13 @@ export function resolvePlaybookQuery(
     if (hint) {
       for (const phrase of hint.phrases) {
         if (norm === phrase) score = Math.max(score, 100);
-        else if (norm.includes(phrase)) score = Math.max(score, 60 + phrase.length);
-        else if (phrase.includes(norm) && norm.length >= 4) score = Math.max(score, 50);
+        else if (hasWholePhrase(norm, phrase)) score = Math.max(score, 60 + phrase.length);
+        else if (hasWholePhrase(phrase, norm) && norm.length >= 4) score = Math.max(score, 50);
       }
     }
 
     const haystack = normalizeQueryText(`${pb.id} ${pb.shortLabel} ${pb.title}`);
-    if (haystack.includes(norm) && norm.length >= 4) {
+    if (hasWholePhrase(haystack, norm) && norm.length >= 4) {
       score = Math.max(score, 55);
     }
 
@@ -656,17 +715,27 @@ export function resolveRouteStopQuery(
     let score = 0;
     if (idNorm === norm || shortNorm === norm || legNameNorm === norm) {
       score = 100;
-    } else if (shortNorm.startsWith(norm) || legNameNorm.startsWith(norm)) {
+    } else if (
+      hasWholeWordPrefix(shortNorm, norm) ||
+      hasWholeWordPrefix(legNameNorm, norm)
+    ) {
       score = 85;
-    } else if (idNorm.startsWith(norm)) {
+    } else if (hasWholeWordPrefix(idNorm, norm)) {
       score = 80;
-    } else if (shortNorm.includes(norm) || legNameNorm.includes(norm)) {
+    } else if (
+      norm.length >= 3 &&
+      (hasWholePhrase(shortNorm, norm) || hasWholePhrase(legNameNorm, norm))
+    ) {
       score = 70;
-    } else if (fullNameNorm.startsWith(norm)) {
+    } else if (hasWholeWordPrefix(fullNameNorm, norm)) {
       score = 60;
-    } else if (norm.length >= 4 && shortNorm && norm.includes(shortNorm)) {
+    } else if (
+      norm.length >= 4 &&
+      ((shortNorm.length >= 3 && hasWholePhrase(norm, shortNorm)) ||
+        (idNorm.length >= 3 && hasWholePhrase(norm, idNorm)))
+    ) {
       score = 55;
-    } else if (fullNameNorm.includes(norm)) {
+    } else if (norm.length >= 3 && hasWholePhrase(fullNameNorm, norm)) {
       score = 30;
     }
 
@@ -723,7 +792,15 @@ export function resolveNetworkPortNodeId(
       normalizeQueryText(firstLeg.fromName),
       normalizeQueryText(originNode?.shortName ?? ''),
     ];
-    if (originNames.some((c) => c && (c === norm || c.includes(norm)))) {
+    if (
+      originNames.some(
+        (c) =>
+          c &&
+          (c === norm ||
+            (norm.length >= 3 &&
+              (hasWholeWordPrefix(c, norm) || hasWholePhrase(c, norm))))
+      )
+    ) {
       return firstLeg.fromNodeId;
     }
   }
@@ -870,10 +947,17 @@ function finalizeResult(
   result: VoiceToolExecutionResult,
   ctx: ExecuteVoiceToolCallContext
 ): VoiceToolExecutionResult {
-  if (ctx.appendTranscript && result.summary) {
-    ctx.appendTranscript('system', result.summary, false);
+  const sanitizedSummary =
+    toSpokenText(result.summary ?? '', 180) ||
+    (result.ok ? 'Action completed' : 'Action failed');
+  const sanitizedResult: VoiceToolExecutionResult = {
+    ...result,
+    summary: sanitizedSummary,
+  };
+  if (ctx.appendTranscript && sanitizedResult.summary) {
+    ctx.appendTranscript('system', sanitizedResult.summary, false);
   }
-  return result;
+  return sanitizedResult;
 }
 
 /**
@@ -901,7 +985,7 @@ export async function executeVoiceToolCall(
         return finalizeResult(
           {
             ok: false,
-            summary: `Blocked invalid route ${targetPath || '(empty)'}`,
+            summary: 'Blocked invalid route',
             error:
               'Unsupported route path. Use a canonical S/V Sur La Mer route, /voyages, /voyages/dossier, /voyages/ports/<id>, or /ports/<slug>.',
           },
@@ -911,9 +995,11 @@ export async function executeVoiceToolCall(
 
       // If already on /voyages (controller registered) and targeting /voyages?scenario=... or ?variant=...,
       // delegate directly to in-place route update instead of pushing a duplicate navigation.
-      const [pathname, queryPart] = targetPath.split('?');
-      if (pathname === '/voyages' && queryPart && isVoyageVoiceControllerRegistered()) {
-        const params = new URLSearchParams(queryPart.split('#')[0]);
+      const [withoutHash] = targetPath.split('#');
+      const [pathname, queryPart] = withoutHash.split('?');
+      const cleanPathname = pathname || '/';
+      if (cleanPathname === '/voyages' && queryPart && isVoyageVoiceControllerRegistered()) {
+        const params = new URLSearchParams(queryPart);
         const scenarioParam = params.get('scenario') ?? params.get('variant');
         if (scenarioParam) {
           const match = resolvePresetQuery(scenarioParam);
@@ -958,7 +1044,7 @@ export async function executeVoiceToolCall(
       return finalizeResult(
         {
           ok: true,
-          summary: `Opened ${targetPath}`,
+          summary: `Opened ${cleanPathname}`,
           data: {
             navigatedTo: targetPath,
             pageContext: toSpokenText(describeCurrentPage(targetPath)),
@@ -1104,8 +1190,13 @@ export async function executeVoiceToolCall(
       });
 
       const snap = actionRes.snapshot ?? getVoyageVoiceSnapshot();
+      const baseVoyageId = (snap?.voyageId ?? '').replace(/-custom$/, '');
       const scenarioForBrief =
-        CURATED_VOYAGE_PRESETS.find((p) => p.id === snap?.voyageId) ??
+        CURATED_VOYAGE_PRESETS.find(
+          (p) => p.id === snap?.voyageId || p.id === baseVoyageId
+        ) ??
+        getVariantScenarioById(snap?.voyageId ?? '') ??
+        getVariantScenarioById(baseVoyageId) ??
         VOYAGE_A2_SCENARIO;
       const brief = getMonthClimatologyBrief(
         month,
@@ -1120,9 +1211,11 @@ export async function executeVoiceToolCall(
       return finalizeResult(
         {
           ok: actionRes.ok,
-          summary: applyAsDeparture
-            ? `Moved departure to ${monthName}`
-            : `Scrubbed chart to ${monthName}`,
+          summary: actionRes.ok
+            ? applyAsDeparture
+              ? `Moved departure to ${monthName}`
+              : `Scrubbed chart to ${monthName}`
+            : toSpokenText(actionRes.error ?? 'Could not update chart month.', 180),
           error: actionRes.ok ? undefined : actionRes.error,
           data: {
             month,
@@ -1222,10 +1315,11 @@ export async function executeVoiceToolCall(
       return finalizeResult(
         {
           ok: actionRes.ok,
-          summary:
-            mode === 'add'
+          summary: actionRes.ok
+            ? mode === 'add'
               ? `Added ${nights} nights in ${stop.name}`
-              : `Set ${stop.name} stay to ${nights} nights`,
+              : `Set ${stop.name} stay to ${nights} nights`
+            : toSpokenText(actionRes.error ?? 'Could not adjust stop nights.', 180),
           error: actionRes.ok ? undefined : actionRes.error,
           data: {
             stopName: toSpokenText(stop.name),
@@ -1288,13 +1382,17 @@ export async function executeVoiceToolCall(
           ? snapAfter.liveWeatherSummary
           : null;
 
+      const succeeded = actionRes.ok && Boolean(leg);
       return finalizeResult(
         {
-          ok: actionRes.ok && Boolean(leg),
-          summary: leg
-            ? `Selected Leg ${leg.legNumber}: ${toSpokenText(leg.fromName)} to ${toSpokenText(leg.toName)}`
-            : `Selected Leg ${legNumber}`,
-          error: actionRes.ok ? undefined : actionRes.error,
+          ok: succeeded,
+          summary:
+            succeeded && leg
+              ? `Selected Leg ${leg.legNumber}: ${toSpokenText(leg.fromName)} to ${toSpokenText(leg.toName)}`
+              : toSpokenText(actionRes.error ?? 'Could not select voyage leg.', 180),
+          error: succeeded
+            ? undefined
+            : actionRes.error ?? 'Requested voyage leg was not found.',
           data: leg
             ? {
                 legNumber: leg.legNumber,
@@ -1333,12 +1431,14 @@ export async function executeVoiceToolCall(
       }
 
       // If on /voyages, also focus the Playbooks tab onto this playbook
+      let panelFocused = false;
       if (isVoyageVoiceControllerRegistered()) {
-        dispatchVoyageVoiceAction({
+        const focusRes = dispatchVoyageVoiceAction({
           type: 'open_panel',
           panel: 'playbooks',
           playbookId: playbook.id,
         });
+        panelFocused = focusRes.ok;
       }
 
       const vhfChannels = Array.from(
@@ -1352,7 +1452,9 @@ export async function executeVoiceToolCall(
       return finalizeResult(
         {
           ok: true,
-          summary: `Opened ${toSpokenText(playbook.shortLabel)} playbook`,
+          summary: panelFocused
+            ? `Opened ${toSpokenText(playbook.shortLabel)} playbook`
+            : `Read ${toSpokenText(playbook.shortLabel)} playbook`,
           data: {
             id: playbook.id,
             shortLabel: toSpokenText(playbook.shortLabel),
@@ -1449,10 +1551,11 @@ export async function executeVoiceToolCall(
       return finalizeResult(
         {
           ok: actionRes.ok,
-          summary:
-            portNodeId && panel === 'ports'
+          summary: actionRes.ok
+            ? portNodeId && panel === 'ports'
               ? `Opened ${NAV_NODE_MAP.get(portNodeId)?.shortName ?? portNodeId} port dossier`
-              : `Opened ${panelLabels[panel]}`,
+              : `Opened ${panelLabels[panel]}`
+            : toSpokenText(actionRes.error ?? 'Could not open voyage panel.', 180),
           error: actionRes.ok ? undefined : actionRes.error,
           data: {
             panel,

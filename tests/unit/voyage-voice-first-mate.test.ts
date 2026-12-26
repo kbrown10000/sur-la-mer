@@ -1,12 +1,17 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import {
+  buildScenarioWithCorridorPatch,
+  selectScopedVoiceSummaries,
+} from '@/components/voyages/VoyageModelerClient';
 import { CORRIDOR_EDGE_MAP } from '@/data/network/corridors';
 import { NAV_NODE_MAP } from '@/data/network/nodes';
 import { NETWORK_DOSSIER_NODE_IDS } from '@/data/network/port-dossiers';
 import {
   CURATED_VOYAGE_PRESETS,
   VOYAGE_A2_SCENARIO,
+  VOYAGE_B1_SCENARIO,
   VOYAGE_EASTERN_MED_SCENARIO,
 } from '@/data/network/voyage-presets';
 import { SUR_LA_MER_ENVELOPE } from '@/data/yacht-specs';
@@ -15,12 +20,15 @@ import {
   buildVoiceGuideSystemInstruction,
   describeCurrentPage,
   isAllowedGuidePath,
+  SITE_GUIDE_ROUTES,
   VOICE_GUIDE_TOOLS,
 } from '@/lib/voice-guide-prompt';
+import { executeVoiceGuideTool } from '@/lib/voice-guide-tools';
 import {
   clampLegNumber,
   clampStopNights,
   executeVoiceToolCall,
+  isForbiddenVoiceKey,
   resolveMonthNumber,
   resolvePlaybookQuery,
   resolvePresetQuery,
@@ -37,6 +45,7 @@ import {
   type VoyageVoiceController,
   type VoyageVoiceSnapshot,
 } from '@/lib/voyage-voice-bridge';
+import { CANONICAL_PORT_SLUGS } from '@/types/ports';
 import type { VoyageScenario } from '@/types/routing';
 
 function buildFixtureSnapshot(
@@ -708,6 +717,487 @@ describe('Phase 5 — Voice-Driven First Mate Integration for /voyages', () => {
       expect(panelSrc).not.toMatch(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u);
 
       expect(dockSrc).toContain('print:hidden');
+    });
+  });
+
+  describe('Phase 5 Iter 2 — Pure Corridor Patching, Scoped Snapshots & Static Hygiene', () => {
+    const rootDir = process.cwd();
+
+    it('deep-clones corridor refs and layovers immutably, handles -custom idempotently, and supports batched edits', () => {
+      const source: VoyageScenario = {
+        ...VOYAGE_B1_SCENARIO,
+        corridorRefs: VOYAGE_B1_SCENARIO.corridorRefs.map((ref, idx) =>
+          idx === 0
+            ? {
+                ...ref,
+                selectedAnchorageIds: ['anch-1'],
+                intermediateNightsByStop: { 'stop-a': 2 },
+              }
+            : { ...ref }
+        ),
+        layovers: [
+          {
+            nodeId: 'halifax',
+            reason: 'winter-ice-closure',
+            minStayDays: 30,
+            targetResumeMonthIndex: 4,
+            recommendedHarbors: ['Halifax Marina'],
+            note: 'Winter layover test',
+          },
+        ],
+      };
+
+      const montrealIdx = source.corridorRefs.findIndex((r) => {
+        const edge = CORRIDOR_EDGE_MAP.get(r.edgeId);
+        return edge?.toNodeId === 'montreal' || edge?.fromNodeId === 'montreal';
+      });
+      const quebecIdx = source.corridorRefs.findIndex((r) => {
+        const edge = CORRIDOR_EDGE_MAP.get(r.edgeId);
+        return edge?.toNodeId === 'quebec-city' || edge?.fromNodeId === 'quebec-city';
+      });
+      expect(montrealIdx).toBeGreaterThanOrEqual(0);
+      expect(quebecIdx).toBeGreaterThanOrEqual(0);
+
+      // First patch on curated preset -> -custom & isCuratedPreset: false
+      const firstPatched = buildScenarioWithCorridorPatch(source, montrealIdx, {
+        anchorNightsAtDest: 4,
+      });
+      expect(firstPatched).not.toBeNull();
+      expect(firstPatched!.id).toBe(`${VOYAGE_B1_SCENARIO.id}-custom`);
+      expect(firstPatched!.isCuratedPreset).toBe(false);
+      expect(firstPatched!.corridorRefs[montrealIdx].anchorNightsAtDest).toBe(4);
+
+      // Mutating cloned nested arrays/records must not affect source
+      firstPatched!.corridorRefs[0].selectedAnchorageIds!.push('mutated');
+      firstPatched!.corridorRefs[0].intermediateNightsByStop!['stop-a'] = 99;
+      firstPatched!.layovers[0].recommendedHarbors.push('Mutated Harbor');
+      expect(source.corridorRefs[0].selectedAnchorageIds).toEqual(['anch-1']);
+      expect(source.corridorRefs[0].intermediateNightsByStop).toEqual({ 'stop-a': 2 });
+      expect(source.layovers[0].recommendedHarbors).toEqual(['Halifax Marina']);
+
+      // Second batched patch preserves -custom (never -custom-custom) and keeps BOTH edits
+      const secondPatched = buildScenarioWithCorridorPatch(
+        firstPatched!,
+        quebecIdx,
+        { anchorNightsAtDest: 3 }
+      );
+      expect(secondPatched).not.toBeNull();
+      expect(secondPatched!.id).toBe(`${VOYAGE_B1_SCENARIO.id}-custom`);
+      expect(secondPatched!.corridorRefs[montrealIdx].anchorNightsAtDest).toBe(4);
+      expect(secondPatched!.corridorRefs[quebecIdx].anchorNightsAtDest).toBe(3);
+
+      // Batched [load_voyage_preset("Gibraltar to Greece"), adjust_stop_nights(Corfu)]
+      const corfuIdx = VOYAGE_EASTERN_MED_SCENARIO.corridorRefs.findIndex((r) => {
+        const edge = CORRIDOR_EDGE_MAP.get(r.edgeId);
+        return edge?.toNodeId === 'corfu-ionian';
+      });
+      expect(corfuIdx).toBeGreaterThanOrEqual(0);
+      const medPatched = buildScenarioWithCorridorPatch(
+        VOYAGE_EASTERN_MED_SCENARIO,
+        corfuIdx,
+        { anchorNightsAtDest: 7 }
+      );
+      expect(medPatched!.id).toBe('gibraltar-to-greece-croatia-custom');
+      expect(medPatched!.corridorRefs[corfuIdx].anchorNightsAtDest).toBe(7);
+
+      // Out of bounds returns null
+      expect(buildScenarioWithCorridorPatch(source, -1, { anchorNightsAtDest: 2 })).toBeNull();
+      expect(
+        buildScenarioWithCorridorPatch(source, source.corridorRefs.length, {
+          anchorNightsAtDest: 2,
+        })
+      ).toBeNull();
+    });
+
+    it('scopes liveWeatherSummary and readinessSummary strictly to targetScenario without cross-voyage leaks', () => {
+      const sbWeather: VoyageVoiceSnapshot['liveWeatherSummary'] = {
+        edgeId: 'sb-to-cabo',
+        bestDayIso: '2026-06-12',
+        verdict: 'GO',
+        peakWindKts: 15,
+        peakWaveFt: 4,
+      };
+      const readiness: VoyageVoiceSnapshot['readinessSummary'] = {
+        completionPct: 75,
+        completedCount: 9,
+        totalCount: 12,
+        watchSystem: '3-on / 6-off',
+      };
+
+      // Matching edge & matching base ID (including -custom) retains both
+      const sameVoyage = selectScopedVoiceSummaries(
+        { ...VOYAGE_A2_SCENARIO, id: `${VOYAGE_A2_SCENARIO.id}-custom` },
+        VOYAGE_A2_SCENARIO.id,
+        sbWeather,
+        readiness
+      );
+      expect(sameVoyage.liveWeatherSummary).toEqual(sbWeather);
+      expect(sameVoyage.readinessSummary).toEqual(readiness);
+
+      // Different voyage drops both unrelated weather edge and unrelated readiness
+      const switchedVoyage = selectScopedVoiceSummaries(
+        VOYAGE_EASTERN_MED_SCENARIO,
+        VOYAGE_A2_SCENARIO.id,
+        sbWeather,
+        readiness
+      );
+      expect(switchedVoyage.liveWeatherSummary).toBeNull();
+      expect(switchedVoyage.readinessSummary).toBeNull();
+    });
+
+    it('enforces clean hook deps, direct buildScenarioWithCorridorPatch wiring, dossier overrides, and route-switch focus resets in VoyageModelerClient.tsx', () => {
+      const src = fs.readFileSync(
+        path.join(rootDir, 'src/components/voyages/VoyageModelerClient.tsx'),
+        'utf8'
+      );
+
+      // No readinessVersion counter or eslint-disable around activeReadinessSummary
+      expect(src).not.toContain('readinessVersion');
+      const readinessBlockMatch = src.match(
+        /const activeReadinessSummary = useMemo\([\s\S]*?\}, \[[^\]]+\]\);/
+      );
+      expect(readinessBlockMatch).not.toBeNull();
+      expect(readinessBlockMatch![0]).not.toContain('eslint-disable');
+      expect(readinessBlockMatch![0]).toContain('readinessSnapshot');
+
+      // case 'adjust_stop_nights' uses buildScenarioWithCorridorPatch directly on rt.scenario
+      const adjustMatch = src.match(/case 'adjust_stop_nights': \{[\s\S]*?return \{ ok: true, snapshot: nextSnap \};/);
+      expect(adjustMatch).not.toBeNull();
+      expect(adjustMatch![0]).toContain('buildScenarioWithCorridorPatch(');
+      expect(adjustMatch![0]).toContain('rt.scenario');
+      expect(adjustMatch![0]).not.toContain('rt.updateCorridorRef');
+
+      // case 'open_panel' ('dossier') passes synchronous rt overrides to openPrintableDossier
+      const dossierMatch = src.match(/if \(action\.panel === 'dossier'\) \{[\s\S]*?openedDossierWithDraft: true/);
+      expect(dossierMatch).not.toBeNull();
+      expect(dossierMatch![0]).toContain('scenario: rt.scenario');
+      expect(dossierMatch![0]).toContain('startDateIso: rt.startDateIso');
+      expect(dossierMatch![0]).toContain('activeVariantCode: rt.activeVariantCode');
+      expect(dossierMatch![0]).toContain('viaNodeIds: rt.viaNodeIds');
+      expect(dossierMatch![0]).toContain('optMode: rt.optMode');
+
+      // Missing route-switch handlers now invoke resetPanelFocusForRouteSwitch()
+      const toggleViaMatch = src.match(/const handleToggleViaNode = [\s\S]*?\n  \};/);
+      expect(toggleViaMatch?.[0]).toContain('resetPanelFocusForRouteSwitch()');
+      const switchLayoverMatch = src.match(/const handleSwitchLayoverHub = useCallback\([\s\S]*?\[activeScenario, resetPanelFocusForRouteSwitch\]/);
+      expect(switchLayoverMatch?.[0]).toContain('resetPanelFocusForRouteSwitch()');
+      const comparatorMatch = src.match(/onSelectCandidate=\{\(cand\) => \{[\s\S]*?\}\}/);
+      expect(comparatorMatch?.[0]).toContain('resetPanelFocusForRouteSwitch()');
+    });
+  });
+
+  describe('Phase 5 Iter 2 — Security Hardening, Spoken Sanitization & Resolver Accuracy', () => {
+    it('blocks all encoded, multi-encoded, scheme, traversal, malformed, and oversized vectors in isAllowedGuidePath while preserving all 64 valid routes', () => {
+      const hostilePaths = [
+        '/voyages?next=javascript%3Aalert(1)',
+        '/voyages?next=java%73cript:alert(1)',
+        '/voyages?x=%6a%61%76%61%73%63%72%69%70%74%3aalert(1)',
+        '/voyages#javascript%3aalert(1)',
+        '/voyages?x=data:text/html,evil',
+        '/voyages?x=vbscript:msgbox(1)',
+        '/voyages?x=%2e.',
+        '/voyages?x=.%2e',
+        '/voyages?' + 'a'.repeat(100_000),
+        '/voyages#' + 'a'.repeat(100_000),
+        '/voyages?' + 'a'.repeat(504), // length 513 > 512
+        ' '.repeat(600) + '/voyages',
+        '/voyages?x=%256a%2561%2576%2561%2573%2563%2572%2569%2570%2574%253aalert(1)',
+        '/voyages?x=%252e.',
+        '/voyages?x=%25256a%252561',
+        '/voyages?x=%ZZ',
+        '/voyages?x=%C0%AF',
+        '/voyages?x=%0d%0a',
+        '/voyages?x=%5c',
+        '/ports/amalfi%2ditaly',
+        '/voyages//ports/montreal',
+        '//evil.com/voyages',
+      ];
+      for (const hostile of hostilePaths) {
+        expect(isAllowedGuidePath(hostile), `Expected reject: ${hostile.slice(0, 64)}`).toBe(false);
+      }
+
+      // Length 512 boundary passes
+      const maxLenValid = `/voyages?p=${'a'.repeat(512 - '/voyages?p='.length)}`;
+      expect(maxLenValid.length).toBe(512);
+      expect(isAllowedGuidePath(maxLenValid)).toBe(true);
+
+      // All 64 valid routes pass
+      for (const r of SITE_GUIDE_ROUTES) {
+        expect(isAllowedGuidePath(r.path)).toBe(true);
+      }
+      expect(isAllowedGuidePath('/voyages/dossier')).toBe(true);
+      for (const slug of CANONICAL_PORT_SLUGS) {
+        expect(isAllowedGuidePath(`/ports/${slug}`)).toBe(true);
+      }
+      for (const nodeId of NETWORK_DOSSIER_NODE_IDS) {
+        expect(isAllowedGuidePath(`/voyages/ports/${nodeId}`)).toBe(true);
+      }
+      expect(
+        isAllowedGuidePath('/voyages/dossier?scenario=sb-to-south-pacific&draft=draft-1')
+      ).toBe(true);
+      expect(isAllowedGuidePath('/voyages?scenario=fl-to-toronto-seaway&label=St.%20Lawrence')).toBe(
+        true
+      );
+      expect(isAllowedGuidePath('/ports/santa-barbara?tab=anchorages')).toBe(true);
+    });
+
+    it('sanitizes tool summaries across hostile navigate_to_page and unknown tool names in both executeVoiceToolCall and direct executeVoiceGuideTool', async () => {
+      const transcripts: string[] = [];
+      const navigated: string[] = [];
+      const ctx = {
+        currentPath: '/voyages?secret=https://evil.com&note=**bold**🚀',
+        navigate: (p: string) => navigated.push(p),
+        appendTranscript: (_role: 'user' | 'guide' | 'system', text: string) =>
+          transcripts.push(text),
+      };
+
+      const blocked = await executeVoiceToolCall(
+        { name: 'navigate_to_page', args: { path: 'https://evil.com **bold** 🚀' } },
+        ctx
+      );
+      expect(blocked.ok).toBe(false);
+      expect(blocked.summary).toBe('Blocked invalid route');
+      expect(transcripts[transcripts.length - 1]).toBe('Blocked invalid route');
+
+      const acceptedWithQuery = await executeVoiceToolCall(
+        {
+          name: 'navigate_to_page',
+          args: { path: '/voyages?ref=https://evil.com&note=**bold**🚀' },
+        },
+        ctx
+      );
+      expect(acceptedWithQuery.ok).toBe(true);
+      expect(acceptedWithQuery.summary).toBe('Opened /voyages');
+      expect(acceptedWithQuery.summary).not.toContain('evil.com');
+      expect(transcripts[transcripts.length - 1]).toBe('Opened /voyages');
+
+      const oversized = await executeVoiceToolCall(
+        { name: 'navigate_to_page', args: { path: `/voyages?${'A'.repeat(100_000)}` } },
+        ctx
+      );
+      expect(oversized.ok).toBe(false);
+      expect(oversized.summary).toBe('Blocked invalid route');
+      expect(oversized.summary.length).toBeLessThanOrEqual(180);
+
+      const unknownViaAction = await executeVoiceToolCall(
+        { name: 'https://evil.com/tool *bold* 🚀', args: {} },
+        ctx
+      );
+      expect(unknownViaAction.ok).toBe(false);
+      expect(unknownViaAction.summary).toBe('Unknown voice tool requested');
+      expect(unknownViaAction.summary).not.toContain('evil.com');
+      expect(unknownViaAction.summary.length).toBeLessThanOrEqual(180);
+
+      const legacyCtx = {
+        currentPath: '/voyages?ref=https://evil.com&tag=**bold**🚀',
+        navigate: (p: string) => navigated.push(p),
+        soundConch: () => false,
+        playRadioTrack: () => {},
+        stopRadio: () => {},
+      };
+      const unknownDirect = await executeVoiceGuideTool(
+        'https://evil.com/tool *bold* 🚀',
+        {},
+        legacyCtx
+      );
+      expect(unknownDirect.ok).toBe(false);
+      expect(unknownDirect.summary).toBe('Unknown voice tool requested');
+      expect(unknownDirect.error).not.toContain('evil.com');
+
+      const pageCtxDirect = await executeVoiceGuideTool('get_current_page_context', {}, legacyCtx);
+      expect(pageCtxDirect.ok).toBe(true);
+      expect(pageCtxDirect.summary).toBe('Checked current page (/voyages)');
+
+      const blockedDirect = await executeVoiceGuideTool(
+        'navigate_to_page',
+        { path: 'https://evil.com **bold** 🚀' },
+        legacyCtx
+      );
+      expect(blockedDirect.ok).toBe(false);
+      expect(blockedDirect.summary).toBe('Blocked invalid route');
+    });
+
+    it('rejects all 16 adversarial false-positive resolver strings while resolving all 12 natural-language voice queries accurately', () => {
+      const falsePositivePlaybooks = [
+        'venice',
+        'service',
+        'novice',
+        'price',
+        'advice',
+        'notice',
+        'police',
+        'eerie',
+      ];
+      for (const q of falsePositivePlaybooks) {
+        expect(resolvePlaybookQuery(q), `Expected null playbook for "${q}"`).toBeNull();
+      }
+
+      const falsePositivePresets = [
+        'formula1',
+        'plan a100',
+        'vitamin b3',
+        'c200',
+        'c3po',
+        'a4 paper',
+        'a3 paper',
+        'b12 vitamin',
+      ];
+      for (const q of falsePositivePresets) {
+        expect(resolvePresetQuery(q), `Expected null preset for "${q}"`).toBeNull();
+      }
+
+      // 12+ natural-language queries
+      expect(resolvePresetQuery('load Gibraltar to Greece')?.id).toBe(
+        'gibraltar-to-greece-croatia'
+      );
+      expect(resolvePresetQuery('load Florida to Toronto')?.id).toBe('fl-to-toronto-seaway');
+      expect(resolvePlaybookQuery('read the Seaway lock checklist')?.id).toBe(
+        'st-lawrence-seaway'
+      );
+      expect(resolvePresetQuery('Erie canal')?.id).toBe('fl-to-toronto-erie');
+      expect(resolvePlaybookQuery('Erie canal')?.id).toBe('erie-oswego-mast-down');
+
+      const a2Snap = buildFixtureSnapshot(VOYAGE_A2_SCENARIO);
+      expect(resolveRouteStopQuery('add 3 nights in Montreal', a2Snap.legs)?.nodeId).toBe(
+        'montreal'
+      );
+      expect(resolveRouteStopQuery('add 3 nights in Halifax', a2Snap.legs)?.nodeId).toBe(
+        'halifax'
+      );
+
+      const varA3 = resolvePresetQuery('variant A3');
+      expect(varA3?.kind).toBe('variant');
+      if (varA3?.kind === 'variant') expect(varA3.variantCode).toBe('A3');
+
+      const varC2 = resolvePresetQuery('C2');
+      expect(varC2?.kind).toBe('variant');
+      if (varC2?.kind === 'variant') expect(varC2.variantCode).toBe('C2');
+
+      expect(resolvePresetQuery('Hawaii')?.id).toBe('sb-to-south-pacific');
+      expect(resolvePresetQuery('South Pacific')?.id).toBe('sb-to-south-pacific');
+      expect(resolvePresetQuery('Greenland')?.id).toBe('maine-to-greenland');
+      expect(resolvePlaybookQuery('Greenland')?.id).toBe('high-latitude-greenland-ice');
+      expect(resolvePresetQuery('Great Lakes')?.id).toBe('sb-to-lake-america-seaway');
+      expect(resolvePlaybookQuery('Great Lakes')?.id).toBe('st-lawrence-seaway');
+      expect(resolvePresetQuery('Caribbean')?.id).toBe('caribbean-island-hop');
+      expect(resolvePlaybookQuery('Caribbean')?.id).toBe('caribbean-hurricane-hole-arc');
+    });
+
+    it('strips all 13 Object.prototype keys case-insensitively and rejects them in resolvers', () => {
+      const protoKeys = [
+        '__proto__',
+        'constructor',
+        'prototype',
+        'toString',
+        'valueOf',
+        'toLocaleString',
+        'hasOwnProperty',
+        'isPrototypeOf',
+        'propertyIsEnumerable',
+        '__defineGetter__',
+        '__defineSetter__',
+        '__lookupGetter__',
+        '__lookupSetter__',
+        'TOSTRING',
+        'CONSTRUCTOR',
+      ];
+      const hostilePayload: Record<string, unknown> = { query: 'Seaway' };
+      for (const k of protoKeys) {
+        Object.defineProperty(hostilePayload, k, {
+          value: 'polluted',
+          enumerable: true,
+          configurable: true,
+        });
+        expect(isForbiddenVoiceKey(k)).toBe(true);
+        expect(resolvePresetQuery(k)).toBeNull();
+        expect(resolvePlaybookQuery(k)).toBeNull();
+      }
+      const cleaned = sanitizeToolArgs(hostilePayload);
+      expect(Object.keys(cleaned)).toEqual(['query']);
+      expect(cleaned.query).toBe('Seaway');
+    });
+
+    it('returns sanitized failure-aware summaries on { ok: false } controller rejections and supports variant climatology lookup', async () => {
+      const rejectingUnreg = registerVoyageVoiceController({
+        getSnapshot: () => buildFixtureSnapshot(VOYAGE_A2_SCENARIO),
+        dispatch: () => ({
+          ok: false,
+          error: 'Controller rejected **action** https://evil.com 🚀',
+        }),
+      });
+
+      const ctx = { currentPath: '/voyages' };
+
+      try {
+        const scrubRes = await executeVoiceToolCall(
+          { name: 'scrub_climatology_month', args: { month: 9 } },
+          ctx
+        );
+        expect(scrubRes.ok).toBe(false);
+        expect(scrubRes.summary).not.toMatch(/^(Scrubbed|Moved)/);
+        expect(scrubRes.summary).toContain('Controller rejected action');
+        expect(scrubRes.summary).not.toContain('https://');
+        expect(scrubRes.summary).not.toContain('**');
+        expect(scrubRes.summary).not.toContain('🚀');
+        expect(scrubRes.summary.length).toBeLessThanOrEqual(180);
+
+        const nightsRes = await executeVoiceToolCall(
+          { name: 'adjust_stop_nights', args: { stop_query: 'Montreal', nights: 3, mode: 'add' } },
+          ctx
+        );
+        expect(nightsRes.ok).toBe(false);
+        expect(nightsRes.summary).not.toMatch(/^(Added|Set)/);
+        expect(nightsRes.summary).toContain('Controller rejected action');
+
+        const legRes = await executeVoiceToolCall(
+          { name: 'select_voyage_leg', args: { leg_number: 1 } },
+          ctx
+        );
+        expect(legRes.ok).toBe(false);
+        expect(legRes.summary).not.toMatch(/^Selected/);
+        expect(legRes.summary).toContain('Controller rejected action');
+
+        const panelRes = await executeVoiceToolCall(
+          { name: 'open_voyage_panel', args: { panel: 'ports', port_query: 'Montreal' } },
+          ctx
+        );
+        expect(panelRes.ok).toBe(false);
+        expect(panelRes.summary).not.toMatch(/^Opened/);
+        expect(panelRes.summary).toContain('Controller rejected action');
+
+        const pbRes = await executeVoiceToolCall(
+          { name: 'read_corridor_playbook', args: { playbook_query: 'Seaway' } },
+          ctx
+        );
+        expect(pbRes.ok).toBe(true);
+        expect(pbRes.summary).toMatch(/^Read /);
+        expect(pbRes.summary).not.toMatch(/^Opened /);
+      } finally {
+        rejectingUnreg();
+      }
+
+      // Variant climatology lookup (exact variant ID + -custom variant ID)
+      for (const variantId of [
+        'variant-a3-sb-to-toronto-erie',
+        'variant-a3-sb-to-toronto-erie-custom',
+      ]) {
+        const snap = buildFixtureSnapshot(VOYAGE_A2_SCENARIO, { voyageId: variantId });
+        const unreg = registerVoyageVoiceController({
+          getSnapshot: () => snap,
+          dispatch: () => ({ ok: true, snapshot: snap }),
+        });
+
+        try {
+          const varScrub = await executeVoiceToolCall(
+            { name: 'scrub_climatology_month', args: { month: 9 } },
+            ctx
+          );
+          expect(varScrub.ok).toBe(true);
+          expect(varScrub.data?.climatologyBrief).toBeTruthy();
+        } finally {
+          unreg();
+        }
+      }
     });
   });
 });
