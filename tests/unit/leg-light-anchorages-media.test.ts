@@ -28,21 +28,24 @@ interface PhotoManifest {
 }
 
 /**
- * Legs enforced by this suite. Extended wave-by-wave across Phase 3:
+ * Legs enforced by this suite. Complete across all 11 Flagship legs:
  * - Wave 3A: Legs 1–4 (Pacific Americas, 57 stops: 34 photos + 23 3D_COVE_FALLBACK)
  * - Wave 3B: + Legs 5–7 (Caribbean, Bahamas & Bermuda, 43 stops: 36 new photos + 1 preserved Miami photo + 6 3D_COVE_FALLBACK)
- * - Wave 3C: + Legs 8–11 (Azores, Madeira, Iberia, Med & Adriatic + 5 waypoints)
+ * - Wave 3C: + Legs 8–11 (Azores, Madeira, Iberia, Med & Adriatic, 56 stops: 51 new photos + 5 CHART_ONLY_WAYPOINT)
  */
-const COVERED_LEGS = [1, 2, 3, 4, 5, 6, 7] as const;
+const COVERED_LEGS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11] as const;
 
 const EXPECTED_WAVE_COUNTS = {
-  total: 100,
+  total: 156,
+  physicalTotal: 151,
   legs5To7Total: 43,
-  withPhoto: 71,
-  withNewAnchoragePhoto: 70,
+  legs8To11Total: 56,
+  legs8To11Physical: 51,
+  withPhoto: 122,
+  withNewAnchoragePhoto: 121,
   preservedFamilyPhoto: 1,
   coveFallback: 29,
-  offshoreWaypoints: 0,
+  offshoreWaypoints: 5,
 };
 
 const VALID_PHYSICAL_PROFILES = new Set<AnchorageProfile>([
@@ -127,14 +130,23 @@ function collectProseStrings(stop: LightAnchorageSeed): string[] {
   return strings;
 }
 
-describe('Flagship Light Anchorages Media, Pilotage & Vessel-Fit Integrity (Covered Legs)', () => {
+describe('Flagship Light Anchorages Media, Pilotage & Vessel-Fit Integrity (All 11 Legs)', () => {
   const covered = getCoveredLightStops();
 
-  it('matches exact stop, verified photo, and 3D cove fallback counts for covered legs', () => {
+  it('matches exact stop, verified photo, 3D cove fallback, and offshore waypoint counts across all 11 legs', () => {
     expect(covered).toHaveLength(EXPECTED_WAVE_COUNTS.total);
+
+    const physicalStops = covered.filter(({ stop }) => stop.kind !== 'waypoint');
+    expect(physicalStops).toHaveLength(EXPECTED_WAVE_COUNTS.physicalTotal);
 
     const legs5To7 = covered.filter(({ legNumber }) => legNumber >= 5 && legNumber <= 7);
     expect(legs5To7).toHaveLength(EXPECTED_WAVE_COUNTS.legs5To7Total);
+
+    const legs8To11 = covered.filter(({ legNumber }) => legNumber >= 8 && legNumber <= 11);
+    expect(legs8To11).toHaveLength(EXPECTED_WAVE_COUNTS.legs8To11Total);
+    expect(legs8To11.filter(({ stop }) => stop.kind !== 'waypoint')).toHaveLength(
+      EXPECTED_WAVE_COUNTS.legs8To11Physical
+    );
 
     const withPhoto = covered.filter(({ stop }) => Boolean(stop.imageUrl));
     const withNewAnchoragePhoto = covered.filter(
@@ -148,8 +160,8 @@ describe('Flagship Light Anchorages Media, Pilotage & Vessel-Fit Integrity (Cove
     );
     const waypoints = covered.filter(
       ({ stop }) =>
-        stop.kind === 'waypoint' ||
-        stop.anchorageProfile === 'offshore-waypoint' ||
+        stop.kind === 'waypoint' &&
+        stop.anchorageProfile === 'offshore-waypoint' &&
         stop.photoFallback === 'CHART_ONLY_WAYPOINT'
     );
 
@@ -161,7 +173,23 @@ describe('Flagship Light Anchorages Media, Pilotage & Vessel-Fit Integrity (Cove
 
     // Every physical stop must have either a local imageUrl OR 3D_COVE_FALLBACK, never both
     for (const { stop } of covered) {
-      if (stop.kind === 'waypoint') continue;
+      if (stop.kind === 'waypoint') {
+        expect(stop.anchorageProfile, `Waypoint "${stop.id}" must set anchorageProfile: 'offshore-waypoint'`).toBe(
+          'offshore-waypoint'
+        );
+        expect(stop.photoFallback, `Waypoint "${stop.id}" must set photoFallback: 'CHART_ONLY_WAYPOINT'`).toBe(
+          'CHART_ONLY_WAYPOINT'
+        );
+        expect(stop.imageUrl, `Waypoint "${stop.id}" must not set imageUrl`).toBeUndefined();
+        expect(stop.localFoodDrink, `Waypoint "${stop.id}" must not set localFoodDrink`).toBeUndefined();
+        expect(stop.vhfChannel, `Waypoint "${stop.id}" must not set harbor vhfChannel`).toBeUndefined();
+        expect(stop.dinghyAndLanding, `Waypoint "${stop.id}" must not set dinghyAndLanding`).toBeUndefined();
+        expect(
+          typeof stop.skipperTip === 'string' && stop.skipperTip.trim().length > 20,
+          `Waypoint "${stop.id}" requires tactical GRIB/weather-routing skipperTip`
+        ).toBe(true);
+        continue;
+      }
       const hasPhoto = Boolean(stop.imageUrl);
       const hasFallback = stop.photoFallback === '3D_COVE_FALLBACK';
       expect(
@@ -231,6 +259,14 @@ describe('Flagship Light Anchorages Media, Pilotage & Vessel-Fit Integrity (Cove
             manifestEntry.photoStatus,
             `Stop "${stop.id}" marked 3D_COVE_FALLBACK but manifest status is "${manifestEntry.photoStatus}"`
           ).toBe('3D_COVE_FALLBACK');
+        }
+      } else if (stop.photoFallback === 'CHART_ONLY_WAYPOINT') {
+        expect(stop.imageUrl, `Waypoint "${stop.id}" must not set imageUrl`).toBeUndefined();
+        if (manifestEntry) {
+          expect(
+            manifestEntry.photoStatus,
+            `Waypoint "${stop.id}" marked CHART_ONLY_WAYPOINT but manifest status is "${manifestEntry.photoStatus}"`
+          ).toBe('CHART_ONLY_WAYPOINT');
         }
       }
     }
@@ -455,5 +491,107 @@ describe('Flagship Light Anchorages Media, Pilotage & Vessel-Fit Integrity (Cove
     expect(littleFarmers.imageUrl).toBe('/images/anchorages/leg-6/little-farmers-cay-exumas.jpg');
     expect(littleFarmers.imageCredit).toBe('James St. John · Wikimedia Commons (CC BY 2.0)');
   });
+
+  it('preserves critical Azores, Madeira, Iberia, Balearics & Tyrrhenian (Legs 8–11) vessel-fit, MPA, tidal-bar, Rissaga, canonicalPlaceId, and offshore-waypoint invariants', () => {
+    const byId = new Map(covered.map(({ stop }) => [stop.id, stop]));
+
+    // Ventotene Porto Romano: 12 m LOA / 1.6 m entrance -> OUTER_ONLY_OR_DINGHY (use Porto Nuovo)
+    const ventotene = byId.get('ventotene-porto-romano')!;
+    expect(ventotene.depthFt).toBeGreaterThanOrEqual(8);
+    expect(ventotene.innerBasinNoGo).toBe(true);
+    expect(ventotene.controllingDepthMlwFt).toBe(5.25);
+    expect(ventotene.maxLoaFt).toBe(39.4);
+    expect(ventotene.innerBasinNoGoReason).toMatch(/porto nuovo/i);
+    expect(evaluateAnchorageSuitability(ventotene).verdict).toBe('OUTER_ONLY_OR_DINGHY');
+
+    // Punta Campanella / Baia di Ieranto: Zone B AMP no-entry -> OUTER_ONLY_OR_DINGHY (use Recommone)
+    const ieranto = byId.get('punta-campanella-ieranto')!;
+    expect(ieranto.depthFt).toBeGreaterThanOrEqual(8);
+    expect(ieranto.innerBasinNoGo).toBe(true);
+    expect(ieranto.innerBasinNoGoReason).toMatch(/zone b/i);
+    expect(ieranto.innerBasinNoGoReason).toMatch(/recommone/i);
+    expect(ieranto.permitOrRestriction).toMatch(/zone b/i);
+    expect(evaluateAnchorageSuitability(ieranto).verdict).toBe('OUTER_ONLY_OR_DINGHY');
+
+    // Guadiana & Sancti Petri: tidal-gate bars < draft at LLW while keeping depthFt >= 8 -> CAUTION_TIDE_OR_SCOPE
+    const guadiana = byId.get('guadiana-vila-real-ayamonete')!;
+    expect(guadiana.depthFt).toBeGreaterThanOrEqual(8);
+    expect(guadiana.controllingDepthMlwFt).toBe(6.6);
+    expect(guadiana.tidalRangeFt).toBeGreaterThanOrEqual(10);
+    expect(evaluateAnchorageSuitability(guadiana).verdict).toBe('CAUTION_TIDE_OR_SCOPE');
+
+    const sanctiPetri = byId.get('sancti-petri-chiclana')!;
+    expect(sanctiPetri.depthFt).toBeGreaterThanOrEqual(8);
+    expect(sanctiPetri.controllingDepthMlwFt).toBe(7.2);
+    expect(sanctiPetri.tidalRangeFt).toBeGreaterThanOrEqual(10);
+    expect(evaluateAnchorageSuitability(sanctiPetri).verdict).toBe('CAUTION_TIDE_OR_SCOPE');
+
+    // Ciutadella de Menorca: Rissaga meteotsunami warning + 12 m inner PortsIB cap bypass -> CAUTION_TIDE_OR_SCOPE
+    const ciutadella = byId.get('ciutadella-de-menorca')!;
+    expect(ciutadella.exposedTo).toMatch(/rissaga/i);
+    expect(ciutadella.skipperTip).toMatch(/rissaga/i);
+    expect(evaluateAnchorageSuitability(ciutadella).verdict).toBe('CAUTION_TIDE_OR_SCOPE');
+
+    // Balearic Posidonia / PortsIB 15 m eco-buoy tier stops
+    for (const id of [
+      'port-dandratx-mallorca',
+      'port-de-pollenca-mallorca',
+      'cala-fornells-menorca',
+      'portocolom-mallorca-east',
+      'isla-del-aire-menorca-exit',
+    ]) {
+      const stop = byId.get(id)!;
+      expect(stop.permitOrRestriction).toMatch(/portsib/i);
+      expect(stop.permitOrRestriction).toMatch(/15\s*m/i);
+      expect(stop.permitOrRestriction).toMatch(/posidonia/i);
+      expect(['mooring-preferred', 'mooring-only']).toContain(stop.mooringPolicy);
+    }
+
+    // Asinara National Park: mandatory no-anchor MPA
+    const asinara = byId.get('stintino-asinara-sardinia')!;
+    expect(asinara.mooringPolicy).toBe('mooring-only');
+    expect(asinara.permitOrRestriction).toMatch(/asinara/i);
+    expect(asinara.permitOrRestriction).toMatch(/no-anchor|zero anchoring/i);
+
+    // Deep volcanic / cliff shelves crowding 80 m chain scope -> CAUTION_TIDE_OR_SCOPE
+    for (const id of [
+      'ilhas-desertas-madeira',
+      'marina-piccola-capri-south',
+      'praiano-fiordo-di-furore',
+    ]) {
+      const stop = byId.get(id)!;
+      expect(evaluateAnchorageSuitability(stop).verdict).toBe('CAUTION_TIDE_OR_SCOPE');
+    }
+    expect(byId.get('ilhas-desertas-madeira')!.permitOrRestriction).toMatch(/ifcn/i);
+
+    // Leg 8 <-> Leg 9 Azores overlap harmonization via canonicalPlaceId
+    expect(byId.get('lajes-do-pico-harbor')!.canonicalPlaceId).toBe('lajes-do-pico-azores');
+    expect(byId.get('leg9-lajes-pico-departure')!.canonicalPlaceId).toBe('lajes-do-pico-azores');
+    expect(byId.get('vila-franca-do-campo-sao-miguel')!.canonicalPlaceId).toBe(
+      'vila-franca-do-campo-azores'
+    );
+    expect(byId.get('leg9-vila-franca-staging')!.canonicalPlaceId).toBe(
+      'vila-franca-do-campo-azores'
+    );
+
+    // All 5 offshore waypoints -> OFFSHORE_WAYPOINT + CHART_ONLY_WAYPOINT + zero harbor/food fluff
+    for (const id of [
+      'leg8-wp-azores-high-west',
+      'leg8-wp-mid-atlantic-ridge',
+      'leg8-wp-flores-approach',
+      'leg9-wp-direct-rhumb-west',
+      'leg9-wp-direct-rhumb-east',
+    ]) {
+      const wp = byId.get(id)!;
+      expect(wp.anchorageProfile).toBe('offshore-waypoint');
+      expect(wp.photoFallback).toBe('CHART_ONLY_WAYPOINT');
+      expect(wp.imageUrl).toBeUndefined();
+      expect(wp.localFoodDrink).toBeUndefined();
+      expect(wp.vhfChannel).toBeUndefined();
+      expect(wp.dinghyAndLanding).toBeUndefined();
+      expect(evaluateAnchorageSuitability(wp).verdict).toBe('OFFSHORE_WAYPOINT');
+    }
+  });
 });
+
 
