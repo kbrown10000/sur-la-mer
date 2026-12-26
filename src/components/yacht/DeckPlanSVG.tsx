@@ -853,64 +853,8 @@ export function DeckPlanSVG() {
                 </g>
 
                 {/* ----------------------------------------------------------
-                    4. PORT SEA GALLEY (x=366..512, Port y=70..180)
-                    Authentic SO49 port-side galley with L-return centerline sinks
-                   ---------------------------------------------------------- */}
-                <g
-                  onClick={() => selectById('galley')}
-                  onMouseEnter={() => setHoveredId('galley')}
-                  onMouseLeave={() => setHoveredId(null)}
-                  opacity={isDimmedByFilter('galley') ? 0.35 : 1}
-                  className="cursor-pointer transition-opacity duration-200"
-                >
-                  <rect
-                    x="366"
-                    y="70"
-                    width="146"
-                    height="110"
-                    fill={zoneFill('galley')}
-                    stroke={zoneStroke('galley')}
-                    strokeWidth={zoneStrokeWidth('galley')}
-                  />
-                  {/* L-Shaped Offshore Galley Worktop */}
-                  <path
-                    d="M 370,84 L 506,84 L 506,124 L 404,124 L 404,174 L 370,174 Z"
-                    fill="#E6DAC0"
-                    stroke="#8C6B2C"
-                    strokeWidth="1.1"
-                  />
-                  {/* Twin Deep Stainless Sinks near Centerline */}
-                  <rect x="376" y="132" width="22" height="16" rx="2.5" fill="#FAFBF4" stroke="#1B576E" strokeWidth="1" />
-                  <rect x="376" y="152" width="22" height="16" rx="2.5" fill="#FAFBF4" stroke="#1B576E" strokeWidth="1" />
-                  {/* Gimbaled 2-Burner Propane Stove & Oven Outboard */}
-                  <rect x="418" y="92" width="34" height="26" rx="2.5" fill="#09384E" stroke="#C39F58" strokeWidth="1" />
-                  <circle cx="429" cy="105" r="4.2" fill="none" stroke="#D84F29" strokeWidth="1.4" />
-                  <circle cx="441" cy="105" r="4.2" fill="none" stroke="#D84F29" strokeWidth="1.4" />
-                  {/* Front Fridge & Top-Load Freezer */}
-                  <rect x="462" y="92" width="38" height="26" rx="2.5" fill="#CBE3E6" stroke="#1B576E" strokeWidth="1" />
-                  <line x1="481" y1="92" x2="481" y2="118" stroke="#1B576E" strokeWidth="0.9" />
-                  {/* Label Pill in Open Galley Sole */}
-                  <rect
-                    x="412"
-                    y="138"
-                    width="92"
-                    height="28"
-                    rx="6"
-                    fill="#FAFBF4"
-                    fillOpacity="0.94"
-                    stroke={isHighlighted('galley') ? '#D84F29' : '#CBE3E6'}
-                    strokeWidth="1"
-                  />
-                  <text x="458" y="150" fill="#09384E" fontSize="9.5" fontWeight="700" textAnchor="middle">
-                    Sea Galley
-                  </text>
-                  <text x="458" y="161" fill="#53717F" fontSize="7.8" fontFamily="monospace" textAnchor="middle">
-                    PORT · L-RETURN
-                  </text>
-                </g>
-
-                {/* ----------------------------------------------------------
-                    5. AFT GUEST HEAD + NAVIGATION COMMAND STATION (x=366..512, Stbd y=220..330)
+                    4. AFT GUEST HEAD + NAVIGATION COMMAND STATION (x=366..482, Port y=70..180)
+                    Positioned on Port immediately forward of the Port Aft Cabin & Companionway
                    ---------------------------------------------------------- */}
                 <g
                   onClick={() => selectById('nav-station')}
@@ -921,47 +865,47 @@ export function DeckPlanSVG() {
                 >
                   <rect
                     x="366"
-                    y="220"
-                    width="146"
+                    y="70"
+                    width="116"
                     height="110"
                     fill={zoneFill('nav-station')}
                     stroke={zoneStroke('nav-station')}
                     strokeWidth={zoneStrokeWidth('nav-station')}
                   />
-                  {/* Aft Guest Day Head & Shower Compartment (Real SO49 Starboard Aft) */}
+                  {/* Aft Guest Day Head & Shower Compartment (Port Aft) */}
                   <rect
                     x="368"
-                    y="224"
-                    width="56"
+                    y="84"
+                    width="48"
                     height="90"
                     fill="#E3F0F0"
                     stroke="#1B576E"
                     strokeWidth="1"
                   />
                   {/* Marine Head & Corner Vanity Sink */}
-                  <ellipse cx="386" cy="284" rx="9" ry="7" fill="#FAFBF4" stroke="#1B576E" strokeWidth="1" />
-                  <rect x="398" y="232" width="20" height="16" rx="4" fill="#FAFBF4" stroke="#1B576E" strokeWidth="0.9" />
-                  <text x="396" y="264" fill="#1B576E" fontSize="7.8" fontFamily="monospace" fontWeight="700" textAnchor="middle">
+                  <ellipse cx="384" cy="112" rx="8" ry="6.5" fill="#FAFBF4" stroke="#1B576E" strokeWidth="1" />
+                  <rect x="392" y="152" width="18" height="14" rx="3.5" fill="#FAFBF4" stroke="#1B576E" strokeWidth="0.9" />
+                  <text x="392" y="138" fill="#1B576E" fontSize="7.2" fontFamily="monospace" fontWeight="700" textAnchor="middle">
                     AFT HEAD
                   </text>
 
                   {/* Forward-Facing Navigation Chart Table */}
                   <rect
-                    x="456"
-                    y="246"
-                    width="48"
-                    height="56"
+                    x="436"
+                    y="92"
+                    width="40"
+                    height="50"
                     rx="3"
                     fill="#E6DAC0"
                     stroke="#8C6B2C"
                     strokeWidth="1.1"
                   />
                   {/* Electronics Repeaters / Starlink Console Outboard */}
-                  <rect x="462" y="286" width="36" height="10" rx="2" fill="#09384E" />
-                  <line x1="466" y1="291" x2="480" y2="291" stroke="#1B7A5E" strokeWidth="2" />
-                  {/* Classic SO49 Curved S-Shaped Navigator Seat */}
+                  <rect x="441" y="96" width="30" height="9" rx="2" fill="#09384E" />
+                  <line x1="445" y1="100.5" x2="458" y2="100.5" stroke="#1B7A5E" strokeWidth="2" />
+                  {/* Navigator Seat */}
                   <path
-                    d="M 432,258 C 446,258 446,288 432,288 C 424,288 424,258 432,258 Z"
+                    d="M 426,104 C 434,104 434,132 426,132 C 419,132 419,104 426,104 Z"
                     fill="#CBE3E6"
                     stroke="#09384E"
                     strokeWidth="1.1"
@@ -969,27 +913,27 @@ export function DeckPlanSVG() {
 
                   {/* Label Pill */}
                   <rect
-                    x="426"
-                    y="225"
-                    width="82"
-                    height="28"
+                    x="414"
+                    y="148"
+                    width="64"
+                    height="26"
                     rx="6"
                     fill="#FAFBF4"
-                    fillOpacity="0.94"
+                    fillOpacity="0.95"
                     stroke={isHighlighted('nav-station') ? '#D84F29' : '#CBE3E6'}
                     strokeWidth="1"
                   />
-                  <text x="467" y="237" fill="#09384E" fontSize="9.5" fontWeight="700" textAnchor="middle">
+                  <text x="446" y="159" fill="#09384E" fontSize="8.8" fontWeight="700" textAnchor="middle">
                     Nav Station
                   </text>
-                  <text x="467" y="248" fill="#53717F" fontSize="7.8" fontFamily="monospace" textAnchor="middle">
+                  <text x="446" y="169" fill="#53717F" fontSize="7" fontFamily="monospace" textAnchor="middle">
                     STARLINK · AIS
                   </text>
                 </g>
 
                 {/* ----------------------------------------------------------
-                    6. MAIN SALOON & CONVERTIBLE DINETTE (x=512..656, Full Beam)
-                    Real SO49: Starboard U-Dinette + Port Straight Sea-Berth Settee
+                    5. MAIN SALOON & PORT U-DINETTE (x=482..656, Port y=70..226)
+                    Port U-shaped cream leather settee, folding teak table & centerline bench
                    ---------------------------------------------------------- */}
                 <g
                   onClick={() => selectById('saloon-dinette')}
@@ -999,39 +943,18 @@ export function DeckPlanSVG() {
                   className="cursor-pointer transition-opacity duration-200"
                 >
                   <rect
-                    x="512"
+                    x="482"
                     y="70"
-                    width="144"
-                    height="260"
+                    width="174"
+                    height="156"
                     fill={zoneFill('saloon-dinette')}
                     stroke={zoneStroke('saloon-dinette')}
                     strokeWidth={zoneStrokeWidth('saloon-dinette')}
                   />
 
-                  {/* Port Straight Offshore Sea-Berth Settee */}
-                  <rect
-                    x="522"
-                    y="98"
-                    width="124"
-                    height="36"
-                    rx="5"
-                    fill="#E3F0F0"
-                    stroke="#1B576E"
-                    strokeWidth="1.1"
-                  />
-                  <line
-                    x1="528"
-                    y1="106"
-                    x2="640"
-                    y2="106"
-                    stroke="#1B576E"
-                    strokeWidth="0.8"
-                    strokeDasharray="3 2"
-                  />
-
-                  {/* Starboard U-Shaped Teak Dinette Settee (Seats 8) */}
+                  {/* Port U-Shaped Teak Dinette Settee (Seats 8) */}
                   <path
-                    d="M 522,226 L 544,226 L 544,282 L 622,282 L 622,226 L 646,226 L 646,308 L 522,308 Z"
+                    d="M 492,90 L 644,90 L 644,174 L 616,174 L 616,118 L 520,118 L 520,174 L 492,174 Z"
                     fill="#CBE3E6"
                     stroke="#1B576E"
                     strokeWidth="1.2"
@@ -1039,25 +962,35 @@ export function DeckPlanSVG() {
 
                   {/* Folding-Leaf Rectangular Teak Dining Table */}
                   <rect
-                    x="550"
-                    y="222"
-                    width="66"
+                    x="526"
+                    y="124"
+                    width="82"
                     height="54"
                     rx="4"
                     fill="#DFCFAF"
                     stroke="#8C6B2C"
                     strokeWidth="1.4"
                   />
-                  {/* Centerline Bench Stool */}
+                  <line
+                    x1="526"
+                    y1="151"
+                    x2="608"
+                    y2="151"
+                    stroke="#8C6B2C"
+                    strokeWidth="0.9"
+                    strokeDasharray="3 2"
+                  />
+
+                  {/* Centerline Bench Stool Opposite the Starboard Galley */}
                   <rect
-                    x="558"
-                    y="198"
-                    width="50"
-                    height="16"
+                    x="534"
+                    y="186"
+                    width="66"
+                    height="18"
                     rx="4"
                     fill="#E3F0F0"
                     stroke="#1B576E"
-                    strokeWidth="1"
+                    strokeWidth="1.1"
                   />
 
                   {/* Deck-Stepped Mast Compression Post (Exact Briand J-Station!) */}
@@ -1071,12 +1004,12 @@ export function DeckPlanSVG() {
                   />
                   <circle cx="626" cy="200" r="2.2" fill="#09384E" />
 
-                  {/* Overhead Saloon Hatch Outlines (Dashed) */}
+                  {/* Overhead Saloon Hatch Outline (Dashed) */}
                   <rect
-                    x="560"
-                    y="148"
-                    width="40"
-                    height="34"
+                    x="550"
+                    y="96"
+                    width="38"
+                    height="24"
                     rx="3"
                     fill="none"
                     stroke="#53717F"
@@ -1087,21 +1020,94 @@ export function DeckPlanSVG() {
 
                   {/* Label Pill */}
                   <rect
-                    x="522"
-                    y="147"
-                    width="124"
-                    height="32"
+                    x="504"
+                    y="136"
+                    width="126"
+                    height="30"
                     rx="6"
                     fill="#FAFBF4"
                     fillOpacity="0.95"
                     stroke={isHighlighted('saloon-dinette') ? '#D84F29' : '#CBE3E6'}
                     strokeWidth="1"
                   />
-                  <text x="584" y="160" fill="#09384E" fontSize="10" fontWeight="700" textAnchor="middle">
+                  <text x="567" y="149" fill="#09384E" fontSize="9.5" fontWeight="700" textAnchor="middle">
                     Main Saloon &amp; Dinette
                   </text>
-                  <text x="584" y="172" fill="#8C6B2C" fontSize="8" fontFamily="monospace" fontWeight="700" textAnchor="middle">
-                    SEA-BERTH (2) · SEATS 8
+                  <text x="567" y="160" fill="#8C6B2C" fontSize="7.6" fontFamily="monospace" fontWeight="700" textAnchor="middle">
+                    PORT U-SETTEE · SEATS 8
+                  </text>
+                </g>
+
+                {/* ----------------------------------------------------------
+                    6. FULL-LENGTH STARBOARD SEA GALLEY (x=366..656, Starboard y=226..330)
+                    Runs longitudinally along the entire starboard side of the saloon
+                   ---------------------------------------------------------- */}
+                <g
+                  onClick={() => selectById('galley')}
+                  onMouseEnter={() => setHoveredId('galley')}
+                  onMouseLeave={() => setHoveredId(null)}
+                  opacity={isDimmedByFilter('galley') ? 0.35 : 1}
+                  className="cursor-pointer transition-opacity duration-200"
+                >
+                  <rect
+                    x="366"
+                    y="226"
+                    width="290"
+                    height="104"
+                    fill={zoneFill('galley')}
+                    stroke={zoneStroke('galley')}
+                    strokeWidth={zoneStrokeWidth('galley')}
+                  />
+
+                  {/* Full-Length Longitudinal Starboard Corian Worktop */}
+                  <path
+                    d="M 370,268 L 650,268 L 650,322 L 370,322 Z"
+                    fill="#E6DAC0"
+                    stroke="#8C6B2C"
+                    strokeWidth="1.2"
+                  />
+                  {/* Stainless Offshore Grab Rail Along Full Inboard Counter Edge */}
+                  <line
+                    x1="376"
+                    y1="272"
+                    x2="644"
+                    y2="272"
+                    stroke="#53717F"
+                    strokeWidth="1.6"
+                    strokeLinecap="round"
+                  />
+
+                  {/* Twin Deep Stainless Sinks (Aft End of Galley) */}
+                  <rect x="380" y="278" width="22" height="22" rx="2.5" fill="#FAFBF4" stroke="#1B576E" strokeWidth="1" />
+                  <rect x="406" y="278" width="22" height="22" rx="2.5" fill="#FAFBF4" stroke="#1B576E" strokeWidth="1" />
+
+                  {/* Gimbaled 2-Burner Propane Stove & Oven (Midships) */}
+                  <rect x="454" y="278" width="42" height="28" rx="2.5" fill="#09384E" stroke="#C39F58" strokeWidth="1" />
+                  <circle cx="468" cy="292" r="4.5" fill="none" stroke="#D84F29" strokeWidth="1.4" />
+                  <circle cx="482" cy="292" r="4.5" fill="none" stroke="#D84F29" strokeWidth="1.4" />
+
+                  {/* Top-Load Freezer + Front-Opening Stainless Fridge + Forward Pantry */}
+                  <rect x="516" y="278" width="64" height="26" rx="2.5" fill="#CBE3E6" stroke="#1B576E" strokeWidth="1" />
+                  <line x1="548" y1="278" x2="548" y2="304" stroke="#1B576E" strokeWidth="0.9" />
+                  <rect x="590" y="278" width="52" height="24" rx="2.5" fill="#DFCFAF" stroke="#8C6B2C" strokeWidth="1" />
+
+                  {/* Label Pill in Open Galley Walkway */}
+                  <rect
+                    x="432"
+                    y="233"
+                    width="158"
+                    height="28"
+                    rx="6"
+                    fill="#FAFBF4"
+                    fillOpacity="0.95"
+                    stroke={isHighlighted('galley') ? '#D84F29' : '#CBE3E6'}
+                    strokeWidth="1"
+                  />
+                  <text x="511" y="245" fill="#09384E" fontSize="9.5" fontWeight="700" textAnchor="middle">
+                    Starboard Sea Galley
+                  </text>
+                  <text x="511" y="256" fill="#53717F" fontSize="7.6" fontFamily="monospace" textAnchor="middle">
+                    FULL-LENGTH · ALONG SALOON
                   </text>
                 </g>
 

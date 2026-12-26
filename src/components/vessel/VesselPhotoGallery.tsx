@@ -11,35 +11,62 @@ import { Camera, ChevronLeft, ChevronRight, Expand, MapPin, X } from 'lucide-rea
 
 interface VesselPhotoGalleryProps {
   variant?: 'manifesto' | 'yacht';
+  /** Optional photo IDs already featured elsewhere on the same page to avoid repetition */
+  excludeIds?: string[];
 }
 
 type GalleryFilter = 'all' | VesselPhotoCategory;
 
-const FILTER_LABELS: { id: GalleryFilter; label: string }[] = [
+const ALL_FILTER_TABS: { id: GalleryFilter; label: string }[] = [
   { id: 'all', label: 'All Frames' },
   { id: 'below-deck', label: 'Below Deck' },
   { id: 'under-sail', label: 'Under Sail' },
   { id: 'at-anchor', label: 'At Anchor & Cove' },
 ];
 
-export default function VesselPhotoGallery({ variant = 'manifesto' }: VesselPhotoGalleryProps) {
+export default function VesselPhotoGallery({
+  variant = 'manifesto',
+  excludeIds = [],
+}: VesselPhotoGalleryProps) {
   const [activeFilter, setActiveFilter] = useState<GalleryFilter>('all');
   const [activePhotoId, setActivePhotoId] = useState<string | null>(null);
   const closeButtonRef = useRef<HTMLButtonElement | null>(null);
   const lastFocusedRef = useRef<HTMLElement | null>(null);
 
+  const excludeKey = excludeIds.join(',');
+  const basePhotos = useMemo(() => {
+    if (!excludeKey) return VESSEL_GALLERY_PHOTOS;
+    const excluded = new Set(excludeKey.split(','));
+    return VESSEL_GALLERY_PHOTOS.filter((photo) => !excluded.has(photo.id));
+  }, [excludeKey]);
+
+  const categoryCounts = useMemo(
+    () => ({
+      all: basePhotos.length,
+      'below-deck': basePhotos.filter((p) => p.category === 'below-deck').length,
+      'under-sail': basePhotos.filter((p) => p.category === 'under-sail').length,
+      'at-anchor': basePhotos.filter((p) => p.category === 'at-anchor').length,
+    }),
+    [basePhotos]
+  );
+
+  const availableTabs = useMemo(
+    () =>
+      ALL_FILTER_TABS.filter((tab) => tab.id === 'all' || categoryCounts[tab.id] > 0),
+    [categoryCounts]
+  );
+
   const visiblePhotos = useMemo(() => {
     if (variant !== 'yacht' || activeFilter === 'all') {
-      return VESSEL_GALLERY_PHOTOS;
+      return basePhotos;
     }
-    return VESSEL_GALLERY_PHOTOS.filter((photo) => photo.category === activeFilter);
-  }, [variant, activeFilter]);
+    return basePhotos.filter((photo) => photo.category === activeFilter);
+  }, [variant, activeFilter, basePhotos]);
 
   const activeIndex = useMemo(() => {
     if (!activePhotoId) return null;
     const idx = visiblePhotos.findIndex((p) => p.id === activePhotoId);
-    if (idx !== -1) return idx;
-    return null;
+    return idx !== -1 ? idx : null;
   }, [activePhotoId, visiblePhotos]);
 
   const activePhoto: VesselPhoto | null =
@@ -95,15 +122,11 @@ export default function VesselPhotoGallery({ variant = 'manifesto' }: VesselPhot
   const davitsPhoto = VESSEL_PHOTO_MAP['aft-deck-davits-watch'];
   const anchoredPhoto = VESSEL_PHOTO_MAP['sur-la-mer-anchored-cove'];
 
-  const categoryCounts = useMemo(
-    () => ({
-      all: VESSEL_GALLERY_PHOTOS.length,
-      'below-deck': VESSEL_GALLERY_PHOTOS.filter((p) => p.category === 'below-deck').length,
-      'under-sail': VESSEL_GALLERY_PHOTOS.filter((p) => p.category === 'under-sail').length,
-      'at-anchor': VESSEL_GALLERY_PHOTOS.filter((p) => p.category === 'at-anchor').length,
-    }),
-    []
-  );
+  const useCuratedYachtBento =
+    variant === 'yacht' &&
+    activeFilter === 'all' &&
+    excludeIds.includes('saloon-below-deck') &&
+    excludeIds.includes('sur-la-mer-slip');
 
   return (
     <div className="space-y-6">
@@ -112,12 +135,12 @@ export default function VesselPhotoGallery({ variant = 'manifesto' }: VesselPhot
         <div className="space-y-1">
           <p className="font-mono text-[11px] font-bold uppercase tracking-[0.16em] text-[#8C6B2C]">
             {variant === 'yacht'
-              ? 'REAL PHOTOGRAPHY · BELOW DECK, UNDER SAIL & AT ANCHOR'
+              ? '03 · REAL PHOTOGRAPHY · UNDER SAIL, HELM & ANCHORAGES'
               : 'REAL LIFE OFF THE SCREEN · JEFF BURTON, KEVIN BROWN & S/V SUR LA MER'}
           </p>
           <h3 className="font-serif font-bold text-3xl sm:text-4xl tracking-[0.02em] text-[#09384E] leading-tight">
             {variant === 'yacht'
-              ? 'THE ACTUAL BOAT, SALOON, SAILS & ANCHORAGES'
+              ? 'UNDER SAIL, AT THE HELM & ON THE HOOK'
               : 'THE BOAT & CREW MOVING THE BLUE DOT'}
           </h3>
         </div>
@@ -129,7 +152,7 @@ export default function VesselPhotoGallery({ variant = 'manifesto' }: VesselPhot
               aria-label="Filter vessel photographs"
               className="flex flex-wrap items-center gap-1.5"
             >
-              {FILTER_LABELS.map((tab) => {
+              {availableTabs.map((tab) => {
                 const isActive = activeFilter === tab.id;
                 return (
                   <button
@@ -168,44 +191,36 @@ export default function VesselPhotoGallery({ variant = 'manifesto' }: VesselPhot
 
       {/* Editorial Bento Photo Grid */}
       {variant === 'yacht' ? (
-        activeFilter === 'all' ? (
+        useCuratedYachtBento ? (
           <div className="space-y-4">
-            {/* Row 1: Below-Deck Saloon Flagship (7) + Pelagic Hull Portrait (5) */}
+            {/* Row 1 (Underway Trio): Spinnaker Sleigh Ride (5) + Helm Channel (4) + Saltwater Joy (3) */}
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-              <PhotoTile
-                photo={saloonPhoto}
-                onOpen={openLightbox}
-                className="lg:col-span-7 aspect-[16/10] min-h-[200px] lg:aspect-auto lg:h-[430px]"
-                featured
-              />
-              <PhotoTile
-                photo={slipPhoto}
-                onOpen={openLightbox}
-                className="lg:col-span-5 aspect-[4/5] min-h-[300px] lg:aspect-auto lg:h-[430px]"
-                featured
-              />
-            </div>
-
-            {/* Row 2: Under Sail Trio — Spinnaker (5) + Helm Channel (4) + Helm Joy (3) */}
-            <div className="grid grid-cols-1 md:grid-cols-12 gap-4">
               <PhotoTile
                 photo={spinnakerPhoto}
                 onOpen={openLightbox}
-                className="md:col-span-5 aspect-[4/3] min-h-[220px] md:aspect-auto md:h-[340px]"
+                className="lg:col-span-5 aspect-[4/5] min-h-[300px] lg:aspect-auto lg:h-[420px]"
+                featured
               />
-              <PhotoTile
-                photo={helmChannelPhoto}
-                onOpen={openLightbox}
-                className="md:col-span-4 aspect-[4/3] min-h-[220px] md:aspect-auto md:h-[340px]"
-              />
+              <div className="lg:col-span-4 grid grid-cols-1 gap-4">
+                <PhotoTile
+                  photo={helmChannelPhoto}
+                  onOpen={openLightbox}
+                  className="aspect-[16/10] min-h-[200px] lg:aspect-auto lg:h-[202px]"
+                />
+                <PhotoTile
+                  photo={davitsPhoto}
+                  onOpen={openLightbox}
+                  className="aspect-[16/10] min-h-[200px] lg:aspect-auto lg:h-[202px]"
+                />
+              </div>
               <PhotoTile
                 photo={helmJoyPhoto}
                 onOpen={openLightbox}
-                className="md:col-span-3 aspect-[4/3] min-h-[220px] md:aspect-auto md:h-[340px]"
+                className="lg:col-span-3 aspect-[4/5] min-h-[300px] lg:aspect-auto lg:h-[420px]"
               />
             </div>
 
-            {/* Row 3: Island Anchorages & Cockpit Life */}
+            {/* Row 2 (Anchorages & Island Life): Turquoise Cove (4) + Dinghy Beach (4) + Cockpit Brunch (4) */}
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <PhotoTile
                 photo={turquoiseBluffPhoto}
@@ -224,19 +239,13 @@ export default function VesselPhotoGallery({ variant = 'manifesto' }: VesselPhot
               />
             </div>
 
-            {/* Row 4: Stern Davits & Solitude Duo */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <PhotoTile
-                photo={davitsPhoto}
-                onOpen={openLightbox}
-                className="aspect-[16/10] min-h-[200px] md:aspect-auto md:h-[270px]"
-              />
-              <PhotoTile
-                photo={anchoredPhoto}
-                onOpen={openLightbox}
-                className="aspect-[16/10] min-h-[200px] md:aspect-auto md:h-[270px]"
-              />
-            </div>
+            {/* Row 3 (Wide Horizon Closer): One Boat, Endless Horizon */}
+            <PhotoTile
+              photo={anchoredPhoto}
+              onOpen={openLightbox}
+              className="aspect-[16/9] min-h-[220px] lg:aspect-auto lg:h-[300px]"
+              featured
+            />
           </div>
         ) : (
           <div

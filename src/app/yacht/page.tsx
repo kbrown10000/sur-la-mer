@@ -27,9 +27,9 @@ export const metadata: Metadata = buildSocialMetadata({
   title: 'Yacht Command Deck | S/V Sur La Mer (Jeanneau Sun Odyssey 49)',
   ogTitle: 'S/V Sur La Mer — Jeanneau 49 Deck',
   description:
-    'Step aboard S/V Sur La Mer: sunlit teak saloon and 3-cabin Owner Version interior, real vessel photography, architectural deck cutaway, VPP polar curves, offshore systems checklist, and provisioning calculator.',
+    'Step aboard S/V Sur La Mer: deep pelagic-navy hull, sunlit teak saloon with full-length starboard galley, 3-cabin Owner Version deck cutaway, VPP polar curves, offshore systems checklist, and provisioning calculator.',
   ogDescription:
-    'Sunlit teak saloon, 3-cabin deck cutaway, VPP polar curves, offshore systems & provisioning math aboard our 49ft flagship.',
+    'Sunlit teak saloon, full-length starboard galley, 3-cabin deck cutaway, VPP polar curves & offshore systems aboard our 49ft flagship.',
   path: '/yacht',
   imagePath: '/og/yacht.jpg',
   imageAlt: 'S/V Sur La Mer — Jeanneau Sun Odyssey 49 Command Deck',
@@ -37,8 +37,8 @@ export const metadata: Metadata = buildSocialMetadata({
 
 const SECTION_NAV = [
   { href: '#below-deck', label: 'Below Deck', icon: BedDouble },
-  { href: '#photo-dossier', label: 'Photo Dossier', icon: Camera },
   { href: '#deck-plan', label: '3-Cabin Cutaway', icon: Layers },
+  { href: '#photo-dossier', label: 'Photo Dossier', icon: Camera },
   { href: '#polar-speeds', label: 'VPP Polars', icon: Gauge },
   { href: '#systems-checklist', label: 'Systems & Spares', icon: Wrench },
   { href: '#provisioning-calc', label: 'Provisioning', icon: Package },
@@ -46,29 +46,29 @@ const SECTION_NAV = [
 
 const BELOW_DECK_HIGHLIGHTS = [
   {
+    icon: Utensils,
+    kicker: 'STARBOARD GALLEY',
+    title: 'Full-Length Longitudinal Sea Galley',
+    detail:
+      'Runs the entire starboard side of the saloon with continuous Corian counters, stainless grab rails, 140L front-opening fridge, 100L top-loading freezer, twin sinks, and gimbaled stove.',
+  },
+  {
+    icon: Sun,
+    kicker: 'PORT SALOON',
+    title: 'U-Shaped Teak Dinette for 8',
+    detail:
+      'Cream leather U-settee and centerline bench opposite the galley around a folding varnished teak table, bathed in light from panoramic coachroof windows.',
+  },
+  {
     icon: BedDouble,
     kicker: 'ACCOMMODATIONS',
-    title: `${JEANNEAU_49_SPECS.accommodations.cabins} Cabins · ${JEANNEAU_49_SPECS.accommodations.heads} Heads`,
+    title: `${JEANNEAU_49_SPECS.accommodations.cabins} Cabins · ${JEANNEAU_49_SPECS.accommodations.heads} Heads · ${JEANNEAU_49_SPECS.accommodations.berths} Berths`,
     detail:
       "Full-beam forward owner's island queen suite with en-suite stall shower plus twin double aft guest staterooms near the boat's center of motion.",
   },
   {
-    icon: Sun,
-    kicker: 'MAIN SALOON',
-    title: 'U-Shaped Teak Dinette for 8',
-    detail:
-      'Hand-stitched cream leather settee around a folding varnished teak table, lit by panoramic coachroof windows and four overhead hatches.',
-  },
-  {
-    icon: Utensils,
-    kicker: 'SEA GALLEY',
-    title: 'Port Offshore Galley · 240L Cold',
-    detail:
-      'Long Corian prep counters with stainless grab rails, 140L front-loading fridge, 100L top-loading freezer, twin centerline sinks, and gimbaled stove.',
-  },
-  {
     icon: Compass,
-    kicker: 'PASSAGE COMFORT',
+    kicker: 'OFFSHORE AUTONOMY',
     title: 'Starlink, 800W Solar & 60 L/hr RO',
     detail:
       '600Ah LiFePO4 house bank, Rainman reverse-osmosis watermaker, and Starlink Maritime broadband keep life below deck effortless from harbor to mid-ocean.',
@@ -78,11 +78,10 @@ const BELOW_DECK_HIGHLIGHTS = [
 export default function YachtCommandDeckPage() {
   const saloonPhoto = VESSEL_PHOTO_MAP['saloon-below-deck'];
   const slipPhoto = VESSEL_PHOTO_MAP['sur-la-mer-slip'];
-  const spinnakerPhoto = VESSEL_PHOTO_MAP['spinnaker-sleigh-ride'];
 
   return (
     <div className="min-h-screen bg-[#F2F4E7] text-[#09384E]">
-      {/* Band 1: Asymmetric Sunlit Hydrographic Flagship Hero */}
+      {/* Band 1: Asymmetric Sunlit Hydrographic Flagship Hero (Exterior & Cockpit — zero overlap with Below Deck) */}
       <section className="relative overflow-hidden bg-[#FAFBF4] chart-grid-bg border-b border-[#D4D7C5]">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 lg:py-14">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center">
@@ -130,76 +129,70 @@ export default function YachtCommandDeckPage() {
               </div>
             </div>
 
-            {/* Right Architectural Visual Plate Collage */}
-            <div className="lg:col-span-7 space-y-3 min-w-0">
-              {/* Primary Hero Frame: Sunlit Saloon */}
+            {/* Right Architectural Visual Collage: 3 Distinct Exterior/Cockpit Shots */}
+            <div className="lg:col-span-7 grid grid-cols-12 gap-3 min-w-0">
+              {/* Primary Tall Portrait: S/V Sur La Mer Hull in Santa Barbara Harbor */}
               <a
-                href="#below-deck"
-                className="group relative block overflow-hidden rounded-2xl border border-[#D4D7C5] bg-[#09384E] aspect-[16/10] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D84F29] focus-visible:ring-offset-2"
+                href="#deck-plan"
+                className="group relative col-span-12 sm:col-span-7 block overflow-hidden rounded-2xl border border-[#D4D7C5] bg-[#09384E] aspect-[4/5] sm:aspect-auto sm:h-[420px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D84F29] focus-visible:ring-offset-2"
               >
                 <img
-                  src={saloonPhoto.src}
-                  alt={saloonPhoto.alt}
-                  style={{ objectPosition: saloonPhoto.objectPosition }}
+                  src={slipPhoto.src}
+                  alt={slipPhoto.alt}
+                  style={{ objectPosition: slipPhoto.objectPosition }}
                   className="h-full w-full object-cover transition-transform duration-500 motion-reduce:transition-none group-hover:scale-[1.02]"
                 />
                 <div className="pointer-events-none absolute inset-x-0 bottom-0 h-[32%] bg-gradient-to-t from-[#062535]/85 to-transparent" />
-                <div className="absolute inset-x-0 bottom-0 p-4 sm:p-5 flex items-end justify-between gap-4">
-                  <div className="min-w-0">
-                    <p className="font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-[#C39F58]">
-                      WELCOME ABOARD · MAIN SALOON &amp; GALLEY
-                    </p>
-                    <p className="font-display text-2xl sm:text-3xl tracking-[0.04em] text-[#FAFBF4] leading-tight mt-0.5">
-                      SUNLIT TEAK INTERIOR · 3-CABIN OWNER VERSION
-                    </p>
-                  </div>
-                  <span className="hidden sm:inline-flex items-center gap-1 font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-[#FAFBF4] border border-[#FAFBF4]/35 bg-[#09384E]/75 px-3 py-1.5 rounded-full shrink-0">
-                    <span>Tour Below Deck</span>
-                    <ChevronRight className="w-3.5 h-3.5 text-[#C39F58]" aria-hidden="true" />
-                  </span>
+                <div className="absolute inset-x-0 bottom-0 p-4 sm:p-5">
+                  <p className="font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-[#C39F58]">
+                    THE VESSEL · SANTA BARBARA HARBOR
+                  </p>
+                  <p className="font-display text-2xl sm:text-3xl tracking-[0.04em] text-[#FAFBF4] leading-tight mt-0.5">
+                    49&apos; 1&quot; PELAGIC HULL &amp; GOLD COVE STRIPE
+                  </p>
                 </div>
               </a>
 
-              {/* Secondary Exterior Pair: Hull Profile + Spinnaker Underway */}
-              <div className="grid grid-cols-2 gap-3">
+              {/* Right 2-Stack: Spinnaker #56763 + Twin Helms with Crew & Lewy */}
+              <div className="col-span-12 sm:col-span-5 grid grid-cols-2 sm:grid-cols-1 gap-3">
                 <a
-                  href="#photo-dossier"
-                  className="group relative block overflow-hidden rounded-xl border border-[#D4D7C5] bg-[#09384E] aspect-[16/9] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D84F29] focus-visible:ring-offset-2"
+                  href="#polar-speeds"
+                  className="group relative block overflow-hidden rounded-2xl border border-[#D4D7C5] bg-[#09384E] aspect-[4/3] sm:aspect-auto sm:h-[204px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D84F29] focus-visible:ring-offset-2"
                 >
                   <img
-                    src={slipPhoto.src}
-                    alt={slipPhoto.alt}
-                    style={{ objectPosition: '50% 48%' }}
+                    src="/images/store/lookbook/spinnaker-56763.jpg"
+                    alt="S/V Sur La Mer flying her blue-and-white asymmetrical cruising spinnaker sail #56763 under clear blue Pacific skies"
+                    style={{ objectPosition: '50% 35%' }}
                     className="h-full w-full object-cover transition-transform duration-500 motion-reduce:transition-none group-hover:scale-[1.03]"
                   />
-                  <div className="pointer-events-none absolute inset-x-0 bottom-0 h-[35%] bg-gradient-to-t from-[#062535]/85 to-transparent" />
-                  <div className="absolute inset-x-0 bottom-0 p-3">
+                  <div className="pointer-events-none absolute inset-x-0 bottom-0 h-[34%] bg-gradient-to-t from-[#062535]/85 to-transparent" />
+                  <div className="absolute inset-x-0 bottom-0 p-3.5">
                     <p className="font-mono text-[9px] font-bold uppercase tracking-[0.14em] text-[#C39F58]">
-                      EXTERIOR PROFILE
+                      SAIL #56763 · FULL PRESS
                     </p>
-                    <p className="font-display text-lg sm:text-xl tracking-[0.04em] text-[#FAFBF4] leading-tight">
-                      49&apos; 1&quot; Pelagic Hull
+                    <p className="font-display text-xl tracking-[0.04em] text-[#FAFBF4] leading-tight tabular-nums">
+                      {JEANNEAU_49_SPECS.sailAreaTotalSqFt.toLocaleString()} SQ FT Rig
                     </p>
                   </div>
                 </a>
 
                 <a
                   href="#photo-dossier"
-                  className="group relative block overflow-hidden rounded-xl border border-[#D4D7C5] bg-[#09384E] aspect-[16/9] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D84F29] focus-visible:ring-offset-2"
+                  className="group relative block overflow-hidden rounded-2xl border border-[#D4D7C5] bg-[#09384E] aspect-[4/3] sm:aspect-auto sm:h-[204px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D84F29] focus-visible:ring-offset-2"
                 >
                   <img
-                    src={spinnakerPhoto.src}
-                    alt={spinnakerPhoto.alt}
-                    style={{ objectPosition: '50% 40%' }}
+                    src="/images/store/lookbook/twin-helms-santa-barbara.jpg"
+                    alt="Kevin, Jeff, and Lewy the pug standing between S/V Sur La Mer’s twin helm wheels and teak cockpit table off Santa Barbara"
+                    style={{ objectPosition: '50% 24%' }}
                     className="h-full w-full object-cover transition-transform duration-500 motion-reduce:transition-none group-hover:scale-[1.03]"
                   />
-                  <div className="pointer-events-none absolute inset-x-0 bottom-0 h-[35%] bg-gradient-to-t from-[#062535]/85 to-transparent" />
-                  <div className="absolute inset-x-0 bottom-0 p-3">
+                  <div className="pointer-events-none absolute inset-x-0 bottom-0 h-[34%] bg-gradient-to-t from-[#062535]/85 to-transparent" />
+                  <div className="absolute inset-x-0 bottom-0 p-3.5">
                     <p className="font-mono text-[9px] font-bold uppercase tracking-[0.14em] text-[#C39F58]">
-                      UNDER SAIL
+                      TWIN HELMS · COCKPIT
                     </p>
-                    <p className="font-display text-lg sm:text-xl tracking-[0.04em] text-[#FAFBF4] leading-tight tabular-nums">
-                      {JEANNEAU_49_SPECS.sailAreaTotalSqFt.toLocaleString()} SQ FT Rig
+                    <p className="font-display text-xl tracking-[0.04em] text-[#FAFBF4] leading-tight">
+                      Dual Wheels &amp; Teak Table
                     </p>
                   </div>
                 </a>
@@ -314,7 +307,7 @@ export default function YachtCommandDeckPage() {
         </div>
       </nav>
 
-      {/* Band 4: Dedicated "Life Below Deck · Main Saloon" Feature Spread */}
+      {/* Band 4: Dedicated "Life Below Deck · Main Saloon" Feature Spread (ONLY appearance of saloon-below-deck.jpg) */}
       <section id="below-deck" className="scroll-mt-32 bg-[#FAFBF4] border-b border-[#D4D7C5]">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 lg:py-16 space-y-8">
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
@@ -323,11 +316,11 @@ export default function YachtCommandDeckPage() {
                 01 · LIFE BELOW DECK · OWNER&apos;S VERSION INTERIOR
               </p>
               <h2 className="font-serif font-bold text-3xl sm:text-4xl lg:text-[42px] tracking-[0.02em] text-[#09384E] leading-tight uppercase">
-                STEP INSIDE THE SALOON &amp; GALLEY
+                STEP INSIDE THE SALOON &amp; STARBOARD GALLEY
               </h2>
             </div>
             <p className="text-sm text-[#2D4E5E] max-w-md leading-relaxed">
-              Wide 14&apos;8&quot; beam and panoramic coachroof glass make S/V Sur La Mer feel like a sunlit coastal apartment—whether you&apos;re brewing espresso on a quiet anchorage morning or plotting weather routing mid-Atlantic.
+              Wide 14&apos;8&quot; beam, a full-length starboard sea galley, and panoramic coachroof glass make S/V Sur La Mer feel like a sunlit coastal apartment from Santa Barbara to the Amalfi Coast.
             </p>
           </div>
 
@@ -348,7 +341,7 @@ export default function YachtCommandDeckPage() {
                     {saloonPhoto.kicker}
                   </span>
                   <span className="text-xs sm:text-sm text-[#CBE3E6]">
-                    Port offshore galley, cream U-shaped settee, folding teak table &amp; forward owner&apos;s suite doorway.
+                    Full-length starboard sea galley, port cream U-shaped settee, folding teak table &amp; forward owner&apos;s suite.
                   </span>
                 </div>
                 <span className="font-mono text-[11px] text-[#A5CED4] tabular-nums shrink-0">
@@ -388,15 +381,8 @@ export default function YachtCommandDeckPage() {
         </div>
       </section>
 
-      {/* Band 5: Complete 10-Photo Vessel Dossier */}
-      <section id="photo-dossier" className="scroll-mt-32 bg-[#F2F4E7]">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 lg:py-16">
-          <VesselPhotoGallery variant="yacht" />
-        </div>
-      </section>
-
-      {/* Band 6: 3-Cabin Architectural Deck Cutaway */}
-      <section id="deck-plan" className="scroll-mt-32 bg-[#E3F0F0]/55 border-y border-[#D4D7C5]">
+      {/* Band 5: 3-Cabin Architectural Deck Cutaway (Directly connects to the saloon photo above) */}
+      <section id="deck-plan" className="scroll-mt-32 bg-[#E3F0F0]/55 border-b border-[#D4D7C5]">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 lg:py-16 space-y-6">
           <div className="space-y-1">
             <p className="font-mono text-[11px] font-bold uppercase tracking-[0.18em] text-[#8C6B2C]">
@@ -410,12 +396,22 @@ export default function YachtCommandDeckPage() {
         </div>
       </section>
 
+      {/* Band 6: Remaining 8 Unique Vessel Photos (excludes saloon & slip already shown above) */}
+      <section id="photo-dossier" className="scroll-mt-32 bg-[#F2F4E7]">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 lg:py-16">
+          <VesselPhotoGallery
+            variant="yacht"
+            excludeIds={['saloon-below-deck', 'sur-la-mer-slip']}
+          />
+        </div>
+      </section>
+
       {/* Band 7: VPP Polar Speed Curves */}
-      <section id="polar-speeds" className="scroll-mt-32 bg-[#F2F4E7]">
+      <section id="polar-speeds" className="scroll-mt-32 bg-[#E3F0F0]/55 border-y border-[#D4D7C5]">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 lg:py-16 space-y-6">
           <div className="space-y-1">
             <p className="font-mono text-[11px] font-bold uppercase tracking-[0.18em] text-[#8C6B2C]">
-              03 · VPP PERFORMANCE ENVELOPE · TARGET BOAT SPEEDS
+              04 · VPP PERFORMANCE ENVELOPE · TARGET BOAT SPEEDS
             </p>
             <h2 className="font-serif font-bold text-3xl sm:text-4xl lg:text-[42px] tracking-[0.02em] text-[#09384E] leading-tight uppercase">
               VELOCITY PREDICTION POLAR DIAGRAM
@@ -426,11 +422,11 @@ export default function YachtCommandDeckPage() {
       </section>
 
       {/* Band 8: Offshore Systems & Spares Checklist */}
-      <section id="systems-checklist" className="scroll-mt-32 bg-[#E3F0F0]/55 border-y border-[#D4D7C5]">
+      <section id="systems-checklist" className="scroll-mt-32 bg-[#F2F4E7]">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 lg:py-16 space-y-6">
           <div className="space-y-1">
             <p className="font-mono text-[11px] font-bold uppercase tracking-[0.18em] text-[#8C6B2C]">
-              04 · BLUEWATER REFIT · REDUNDANCY &amp; SPARES
+              05 · BLUEWATER REFIT · REDUNDANCY &amp; SPARES
             </p>
             <h2 className="font-serif font-bold text-3xl sm:text-4xl lg:text-[42px] tracking-[0.02em] text-[#09384E] leading-tight uppercase">
               OFFSHORE SYSTEMS &amp; READINESS LEDGER
@@ -441,11 +437,11 @@ export default function YachtCommandDeckPage() {
       </section>
 
       {/* Band 9: Passage Provisioning Calculator */}
-      <section id="provisioning-calc" className="scroll-mt-32 bg-[#F2F4E7]">
+      <section id="provisioning-calc" className="scroll-mt-32 bg-[#E3F0F0]/55 border-y border-[#D4D7C5]">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 lg:py-16 space-y-6">
           <div className="space-y-1">
             <p className="font-mono text-[11px] font-bold uppercase tracking-[0.18em] text-[#8C6B2C]">
-              05 · OCEAN LOGISTICS · FUEL, WATER &amp; GALLEY MATH
+              06 · OCEAN LOGISTICS · FUEL, WATER &amp; GALLEY MATH
             </p>
             <h2 className="font-serif font-bold text-3xl sm:text-4xl lg:text-[42px] tracking-[0.02em] text-[#09384E] leading-tight uppercase">
               PASSAGE PROVISIONING CALCULATOR
@@ -456,7 +452,7 @@ export default function YachtCommandDeckPage() {
       </section>
 
       {/* Band 10: Pelagic Navy Berth Reservation Banner */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-20">
+      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 lg:py-20">
         <div className="bg-[#09384E] text-[#FAFBF4] border border-[#1B576E] rounded-2xl p-8 lg:p-10 relative overflow-hidden">
           <div className="brass-latitude-ruler absolute inset-x-0 top-0" />
           <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 relative z-10">
@@ -464,7 +460,7 @@ export default function YachtCommandDeckPage() {
               <p className="font-mono text-[11px] font-bold uppercase tracking-[0.2em] text-[#C39F58]">
                 CASTING OFF LINES · LATE OCTOBER 2027
               </p>
-              <h2 className="font-display text-4xl sm:text-5xl tracking-[0.04em] text-[#FAFBF4] uppercase leading-none">
+              <h2 className="font-serif font-bold text-3xl sm:text-4xl lg:text-5xl tracking-[0.02em] text-[#FAFBF4] uppercase leading-tight">
                 STEP ABOARD S/V SUR LA MER
               </h2>
               <p className="text-[#CBE3E6] text-sm sm:text-base leading-relaxed">

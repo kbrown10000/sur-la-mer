@@ -17,11 +17,11 @@ export const VESSEL_GALLERY_PHOTOS: VesselPhoto[] = [
   {
     id: 'saloon-below-deck',
     src: '/images/vessel/saloon-below-deck.jpg',
-    alt: 'Kevin standing inside S/V Sur La Mer’s sunlit teak main saloon beside the port galley, cream U-shaped leather settee, folding teak dining table, and open doorway to the forward owner’s stateroom',
+    alt: 'Kevin standing inside S/V Sur La Mer’s sunlit teak main saloon beside the full-length starboard galley, cream U-shaped leather settee, folding teak dining table, and open doorway to the forward owner’s stateroom',
     kicker: 'BELOW DECK · MAIN SALOON & GALLEY',
-    title: 'Sunlit Teak Saloon & Sea Galley',
+    title: 'Sunlit Teak Saloon & Starboard Galley',
     caption:
-      'Step down the companionway into warm varnished teak, a U-shaped cream leather dinette for eight, twin-sink offshore galley to port, and the forward owner’s island stateroom just beyond the bulkhead.',
+      'Step down the companionway into warm varnished teak, a full-length longitudinal sea galley running the entire starboard side of the saloon, U-shaped cream leather dinette opposite, and the forward owner’s island stateroom just beyond the bulkhead.',
     location: 'Aboard S/V Sur La Mer · Main Saloon',
     orientation: 'wide',
     objectPosition: '46% 36%',
