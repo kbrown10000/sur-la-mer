@@ -155,7 +155,27 @@ function createMarkerButton(params: {
       isInspected || isFamily
         ? '0 0 0 3px rgba(195,159,88,0.45), 0 3px 10px rgba(9,56,78,0.4)'
         : '0 2px 6px rgba(9,56,78,0.35)';
-    btn.textContent = isFamily ? `♥${routeIndex + 1}` : String(routeIndex + 1);
+    if (isFamily) {
+      const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      svg.setAttribute('viewBox', '0 0 24 24');
+      svg.setAttribute('width', '10');
+      svg.setAttribute('height', '10');
+      svg.setAttribute('fill', '#FAFBF4');
+      svg.setAttribute('aria-hidden', 'true');
+      const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+      path.setAttribute(
+        'd',
+        'M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z'
+      );
+      svg.appendChild(path);
+      btn.appendChild(svg);
+      const num = document.createElement('span');
+      num.textContent = String(routeIndex + 1);
+      num.style.marginLeft = '1px';
+      btn.appendChild(num);
+    } else {
+      btn.textContent = String(routeIndex + 1);
+    }
   } else if (stop.isFamilyDestination) {
     const size = isInspected ? 28 : 24;
     btn.style.width = `${size}px`;
@@ -166,9 +186,19 @@ function createMarkerButton(params: {
     btn.style.boxShadow =
       '0 0 0 3px rgba(190,24,93,0.22), 0 2px 8px rgba(9,56,78,0.35)';
     btn.style.color = '#FAFBF4';
-    btn.style.fontSize = '12px';
-    btn.style.fontWeight = '700';
-    btn.textContent = '♥';
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('viewBox', '0 0 24 24');
+    svg.setAttribute('width', '12');
+    svg.setAttribute('height', '12');
+    svg.setAttribute('fill', '#FAFBF4');
+    svg.setAttribute('aria-hidden', 'true');
+    const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    path.setAttribute(
+      'd',
+      'M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z'
+    );
+    svg.appendChild(path);
+    btn.appendChild(svg);
   } else if (stop.tier === 'custom') {
     const size = isInspected ? 26 : 22;
     btn.style.width = `${size}px`;
@@ -289,6 +319,15 @@ export default function LegRouteMap({
   );
 
   const canView3DCove = useMemo(() => {
+    return Boolean(
+      inspectedStop &&
+        inspectedStop.kind !== 'waypoint' &&
+        Number.isFinite(inspectedStop.lat) &&
+        Number.isFinite(inspectedStop.lon)
+    );
+  }, [inspectedStop]);
+
+  const isInspectedInCoastalGuide = useMemo(() => {
     if (!inspectedStop || !coastalLegGuide) return false;
     return coastalLegGuide.stops.some((s) => s.id === inspectedStop.id);
   }, [inspectedStop, coastalLegGuide]);
@@ -877,7 +916,7 @@ export default function LegRouteMap({
             title={
               canView3DCove
                 ? 'Switch to 3D satellite terrain cove view'
-                : 'Select a Featured pilot stop to launch 3D Cove View'
+                : 'Select an anchorage or harbor to launch 3D Cove View'
             }
             onClick={() => onToggle3DCove(!show3DCove)}
             className={`px-2.5 py-1 rounded-full font-mono text-[10px] font-bold uppercase tracking-wider border transition-colors inline-flex items-center gap-1 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed ${
@@ -886,7 +925,7 @@ export default function LegRouteMap({
                 : 'bg-[#FAFBF4] text-[#09384E] border-[#D4D7C5] hover:bg-[#E3F0F0]'
             }`}
           >
-            <Mountain className="w-3 h-3" />
+            <Mountain className="w-3 h-3" aria-hidden="true" />
             <span>{show3DCove ? '2D Leg Chart' : '3D Cove View'}</span>
           </button>
         </div>
@@ -917,12 +956,30 @@ export default function LegRouteMap({
 
       {/* Main Chart Viewport (Explicit Height Required for MapLibre & CoastalStopCoveMap) */}
       <div className="relative h-[430px] sm:h-[480px] w-full bg-[#E3F0F0]">
-        {show3DCove && canView3DCove && coastalLegGuide && inspectedStop ? (
-          <CoastalStopCoveMap
-            leg={coastalLegGuide}
-            activeStopId={inspectedStop.id}
-            onSelectStop={(id) => onInspectStop(id)}
-          />
+        {show3DCove && canView3DCove && inspectedStop ? (
+          isInspectedInCoastalGuide && coastalLegGuide ? (
+            <CoastalStopCoveMap
+              key={`leg-guide-${coastalLegGuide.id}`}
+              leg={coastalLegGuide}
+              activeStopId={inspectedStop.id}
+              onSelectStop={(id) => onInspectStop(id)}
+            />
+          ) : (
+            <CoastalStopCoveMap
+              key="single-target-cove"
+              singleTarget={{
+                id: inspectedStop.id,
+                name: inspectedStop.name,
+                lat: inspectedStop.lat,
+                lon: inspectedStop.lon,
+                formattedCoords: inspectedStop.formattedCoords,
+                depthFt: inspectedStop.depthFt,
+                subtitle:
+                  inspectedStop.subtitle ||
+                  `${inspectedStop.zoneLabel} · ${inspectedStop.country}`,
+              }}
+            />
+          )
         ) : webglAvailable ? (
           <div ref={containerRef} className="h-full w-full" />
         ) : (

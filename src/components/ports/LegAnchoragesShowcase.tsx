@@ -23,6 +23,7 @@ import {
   Camera,
   Globe,
   Crosshair,
+  Heart,
 } from 'lucide-react';
 import { COASTAL_LEG_GUIDES, COASTAL_LEG_GUIDE_MAP } from '@/data/coastal-legs';
 import { parseFormattedCoords } from '@/lib/globe-geojson';
@@ -34,7 +35,7 @@ const CoastalStopCoveMap = dynamic(() => import('./CoastalStopCoveMap'), {
   loading: () => (
     <div className="flex h-full w-full items-center justify-center bg-[#E3F0F0]">
       <div className="flex items-center gap-2 rounded-full border border-[#B08B4B] bg-[#09384E] px-3.5 py-1.5 font-mono text-[11px] text-[#FAFBF4]">
-        <Globe className="h-3.5 w-3.5 animate-spin text-[#79F0FA]" />
+        <Globe className="h-3.5 w-3.5 animate-spin text-[#C39F58]" aria-hidden="true" />
         <span>Loading 3D Satellite Cove&hellip;</span>
       </div>
     </div>
@@ -260,7 +261,8 @@ export default function LegAnchoragesShowcase({
             </div>
             <div className="space-y-1 min-w-0">
               <div className="inline-flex items-center gap-1.5 font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-[#BE185D]">
-                <span>♥ SPECIAL FAMILY STOP &middot; 475 NM</span>
+                <Heart className="w-3 h-3 fill-current shrink-0" aria-hidden="true" />
+                <span>SPECIAL FAMILY STOP &middot; 475 NM</span>
               </div>
               <h3 className="font-serif text-lg sm:text-xl font-bold text-[#09384E] leading-snug">
                 Miami &mdash; Brickell (Liam &amp; Felicity&rsquo;s Home Port)
