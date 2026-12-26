@@ -153,6 +153,81 @@ const NORTH_ATLANTIC_WESTBOUND_MONTHLY = buildMonthly([
   [265, 'W', 22, 38, '10–18 ft', 80, 'avoid', 'Deep winter gales; impassable for comfortable westbound yachting.'],
 ]);
 
+const CENTRAL_PACIFIC_TRADES_MONTHLY = buildMonthly([
+  [65, 'ENE', 13, 22, '6–9 ft', 18, 'shoulder', 'Winter North Pacific lows send large NW groundswell across the California–Hawaii track.'],
+  [65, 'ENE', 13, 22, '5–9 ft', 16, 'shoulder', 'Active winter Kona lows can interrupt Hawaii trades; watch North Pacific frontal dips.'],
+  [60, 'ENE', 14, 22, '5–8 ft', 10, 'shoulder', 'Pacific High begins rebuilding north; improving downwind reaching conditions.'],
+  [55, 'NE', 14, 22, '4–7 ft', 6, 'optimal', 'Prime spring California–Hawaii launch window: steady NE trades and moderating swell.'],
+  [55, 'NE', 15, 22, '4–7 ft', 5, 'optimal', 'Textbook Pacific High NE trade winds; fast broad-reaching sleigh ride to Oahu.'],
+  [60, 'ENE', 15, 23, '4–7 ft', 6, 'optimal', 'Classic Transpac trade-wind corridor with warm air and reliable 16–22 kt breeze.'],
+  [65, 'ENE', 15, 24, '4–7 ft', 12, 'optimal', 'Strong summer NE trades; watch occasional Eastern Pacific tropical remnants drifting west.'],
+  [65, 'ENE', 14, 22, '4–7 ft', 22, 'caution', 'Central Pacific hurricane season peak; track westbound tropical cyclones closely.'],
+  [70, 'ENE', 13, 20, '4–6 ft', 24, 'caution', 'Late-season tropical wave activity between 15°N and 22°N; check NHC/CPHC outlooks.'],
+  [65, 'ENE', 12, 20, '4–7 ft', 14, 'shoulder', 'Transitioning autumn trades with early North Pacific swells returning late month.'],
+  [60, 'ENE', 13, 22, '5–8 ft', 16, 'shoulder', 'Early winter frontal passages north of 28°N; choppy seas leaving Southern California.'],
+  [60, 'ENE', 14, 24, '6–10 ft', 20, 'caution', 'Winter North Pacific storm track pushes steep swells across the eastern half of the leg.'],
+]);
+
+const SOUTH_PACIFIC_TRADES_MONTHLY = buildMonthly([
+  [95, 'E', 10, 20, '5–8 ft', 68, 'avoid', 'Peak South Pacific tropical cyclone season across Society Islands, Tonga, and Fiji.'],
+  [95, 'E', 10, 22, '5–9 ft', 74, 'avoid', 'Highest statistical cyclone frequency in Fiji and Western South Pacific.'],
+  [105, 'ESE', 11, 20, '5–8 ft', 58, 'avoid', 'Late-season South Pacific cyclones remain active through March; stay clear.'],
+  [115, 'ESE', 12, 20, '4–7 ft', 26, 'caution', 'End of South Pacific cyclone season; Marquesas & eastern Polynesia begin settling.'],
+  [120, 'ESE', 13, 21, '4–7 ft', 6, 'optimal', 'Prime South Pacific trade-wind season opens cleanly across Polynesia and Fiji.'],
+  [125, 'SE', 14, 22, '4–7 ft', 4, 'optimal', 'Steady SE trades and dry austral winter weather; ideal Tuamotu and Fiji passages.'],
+  [125, 'SE', 15, 24, '5–8 ft', 4, 'optimal', 'Peak steady SE trade winds; brisk downwind runs from Tahiti past Tonga to Fiji.'],
+  [120, 'ESE', 15, 23, '5–8 ft', 5, 'optimal', 'Reliable SE trades with occasional strong Maraamu surges from Southern Ocean lows.'],
+  [115, 'ESE', 14, 21, '4–7 ft', 6, 'optimal', 'Warm settled SE trades; prime final month before November cyclone haul-out deadlines.'],
+  [105, 'ESE', 12, 20, '4–7 ft', 14, 'shoulder', 'Late cruising season; complete Fiji/NZ positioning ahead of November 1 cyclone cutoff.'],
+  [100, 'E', 11, 19, '4–7 ft', 42, 'avoid', 'Official South Pacific tropical cyclone season opens Nov 1; haul out or depart south.'],
+  [95, 'E', 10, 20, '5–8 ft', 60, 'avoid', 'Active South Pacific monsoon trough and cyclone formation across Fiji & French Polynesia.'],
+]);
+
+const EASTERN_MED_ADRIATIC_MONTHLY = buildMonthly([
+  [35, 'NE', 16, 30, '5–10 ft', 42, 'caution', 'Winter Adriatic Bora & Ionian cyclonic lows bring sharp cold-air gusts and steep seas.'],
+  [35, 'NE', 16, 30, '5–10 ft', 40, 'caution', 'Frequent winter depressions across Sicily, Ionian, and Dalmatian channels.'],
+  [315, 'NW', 13, 24, '4–8 ft', 26, 'shoulder', 'Transitioning spring pattern; alternating Scirocco southerlies and crisp NW clearings.'],
+  [310, 'NW', 11, 20, '3–6 ft', 12, 'optimal', 'Mild spring cruising across Sicily, Corfu, and Croatia before summer crowds or Meltemi.'],
+  [320, 'NW', 10, 18, '2–5 ft', 6, 'optimal', 'Prime Eastern Med & Adriatic window: warm days, gentle Maestral sea breeze, calm nights.'],
+  [330, 'NNW', 11, 20, '2–5 ft', 6, 'optimal', 'Ideal Ionian, Adriatic, and early Aegean sailing before peak July–August Meltemi.'],
+  [350, 'N', 14, 26, '3–7 ft', 14, 'optimal', 'Clear skies; Ionian/Adriatic Maestral stays gentle while Aegean Meltemi builds 20–30 kts.'],
+  [355, 'N', 15, 28, '4–7 ft', 18, 'shoulder', 'Peak Aegean Meltemi winds in the Cyclades; Ionian and sheltered Dalmatian islands stay prime.'],
+  [335, 'NNW', 11, 22, '3–6 ft', 10, 'optimal', 'Warmest seawater of the year as Meltemi eases; outstanding late-summer Greece & Croatia window.'],
+  [305, 'NW', 11, 20, '3–6 ft', 18, 'optimal', 'Pleasant autumn cruising; watch for occasional Medicane or early autumn Scirocco fronts.'],
+  [145, 'SE', 14, 26, '4–8 ft', 34, 'caution', 'Autumn Scirocco/Jugo gales and heavy rain fronts; time wintering haul-out in Gouvia or Split.'],
+  [30, 'NNE', 16, 30, '5–10 ft', 42, 'caution', 'Winter Bora gales in the Adriatic and brisk northerly troughs across the Aegean.'],
+]);
+
+const SOUTHERN_CARIBBEAN_MONTHLY = buildMonthly([
+  [70, 'ENE', 15, 24, '5–8 ft', 3, 'optimal', 'Peak Christmas Winds across BVI, Windwards, and ABCs; dry, crystal-clear trade sailing.'],
+  [75, 'ENE', 14, 22, '4–7 ft', 3, 'optimal', 'Steady ENE trades across the Lesser Antilles and downwind reach from Grenada to Curaçao.'],
+  [80, 'E', 13, 21, '4–7 ft', 3, 'optimal', 'Reliable easterlies with warm water and virtually zero tropical cyclone probability.'],
+  [85, 'E', 12, 20, '4–6 ft', 4, 'optimal', 'Settled spring trades; excellent inter-island visibility across Grenadines and BVI.'],
+  [90, 'E', 12, 19, '3–6 ft', 6, 'optimal', 'Warm settled easterlies; ideal transition south toward Grenada & Curaçao before June 1.'],
+  [90, 'E', 13, 20, '4–6 ft', 14, 'shoulder', 'Early Atlantic hurricane season; Grenada & Curaçao sit near/below the primary storm belt.'],
+  [90, 'E', 13, 21, '4–6 ft', 18, 'shoulder', 'Fresh summer trades punctuated by occasional westbound tropical waves.'],
+  [95, 'E', 11, 19, '4–6 ft', 32, 'caution', 'Peak northern Caribbean hurricane season; below-belt Grenada & ABCs remain preferred refuges.'],
+  [100, 'ESE', 10, 18, '4–7 ft', 38, 'caution', 'Statistical hurricane peak north of 13°N; stay south near 12°N and monitor NHC closely.'],
+  [95, 'E', 10, 18, '3–6 ft', 28, 'caution', 'Late-season tropical waves; lighter winds and squalls across the Southern Caribbean.'],
+  [80, 'E', 12, 20, '4–6 ft', 12, 'shoulder', 'Hurricane season winding down; fresh trades return cleanly across the island chain.'],
+  [70, 'ENE', 15, 24, '5–8 ft', 4, 'optimal', 'Winter NE trades lock in across the entire Eastern and Southern Caribbean.'],
+]);
+
+const SUBARCTIC_LABRADOR_GREENLAND_MONTHLY = buildMonthly([
+  [310, 'NW', 24, 42, 'Ice', 92, 'avoid', 'Heavy sea ice, freezing spray, and severe Labrador Sea winter lows.'],
+  [310, 'NW', 24, 42, 'Ice', 95, 'avoid', 'Maximum winter pack ice across Newfoundland, Labrador Sea, and Davis Strait.'],
+  [305, 'NW', 22, 38, 'Ice', 90, 'avoid', 'Dense pack ice and fierce subarctic lows; completely closed to yachts.'],
+  [295, 'WNW', 18, 34, 'Ice', 82, 'avoid', 'Peak Iceberg Alley drift off St. John\'s and heavy Storisen pack ice off Cape Farewell.'],
+  [275, 'W', 15, 28, 'Ice / 6–10 ft', 65, 'avoid', 'Heavy Grand Banks bergs and unbroken Storisen ice stream wrapping South Greenland.'],
+  [245, 'WSW', 12, 22, '4–8 ft', 32, 'caution', 'Late June opens Newfoundland approaches; Storisen pack ice still lingers off Qaqortoq until Jul 1.'],
+  [230, 'SW', 10, 20, '3–6 ft', 14, 'optimal', 'Prime high-latitude summer window: long midnight daylight, retreating pack ice, settled highs.'],
+  [235, 'SW', 11, 21, '3–7 ft', 14, 'optimal', 'Peak Greenland fjord season: warmest coastal waters and clearest Storisen ice charts.'],
+  [265, 'W', 15, 28, '5–9 ft', 38, 'caution', 'Rapidly shortening days and strengthening autumn Labrador Sea depressions; exit south early Sep.'],
+  [290, 'WNW', 18, 34, '7–12 ft', 72, 'avoid', 'Early winter gales, freezing spray, and returning sea ice across Davis Strait.'],
+  [305, 'NW', 22, 38, 'Ice', 88, 'avoid', 'Full winter North Atlantic / Icelandic Low storm track; closed to pleasure craft.'],
+  [310, 'NW', 24, 42, 'Ice', 92, 'avoid', 'Subarctic winter freeze-up, polar darkness, and storm-force gales.'],
+]);
+
 const SNELL_EISENHOWER_CLEARANCE: BorderClearanceRule = {
   id: 'us-snell-eisenhower-in-transit',
   jurisdiction: 'United States (CBP — Massena, NY Locks)',
@@ -168,13 +243,17 @@ const SNELL_EISENHOWER_CLEARANCE: BorderClearanceRule = {
 };
 
 /**
- * 35 new water-following CorridorEdges covering:
+ * 59 water-following CorridorEdges covering:
  * - 5 Gulf & Florida connectors
  * - 7 Offshore Atlantic + St. Lawrence / Seaway edges (Halifax -> Toronto = 1,260 NM)
  * - 4 Offshore NYC + Hudson / Eastern Erie–Oswego mast-down edges (sum = 1,468 NM)
  * - 6 Blocked & Impractical diagnostic corridors (ICW, Okeechobee w/ USACE 2026-020, Chambly, Trent-Severn, Great Loop, Norfolk-NYC)
  * - 2 Stretch Upper Lakes corridors (Welland Canal & Chicago)
  * - 11 Westbound Atlantic corridors (Canaries Trades, Caribbean, Bermuda, Azores, Halifax)
+ * - 5 Central & South Pacific corridors (incl. ±180° Tahiti -> Fiji antimeridian crossing)
+ * - 6 Eastern Mediterranean & Adriatic corridors (Sicily, Ionian, Croatia, Aegean/Cyclades)
+ * - 7 Full Caribbean corridors (BVI, Grenadines, Grenada, Curaçao & Grand Caribbean Loop)
+ * - 6 High-Latitude North Atlantic corridors (Maine, Halifax, Newfoundland, South & West Greenland)
  */
 export const NETWORK_CORRIDOR_EDGES: CorridorEdge[] = [
   // ── 5 Gulf & Florida Connectors ──────────────────────────────────────────────
@@ -2230,9 +2309,1228 @@ export const NETWORK_CORRIDOR_EDGES: CorridorEdge[] = [
     monthly: NORTH_ATLANTIC_WESTBOUND_MONTHLY,
     fees: [],
   },
+
+  // ── 5 Central & South Pacific Corridors (incl. ±180° Fiji Antimeridian) ──────
+  {
+    id: 'sb-to-hawaii',
+    name: 'Santa Barbara → Honolulu (Transpac Trade-Wind Run)',
+    fromNodeId: 'santa-barbara',
+    toNodeId: 'honolulu-hawaii',
+    reversible: true,
+    sector: 'central-south-pacific',
+    style: 'ocean-crossing',
+    waterType: 'ocean',
+    waypoints: buildWaypoints(
+      'santa-barbara',
+      [
+        [-126.5, 31.8],
+        [-136.0, 28.4],
+        [-146.5, 25.0],
+        [-154.0, 22.4],
+      ],
+      'honolulu-hawaii'
+    ),
+    distanceNM: 2220,
+    currentVector: {
+      uKts: -0.5,
+      vKts: -0.2,
+      label: 'California & North Equatorial Current (+0.5 kts WSW)',
+    },
+    constraints: {
+      seasonalGates: [
+        {
+          gateType: 'tropical-cyclone',
+          label: 'Central Pacific Hurricane Season',
+          windows: [
+            {
+              startMmDd: '08-01',
+              endMmDd: '09-30',
+              severity: 'CAUTION',
+              note: 'Peak Central Pacific tropical cyclone corridor south of 25°N.',
+            },
+          ],
+          authority: 'NOAA Central Pacific Hurricane Center (CPHC)',
+          lastVerifiedYear: 2026,
+        },
+      ],
+      hazardTags: ['commercial-shipping'],
+    },
+    monthly: CENTRAL_PACIFIC_TRADES_MONTHLY,
+    fees: [],
+  },
+  {
+    id: 'hawaii-to-marquesas',
+    name: 'Honolulu → Nuku Hiva, Marquesas (Across the ITCZ)',
+    fromNodeId: 'honolulu-hawaii',
+    toNodeId: 'nuku-hiva-marquesas',
+    reversible: true,
+    sector: 'central-south-pacific',
+    style: 'ocean-crossing',
+    waterType: 'ocean',
+    waypoints: buildWaypoints(
+      'honolulu-hawaii',
+      [
+        [-153.5, 14.5],
+        [-148.5, 6.5],
+        [-144.0, -1.5],
+      ],
+      'nuku-hiva-marquesas'
+    ),
+    distanceNM: 2140,
+    currentVector: {
+      uKts: -0.6,
+      vKts: 0.0,
+      label: 'Equatorial Countercurrent & South Equatorial Set',
+    },
+    constraints: {
+      seasonalGates: [
+        {
+          gateType: 'tropical-cyclone',
+          label: 'South Pacific Cyclone Season Gate',
+          windows: [
+            {
+              startMmDd: '11-01',
+              endMmDd: '04-30',
+              severity: 'BLOCKED',
+              note: 'South Pacific tropical cyclone season across French Polynesia; cross May–Oct.',
+            },
+          ],
+          authority: 'Météo-France Polynésie / NOAA CPHC',
+          lastVerifiedYear: 2026,
+        },
+      ],
+      hazardTags: ['itcz-squalls'],
+    },
+    monthly: SOUTH_PACIFIC_TRADES_MONTHLY,
+    fees: [],
+  },
+  {
+    id: 'cabo-to-marquesas',
+    name: 'Cabo San Lucas → Nuku Hiva (Pacific Puddle Jump Trunk)',
+    fromNodeId: 'cabo-san-lucas',
+    toNodeId: 'nuku-hiva-marquesas',
+    reversible: true,
+    sector: 'central-south-pacific',
+    style: 'ocean-crossing',
+    waterType: 'ocean',
+    waypoints: buildWaypoints(
+      'cabo-san-lucas',
+      [
+        [-116.5, 16.5],
+        [-124.0, 9.5],
+        [-131.5, 2.0],
+        [-136.5, -4.0],
+      ],
+      'nuku-hiva-marquesas'
+    ),
+    distanceNM: 2660,
+    currentVector: {
+      uKts: -0.7,
+      vKts: -0.1,
+      label: 'North & South Equatorial Westbound Drift (+0.7 kts W)',
+    },
+    constraints: {
+      seasonalGates: [
+        {
+          gateType: 'tropical-cyclone',
+          label: 'East & South Pacific Cyclone Gate',
+          windows: [
+            {
+              startMmDd: '11-01',
+              endMmDd: '03-31',
+              severity: 'BLOCKED',
+              note: 'South Pacific cyclone season in French Polynesia; Puddle Jump launches late March–May.',
+            },
+            {
+              startMmDd: '07-01',
+              endMmDd: '10-15',
+              severity: 'BLOCKED',
+              note: 'Peak Eastern Pacific hurricane formation south of Baja California.',
+            },
+          ],
+          authority: 'NOAA NHC / Météo-France Polynésie',
+          lastVerifiedYear: 2026,
+        },
+      ],
+      hazardTags: ['itcz-squalls', 'hurricane-belt'],
+    },
+    monthly: SOUTH_PACIFIC_TRADES_MONTHLY,
+    fees: [],
+  },
+  {
+    id: 'marquesas-to-tahiti',
+    name: 'Nuku Hiva → Tahiti via Tuamotu Atoll Passes',
+    fromNodeId: 'nuku-hiva-marquesas',
+    toNodeId: 'tahiti-papeete',
+    reversible: true,
+    sector: 'central-south-pacific',
+    style: 'reef-and-trade-reach',
+    waterType: 'ocean',
+    waypoints: buildWaypoints(
+      'nuku-hiva-marquesas',
+      [
+        [-142.8, -11.8],
+        [-145.5, -14.6],
+        [-148.0, -16.4],
+      ],
+      'tahiti-papeete'
+    ),
+    distanceNM: 780,
+    currentVector: {
+      uKts: -0.5,
+      vKts: -0.1,
+      label: 'South Equatorial Current through Tuamotu Archipelago',
+    },
+    intermediateFuelStops: ['Fakarava / Rotoava', 'Rangiroa / Tiputa'],
+    constraints: {
+      tidalGateRequired: true,
+      seasonalGates: [
+        {
+          gateType: 'tropical-cyclone',
+          label: 'French Polynesia Tropical Cyclone Window',
+          windows: [
+            {
+              startMmDd: '11-01',
+              endMmDd: '04-30',
+              severity: 'BLOCKED',
+              note: 'South Pacific cyclone season across the Tuamotus and Society Islands.',
+            },
+          ],
+          authority: 'Météo-France Polynésie / SHOM',
+          lastVerifiedYear: 2026,
+        },
+      ],
+      hazardTags: ['atoll-passes'],
+    },
+    monthly: SOUTH_PACIFIC_TRADES_MONTHLY,
+    fees: [],
+  },
+  {
+    id: 'tahiti-to-fiji',
+    name: 'Tahiti → Port Denarau, Fiji (Bora Bora · Niue · Tonga · ±180° Dateline)',
+    fromNodeId: 'tahiti-papeete',
+    toNodeId: 'denarau-fiji',
+    reversible: true,
+    sector: 'central-south-pacific',
+    style: 'ocean-crossing',
+    waterType: 'ocean',
+    waypoints: buildWaypoints(
+      'tahiti-papeete',
+      [
+        [-151.75, -16.5], // Bora Bora / Leeward Societies
+        [-161.0, -17.6], // Southern Cook Islands approach
+        [-169.92, -19.05], // Niue
+        [-174.0, -18.65], // Vava'u, Tonga
+        [-179.0, -18.1], // East of ±180° Antimeridian
+        [179.0, -18.0], // West of ±180° Dateline (Lau Group / Koro Sea approach)
+      ],
+      'denarau-fiji'
+    ),
+    distanceNM: 1920,
+    currentVector: {
+      uKts: -0.6,
+      vKts: 0.0,
+      label: 'South Equatorial Westbound Drift (+0.6 kts W)',
+    },
+    intermediateFuelStops: ['Bora Bora', 'Neiafu (Vava\'u, Tonga)', 'Savusavu (Fiji)'],
+    constraints: {
+      seasonalGates: [
+        {
+          gateType: 'tropical-cyclone',
+          label: 'South Pacific & Fiji Tropical Cyclone Season',
+          windows: [
+            {
+              startMmDd: '11-01',
+              endMmDd: '04-30',
+              severity: 'BLOCKED',
+              note: 'Official Fiji & Western South Pacific cyclone season; arrive before Nov 1.',
+            },
+          ],
+          authority: 'Fiji Meteorological Service / MetService NZ',
+          lastVerifiedYear: 2026,
+        },
+      ],
+      hazardTags: ['atoll-passes', 'hurricane-belt'],
+    },
+    monthly: SOUTH_PACIFIC_TRADES_MONTHLY,
+    fees: [],
+  },
+
+  // ── 6 Eastern Mediterranean & Adriatic Corridors ─────────────────────────────
+  {
+    id: 'amalfi-to-sicily',
+    name: 'Amalfi Coast → Syracuse, Sicily (Strait of Messina)',
+    fromNodeId: 'amalfi-italy',
+    toNodeId: 'syracuse-sicily',
+    reversible: true,
+    sector: 'eastern-mediterranean',
+    style: 'med-island-hop',
+    waterType: 'coastal',
+    waypoints: buildWaypoints(
+      'amalfi-italy',
+      [
+        [14.32, 39.65],
+        [14.95, 38.72], // Aeolian Islands / Stromboli
+        [15.63, 38.24], // Messina Strait north entrance
+        [15.58, 37.9], // Messina Strait south exit
+        [15.42, 37.4],
+      ],
+      'syracuse-sicily'
+    ),
+    distanceNM: 240,
+    currentVector: {
+      uKts: 0.0,
+      vKts: -0.4,
+      peakOpposingKts: 4.5,
+      label: 'Messina Strait Alternating Tidal Stream (up to 4.5 kts)',
+    },
+    intermediateFuelStops: ['Tropea', 'Reggio Calabria / Riposto'],
+    constraints: {
+      tidalGateRequired: true,
+      seasonalGates: [
+        {
+          gateType: 'scheduled-closure',
+          label: 'Tyrrhenian & Messina Winter Gale Shoulder',
+          windows: [
+            {
+              startMmDd: '12-01',
+              endMmDd: '03-15',
+              severity: 'CAUTION',
+              note: 'Steep winter wind-against-tide chop in the Strait of Messina.',
+            },
+          ],
+          authority: 'Capitaneria di Porto / MeteoAM',
+          lastVerifiedYear: 2026,
+        },
+      ],
+      hazardTags: ['commercial-shipping'],
+    },
+    monthly: EASTERN_MED_ADRIATIC_MONTHLY,
+    fees: [],
+  },
+  {
+    id: 'mallorca-to-sicily',
+    name: 'Palma de Mallorca → Syracuse, Sicily (South Sardinia Direct)',
+    fromNodeId: 'mallorca',
+    toNodeId: 'syracuse-sicily',
+    reversible: true,
+    sector: 'mediterranean',
+    style: 'med-island-hop',
+    waterType: 'ocean',
+    waypoints: buildWaypoints(
+      'mallorca',
+      [
+        [5.8, 39.2],
+        [8.8, 38.7], // South of Sardinia (Cagliari approach)
+        [11.9, 37.95], // Egadi Islands / Sicily Channel
+        [13.9, 37.0],
+        [15.18, 36.62], // Capo Passero rounding
+      ],
+      'syracuse-sicily'
+    ),
+    distanceNM: 635,
+    currentVector: {
+      uKts: 0.4,
+      vKts: -0.1,
+      label: 'Algerian & Sicily Channel Eastbound Set (+0.4 kts E)',
+    },
+    intermediateFuelStops: ['Cagliari (Sardinia)', 'Trapani / Licata (Sicily)'],
+    constraints: {
+      seasonalGates: [
+        {
+          gateType: 'scheduled-closure',
+          label: 'Western Med & Sicily Channel Winter Mistral Window',
+          windows: [
+            {
+              startMmDd: '12-01',
+              endMmDd: '03-15',
+              severity: 'CAUTION',
+              note: 'Frequent winter Mistral & NW gales sweeping across Sardinia into the Sicily Channel.',
+            },
+          ],
+          authority: 'AEMET / MeteoAM Mediterranean Pilot',
+          lastVerifiedYear: 2026,
+        },
+      ],
+      hazardTags: ['commercial-shipping'],
+    },
+    monthly: EASTERN_MED_ADRIATIC_MONTHLY,
+    fees: [],
+  },
+  {
+    id: 'syracuse-to-corfu',
+    name: 'Syracuse, Sicily → Corfu, Greece (Ionian Crossing)',
+    fromNodeId: 'syracuse-sicily',
+    toNodeId: 'corfu-ionian',
+    reversible: true,
+    sector: 'eastern-mediterranean',
+    style: 'med-island-hop',
+    waterType: 'ocean',
+    waypoints: buildWaypoints(
+      'syracuse-sicily',
+      [
+        [16.9, 37.7],
+        [18.5, 38.7],
+        [19.45, 39.35],
+      ],
+      'corfu-ionian'
+    ),
+    distanceNM: 275,
+    currentVector: {
+      uKts: 0.2,
+      vKts: 0.2,
+      label: 'Ionian Northbound Gyre (+0.3 kts NE)',
+    },
+    constraints: {
+      seasonalGates: [
+        {
+          gateType: 'scheduled-closure',
+          label: 'Ionian Winter & Autumn Medicane Shoulder',
+          windows: [
+            {
+              startMmDd: '11-15',
+              endMmDd: '03-15',
+              severity: 'CAUTION',
+              note: 'Winter cyclonic depressions and steep SE Scirocco swells across the open Ionian.',
+            },
+          ],
+          authority: 'HNMS (Hellenic National Meteorological Service)',
+          lastVerifiedYear: 2026,
+        },
+      ],
+      hazardTags: ['commercial-shipping'],
+    },
+    monthly: EASTERN_MED_ADRIATIC_MONTHLY,
+    fees: [],
+  },
+  {
+    id: 'corfu-to-split',
+    name: 'Corfu → Split, Croatia (Strait of Otranto & Dalmatian Coast)',
+    fromNodeId: 'corfu-ionian',
+    toNodeId: 'split-croatia',
+    reversible: true,
+    sector: 'eastern-mediterranean',
+    style: 'med-island-hop',
+    waterType: 'coastal',
+    waypoints: buildWaypoints(
+      'corfu-ionian',
+      [
+        [19.15, 40.15], // Strait of Otranto
+        [17.9, 41.25], // Southern Adriatic basin
+        [16.85, 42.35], // Off Cavtat / Mljet
+        [16.1, 42.95], // Vis / Korcula outer channel
+        [16.25, 43.35], // Splitska Vrata approach
+      ],
+      'split-croatia'
+    ),
+    distanceNM: 305,
+    currentVector: {
+      uKts: -0.2,
+      vKts: 0.4,
+      label: 'Eastern Adriatic Northbound Current (+0.4 kts NW)',
+    },
+    intermediateFuelStops: ['Dubrovnik (ACI Komolac)', 'Korcula / Hvar'],
+    constraints: {
+      seasonalGates: [
+        {
+          gateType: 'scheduled-closure',
+          label: 'Adriatic Winter Bora & Jugo Gale Window',
+          windows: [
+            {
+              startMmDd: '11-15',
+              endMmDd: '03-15',
+              severity: 'CAUTION',
+              note: 'Severe katabatic NE Bora blasts off the Dinaric Alps and opposing SE Jugo seas.',
+            },
+          ],
+          authority: 'DHMZ Croatia / HHI Adriatic Pilot',
+          lastVerifiedYear: 2026,
+        },
+      ],
+      hazardTags: ['meltemi-bora', 'commercial-shipping'],
+    },
+    monthly: EASTERN_MED_ADRIATIC_MONTHLY,
+    fees: [
+      {
+        id: 'croatia-enautika-vignette',
+        label: 'Croatia eNautika Navigation Safety Vignette & Sojourn Tax (15m yacht)',
+        currency: 'EUR',
+        amount: 215,
+        unit: 'flat',
+        quantity: 1,
+        tariffVersion: 'Croatia MMPI eNautika 2026',
+        notes: 'Annual navigation safety fee + monthly nautical tourism sojourn tax via eNautika portal.',
+      },
+    ],
+  },
+  {
+    id: 'corfu-to-athens',
+    name: 'Corfu → Athens (Peloponnese Rounding · Cape Maleas)',
+    fromNodeId: 'corfu-ionian',
+    toNodeId: 'athens-cyclades',
+    reversible: true,
+    sector: 'eastern-mediterranean',
+    style: 'med-island-hop',
+    waterType: 'coastal',
+    waypoints: buildWaypoints(
+      'corfu-ionian',
+      [
+        [20.42, 38.45], // Kefalonia / Lefkada outer channel
+        [21.3, 37.18], // Pylos / SW Peloponnese
+        [22.48, 36.34], // Cape Matapan (Tainaron)
+        [23.22, 36.42], // Cape Maleas
+        [23.58, 37.25], // Hydra / Saronic Gulf
+      ],
+      'athens-cyclades'
+    ),
+    distanceNM: 355,
+    currentVector: {
+      uKts: 0.2,
+      vKts: -0.2,
+      label: 'Aegean Outflow past Cape Maleas',
+    },
+    intermediateFuelStops: ['Lefkas Marina', 'Kalamata', 'Monemvasia / Poros'],
+    constraints: {
+      seasonalGates: [
+        {
+          gateType: 'scheduled-closure',
+          label: 'Aegean Peak Meltemi & Cape Maleas Gale Advisory',
+          windows: [
+            {
+              startMmDd: '07-15',
+              endMmDd: '08-31',
+              severity: 'CAUTION',
+              note: 'Strong N/NE Meltemi gusts (25–35+ kts) accelerate around Cape Maleas and the Saronic approaches.',
+            },
+          ],
+          authority: 'HNMS / Hellenic Coast Guard',
+          lastVerifiedYear: 2026,
+        },
+      ],
+      hazardTags: ['meltemi-bora', 'commercial-shipping'],
+    },
+    monthly: EASTERN_MED_ADRIATIC_MONTHLY,
+    fees: [
+      {
+        id: 'greece-etepai-monthly',
+        label: 'Greece e-TEPAI Cruising Tax (Monthly, >12m yacht)',
+        currency: 'EUR',
+        amount: 120,
+        unit: 'flat',
+        quantity: 1,
+        tariffVersion: 'Greece AADE e-TEPAI 2026 (€8/m)',
+        notes: 'Mandatory monthly Hellenic recreational vessel cruising tax (~€8 per meter LOA for 15m yacht).',
+      },
+    ],
+  },
+  {
+    id: 'syracuse-to-athens',
+    name: 'Syracuse → Athens (Gulf of Patras & Corinth Canal Direct)',
+    fromNodeId: 'syracuse-sicily',
+    toNodeId: 'athens-cyclades',
+    reversible: true,
+    sector: 'eastern-mediterranean',
+    style: 'med-island-hop',
+    waterType: 'ocean',
+    waypoints: buildWaypoints(
+      'syracuse-sicily',
+      [
+        [17.8, 36.85], // Central Ionian Basin
+        [20.55, 37.95], // Zakynthos / Kefalonia pass
+        [21.15, 38.18], // Gulf of Patras entry
+        [21.78, 38.32], // Rio–Antirrio Bridge (170 ft clearance)
+        [22.96, 37.95], // Corinth Canal West (Poseidonia)
+        [23.02, 37.91], // Corinth Canal East (Isthmia)
+        [23.45, 37.82], // Saronic Gulf
+      ],
+      'athens-cyclades'
+    ),
+    distanceNM: 445,
+    currentVector: {
+      uKts: 0.2,
+      vKts: 0.0,
+      label: 'Ionian-to-Gulf of Corinth Eastbound Flow',
+    },
+    intermediateFuelStops: ['Messolonghi / Patras', 'Galaxidi', 'Corinth (Isthmia)'],
+    constraints: {
+      minControllingDepthFt: 26,
+      maxFixedAirDraftFt: 170,
+      limitingStructureName: 'Rio–Antirrio Bridge & Corinth Canal Bridges (170 ft)',
+      seasonalGates: [
+        {
+          gateType: 'scheduled-closure',
+          label: 'Corinth Canal Maintenance & Aegean Meltemi Advisory',
+          windows: [
+            {
+              startMmDd: '11-15',
+              endMmDd: '03-15',
+              severity: 'CAUTION',
+              note: 'Verify AEDIK Corinth Canal seasonal winter maintenance closures before committing to the Gulf of Corinth.',
+            },
+          ],
+          authority: 'AEDIK Corinth Canal Authority / HNMS',
+          lastVerifiedYear: 2026,
+        },
+      ],
+      hazardTags: ['meltemi-bora', 'commercial-shipping'],
+    },
+    monthly: EASTERN_MED_ADRIATIC_MONTHLY,
+    fees: [
+      {
+        id: 'corinth-canal-transit-fee',
+        label: 'Corinth Canal Pleasure Craft Transit Toll (15m yacht)',
+        currency: 'EUR',
+        amount: 290,
+        unit: 'flat',
+        quantity: 1,
+        tariffVersion: 'AEDIK Corinth Canal 2026',
+        notes: 'One-way daylight transit toll through the 3.4 NM Corinth Canal (confirm open status on VHF 11).',
+      },
+      {
+        id: 'greece-etepai-syracuse-athens',
+        label: 'Greece e-TEPAI Cruising Tax (Monthly, >12m yacht)',
+        currency: 'EUR',
+        amount: 120,
+        unit: 'flat',
+        quantity: 1,
+        tariffVersion: 'Greece AADE e-TEPAI 2026 (€8/m)',
+        notes: 'Mandatory monthly Hellenic recreational vessel cruising tax (~€8/m LOA).',
+      },
+    ],
+  },
+
+  // ── 7 Full Caribbean Corridors (BVI, Grenadines, Grenada, Curaçao & Loop) ────
+  {
+    id: 'st-martin-to-bvi',
+    name: 'St. Martin → Tortola, BVI (Anegada Passage Reach)',
+    fromNodeId: 'st-martin',
+    toNodeId: 'tortola-bvi',
+    reversible: true,
+    sector: 'caribbean',
+    style: 'reef-and-trade-reach',
+    waterType: 'ocean',
+    waypoints: buildWaypoints(
+      'st-martin',
+      [[-63.85, 18.25]],
+      'tortola-bvi'
+    ),
+    distanceNM: 95,
+    currentVector: {
+      uKts: -0.5,
+      vKts: 0.1,
+      label: 'Caribbean Westbound Drift through Anegada Passage',
+    },
+    constraints: {
+      seasonalGates: [
+        {
+          gateType: 'tropical-cyclone',
+          label: 'Northern Leeward Islands Hurricane Season',
+          windows: [
+            {
+              startMmDd: '08-01',
+              endMmDd: '10-31',
+              severity: 'BLOCKED',
+              note: 'Peak Atlantic hurricane corridor across St. Martin and the Virgin Islands.',
+            },
+          ],
+          authority: 'NOAA National Hurricane Center',
+          lastVerifiedYear: 2026,
+        },
+      ],
+      hazardTags: ['hurricane-belt'],
+    },
+    monthly: SOUTHERN_CARIBBEAN_MONTHLY,
+    fees: [],
+  },
+  {
+    id: 'bvi-to-nassau',
+    name: 'Tortola (BVI) → Nassau, Bahamas (Silver Bank & Turks Passage)',
+    fromNodeId: 'tortola-bvi',
+    toNodeId: 'nassau-bahamas',
+    reversible: true,
+    sector: 'caribbean',
+    style: 'ocean-crossing',
+    waterType: 'ocean',
+    waypoints: buildWaypoints(
+      'tortola-bvi',
+      [
+        [-65.8, 19.6], // North of Puerto Rico
+        [-68.8, 20.6], // North of Silver Bank
+        [-71.8, 21.8], // Turks & Caicos north pass
+        [-74.6, 22.8], // Crooked Island Passage
+        [-76.0, 23.85], // Exuma Sound outer approach
+        [-76.75, 24.45], // South of Eleuthera
+      ],
+      'nassau-bahamas'
+    ),
+    distanceNM: 860,
+    currentVector: {
+      uKts: -0.4,
+      vKts: 0.3,
+      label: 'Antilles Current (+0.5 kts WNW)',
+    },
+    intermediateFuelStops: ['Providenciales (Turks & Caicos)', 'George Town (Exumas)'],
+    constraints: {
+      seasonalGates: [
+        {
+          gateType: 'tropical-cyclone',
+          label: 'Bahamas & Turks Hurricane Corridor',
+          windows: [
+            {
+              startMmDd: '08-01',
+              endMmDd: '10-31',
+              severity: 'BLOCKED',
+              note: 'Peak Atlantic hurricane track north of Hispaniola and across the Bahamas.',
+            },
+          ],
+          authority: 'NOAA National Hurricane Center',
+          lastVerifiedYear: 2026,
+        },
+      ],
+      hazardTags: ['hurricane-belt', 'shoaling'],
+    },
+    monthly: SOUTHERN_CARIBBEAN_MONTHLY,
+    fees: [],
+  },
+  {
+    id: 'st-lucia-to-grenadines',
+    name: 'St. Lucia → Bequia, Grenadines (St. Vincent Passage)',
+    fromNodeId: 'st-lucia',
+    toNodeId: 'bequia-grenadines',
+    reversible: true,
+    sector: 'caribbean',
+    style: 'reef-and-trade-reach',
+    waterType: 'ocean',
+    waypoints: buildWaypoints(
+      'st-lucia',
+      [
+        [-61.08, 13.85], // Pitons / St. Lucia lee
+        [-61.28, 13.4], // St. Vincent west coast lee
+      ],
+      'bequia-grenadines'
+    ),
+    distanceNM: 70,
+    currentVector: {
+      uKts: -0.6,
+      vKts: 0.0,
+      label: 'Windward Channel Westbound Set (0.6 kts W)',
+    },
+    constraints: {
+      seasonalGates: [
+        {
+          gateType: 'tropical-cyclone',
+          label: 'Windward Islands Hurricane Season',
+          windows: [
+            {
+              startMmDd: '08-01',
+              endMmDd: '10-31',
+              severity: 'BLOCKED',
+              note: 'Peak tropical cyclone risk across St. Lucia and St. Vincent.',
+            },
+          ],
+          authority: 'NOAA National Hurricane Center',
+          lastVerifiedYear: 2026,
+        },
+      ],
+      hazardTags: ['hurricane-belt', 'gap-winds'],
+    },
+    monthly: SOUTHERN_CARIBBEAN_MONTHLY,
+    fees: [],
+  },
+  {
+    id: 'grenadines-to-grenada',
+    name: 'Bequia → Grenada (Tobago Cays · Carriacou · Kick \'em Jenny)',
+    fromNodeId: 'bequia-grenadines',
+    toNodeId: 'grenada',
+    reversible: true,
+    sector: 'caribbean',
+    style: 'reef-and-trade-reach',
+    waterType: 'ocean',
+    waypoints: buildWaypoints(
+      'bequia-grenadines',
+      [
+        [-61.48, 12.5], // Union Island / Carriacou west side
+        [-61.82, 12.14], // West of Kick 'em Jenny exclusion zone
+      ],
+      'grenada'
+    ),
+    distanceNM: 70,
+    currentVector: {
+      uKts: -0.7,
+      vKts: 0.0,
+      label: 'Southern Windward Westbound Current (0.7 kts W)',
+    },
+    constraints: {
+      seasonalGates: [
+        {
+          gateType: 'tropical-cyclone',
+          label: 'Southern Windward Hurricane Shoulder',
+          windows: [
+            {
+              startMmDd: '08-01',
+              endMmDd: '10-31',
+              severity: 'CAUTION',
+              note: 'Grenada sits near the southern edge of the hurricane belt (~12°N); track low-latitude systems closely.',
+            },
+          ],
+          authority: 'NOAA NHC / Grenada Met Service',
+          lastVerifiedYear: 2026,
+        },
+      ],
+      hazardTags: ['hurricane-belt', 'shoaling'],
+    },
+    monthly: SOUTHERN_CARIBBEAN_MONTHLY,
+    fees: [],
+  },
+  {
+    id: 'grenada-to-curacao',
+    name: 'Grenada → Curaçao (Below-Belt ABC Trade-Wind Run)',
+    fromNodeId: 'grenada',
+    toNodeId: 'curacao-abc',
+    reversible: true,
+    sector: 'caribbean',
+    style: 'reef-and-trade-reach',
+    waterType: 'ocean',
+    waypoints: buildWaypoints(
+      'grenada',
+      [
+        [-63.6, 12.15], // North of Los Testigos
+        [-65.8, 12.25], // North of La Blanquilla / Los Roques
+        [-67.6, 12.2], // Bonaire offshore pass
+      ],
+      'curacao-abc'
+    ),
+    distanceNM: 430,
+    currentVector: {
+      uKts: -0.8,
+      vKts: 0.0,
+      label: 'Caribbean Equatorial Westbound Current (+0.8 kts W)',
+    },
+    intermediateFuelStops: ['Bonaire (Kralendijk)'],
+    constraints: {
+      seasonalGates: [
+        {
+          gateType: 'tropical-cyclone',
+          label: 'Below-Belt Southern Caribbean Tropical Wave Window',
+          windows: [
+            {
+              startMmDd: '08-01',
+              endMmDd: '10-31',
+              severity: 'CAUTION',
+              note: 'Below primary hurricane belt (~12°N), but strong tropical waves can generate squalls and reverse west swells.',
+            },
+          ],
+          authority: 'NOAA NHC / Meteorological Dept. Curaçao',
+          lastVerifiedYear: 2026,
+        },
+      ],
+      hazardTags: ['hurricane-belt'],
+    },
+    monthly: SOUTHERN_CARIBBEAN_MONTHLY,
+    fees: [],
+  },
+  {
+    id: 'curacao-to-panama',
+    name: 'Curaçao → Panama & San Blas (Colombian Basin Downwind)',
+    fromNodeId: 'curacao-abc',
+    toNodeId: 'panama-san-blas',
+    reversible: true,
+    sector: 'caribbean',
+    style: 'ocean-crossing',
+    waterType: 'ocean',
+    waypoints: buildWaypoints(
+      'curacao-abc',
+      [
+        [-71.3, 12.55], // Well north of Punta Gallinas
+        [-74.2, 11.75], // Offshore Cabo de la Vela / Santa Marta
+        [-76.8, 10.65], // Offshore Cartagena / Gulf of Darien approach
+      ],
+      'panama-san-blas'
+    ),
+    distanceNM: 650,
+    currentVector: {
+      uKts: -0.7,
+      vKts: -0.2,
+      label: 'Caribbean Current & Colombia Basin Drift',
+    },
+    intermediateFuelStops: ['Santa Marta (Marina Santa Marta)', 'Cartagena (Club Náutico)'],
+    constraints: {
+      seasonalGates: [
+        {
+          gateType: 'tropical-cyclone',
+          label: 'Southwestern Caribbean Hurricane & Trade-Wind Gate',
+          windows: [
+            {
+              startMmDd: '08-01',
+              endMmDd: '10-31',
+              severity: 'CAUTION',
+              note: 'Active tropical wave corridor and late-season SW Caribbean cyclone development.',
+            },
+          ],
+          authority: 'NOAA NHC / DIMAR Colombia',
+          lastVerifiedYear: 2026,
+        },
+      ],
+      hazardTags: ['gap-winds', 'hurricane-belt'],
+    },
+    monthly: SOUTHERN_CARIBBEAN_MONTHLY,
+    fees: [],
+  },
+  {
+    id: 'curacao-to-grand-cayman',
+    name: 'Curaçao → Grand Cayman (Central Caribbean Diagonal)',
+    fromNodeId: 'curacao-abc',
+    toNodeId: 'grand-cayman',
+    reversible: true,
+    sector: 'caribbean',
+    style: 'ocean-crossing',
+    waterType: 'ocean',
+    waypoints: buildWaypoints(
+      'curacao-abc',
+      [
+        [-71.8, 13.8],
+        [-75.2, 15.8], // South of Pedro Bank / Jamaica
+        [-78.5, 17.6],
+      ],
+      'grand-cayman'
+    ),
+    distanceNM: 860,
+    currentVector: {
+      uKts: -0.6,
+      vKts: 0.3,
+      label: 'Central Caribbean Current (+0.7 kts WNW)',
+    },
+    intermediateFuelStops: ['Port Antonio / Montego Bay (Jamaica)'],
+    constraints: {
+      seasonalGates: [
+        {
+          gateType: 'tropical-cyclone',
+          label: 'Central Caribbean Hurricane Corridor',
+          windows: [
+            {
+              startMmDd: '08-01',
+              endMmDd: '10-31',
+              severity: 'BLOCKED',
+              note: 'Peak hurricane track across Jamaica and the Cayman Islands.',
+            },
+          ],
+          authority: 'NOAA National Hurricane Center',
+          lastVerifiedYear: 2026,
+        },
+      ],
+      hazardTags: ['hurricane-belt', 'shoaling'],
+    },
+    monthly: SOUTHERN_CARIBBEAN_MONTHLY,
+    fees: [],
+  },
+
+  // ── 6 High-Latitude North Atlantic Corridors (Maine → Newfoundland → Greenland)
+  {
+    id: 'nyc-to-maine',
+    name: 'New York Harbor → Bar Harbor, Maine (Long Island Sound & Cape Cod Canal)',
+    fromNodeId: 'new-york-harbor',
+    toNodeId: 'bar-harbor-maine',
+    reversible: true,
+    sector: 'us-east-coast',
+    style: 'coastal-with-3day-hops',
+    waterType: 'coastal',
+    waypoints: buildWaypoints(
+      'new-york-harbor',
+      [
+        [-73.75, 40.82], // East River / Western Long Island Sound
+        [-72.65, 41.15], // Central Long Island Sound
+        [-71.4, 41.32], // Block Island Sound / Newport approach
+        [-70.64, 41.73], // Cape Cod Canal West Entrance
+        [-70.49, 41.78], // Cape Cod Canal East Entrance
+        [-69.75, 42.9], // Gulf of Maine
+        [-68.85, 43.8], // Penobscot Bay outer approach
+      ],
+      'bar-harbor-maine'
+    ),
+    distanceNM: 365,
+    currentVector: {
+      uKts: 0.1,
+      vKts: 0.1,
+      peakOpposingKts: 4.5,
+      label: 'Hell Gate & Cape Cod Canal Tidal Gates (up to 4.5 kts)',
+    },
+    intermediateFuelStops: ['Newport, RI', 'Gloucester / Portland, ME', 'Rockland, ME'],
+    constraints: {
+      maxFixedAirDraftFt: 135,
+      limitingStructureName: 'Cape Cod Canal Railroad & Highway Bridges (135 ft MHW)',
+      tidalGateRequired: true,
+      seasonalGates: [
+        {
+          gateType: 'scheduled-closure',
+          label: 'New England & Gulf of Maine Winter Gale Window',
+          windows: [
+            {
+              startMmDd: '11-15',
+              endMmDd: '04-15',
+              severity: 'BLOCKED',
+              note: 'Winter nor\'easters, freezing spray, and closed seasonal Downeast marinas.',
+            },
+          ],
+          authority: 'USACE Cape Cod Canal / NOAA Coast Pilot 1',
+          lastVerifiedYear: 2026,
+        },
+      ],
+      hazardTags: ['icebergs-fog', 'commercial-shipping'],
+    },
+    monthly: US_EAST_OFFSHORE_MONTHLY,
+    fees: [],
+  },
+  {
+    id: 'maine-to-halifax',
+    name: 'Bar Harbor, Maine → Halifax, NS (Bay of Fundy Mouth & Cape Sable)',
+    fromNodeId: 'bar-harbor-maine',
+    toNodeId: 'halifax',
+    reversible: true,
+    sector: 'subarctic-north-atlantic',
+    style: 'coastal-with-3day-hops',
+    waterType: 'coastal',
+    waypoints: buildWaypoints(
+      'bar-harbor-maine',
+      [
+        [-67.2, 43.95], // Grand Manan Channel outer approach
+        [-66.2, 43.4], // Off Yarmouth / Cape Sable
+        [-64.8, 43.75], // Off Shelburne / South Shore NS
+        [-63.95, 44.32], // Lunenburg / Chebucto Head approach
+      ],
+      'halifax'
+    ),
+    distanceNM: 235,
+    currentVector: {
+      uKts: -0.3,
+      vKts: -0.2,
+      peakOpposingKts: 2.5,
+      label: 'Nova Scotia Coastal Current & Fundy Tidal Set',
+    },
+    intermediateFuelStops: ['Yarmouth, NS', 'Shelburne, NS', 'Lunenburg, NS'],
+    constraints: {
+      tidalGateRequired: true,
+      seasonalGates: [
+        {
+          gateType: 'scheduled-closure',
+          label: 'Scotian Shelf Winter Gale & Fog Window',
+          windows: [
+            {
+              startMmDd: '11-01',
+              endMmDd: '04-30',
+              severity: 'BLOCKED',
+              note: 'Severe winter North Atlantic lows across the Gulf of Maine and Cape Sable.',
+            },
+          ],
+          authority: 'Environment Canada Marine / NOAA Coast Pilot 1',
+          lastVerifiedYear: 2026,
+        },
+      ],
+      hazardTags: ['icebergs-fog', 'commercial-shipping'],
+    },
+    monthly: ST_LAWRENCE_GREAT_LAKES_MONTHLY,
+    fees: [],
+  },
+  {
+    id: 'halifax-to-st-johns',
+    name: "Halifax → St. John's, Newfoundland (Scotian Shelf & Grand Banks)",
+    fromNodeId: 'halifax',
+    toNodeId: 'st-johns-newfoundland',
+    reversible: true,
+    sector: 'subarctic-north-atlantic',
+    style: 'coastal-with-3day-hops',
+    waterType: 'ocean',
+    waypoints: buildWaypoints(
+      'halifax',
+      [
+        [-61.4, 44.5],
+        [-58.5, 45.2], // South of Cape Breton
+        [-55.4, 46.05], // South of St. Pierre & Miquelon
+        [-53.1, 46.52], // Cape Race rounding
+        [-52.62, 47.08], // Avalon East Coast
+      ],
+      'st-johns-newfoundland'
+    ),
+    distanceNM: 515,
+    currentVector: {
+      uKts: -0.4,
+      vKts: -0.3,
+      label: 'Labrador Current Coastal Branch (-0.5 kts SW)',
+    },
+    intermediateFuelStops: ['Louisbourg, NS', 'Saint-Pierre (FR)', 'Trepassey / Ferryland, NL'],
+    constraints: {
+      seasonalGates: [
+        {
+          gateType: 'sea-ice-icebergs',
+          label: 'Grand Banks & Avalon Iceberg / Sea-Ice Gate',
+          windows: [
+            {
+              startMmDd: '11-15',
+              endMmDd: '05-31',
+              severity: 'BLOCKED',
+              note: 'Winter gales, pack ice, and peak spring Iceberg Alley drift off Cape Race.',
+            },
+            {
+              startMmDd: '06-01',
+              endMmDd: '06-25',
+              severity: 'CAUTION',
+              note: 'Dense Grand Banks advection fog and stray bergs off eastern Avalon.',
+            },
+          ],
+          authority: 'Canadian Ice Service / International Ice Patrol',
+          lastVerifiedYear: 2026,
+        },
+      ],
+      hazardTags: ['icebergs-fog', 'sea-ice', 'commercial-shipping'],
+    },
+    monthly: SUBARCTIC_LABRADOR_GREENLAND_MONTHLY,
+    fees: [],
+  },
+  {
+    id: 'cabot-to-st-johns',
+    name: "Cabot Strait → St. John's, Newfoundland (South Coast & Cape Race)",
+    fromNodeId: 'cabot-strait',
+    toNodeId: 'st-johns-newfoundland',
+    reversible: true,
+    sector: 'subarctic-north-atlantic',
+    style: 'coastal-with-3day-hops',
+    waterType: 'coastal',
+    waypoints: buildWaypoints(
+      'cabot-strait',
+      [
+        [-57.5, 46.9], // Burgeo / South Coast NL
+        [-55.1, 46.5], // Burin Peninsula / St. Pierre
+        [-53.15, 46.55], // Cape Race
+        [-52.62, 47.08],
+      ],
+      'st-johns-newfoundland'
+    ),
+    distanceNM: 335,
+    currentVector: {
+      uKts: -0.3,
+      vKts: -0.2,
+      label: 'Avalon Labrador Current Branch',
+    },
+    intermediateFuelStops: ['Port aux Basques, NL', 'Saint-Pierre (FR)'],
+    constraints: {
+      seasonalGates: [
+        {
+          gateType: 'sea-ice-icebergs',
+          label: 'Cabot Strait & Cape Race Sea-Ice Gate',
+          windows: [
+            {
+              startMmDd: '11-15',
+              endMmDd: '05-31',
+              severity: 'BLOCKED',
+              note: 'Cabot Strait outflow pack ice and winter North Atlantic storms.',
+            },
+          ],
+          authority: 'Canadian Ice Service / CCG',
+          lastVerifiedYear: 2026,
+        },
+      ],
+      hazardTags: ['icebergs-fog', 'sea-ice'],
+    },
+    monthly: SUBARCTIC_LABRADOR_GREENLAND_MONTHLY,
+    fees: [],
+  },
+  {
+    id: 'st-johns-to-qaqortoq',
+    name: "St. John's → Qaqortoq, Greenland (Labrador Sea Crossing)",
+    fromNodeId: 'st-johns-newfoundland',
+    toNodeId: 'qaqortoq-greenland',
+    reversible: true,
+    sector: 'subarctic-north-atlantic',
+    style: 'ocean-crossing',
+    waterType: 'ocean',
+    waypoints: buildWaypoints(
+      'st-johns-newfoundland',
+      [
+        [-51.2, 51.0], // North of Funk Island / Iceberg Alley
+        [-49.5, 54.8], // Central Labrador Sea
+        [-47.8, 58.2], // West of Cape Farewell Storisen belt
+        [-46.5, 60.1], // Julianehaab Bight outer lead
+      ],
+      'qaqortoq-greenland'
+    ),
+    distanceNM: 845,
+    currentVector: {
+      uKts: -0.2,
+      vKts: 0.4,
+      label: 'West Greenland Current (+0.5 kts NNW on eastern half)',
+    },
+    constraints: {
+      seasonalGates: [
+        {
+          gateType: 'sea-ice-icebergs',
+          label: 'Labrador Sea & Cape Farewell Storisen Ice Gate',
+          windows: [
+            {
+              startMmDd: '10-01',
+              endMmDd: '06-25',
+              severity: 'BLOCKED',
+              note: 'Labrador Sea winter gales, freezing spray, and unbroken Storisen pack ice off South Greenland.',
+            },
+          ],
+          authority: 'Danish Meteorological Institute (DMI Ice Service) / CIS',
+          lastVerifiedYear: 2026,
+        },
+      ],
+      hazardTags: ['icebergs-fog', 'sea-ice', 'storisen-pack-ice'],
+    },
+    monthly: SUBARCTIC_LABRADOR_GREENLAND_MONTHLY,
+    fees: [],
+  },
+  {
+    id: 'qaqortoq-to-nuuk',
+    name: 'Qaqortoq → Nuuk, Greenland (West Greenland Inside & Offshore Leads)',
+    fromNodeId: 'qaqortoq-greenland',
+    toNodeId: 'nuuk-greenland',
+    reversible: true,
+    sector: 'subarctic-north-atlantic',
+    style: 'coastal-with-3day-hops',
+    waterType: 'coastal',
+    waypoints: buildWaypoints(
+      'qaqortoq-greenland',
+      [
+        [-47.6, 60.65], // Clearing Julianehaab Bight
+        [-49.4, 61.55], // Off Arsuk / Paamiut approach
+        [-50.8, 62.8], // Off Fiskenaesset
+        [-51.95, 63.8], // Nuup Kangerlua outer islands
+      ],
+      'nuuk-greenland'
+    ),
+    distanceNM: 285,
+    currentVector: {
+      uKts: -0.2,
+      vKts: 0.6,
+      label: 'West Greenland Coastal Current (+0.6 kts NNW)',
+    },
+    intermediateFuelStops: ['Arsuk', 'Paamiut (Frederikshaab)'],
+    constraints: {
+      seasonalGates: [
+        {
+          gateType: 'sea-ice-icebergs',
+          label: 'South & West Greenland Storisen Pack-Ice Gate',
+          windows: [
+            {
+              startMmDd: '10-01',
+              endMmDd: '06-30',
+              severity: 'BLOCKED',
+              note: 'Storisen multi-year pack ice rounds Cape Farewell into Julianehaab Bight through late June; transit Jul–Sep.',
+            },
+          ],
+          authority: 'DMI Greenland Ice Charts / Joint Arctic Command',
+          lastVerifiedYear: 2026,
+        },
+      ],
+      hazardTags: ['icebergs-fog', 'sea-ice', 'storisen-pack-ice'],
+    },
+    monthly: SUBARCTIC_LABRADOR_GREENLAND_MONTHLY,
+    fees: [],
+  },
 ];
 
-/** All 46 maritime corridor edges (11 Flagship Adapter + 35 Network corridors) */
+/** All 70 maritime corridor edges (11 Flagship Adapter + 59 Network corridors) */
 export const CORRIDOR_EDGES: CorridorEdge[] = [
   ...FLAGSHIP_CORRIDOR_EDGES,
   ...NETWORK_CORRIDOR_EDGES,

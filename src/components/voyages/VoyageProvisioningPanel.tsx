@@ -1,10 +1,10 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
-import { Clock, Droplets, Fuel, Utensils } from 'lucide-react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { AlertTriangle, Clock, Droplets, Fuel, Utensils } from 'lucide-react';
 import { CORRIDOR_EDGE_MAP } from '@/data/network/corridors';
 import { NAV_NODE_MAP } from '@/data/network/nodes';
-import { calculateProvisioningPlan } from '@/lib/provisioning-math';
+import { computeDynamicProvisioning } from '@/lib/voyage-customizer';
 import type { VoyageScenario, VoyageTimelineResult } from '@/types/routing';
 import type { VesselEnvelope } from '@/types/yacht';
 
@@ -34,55 +34,36 @@ export default function VoyageProvisioningPanel({
     hasInlandCanal ? 35 : 20
   );
 
+  // Reset motoring share default cleanly whenever the active scenario changes
+  useEffect(() => {
+    setMotoringPct(hasInlandCanal ? 35 : 20);
+  }, [scenario.id, hasInlandCanal]);
+
   // Identify longest non-stop corridor leg for offshore autonomy sizing
   const longestLeg = useMemo(() => {
     if (timeline.legs.length === 0) return null;
     return [...timeline.legs].sort((a, b) => b.distanceNM - a.distanceNM)[0];
   }, [timeline.legs]);
 
-  const longestLegDays = Math.max(
-    1,
-    Math.ceil(longestLeg?.underwayDays ?? timeline.totalUnderwayDays)
-  );
-  const totalSeaDays = Math.max(1, Math.ceil(timeline.totalUnderwayDays));
-
-  const legPlan = useMemo(
+  const dynamicProv = useMemo(
     () =>
-      calculateProvisioningPlan(
-        {
-          crewCount,
-          passageDays: longestLegDays,
-          watermakerHoursPerDay: watermakerHours,
-          motoringPercentage: motoringPct,
-          safetyMarginDays: 7,
-        },
-        vessel
+      computeDynamicProvisioning(
+        timeline,
+        vessel,
+        crewCount,
+        watermakerHours,
+        motoringPct,
+        CORRIDOR_EDGE_MAP,
+        NAV_NODE_MAP
       ),
-    [crewCount, longestLegDays, watermakerHours, motoringPct, vessel]
+    [timeline, vessel, crewCount, watermakerHours, motoringPct]
   );
 
-  const fullVoyagePlan = useMemo(
-    () =>
-      calculateProvisioningPlan(
-        {
-          crewCount,
-          passageDays: totalSeaDays,
-          watermakerHoursPerDay: watermakerHours,
-          motoringPercentage: motoringPct,
-          safetyMarginDays: 0,
-        },
-        vessel
-      ),
-    [crewCount, totalSeaDays, watermakerHours, motoringPct, vessel]
-  );
-
-  const estimatedTotalFuelLiters = Math.round(
-    totalSeaDays * 24 * (motoringPct / 100) * vessel.fuelBurnLph
-  );
-  const refuelStopsNeeded =
-    vessel.fuelUsableLiters > 0
-      ? Math.max(1, Math.ceil(estimatedTotalFuelLiters / vessel.fuelUsableLiters))
-      : 1;
+  const longestLegDays = dynamicProv.longestLegDays;
+  const legPlan = dynamicProv.longestLegPlan;
+  const fullVoyagePlan = dynamicProv.fullVoyagePlan;
+  const estimatedTotalFuelLiters = dynamicProv.estimatedTotalFuelLiters;
+  const refuelStopsNeeded = dynamicProv.refuelStopsNeeded;
   const estDieselCostUsd = Math.round((estimatedTotalFuelLiters / 3.785) * 4.85);
 
   const longestFrom = longestLeg
@@ -94,6 +75,27 @@ export default function VoyageProvisioningPanel({
 
   return (
     <div className="space-y-5">
+      {/* Inland Freshwater RO Disablement Warning */}
+      {dynamicProv.inlandRoDisabled && dynamicProv.inlandRoWarning && (
+        <div
+          role="status"
+          className="rounded-xl border border-[#B08B4B] bg-[#F2F4E7] px-4 py-3 text-xs text-[#09384E] flex items-start gap-2.5"
+        >
+          <AlertTriangle
+            className="h-4 w-4 text-[#8C6B2C] shrink-0 mt-0.5"
+            aria-hidden="true"
+          />
+          <div>
+            <p className="font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-[#8C6B2C]">
+              INLAND FRESHWATER RO DISABLED
+            </p>
+            <p className="mt-0.5 text-xs text-[#2D4E5E] leading-relaxed">
+              {dynamicProv.inlandRoWarning}
+            </p>
+          </div>
+        </div>
+      )}
+
       {/* Parameter Controls */}
       <div className="rounded-xl border border-[#D4D7C5] bg-[#F2F4E7]/75 p-4 sm:p-5 grid grid-cols-1 md:grid-cols-3 gap-5">
         <div>
@@ -114,7 +116,7 @@ export default function VoyageProvisioningPanel({
                 type="button"
                 onClick={() => setCrewCount(n)}
                 aria-pressed={crewCount === n}
-                className={`min-h-[40px] flex-1 rounded-xl border font-mono text-xs font-bold tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E] cursor-pointer ${
+                className={`min-h-[44px] sm:min-h-[40px] flex-1 rounded-xl border font-mono text-xs font-bold tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E] cursor-pointer ${
                   crewCount === n
                     ? 'border-[#09384E] bg-[#09384E] text-[#FAFBF4]'
                     : 'border-[#D4D7C5] bg-[#FAFBF4] text-[#09384E] hover:bg-[#E3F0F0]'
@@ -146,7 +148,9 @@ export default function VoyageProvisioningPanel({
           />
           <p className="mt-1 font-mono text-[10px] text-[#53717F] tabular-nums">
             {vessel.watermakerRateLph > 0
-              ? `Yield: ${(vessel.watermakerRateLph * watermakerHours).toFixed(0)} L/day (${vessel.freshwaterWatermakerAllowed ? 'RO ready' : 'Saltwater RO only'})`
+              ? dynamicProv.inlandRoDisabled
+                ? `Offshore: ${dynamicProv.offshoreWatermakerYieldLitersPerDay} L/day · Inland: 0 L/day (RO off)`
+                : `Yield: ${dynamicProv.offshoreWatermakerYieldLitersPerDay} L/day (${vessel.freshwaterWatermakerAllowed ? 'RO ready' : 'Saltwater RO only'})`
               : 'No watermaker fitted on comparison profile'}
           </p>
         </div>
@@ -170,7 +174,8 @@ export default function VoyageProvisioningPanel({
             className="w-full accent-[#8C6B2C] cursor-pointer"
           />
           <p className="mt-1 font-mono text-[10px] text-[#53717F] tabular-nums">
-            {vessel.fuelBurnLph} L/hr @ {vessel.cruisingMotorSpeedKts.toFixed(1)} kt calm cruise
+            {vessel.fuelBurnLph} L/hr @ {vessel.cruisingMotorSpeedKts.toFixed(1)} kt calm cruise &bull;{' '}
+            {dynamicProv.totalUnderwayDays}d sea + {dynamicProv.totalAnchorDays}d anchor
           </p>
         </div>
       </div>

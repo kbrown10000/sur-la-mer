@@ -89,6 +89,39 @@ export function resolveLayoverResumeDate(
   return new Date(Math.max(targetMs, minDepartDate.getTime()));
 }
 
+const FORBIDDEN_INTERMEDIATE_KEYS = new Set([
+  '__proto__',
+  'constructor',
+  'prototype',
+]);
+
+/**
+ * Sums non-negative integer nights from ref.intermediateNightsByStop, filtered to
+ * ref.selectedAnchorageIds when present and ignoring prototype keys.
+ */
+export function computeIntermediateAnchorNights(ref: CorridorRef): number {
+  const raw = ref.intermediateNightsByStop;
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    return 0;
+  }
+  const selectedSet = Array.isArray(ref.selectedAnchorageIds)
+    ? new Set(ref.selectedAnchorageIds)
+    : null;
+  let total = 0;
+  for (const [stopId, nights] of Object.entries(raw)) {
+    if (FORBIDDEN_INTERMEDIATE_KEYS.has(stopId)) {
+      continue;
+    }
+    if (selectedSet !== null && !selectedSet.has(stopId)) {
+      continue;
+    }
+    if (typeof nights === 'number' && Number.isFinite(nights) && nights > 0) {
+      total += Math.max(0, Math.round(nights));
+    }
+  }
+  return total;
+}
+
 function collectCalendarYears(startDate: Date, endDate: Date): number[] {
   const startYear = startDate.getUTCFullYear();
   const endYear = Math.max(startYear, endDate.getUTCFullYear());
@@ -192,8 +225,12 @@ export function computeVoyageTimeline(
       }
     );
     const underwayHours = durationProbe.estimatedTransitHours;
+    const intermediateNights = computeIntermediateAnchorNights(ref);
     const departDate = new Date(cursor.getTime());
-    const arriveDate = addUtcHours(departDate, underwayHours);
+    const arriveDate = addUtcDays(
+      addUtcHours(departDate, underwayHours),
+      intermediateNights
+    );
 
     const feasibility = evaluateCorridorFeasibility(
       edge,
@@ -205,7 +242,11 @@ export function computeVoyageTimeline(
       }
     );
 
-    const anchorNights = Math.max(0, Math.round(ref.anchorNightsAtDest ?? 0));
+    const anchorNights =
+      typeof ref.anchorNightsAtDest === 'number' &&
+      Number.isFinite(ref.anchorNightsAtDest)
+        ? Math.max(0, Math.round(ref.anchorNightsAtDest))
+        : 0;
     const lockCount = edge.constraints.lockCount ?? 0;
 
     legs.push({
@@ -222,12 +263,15 @@ export function computeVoyageTimeline(
       underwayHours,
       underwayDays: Number((underwayHours / 24).toFixed(2)),
       anchorNightsAtDest: anchorNights,
+      ...(intermediateNights > 0
+        ? { intermediateAnchorNights: intermediateNights }
+        : {}),
       projectedCurrentKts,
       feasibility,
     });
 
     totalUnderwayHours += underwayHours;
-    totalAnchorDays += anchorNights;
+    totalAnchorDays += anchorNights + intermediateNights;
     totalDistanceNM += edge.distanceNM;
     totalLocks += lockCount;
 
@@ -440,7 +484,12 @@ export function proposeLayoverBlocks(
           toNodeId,
           corridorIdx: hubAfterLegIdx + 1 + relIdx,
           underwayHours: probe.estimatedTransitHours,
-          anchorNights: Math.max(0, Math.round(ref.anchorNightsAtDest ?? 0)),
+          intermediateNights: computeIntermediateAnchorNights(ref),
+          anchorNights:
+            typeof ref.anchorNightsAtDest === 'number' &&
+            Number.isFinite(ref.anchorNightsAtDest)
+              ? Math.max(0, Math.round(ref.anchorNightsAtDest))
+              : 0,
         };
       })
       .filter((item): item is NonNullable<typeof item> => item !== null);
@@ -474,7 +523,10 @@ export function proposeLayoverBlocks(
 
         for (const leg of legsToScan) {
           const departDate = cursor;
-          const arriveDate = addUtcHours(departDate, leg.underwayHours);
+          const arriveDate = addUtcDays(
+            addUtcHours(departDate, leg.underwayHours),
+            leg.intermediateNights
+          );
           const seasonalFindings = evaluateSeasonalGates(
             leg.edge.constraints.seasonalGates,
             departDate,

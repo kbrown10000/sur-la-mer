@@ -36,13 +36,20 @@ import { SHOAL_CRUISER_ENVELOPE } from '@/components/voyages/VesselCompatibility
 const rootDir = process.cwd();
 const VOYAGES_COMPONENT_FILES = [
   'src/app/voyages/page.tsx',
+  'src/app/voyages/dossier/page.tsx',
   'src/components/voyages/AlternateRouteBallot.tsx',
+  'src/components/voyages/CorridorPlaybookPanel.tsx',
+  'src/components/voyages/CrewScenarioLibraryCard.tsx',
   'src/components/home/AlternateRoutesShowcase.tsx',
+  'src/components/voyages/OriginDestSearchBar.tsx',
   'src/components/voyages/VesselCompatibilityRibbon.tsx',
   'src/components/voyages/MultiSeasonTimeline.tsx',
   'src/components/voyages/ScenarioComparatorDrawer.tsx',
+  'src/components/voyages/StopCustomizerPanel.tsx',
   'src/components/voyages/VoyageCorridorMap.tsx',
+  'src/components/voyages/VoyageDossierPrintClient.tsx',
   'src/components/voyages/VoyageModelerClient.tsx',
+  'src/components/voyages/VoyageRouteSchematicSvg.tsx',
 ];
 
 describe('Black-Box: Multi-Destination Route Modeling (Voyages A, B, C & Flagship Parity)', () => {
@@ -202,8 +209,8 @@ describe('Black-Box: Multi-Destination Route Modeling (Voyages A, B, C & Flagshi
     expect(search.candidates[0].totalLayoverDays).toBeGreaterThan(0);
   });
 
-  it('Flagship parity (sb-to-amalfi-2027) and Multi-Leg GPX 1.1 + Float Plan across all 5 curated presets', () => {
-    expect(CURATED_VOYAGE_PRESETS).toHaveLength(5);
+  it('Flagship parity (sb-to-amalfi-2027) and Multi-Leg GPX 1.1 + Float Plan across all 9 curated presets', () => {
+    expect(CURATED_VOYAGE_PRESETS).toHaveLength(9);
     expect(FLAGSHIP_VOYAGE_SCENARIO.corridorRefs).toHaveLength(11);
 
     const flagshipTimeline = computeVoyageTimeline(

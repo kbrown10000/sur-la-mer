@@ -1,21 +1,39 @@
 'use client';
 
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import * as maplibregl from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import {
+  CalendarCheck,
   Compass,
   Globe2,
   Layers,
+  Lock,
   Map as MapIcon,
   Maximize2,
+  Pause,
+  Play,
+  RotateCcw,
+  ShieldAlert,
+  SlidersHorizontal,
+  Snowflake,
+  Waves,
+  Wind,
 } from 'lucide-react';
+import WindOverlayCanvas from '@/components/home/WindOverlayCanvas';
 import { CORRIDOR_EDGE_MAP } from '@/data/network/corridors';
 import { NAV_NODE_MAP } from '@/data/network/nodes';
+import {
+  computeAntimeridianSafeBounds,
+  normalizeLon180,
+  unwrapLonForBounds,
+  type AntimeridianSafeBounds,
+} from '@/lib/geo-antimeridian';
 import {
   densifyGreatCircleCoords,
   toAntimeridianSafeGeometry,
 } from '@/lib/globe-geojson';
+import { parseUtcIsoDate } from '@/lib/layover-engine';
 import {
   createNauticalChartStyle,
   createSatelliteGlobeStyle,
@@ -23,12 +41,25 @@ import {
   MAPLIBRE_WORKER_URL,
 } from '@/lib/maplibre-style';
 import { escapeXml, formatDDM } from '@/lib/nautical-gpx';
+import {
+  buildCurrentArrowsGeoJSON,
+  buildSeasonalGateCorridorsGeoJSON,
+  buildSeasonalHazardsGeoJSON,
+  buildWindVectorGridGeoJSON,
+  getMonthClimatologyBrief,
+  MONTH_SHORT_NAMES,
+  type ClimatologySummaryBadge,
+  type CurrentArrowFeatureProperties,
+  type SeasonalGateFeatureProperties,
+  type SeasonalHazardFeatureProperties,
+} from '@/lib/voyage-chart-overlays';
+import type { PlannerAnchorage } from '@/types/planner';
 import type {
   CorridorEdge,
-  GeoBounds,
   NavNode,
   RankedRouteCandidate,
   VoyageScenario,
+  VoyageTimelineResult,
   WaterType,
 } from '@/types/routing';
 import type { VesselEnvelope } from '@/types/yacht';
@@ -40,6 +71,13 @@ import type {
   Point,
 } from 'geojson';
 
+export interface SelectedIntermediateStopMarker {
+  id: string;
+  name: string;
+  lat: number;
+  lon: number;
+}
+
 export interface VoyageCorridorMapProps {
   activeScenario: VoyageScenario;
   comparedCandidates: RankedRouteCandidate[];
@@ -47,14 +85,27 @@ export interface VoyageCorridorMapProps {
   selectedLegIndex?: number | null;
   onSelectLeg?: (legIndex: number) => void;
   showBlockedComparison?: boolean;
+  startDateIso?: string;
+  timeline?: VoyageTimelineResult;
+  onApplyStartMonth?: (nextIsoDate: string) => void;
+  customAnchorages?: PlannerAnchorage[];
+  selectedIntermediateStops?: SelectedIntermediateStopMarker[];
+  pinDropMode?: boolean;
+  onMapClickPin?: (lat: number, lon: number) => void;
 }
 
 type MapMode = '3d-globe' | '2d-nautical';
+
+const HAZARDS_SOURCE_ID = 'voyage-hazard-zones';
+const SEASONAL_GATES_SOURCE_ID = 'voyage-seasonal-gates';
+const CURRENTS_SOURCE_ID = 'voyage-ocean-currents';
+const WIND_GRID_SOURCE_ID = 'voyage-wind-grid';
 
 const COMPARISON_TRACKS_SOURCE_ID = 'voyage-comparison-tracks';
 const BLOCKED_CORRIDORS_SOURCE_ID = 'voyage-blocked-corridors';
 const ACTIVE_TRACKS_SOURCE_ID = 'voyage-active-tracks';
 const MARKERS_SOURCE_ID = 'voyage-choke-port-markers';
+const CUSTOM_PINS_SOURCE_ID = 'voyage-custom-pins-source';
 
 const BLOCKED_REFERENCE_IDS = [
   'miami-to-norfolk-icw',
@@ -94,12 +145,8 @@ function getOrderedWaypoints(
 function computeScenarioBounds(
   scenario: VoyageScenario,
   candidates: RankedRouteCandidate[]
-): GeoBounds {
-  let lonMin = 180;
-  let lonMax = -180;
-  let latMin = 90;
-  let latMax = -90;
-  let count = 0;
+): AntimeridianSafeBounds {
+  const coords: [number, number][] = [];
 
   const consume = (sc: VoyageScenario) => {
     for (const ref of sc.corridorRefs) {
@@ -107,11 +154,7 @@ function computeScenarioBounds(
       if (!edge) continue;
       for (const [lon, lat] of edge.waypoints) {
         if (!Number.isFinite(lon) || !Number.isFinite(lat)) continue;
-        lonMin = Math.min(lonMin, lon);
-        lonMax = Math.max(lonMax, lon);
-        latMin = Math.min(latMin, lat);
-        latMax = Math.max(latMax, lat);
-        count += 1;
+        coords.push([lon, lat]);
       }
     }
   };
@@ -119,15 +162,37 @@ function computeScenarioBounds(
   consume(scenario);
   candidates.slice(0, 3).forEach((c) => consume(c.scenario));
 
-  if (count === 0) {
-    return scenario.bounds;
+  if (coords.length === 0) {
+    const b = scenario.bounds;
+    const crosses = b.lonMax > 180 || b.lonMin > b.lonMax;
+    const unwrappedMax = b.lonMin > b.lonMax ? b.lonMax + 360 : b.lonMax;
+    return {
+      ...b,
+      lonMax: unwrappedMax,
+      sw: [b.lonMin, b.latMin],
+      ne: [unwrappedMax, b.latMax],
+      crossesAntimeridian: crosses,
+    };
   }
 
+  const safe = computeAntimeridianSafeBounds(coords, 3);
+  const clampedLatMin = Math.max(-75, safe.latMin);
+  const clampedLatMax = Math.min(75, safe.latMax);
+  const clampedLonMin = safe.crossesAntimeridian
+    ? Math.max(0, safe.lonMin)
+    : Math.max(-179, safe.lonMin);
+  const clampedLonMax = safe.crossesAntimeridian
+    ? Math.min(360, safe.lonMax)
+    : Math.min(179, safe.lonMax);
+
   return {
-    lonMin: Math.max(-179, lonMin - 3),
-    lonMax: Math.min(179, lonMax + 3),
-    latMin: Math.max(-75, latMin - 3),
-    latMax: Math.min(75, latMax + 3),
+    lonMin: clampedLonMin,
+    lonMax: clampedLonMax,
+    latMin: clampedLatMin,
+    latMax: clampedLatMax,
+    sw: [clampedLonMin, clampedLatMin],
+    ne: [clampedLonMax, clampedLatMax],
+    crossesAntimeridian: safe.crossesAntimeridian,
   };
 }
 
@@ -330,6 +395,98 @@ function buildMarkersGeoJSON(
   return { type: 'FeatureCollection', features };
 }
 
+function buildShiftedIsoDate(baseIso: string, targetMonth: number): string {
+  const baseDate = parseUtcIsoDate(baseIso);
+  const year = baseDate.getUTCFullYear();
+  const baseDay = baseDate.getUTCDate();
+  const safeMonth = Math.max(1, Math.min(12, Math.round(targetMonth)));
+  const maxDayInMonth = new Date(Date.UTC(year, safeMonth, 0)).getUTCDate();
+  const clampedDay = Math.min(baseDay, maxDayInMonth);
+  return `${year}-${String(safeMonth).padStart(2, '0')}-${String(clampedDay).padStart(2, '0')}`;
+}
+
+function formatBasinDisplayName(basin: string): string {
+  return basin
+    .split('_')
+    .map((part) => (part.length > 0 ? part[0].toUpperCase() + part.slice(1) : ''))
+    .join(' ');
+}
+
+function renderSummaryBadgeIcon(iconKind: ClimatologySummaryBadge['iconKind']) {
+  switch (iconKind) {
+    case 'locks':
+      return <Lock className="h-3 w-3 shrink-0" aria-hidden="true" />;
+    case 'ice':
+      return <Snowflake className="h-3 w-3 shrink-0" aria-hidden="true" />;
+    case 'wind':
+      return <Wind className="h-3 w-3 shrink-0" aria-hidden="true" />;
+    case 'hurricane':
+    default:
+      return <ShieldAlert className="h-3 w-3 shrink-0" aria-hidden="true" />;
+  }
+}
+
+interface CustomPinProperties {
+  id: string;
+  pinKind: 'custom' | 'intermediate';
+  name: string;
+  subtitle: string;
+  coordsLabel: string;
+}
+
+function buildCustomPinsGeoJSON(
+  customAnchorages?: readonly PlannerAnchorage[],
+  selectedIntermediateStops?: readonly SelectedIntermediateStopMarker[]
+): FeatureCollection<Point, CustomPinProperties> {
+  const features: Feature<Point, CustomPinProperties>[] = [];
+  const seenIds = new Set<string>();
+
+  for (const stop of selectedIntermediateStops ?? []) {
+    if (!Number.isFinite(stop.lat) || !Number.isFinite(stop.lon)) continue;
+    if (seenIds.has(stop.id)) continue;
+    seenIds.add(stop.id);
+    features.push({
+      type: 'Feature',
+      properties: {
+        id: stop.id,
+        pinKind: 'intermediate',
+        name: stop.name,
+        subtitle: 'Selected Intermediate Stop',
+        coordsLabel: formatDDM(stop.lat, stop.lon),
+      },
+      geometry: {
+        type: 'Point',
+        coordinates: [stop.lon, stop.lat],
+      },
+    });
+  }
+
+  for (const pin of customAnchorages ?? []) {
+    if (!Number.isFinite(pin.lat) || !Number.isFinite(pin.lon)) continue;
+    if (seenIds.has(pin.id)) continue;
+    seenIds.add(pin.id);
+    const subtitleParts = ['Crew Custom Pin'];
+    if (pin.createdByHandle) subtitleParts.push(`@${pin.createdByHandle}`);
+    if (pin.depthFt) subtitleParts.push(`${pin.depthFt} ft`);
+    features.push({
+      type: 'Feature',
+      properties: {
+        id: pin.id,
+        pinKind: 'custom',
+        name: pin.name,
+        subtitle: subtitleParts.join(' • '),
+        coordsLabel: formatDDM(pin.lat, pin.lon),
+      },
+      geometry: {
+        type: 'Point',
+        coordinates: [pin.lon, pin.lat],
+      },
+    });
+  }
+
+  return { type: 'FeatureCollection', features };
+}
+
 export default function VoyageCorridorMap({
   activeScenario,
   comparedCandidates,
@@ -337,21 +494,100 @@ export default function VoyageCorridorMap({
   selectedLegIndex,
   onSelectLeg,
   showBlockedComparison = true,
+  startDateIso,
+  timeline,
+  onApplyStartMonth,
+  customAnchorages,
+  selectedIntermediateStops,
+  pinDropMode = false,
+  onMapClickPin,
 }: VoyageCorridorMapProps) {
+  const scrubberId = useId();
+  const mobileLayersTrayId = useId();
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
   const popupRef = useRef<maplibregl.Popup | null>(null);
+  const lastFitBoundsKeyRef = useRef<string>('');
+
   const [mapMode, setMapMode] = useState<MapMode>('2d-nautical');
   const [showBlocked, setShowBlocked] = useState<boolean>(showBlockedComparison);
+  const [showWind, setShowWind] = useState<boolean>(true);
+  const [showCurrents, setShowCurrents] = useState<boolean>(true);
+  const [showHazards, setShowHazards] = useState<boolean>(true);
+  const [mobileLayersOpen, setMobileLayersOpen] = useState<boolean>(false);
+
   const [webglAvailable, setWebglAvailable] = useState<boolean>(true);
   const [mapLoaded, setMapLoaded] = useState<boolean>(false);
+  const [mapInstance, setMapInstance] = useState<maplibregl.Map | null>(null);
   const [fallbackSelectedMarker, setFallbackSelectedMarker] =
     useState<MapMarkerProperties | null>(null);
+
+  const [previewMonth, setPreviewMonth] = useState<number | null>(null);
+  const [isPlaying, setIsPlaying] = useState<boolean>(false);
+  const [prefersReducedMotion, setPrefersReducedMotion] = useState<boolean>(false);
+
+  // Listen to prefers-reduced-motion so Play/Pause and animated streamlines stay compliant
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return;
+    const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const sync = () => {
+      setPrefersReducedMotion(mq.matches);
+      if (mq.matches) {
+        setIsPlaying(false);
+      }
+    };
+    sync();
+    mq.addEventListener?.('change', sync);
+    return () => mq.removeEventListener?.('change', sync);
+  }, []);
+
+  // Derive default month & year from selected leg (when active) or voyage startDateIso
+  const routeDateIso = useMemo(() => {
+    if (
+      selectedLegIndex !== null &&
+      selectedLegIndex !== undefined &&
+      timeline?.legs?.[selectedLegIndex]?.departDateIso
+    ) {
+      return timeline.legs[selectedLegIndex].departDateIso;
+    }
+    return startDateIso || activeScenario.defaultStartDateIso;
+  }, [selectedLegIndex, timeline, startDateIso, activeScenario.defaultStartDateIso]);
+
+  const routeDerivedDate = useMemo(
+    () => parseUtcIsoDate(routeDateIso),
+    [routeDateIso]
+  );
+  const routeDerivedMonth = routeDerivedDate.getUTCMonth() + 1;
+  const routeDerivedYear = routeDerivedDate.getUTCFullYear();
+
+  const effectiveMonth = previewMonth ?? routeDerivedMonth;
+  const isPreviewingOverride =
+    previewMonth !== null && previewMonth !== routeDerivedMonth;
+
+  // Clear preview override whenever scenario, departure date, or selected leg changes so chart stays synced
+  useEffect(() => {
+    setPreviewMonth(null);
+    setIsPlaying(false);
+  }, [activeScenario.id, startDateIso, selectedLegIndex]);
+
+  // Month animation timer (strictly halted when prefersReducedMotion is enabled)
+  useEffect(() => {
+    if (!isPlaying || prefersReducedMotion) return;
+    const timer = window.setInterval(() => {
+      setPreviewMonth((prev) => {
+        const current = prev ?? routeDerivedMonth;
+        return current >= 12 ? 1 : current + 1;
+      });
+    }, 1400);
+    return () => window.clearInterval(timer);
+  }, [isPlaying, prefersReducedMotion, routeDerivedMonth]);
 
   const bounds = useMemo(
     () => computeScenarioBounds(activeScenario, comparedCandidates),
     [activeScenario, comparedCandidates]
   );
+
+  const boundsKey = `${bounds.lonMin.toFixed(2)}:${bounds.lonMax.toFixed(2)}:${bounds.latMin.toFixed(2)}:${bounds.latMax.toFixed(2)}`;
 
   const activeTrackData = useMemo(
     () => buildActiveTrackGeoJSON(activeScenario, selectedLegIndex),
@@ -373,21 +609,83 @@ export default function VoyageCorridorMap({
     [activeScenario, vessel]
   );
 
+  const customPinsData = useMemo(
+    () => buildCustomPinsGeoJSON(customAnchorages, selectedIntermediateStops),
+    [customAnchorages, selectedIntermediateStops]
+  );
+
+  // Climatology & Seasonal Gate Overlay GeoJSONs (pure, memoized)
+  const scenarioEdges = useMemo(() => {
+    const edges: CorridorEdge[] = [];
+    for (const ref of activeScenario.corridorRefs) {
+      const edge = CORRIDOR_EDGE_MAP.get(ref.edgeId);
+      if (edge) edges.push(edge);
+    }
+    return edges;
+  }, [activeScenario]);
+
+  const currentsData = useMemo(() => buildCurrentArrowsGeoJSON(), []);
+
+  const hazardsData = useMemo(
+    () => buildSeasonalHazardsGeoJSON(effectiveMonth),
+    [effectiveMonth]
+  );
+
+  const seasonalGatesData = useMemo(
+    () => buildSeasonalGateCorridorsGeoJSON(scenarioEdges, effectiveMonth, routeDerivedYear),
+    [scenarioEdges, effectiveMonth, routeDerivedYear]
+  );
+
+  const windGridData = useMemo(
+    () => buildWindVectorGridGeoJSON(bounds, effectiveMonth, 7),
+    [bounds, effectiveMonth]
+  );
+
+  const climatologyBrief = useMemo(
+    () => getMonthClimatologyBrief(effectiveMonth, activeScenario, routeDerivedYear),
+    [effectiveMonth, activeScenario, routeDerivedYear]
+  );
+
+  // Refs for MapLibre mount effect so switching mapMode initializes with latest data
   const activeDataRef = useRef(activeTrackData);
   const comparisonDataRef = useRef(comparisonTracksData);
   const blockedDataRef = useRef(blockedCorridorsData);
   const markersDataRef = useRef(markersData);
+  const customPinsDataRef = useRef(customPinsData);
+  const hazardsDataRef = useRef(hazardsData);
+  const seasonalGatesDataRef = useRef(seasonalGatesData);
+  const currentsDataRef = useRef(currentsData);
+  const windGridDataRef = useRef(windGridData);
   const boundsRef = useRef(bounds);
+  const boundsKeyRef = useRef(boundsKey);
   const onSelectLegRef = useRef(onSelectLeg);
+  const pinDropModeRef = useRef(pinDropMode);
+  const onMapClickPinRef = useRef(onMapClickPin);
+  const showWindRef = useRef(showWind);
+  const showCurrentsRef = useRef(showCurrents);
+  const showHazardsRef = useRef(showHazards);
+  const prefersReducedMotionRef = useRef(prefersReducedMotion);
 
   activeDataRef.current = activeTrackData;
   comparisonDataRef.current = comparisonTracksData;
   blockedDataRef.current = blockedCorridorsData;
   markersDataRef.current = markersData;
+  customPinsDataRef.current = customPinsData;
+  hazardsDataRef.current = hazardsData;
+  seasonalGatesDataRef.current = seasonalGatesData;
+  currentsDataRef.current = currentsData;
+  windGridDataRef.current = windGridData;
   boundsRef.current = bounds;
+  boundsKeyRef.current = boundsKey;
   onSelectLegRef.current = onSelectLeg;
+  pinDropModeRef.current = pinDropMode;
+  onMapClickPinRef.current = onMapClickPin;
+  showWindRef.current = showWind;
+  showCurrentsRef.current = showCurrents;
+  showHazardsRef.current = showHazards;
+  prefersReducedMotionRef.current = prefersReducedMotion;
 
-  // Mount / recreate MapLibre GL instance on mapMode switch
+  // Effect 1: Mount / recreate MapLibre GL instance on mapMode switch
   useEffect(() => {
     if (!hasWebGL2Support()) {
       setWebglAvailable(false);
@@ -397,8 +695,15 @@ export default function VoyageCorridorMap({
     const container = containerRef.current;
     if (!container) return;
 
+    let cancelled = false;
     let map: maplibregl.Map;
     setMapLoaded(false);
+    setMapInstance(null);
+
+    const is3D = mapMode === '3d-globe';
+    const currentLineColor = is3D ? '#CBE3E6' : '#1B576E';
+    const currentGlowColor = is3D ? '#09384E' : '#FAFBF4';
+    const windBarbColor = is3D ? '#FAFBF4' : '#09384E';
 
     try {
       try {
@@ -407,27 +712,26 @@ export default function VoyageCorridorMap({
         // Ignore worker URL setup errors in restricted runtimes
       }
 
-      const style =
-        mapMode === '3d-globe'
-          ? createSatelliteGlobeStyle({
-              globe: true,
-              showReferenceLabels: true,
-              transparentSpace: false,
-            })
-          : createNauticalChartStyle({
-              basemap: 'ocean',
-              showSeamarks: true,
-            });
+      const style = is3D
+        ? createSatelliteGlobeStyle({
+            globe: true,
+            showReferenceLabels: true,
+            transparentSpace: false,
+          })
+        : createNauticalChartStyle({
+            basemap: 'ocean',
+            showSeamarks: true,
+          });
 
       const initBounds = boundsRef.current;
-      const centerLon = (initBounds.lonMin + initBounds.lonMax) / 2;
+      const centerLon = normalizeLon180((initBounds.lonMin + initBounds.lonMax) / 2);
       const centerLat = (initBounds.latMin + initBounds.latMax) / 2;
 
       map = new maplibregl.Map({
         container,
         style,
         center: [centerLon, centerLat],
-        zoom: mapMode === '3d-globe' ? 2.4 : 3.2,
+        zoom: is3D ? 2.4 : 3.2,
         minZoom: 1.2,
         maxZoom: 16.5,
         cooperativeGestures: true,
@@ -454,7 +758,206 @@ export default function VoyageCorridorMap({
     });
 
     map.on('load', () => {
+      if (cancelled) return;
       try {
+        // ── Overlay Sources & Layers (strictly BELOW route tracks & port markers) ──
+        map.addSource(HAZARDS_SOURCE_ID, {
+          type: 'geojson',
+          data: hazardsDataRef.current,
+        });
+        map.addLayer({
+          id: 'voyage-hazard-fill',
+          type: 'fill',
+          source: HAZARDS_SOURCE_ID,
+          layout: {
+            visibility: showHazardsRef.current ? 'visible' : 'none',
+          },
+          paint: {
+            'fill-color': [
+              'case',
+              ['==', ['get', 'severity'], 'clear'],
+              '#1B7A5E',
+              [
+                'match',
+                ['get', 'category'],
+                'ice',
+                '#1B576E',
+                'locks',
+                '#D84F29',
+                'gale',
+                '#B08B4B',
+                '#D84F29',
+              ],
+            ],
+            'fill-opacity': [
+              'case',
+              ['==', ['get', 'severity'], 'high'],
+              is3D ? 0.24 : 0.2,
+              ['==', ['get', 'severity'], 'moderate'],
+              is3D ? 0.14 : 0.12,
+              0.02,
+            ],
+          },
+        });
+        map.addLayer({
+          id: 'voyage-hazard-outline',
+          type: 'line',
+          source: HAZARDS_SOURCE_ID,
+          layout: {
+            visibility: showHazardsRef.current ? 'visible' : 'none',
+            'line-cap': 'round',
+            'line-join': 'round',
+          },
+          paint: {
+            'line-color': [
+              'case',
+              ['==', ['get', 'severity'], 'clear'],
+              '#1B7A5E',
+              [
+                'match',
+                ['get', 'category'],
+                'ice',
+                is3D ? '#CBE3E6' : '#1B576E',
+                'locks',
+                '#D84F29',
+                'gale',
+                '#8C6B2C',
+                '#D84F29',
+              ],
+            ],
+            'line-width': [
+              'case',
+              ['==', ['get', 'severity'], 'high'],
+              1.6,
+              ['==', ['get', 'severity'], 'moderate'],
+              1.2,
+              0.6,
+            ],
+            'line-dasharray': [3, 2.5],
+            'line-opacity': [
+              'case',
+              ['==', ['get', 'severity'], 'clear'],
+              0.12,
+              0.72,
+            ],
+          },
+        });
+
+        map.addSource(SEASONAL_GATES_SOURCE_ID, {
+          type: 'geojson',
+          data: seasonalGatesDataRef.current,
+        });
+        map.addLayer({
+          id: 'voyage-seasonal-gate-line',
+          type: 'line',
+          source: SEASONAL_GATES_SOURCE_ID,
+          filter: ['!=', ['get', 'verdict'], 'PASS'],
+          layout: {
+            visibility: showHazardsRef.current ? 'visible' : 'none',
+            'line-cap': 'round',
+            'line-join': 'round',
+          },
+          paint: {
+            'line-color': [
+              'match',
+              ['get', 'verdict'],
+              'BLOCKED',
+              '#D84F29',
+              '#C39F58',
+            ],
+            'line-width': [
+              'match',
+              ['get', 'verdict'],
+              'BLOCKED',
+              4.2,
+              3.2,
+            ],
+            'line-dasharray': [2, 2],
+            'line-opacity': 0.85,
+          },
+        });
+
+        map.addSource(CURRENTS_SOURCE_ID, {
+          type: 'geojson',
+          data: currentsDataRef.current,
+        });
+        map.addLayer({
+          id: 'voyage-currents-glow',
+          type: 'line',
+          source: CURRENTS_SOURCE_ID,
+          filter: ['==', ['get', 'kind'], 'ribbon'],
+          layout: {
+            visibility: showCurrentsRef.current ? 'visible' : 'none',
+            'line-cap': 'round',
+            'line-join': 'round',
+          },
+          paint: {
+            'line-color': currentGlowColor,
+            'line-width': 4.5,
+            'line-opacity': is3D ? 0.35 : 0.48,
+          },
+        });
+        map.addLayer({
+          id: 'voyage-currents-line',
+          type: 'line',
+          source: CURRENTS_SOURCE_ID,
+          filter: ['==', ['get', 'kind'], 'ribbon'],
+          layout: {
+            visibility: showCurrentsRef.current ? 'visible' : 'none',
+            'line-cap': 'round',
+            'line-join': 'round',
+          },
+          paint: {
+            'line-color': currentLineColor,
+            'line-width': 2.1,
+            'line-dasharray': [5, 2.5],
+            'line-opacity': is3D ? 0.86 : 0.78,
+          },
+        });
+        map.addLayer({
+          id: 'voyage-currents-arrows',
+          type: 'line',
+          source: CURRENTS_SOURCE_ID,
+          filter: ['==', ['get', 'kind'], 'arrow'],
+          layout: {
+            visibility: showCurrentsRef.current ? 'visible' : 'none',
+            'line-cap': 'round',
+            'line-join': 'round',
+          },
+          paint: {
+            'line-color': currentLineColor,
+            'line-width': 2.3,
+            'line-opacity': is3D ? 0.94 : 0.88,
+          },
+        });
+
+        map.addSource(WIND_GRID_SOURCE_ID, {
+          type: 'geojson',
+          data: windGridDataRef.current,
+        });
+        map.addLayer({
+          id: 'voyage-wind-grid-arrows',
+          type: 'line',
+          source: WIND_GRID_SOURCE_ID,
+          layout: {
+            visibility: showWindRef.current ? 'visible' : 'none',
+            'line-cap': 'round',
+            'line-join': 'round',
+          },
+          paint: {
+            'line-color': windBarbColor,
+            'line-width': 1.45,
+            'line-opacity': prefersReducedMotionRef.current
+              ? is3D
+                ? 0.78
+                : 0.68
+              : is3D
+                ? 0.44
+                : 0.36,
+          },
+        });
+
+        // ── Primary Route Tracks & Port/Choke Markers (on top of overlays) ──
         map.addSource(BLOCKED_CORRIDORS_SOURCE_ID, {
           type: 'geojson',
           data: blockedDataRef.current,
@@ -548,7 +1051,66 @@ export default function VoyageCorridorMap({
           },
         });
 
+        map.addSource(CUSTOM_PINS_SOURCE_ID, {
+          type: 'geojson',
+          data: customPinsDataRef.current,
+        });
+        map.addLayer({
+          id: 'voyage-custom-pins',
+          type: 'circle',
+          source: CUSTOM_PINS_SOURCE_ID,
+          paint: {
+            'circle-radius': [
+              'match',
+              ['get', 'pinKind'],
+              'custom',
+              6.5,
+              5.5,
+            ],
+            'circle-color': [
+              'match',
+              ['get', 'pinKind'],
+              'custom',
+              '#1B576E',
+              '#1B7A5E',
+            ],
+            'circle-stroke-color': '#FAFBF4',
+            'circle-stroke-width': 2,
+          },
+        });
+
+        // Click handlers (bypass popups while pinDropMode is active so clicks capture coordinates cleanly)
+        map.on('click', 'voyage-custom-pins', (e: maplibregl.MapLayerMouseEvent) => {
+          if (pinDropModeRef.current) return;
+          const feat = e.features?.[0];
+          if (!feat || feat.geometry.type !== 'Point') return;
+          const props = feat.properties as unknown as CustomPinProperties;
+          const coords = feat.geometry.coordinates as [number, number];
+
+          popupRef.current?.remove();
+          const html = `
+            <div class="p-3 max-w-[260px] text-[#09384E]">
+              <div class="font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-[#1B7A5E]">${escapeXml(props.subtitle)} &bull; ${escapeXml(props.coordsLabel)}</div>
+              <div class="font-bold text-sm mt-0.5 leading-snug">${escapeXml(props.name)}</div>
+            </div>
+          `;
+          popupRef.current = new maplibregl.Popup({
+            className: 'chartroom-map-popup',
+            maxWidth: '280px',
+            offset: 10,
+          })
+            .setLngLat(coords)
+            .setHTML(html)
+            .addTo(map);
+        });
+
         map.on('click', 'voyage-active-line', (e: maplibregl.MapLayerMouseEvent) => {
+          if (pinDropModeRef.current) return;
+          const markerHits = map.queryRenderedFeatures(e.point, {
+            layers: ['voyage-markers-circle', 'voyage-custom-pins'],
+          });
+          if (markerHits.length > 0) return;
+
           const feat = e.features?.[0];
           const legIdx = feat?.properties?.legIndex;
           if (typeof legIdx === 'number') {
@@ -557,6 +1119,7 @@ export default function VoyageCorridorMap({
         });
 
         map.on('click', 'voyage-markers-circle', (e: maplibregl.MapLayerMouseEvent) => {
+          if (pinDropModeRef.current) return;
           const feat = e.features?.[0];
           if (!feat || feat.geometry.type !== 'Point') return;
           const props = feat.properties as unknown as MapMarkerProperties;
@@ -567,7 +1130,7 @@ export default function VoyageCorridorMap({
             <div class="p-3 max-w-[260px] text-[#09384E]">
               <div class="font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-[#8C6B2C]">${escapeXml(props.kind)} &bull; ${escapeXml(props.coordsLabel)}</div>
               <div class="font-bold text-sm mt-0.5 leading-snug">${escapeXml(props.title)}</div>
-              <div class="mt-1.5 text-xs text-[#2D4E5E] font-mono">${escapeXml(props.depthNote)}</div>
+              <div class="mt-1.5 text-xs text-[#2D4E5E] font-mono tabular-nums">${escapeXml(props.depthNote)}</div>
               <div class="mt-1 text-xs text-[#1B576E] font-semibold">${escapeXml(props.bridgeNote)}</div>
               <div class="mt-1.5 text-[11px] text-[#53717F] leading-snug">${escapeXml(props.vesselCheck)}</div>
             </div>
@@ -582,15 +1145,153 @@ export default function VoyageCorridorMap({
             .addTo(map);
         });
 
-        map.on('mouseenter', 'voyage-markers-circle', () => {
-          map.getCanvas().style.cursor = 'pointer';
-        });
-        map.on('mouseleave', 'voyage-markers-circle', () => {
-          map.getCanvas().style.cursor = '';
+        const handleCurrentClick = (e: maplibregl.MapLayerMouseEvent) => {
+          if (pinDropModeRef.current) return;
+          const higherHits = map.queryRenderedFeatures(e.point, {
+            layers: [
+              'voyage-custom-pins',
+              'voyage-markers-circle',
+              'voyage-active-line',
+            ],
+          });
+          if (higherHits.length > 0) return;
+
+          const feat = e.features?.[0];
+          if (!feat) return;
+          const props = feat.properties as unknown as CurrentArrowFeatureProperties;
+          const speedVal = Number(props.speedKts);
+          const speedLabel = Number.isFinite(speedVal)
+            ? `${speedVal.toFixed(1)} kts`
+            : 'Variable';
+
+          popupRef.current?.remove();
+          const html = `
+            <div class="p-3 max-w-[250px] text-[#09384E]">
+              <div class="font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-[#8C6B2C]">OCEAN CURRENT &bull; ${escapeXml(props.directionLabel || 'FLOW')}</div>
+              <div class="font-bold text-sm mt-0.5 leading-snug">${escapeXml(props.name || 'Ocean Current')}</div>
+              <div class="mt-1.5 font-mono text-xs text-[#1B576E] font-semibold tabular-nums">Mean Drift: ${escapeXml(speedLabel)} (${escapeXml(props.directionLabel || 'Set')})</div>
+            </div>
+          `;
+          popupRef.current = new maplibregl.Popup({
+            className: 'chartroom-map-popup',
+            maxWidth: '270px',
+            offset: 8,
+          })
+            .setLngLat(e.lngLat)
+            .setHTML(html)
+            .addTo(map);
+        };
+
+        map.on('click', 'voyage-currents-line', handleCurrentClick);
+        map.on('click', 'voyage-currents-arrows', handleCurrentClick);
+
+        map.on('click', 'voyage-seasonal-gate-line', (e: maplibregl.MapLayerMouseEvent) => {
+          if (pinDropModeRef.current) return;
+          const higherHits = map.queryRenderedFeatures(e.point, {
+            layers: [
+              'voyage-custom-pins',
+              'voyage-markers-circle',
+              'voyage-active-line',
+              'voyage-currents-line',
+              'voyage-currents-arrows',
+            ],
+          });
+          if (higherHits.length > 0) return;
+
+          const feat = e.features?.[0];
+          if (!feat) return;
+          const props = feat.properties as unknown as SeasonalGateFeatureProperties;
+          const badgeTone =
+            props.verdict === 'BLOCKED' ? 'text-[#D84F29]' : 'text-[#8C6B2C]';
+
+          popupRef.current?.remove();
+          const html = `
+            <div class="p-3 max-w-[270px] text-[#09384E]">
+              <div class="font-mono text-[10px] font-bold uppercase tracking-[0.14em] ${badgeTone}">SEASONAL GATE &bull; ${escapeXml(props.verdict || 'CAUTION')}</div>
+              <div class="font-bold text-sm mt-0.5 leading-snug">${escapeXml(props.name || 'Corridor Gate')}</div>
+              <div class="mt-1.5 text-xs text-[#2D4E5E] leading-snug">${escapeXml(props.gateSummary || '')}</div>
+            </div>
+          `;
+          popupRef.current = new maplibregl.Popup({
+            className: 'chartroom-map-popup',
+            maxWidth: '290px',
+            offset: 8,
+          })
+            .setLngLat(e.lngLat)
+            .setHTML(html)
+            .addTo(map);
         });
 
-        // Fit to active scenario bounds
+        const handleHazardClick = (e: maplibregl.MapLayerMouseEvent) => {
+          if (pinDropModeRef.current) return;
+          const higherHits = map.queryRenderedFeatures(e.point, {
+            layers: [
+              'voyage-custom-pins',
+              'voyage-markers-circle',
+              'voyage-active-line',
+              'voyage-currents-line',
+              'voyage-currents-arrows',
+              'voyage-seasonal-gate-line',
+            ],
+          });
+          if (higherHits.length > 0) return;
+
+          const feat = e.features?.[0];
+          if (!feat) return;
+          const props = feat.properties as unknown as SeasonalHazardFeatureProperties;
+          const heatPct = Math.round(Number(props.heat || 0) * 100);
+          const tone =
+            props.severity === 'high'
+              ? 'text-[#D84F29]'
+              : props.severity === 'moderate'
+                ? 'text-[#8C6B2C]'
+                : 'text-[#1B7A5E]';
+
+          popupRef.current?.remove();
+          const html = `
+            <div class="p-3 max-w-[265px] text-[#09384E]">
+              <div class="font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-[#8C6B2C]">SEASONAL HAZARD &bull; ${escapeXml(formatBasinDisplayName(props.basin || ''))}</div>
+              <div class="font-bold text-sm mt-0.5 leading-snug">${escapeXml(props.cleanLabel || props.name || 'Hazard Zone')}</div>
+              <div class="mt-1.5 font-mono text-xs font-bold tabular-nums ${tone}">${escapeXml(props.statusLabel || 'Seasonal Window')} (${heatPct}% index)</div>
+            </div>
+          `;
+          popupRef.current = new maplibregl.Popup({
+            className: 'chartroom-map-popup',
+            maxWidth: '285px',
+            offset: 8,
+          })
+            .setLngLat(e.lngLat)
+            .setHTML(html)
+            .addTo(map);
+        };
+
+        map.on('click', 'voyage-hazard-fill', handleHazardClick);
+        map.on('click', 'voyage-hazard-outline', handleHazardClick);
+
+        const interactiveLayers = [
+          'voyage-custom-pins',
+          'voyage-markers-circle',
+          'voyage-active-line',
+          'voyage-currents-line',
+          'voyage-currents-arrows',
+          'voyage-seasonal-gate-line',
+        ];
+        for (const layerId of interactiveLayers) {
+          map.on('mouseenter', layerId, () => {
+            if (!pinDropModeRef.current) {
+              map.getCanvas().style.cursor = 'pointer';
+            }
+          });
+          map.on('mouseleave', layerId, () => {
+            map.getCanvas().style.cursor = pinDropModeRef.current
+              ? 'crosshair'
+              : '';
+          });
+        }
+
+        // Fit to active scenario bounds once on mount
         const b = boundsRef.current;
+        lastFitBoundsKeyRef.current = boundsKeyRef.current;
         map.fitBounds(
           [
             [b.lonMin, b.latMin],
@@ -599,13 +1300,19 @@ export default function VoyageCorridorMap({
           { padding: 48, duration: 0, maxZoom: 7.5 }
         );
 
+        if (cancelled) return;
+        setMapInstance(map);
         setMapLoaded(true);
       } catch {
+        if (cancelled) return;
         setWebglAvailable(false);
       }
     });
 
     return () => {
+      cancelled = true;
+      setMapLoaded(false);
+      setMapInstance(null);
       popupRef.current?.remove();
       popupRef.current = null;
       mapRef.current = null;
@@ -617,7 +1324,7 @@ export default function VoyageCorridorMap({
     };
   }, [mapMode]);
 
-  // Synchronize GeoJSON sources & bounds when active scenario, candidates, or vessel change
+  // Effect 2: Synchronize route tracks, markers & bounds when scenario, candidates, or vessel change
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !mapLoaded) return;
@@ -643,13 +1350,16 @@ export default function VoyageCorridorMap({
         | undefined;
       markerSrc?.setData(markersData);
 
-      map.fitBounds(
-        [
-          [bounds.lonMin, bounds.latMin],
-          [bounds.lonMax, bounds.latMax],
-        ],
-        { padding: 48, duration: 600, maxZoom: 7.5 }
-      );
+      if (lastFitBoundsKeyRef.current !== boundsKey) {
+        lastFitBoundsKeyRef.current = boundsKey;
+        map.fitBounds(
+          [
+            [bounds.lonMin, bounds.latMin],
+            [bounds.lonMax, bounds.latMax],
+          ],
+          { padding: 48, duration: 600, maxZoom: 7.5 }
+        );
+      }
     } catch {
       // Non-fatal update error
     }
@@ -659,8 +1369,131 @@ export default function VoyageCorridorMap({
     blockedCorridorsData,
     markersData,
     bounds,
+    boundsKey,
     mapLoaded,
   ]);
+
+  // Effect 3 (ISOLATED): Sync climatology overlay GeoJSON & layer visibility WITHOUT calling map.fitBounds
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !mapLoaded) return;
+
+    try {
+      const hazardsSrc = map.getSource(HAZARDS_SOURCE_ID) as
+        | maplibregl.GeoJSONSource
+        | undefined;
+      hazardsSrc?.setData(hazardsData);
+
+      const gatesSrc = map.getSource(SEASONAL_GATES_SOURCE_ID) as
+        | maplibregl.GeoJSONSource
+        | undefined;
+      gatesSrc?.setData(seasonalGatesData);
+
+      const currentsSrc = map.getSource(CURRENTS_SOURCE_ID) as
+        | maplibregl.GeoJSONSource
+        | undefined;
+      currentsSrc?.setData(currentsData);
+
+      const windSrc = map.getSource(WIND_GRID_SOURCE_ID) as
+        | maplibregl.GeoJSONSource
+        | undefined;
+      windSrc?.setData(windGridData);
+
+      const hazardVis = showHazards ? 'visible' : 'none';
+      const currentVis = showCurrents ? 'visible' : 'none';
+      const windVis = showWind ? 'visible' : 'none';
+
+      if (map.getLayer('voyage-hazard-fill')) {
+        map.setLayoutProperty('voyage-hazard-fill', 'visibility', hazardVis);
+      }
+      if (map.getLayer('voyage-hazard-outline')) {
+        map.setLayoutProperty('voyage-hazard-outline', 'visibility', hazardVis);
+      }
+      if (map.getLayer('voyage-seasonal-gate-line')) {
+        map.setLayoutProperty('voyage-seasonal-gate-line', 'visibility', hazardVis);
+      }
+      if (map.getLayer('voyage-currents-glow')) {
+        map.setLayoutProperty('voyage-currents-glow', 'visibility', currentVis);
+      }
+      if (map.getLayer('voyage-currents-line')) {
+        map.setLayoutProperty('voyage-currents-line', 'visibility', currentVis);
+      }
+      if (map.getLayer('voyage-currents-arrows')) {
+        map.setLayoutProperty('voyage-currents-arrows', 'visibility', currentVis);
+      }
+      if (map.getLayer('voyage-wind-grid-arrows')) {
+        map.setLayoutProperty('voyage-wind-grid-arrows', 'visibility', windVis);
+        const is3D = mapMode === '3d-globe';
+        map.setPaintProperty(
+          'voyage-wind-grid-arrows',
+          'line-opacity',
+          prefersReducedMotion ? (is3D ? 0.78 : 0.68) : is3D ? 0.44 : 0.36
+        );
+      }
+    } catch {
+      // Non-fatal overlay update error
+    }
+  }, [
+    effectiveMonth,
+    showWind,
+    showCurrents,
+    showHazards,
+    mapMode,
+    mapLoaded,
+    activeScenario,
+    hazardsData,
+    seasonalGatesData,
+    currentsData,
+    windGridData,
+    prefersReducedMotion,
+  ]);
+
+  // Effect 4 (ISOLATED): Sync custom crew pins & selected intermediate stops WITHOUT touching fitBounds or overlays
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !mapLoaded) return;
+
+    try {
+      const pinsSrc = map.getSource(CUSTOM_PINS_SOURCE_ID) as
+        | maplibregl.GeoJSONSource
+        | undefined;
+      pinsSrc?.setData(customPinsData);
+    } catch {
+      // Non-fatal custom pin sync error
+    }
+  }, [customPinsData, mapLoaded]);
+
+  // Effect 5 (ISOLATED): Pin-drop crosshair cursor & coordinate capture while pinDropMode is active
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !mapLoaded) return;
+
+    const canvas = map.getCanvas();
+    if (!pinDropMode) {
+      canvas.style.cursor = '';
+      return;
+    }
+
+    canvas.style.cursor = 'crosshair';
+    const handlePinDropClick = (e: maplibregl.MapMouseEvent) => {
+      if (!pinDropModeRef.current) return;
+      const lat = Number(e.lngLat.lat.toFixed(5));
+      const lon = Number(e.lngLat.lng.toFixed(5));
+      if (Number.isFinite(lat) && Number.isFinite(lon)) {
+        onMapClickPinRef.current?.(lat, lon);
+      }
+    };
+
+    map.on('click', handlePinDropClick);
+    return () => {
+      try {
+        map.off('click', handlePinDropClick);
+        canvas.style.cursor = '';
+      } catch {
+        // Ignore teardown errors
+      }
+    };
+  }, [pinDropMode, mapLoaded]);
 
   const handleResetView = () => {
     const map = mapRef.current;
@@ -678,6 +1511,15 @@ export default function VoyageCorridorMap({
     }
   };
 
+  const handleShiftDeparture = () => {
+    if (!onApplyStartMonth) return;
+    const baseIso = startDateIso || activeScenario.defaultStartDateIso;
+    const nextIso = buildShiftedIsoDate(baseIso, effectiveMonth);
+    onApplyStartMonth(nextIso);
+    setPreviewMonth(null);
+    setIsPlaying(false);
+  };
+
   // Static SVG projection helper for graceful non-WebGL fallback
   const svgFallbackProjection = useMemo(() => {
     const width = 960;
@@ -686,7 +1528,8 @@ export default function VoyageCorridorMap({
     const latSpan = Math.max(4, bounds.latMax - bounds.latMin);
 
     const project = (lon: number, lat: number): [number, number] => {
-      const x = 40 + ((lon - bounds.lonMin) / lonSpan) * (width - 80);
+      const projectedLon = unwrapLonForBounds(lon, bounds);
+      const x = 40 + ((projectedLon - bounds.lonMin) / lonSpan) * (width - 80);
       const y = height - 40 - ((lat - bounds.latMin) / latSpan) * (height - 80);
       return [Number(x.toFixed(1)), Number(y.toFixed(1))];
     };
@@ -694,102 +1537,219 @@ export default function VoyageCorridorMap({
     return { width, height, project };
   }, [bounds]);
 
+  const windStreamlineColor =
+    mapMode === '3d-globe'
+      ? 'rgba(242, 250, 252, 0.72)'
+      : 'rgba(9, 56, 78, 0.55)';
+
+  const activeOverlayCount =
+    (showWind ? 1 : 0) +
+    (showCurrents ? 1 : 0) +
+    (showHazards ? 1 : 0) +
+    (showBlocked ? 1 : 0);
+
+  const renderOverlayToggleButtons = (compactDesktop: boolean) => {
+    const sizeClass = compactDesktop
+      ? 'min-h-[36px] px-2.5 py-1 text-[11px]'
+      : 'min-h-[44px] px-3 py-2 text-[11px]';
+
+    return (
+      <>
+        <button
+          type="button"
+          aria-pressed={showWind}
+          onClick={() => setShowWind((prev) => !prev)}
+          className={`inline-flex items-center gap-1.5 rounded-full border font-mono font-bold uppercase tracking-[0.08em] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E] focus-visible:ring-offset-1 ${sizeClass} ${
+            showWind
+              ? 'border-[#09384E] bg-[#09384E] text-[#FAFBF4]'
+              : 'border-[#D4D7C5] bg-[#FAFBF4] text-[#53717F] hover:bg-[#E3F0F0]'
+          }`}
+        >
+          <Wind className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+          <span>Wind</span>
+        </button>
+
+        <button
+          type="button"
+          aria-pressed={showCurrents}
+          onClick={() => setShowCurrents((prev) => !prev)}
+          className={`inline-flex items-center gap-1.5 rounded-full border font-mono font-bold uppercase tracking-[0.08em] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E] focus-visible:ring-offset-1 ${sizeClass} ${
+            showCurrents
+              ? 'border-[#1B576E] bg-[#1B576E] text-[#FAFBF4]'
+              : 'border-[#D4D7C5] bg-[#FAFBF4] text-[#53717F] hover:bg-[#E3F0F0]'
+          }`}
+        >
+          <Waves className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+          <span>Currents</span>
+        </button>
+
+        <button
+          type="button"
+          aria-pressed={showHazards}
+          onClick={() => setShowHazards((prev) => !prev)}
+          className={`inline-flex items-center gap-1.5 rounded-full border font-mono font-bold uppercase tracking-[0.08em] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E] focus-visible:ring-offset-1 ${sizeClass} ${
+            showHazards
+              ? 'border-[#8C6B2C] bg-[#8C6B2C] text-[#FAFBF4]'
+              : 'border-[#D4D7C5] bg-[#FAFBF4] text-[#53717F] hover:bg-[#E3F0F0]'
+          }`}
+        >
+          <ShieldAlert className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+          <span>Hazards</span>
+        </button>
+
+        <button
+          type="button"
+          aria-pressed={showBlocked}
+          onClick={() => setShowBlocked((prev) => !prev)}
+          className={`inline-flex items-center gap-1.5 rounded-full border font-mono font-bold uppercase tracking-[0.08em] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E] focus-visible:ring-offset-1 ${sizeClass} ${
+            showBlocked
+              ? 'border-[#D84F29]/60 bg-[#D84F29]/10 text-[#BD3F1D]'
+              : 'border-[#D4D7C5] bg-[#FAFBF4] text-[#53717F] hover:bg-[#E3F0F0]'
+          }`}
+        >
+          <Layers className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+          <span>{showBlocked ? 'Blocked On' : 'Blocked Off'}</span>
+        </button>
+
+        {webglAvailable && (
+          <button
+            type="button"
+            onClick={handleResetView}
+            className={`inline-flex items-center gap-1 rounded-full border border-[#D4D7C5] bg-[#FAFBF4] hover:bg-[#E3F0F0] font-mono font-bold uppercase tracking-[0.08em] text-[#09384E] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E] focus-visible:ring-offset-1 ${sizeClass}`}
+            title="Re-fit corridor bounds"
+          >
+            <Maximize2 className="h-3.5 w-3.5 text-[#1B576E] shrink-0" aria-hidden="true" />
+            <span>Fit Route</span>
+          </button>
+        )}
+      </>
+    );
+  };
+
   return (
     <section
       aria-label="Interactive Voyage Corridor Map"
       className="rounded-2xl border border-[#D4D7C5] bg-[#FAFBF4] overflow-hidden"
     >
-      {/* Map Header Bar with Brushed-Brass 3D Globe / 2D Nautical Chart Switcher */}
-      <div className="flex flex-wrap items-center justify-between gap-3 px-4 sm:px-5 py-3.5 border-b border-[#D4D7C5] bg-[#F2F4E7]">
-        <div>
-          <p className="font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-[#8C6B2C]">
-            UNBOUNDED MULTI-BASIN HYDROGRAPHIC CORRIDOR PLOTTER
-          </p>
-          <h2 className="font-display text-xl sm:text-2xl tracking-[0.04em] text-[#09384E] uppercase leading-none mt-0.5">
-            {mapMode === '3d-globe' ? '3D ORBITAL GLOBE' : '2D NAUTICAL MERCATOR CHART'}
-          </h2>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          {/* Brushed-Brass Mode Switcher */}
-          <div
-            role="group"
-            aria-label="Map projection switcher"
-            className="inline-flex items-center rounded-full border border-[#B08B4B] bg-[#FAFBF4] p-0.5"
-          >
-            <button
-              type="button"
-              aria-pressed={mapMode === '3d-globe'}
-              onClick={() => setMapMode('3d-globe')}
-              className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 font-mono text-[11px] font-bold uppercase tracking-[0.1em] transition-colors cursor-pointer ${
-                mapMode === '3d-globe'
-                  ? 'bg-[#09384E] text-[#FAFBF4]'
-                  : 'text-[#09384E] hover:bg-[#E3F0F0]'
-              }`}
-            >
-              <Globe2 className="h-3.5 w-3.5 text-[#C39F58]" aria-hidden="true" />
-              <span>3D Globe</span>
-            </button>
-            <button
-              type="button"
-              aria-pressed={mapMode === '2d-nautical'}
-              onClick={() => setMapMode('2d-nautical')}
-              className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 font-mono text-[11px] font-bold uppercase tracking-[0.1em] transition-colors cursor-pointer ${
-                mapMode === '2d-nautical'
-                  ? 'bg-[#09384E] text-[#FAFBF4]'
-                  : 'text-[#09384E] hover:bg-[#E3F0F0]'
-              }`}
-            >
-              <MapIcon className="h-3.5 w-3.5 text-[#C39F58]" aria-hidden="true" />
-              <span>2D Nautical Chart</span>
-            </button>
+      {/* Map Header Bar with Brushed-Brass 3D Globe / 2D Nautical Chart Switcher & Overlay Toggles */}
+      <div className="px-4 sm:px-5 py-3.5 border-b border-[#D4D7C5] bg-[#F2F4E7] space-y-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="min-w-0">
+            <p className="font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-[#8C6B2C]">
+              UNBOUNDED MULTI-BASIN HYDROGRAPHIC CORRIDOR PLOTTER
+            </p>
+            <h2 className="font-display text-xl sm:text-2xl tracking-[0.04em] text-[#09384E] uppercase leading-none mt-0.5">
+              {mapMode === '3d-globe' ? '3D ORBITAL GLOBE' : '2D NAUTICAL MERCATOR CHART'}
+            </h2>
           </div>
 
-          <button
-            type="button"
-            aria-pressed={showBlocked}
-            onClick={() => setShowBlocked((prev) => !prev)}
-            className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 font-mono text-[11px] font-bold uppercase tracking-[0.08em] transition-colors cursor-pointer ${
-              showBlocked
-                ? 'border-[#D84F29]/50 bg-[#D84F29]/10 text-[#D84F29]'
-                : 'border-[#D4D7C5] bg-[#FAFBF4] text-[#53717F] hover:bg-[#E3F0F0]'
-            }`}
-          >
-            <Layers className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>{showBlocked ? 'Blocked Corridors On' : 'Show Blocked'}</span>
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            {/* Brushed-Brass Mode Switcher */}
+            <div
+              role="group"
+              aria-label="Map projection switcher"
+              className="inline-flex items-center rounded-full border border-[#B08B4B] bg-[#FAFBF4] p-0.5"
+            >
+              <button
+                type="button"
+                aria-pressed={mapMode === '3d-globe'}
+                onClick={() => setMapMode('3d-globe')}
+                className={`inline-flex min-h-[44px] sm:min-h-[34px] items-center gap-1.5 rounded-full px-3 sm:px-3.5 py-1.5 font-mono text-[11px] font-bold uppercase tracking-[0.1em] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E] ${
+                  mapMode === '3d-globe'
+                    ? 'bg-[#09384E] text-[#FAFBF4]'
+                    : 'text-[#09384E] hover:bg-[#E3F0F0]'
+                }`}
+              >
+                <Globe2 className="h-3.5 w-3.5 text-[#C39F58] shrink-0" aria-hidden="true" />
+                <span>3D Globe</span>
+              </button>
+              <button
+                type="button"
+                aria-pressed={mapMode === '2d-nautical'}
+                onClick={() => setMapMode('2d-nautical')}
+                className={`inline-flex min-h-[44px] sm:min-h-[34px] items-center gap-1.5 rounded-full px-3 sm:px-3.5 py-1.5 font-mono text-[11px] font-bold uppercase tracking-[0.1em] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E] ${
+                  mapMode === '2d-nautical'
+                    ? 'bg-[#09384E] text-[#FAFBF4]'
+                    : 'text-[#09384E] hover:bg-[#E3F0F0]'
+                }`}
+              >
+                <MapIcon className="h-3.5 w-3.5 text-[#C39F58] shrink-0" aria-hidden="true" />
+                <span>2D Chart</span>
+              </button>
+            </div>
 
-          {webglAvailable && (
+            {/* Mobile Collapsible Layers Button (<640px) */}
             <button
               type="button"
-              onClick={handleResetView}
-              className="inline-flex items-center gap-1 rounded-full border border-[#D4D7C5] bg-[#FAFBF4] hover:bg-[#E3F0F0] px-3 py-1.5 font-mono text-[11px] font-bold uppercase tracking-[0.08em] text-[#09384E] transition-colors cursor-pointer"
-              title="Re-fit corridor bounds"
+              aria-expanded={mobileLayersOpen}
+              aria-controls={mobileLayersTrayId}
+              onClick={() => setMobileLayersOpen((prev) => !prev)}
+              className="sm:hidden inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-[#D4D7C5] bg-[#FAFBF4] hover:bg-[#E3F0F0] px-3.5 py-2 font-mono text-[11px] font-bold uppercase tracking-[0.08em] text-[#09384E] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E] tabular-nums"
             >
-              <Maximize2 className="h-3.5 w-3.5 text-[#1B576E]" aria-hidden="true" />
-              <span>Fit Route</span>
+              <SlidersHorizontal className="h-3.5 w-3.5 text-[#1B576E] shrink-0" aria-hidden="true" />
+              <span>Layers ({activeOverlayCount})</span>
             </button>
-          )}
+          </div>
         </div>
+
+        {/* Desktop Inline Layer Control Row */}
+        <div
+          role="group"
+          aria-label="Chart meteorological and oceanographic layers"
+          className="hidden sm:flex flex-wrap items-center gap-2 pt-0.5"
+        >
+          {renderOverlayToggleButtons(true)}
+        </div>
+
+        {/* Mobile Collapsible Layer Drawer */}
+        {mobileLayersOpen && (
+          <div
+            id={mobileLayersTrayId}
+            role="group"
+            aria-label="Chart meteorological and oceanographic layers"
+            className="sm:hidden flex flex-wrap items-center gap-2 pt-2 border-t border-[#D4D7C5]"
+          >
+            {renderOverlayToggleButtons(false)}
+          </div>
+        )}
       </div>
 
       {/* Interactive Map Canvas OR Static SVG Hydrographic Fallback */}
       <div className="relative h-[420px] sm:h-[480px] w-full bg-[#E3F0F0]">
-        {webglAvailable ? (
+        {pinDropMode && (
           <div
-            ref={containerRef}
-            className="h-full w-full"
-            aria-label="MapLibre nautical corridor map"
-          />
+            role="status"
+            aria-live="polite"
+            className="absolute top-3 left-1/2 -translate-x-1/2 z-20 rounded-full border border-[#D84F29] bg-[#09384E]/95 px-4 py-1.5 font-mono text-[11px] font-bold uppercase tracking-[0.1em] text-[#FAFBF4] shadow-md pointer-events-none"
+          >
+            Pin-Drop Mode Active &bull; Click Chart to Capture Coordinates
+          </div>
+        )}
+        {webglAvailable ? (
+          <>
+            <div
+              ref={containerRef}
+              className="h-full w-full"
+              aria-label="MapLibre nautical corridor map"
+            />
+            <WindOverlayCanvas
+              map={mapLoaded ? mapInstance : null}
+              visible={showWind && mapLoaded && !prefersReducedMotion}
+              monthNum={effectiveMonth}
+              bounds={bounds}
+              strokeColor={windStreamlineColor}
+              isGlobeProjection={mapMode === '3d-globe'}
+            />
+          </>
         ) : (
           <div className="relative h-full w-full bg-[#E3F0F0] chart-grid-bg flex flex-col justify-between p-4">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="font-mono text-[11px] font-bold uppercase tracking-[0.14em] text-[#09384E] flex items-center gap-1.5">
-                <Compass className="h-4 w-4 text-[#8C6B2C]" aria-hidden="true" />
+                <Compass className="h-4 w-4 text-[#8C6B2C] shrink-0" aria-hidden="true" />
                 <span>Hydrographic Schematic View (Static SVG Fallback)</span>
               </span>
               <span className="font-mono text-[10px] text-[#53717F] tabular-nums">
-                Lat {bounds.latMin.toFixed(1)}°..{bounds.latMax.toFixed(1)}° &bull; Lon {bounds.lonMin.toFixed(1)}°..{bounds.lonMax.toFixed(1)}°
+                {climatologyBrief.monthShort} {routeDerivedYear} &bull; Lat {bounds.latMin.toFixed(1)}°..{bounds.latMax.toFixed(1)}° &bull; Lon {normalizeLon180(bounds.lonMin).toFixed(1)}°..{normalizeLon180(bounds.lonMax).toFixed(1)}°
               </span>
             </div>
 
@@ -822,6 +1782,131 @@ export default function VoyageCorridorMap({
                   />
                 </g>
               ))}
+
+              {/* SVG Fallback: Seasonal Hazard Polygons */}
+              {showHazards &&
+                hazardsData.features
+                  .filter((f) => f.properties.isDangerous)
+                  .map((feat, idx) => {
+                    const ring = feat.geometry.coordinates[0] ?? [];
+                    if (ring.length < 3) return null;
+                    const pointsAttr = ring
+                      .map((pt) => {
+                        const [x, y] = svgFallbackProjection.project(pt[0], pt[1]);
+                        return `${x},${y}`;
+                      })
+                      .join(' ');
+                    const strokeColor =
+                      feat.properties.category === 'ice'
+                        ? '#1B576E'
+                        : feat.properties.category === 'gale'
+                          ? '#8C6B2C'
+                          : '#D84F29';
+                    return (
+                      <polygon
+                        key={`haz-${idx}`}
+                        points={pointsAttr}
+                        fill={strokeColor}
+                        fillOpacity={feat.properties.severity === 'high' ? 0.18 : 0.11}
+                        stroke={strokeColor}
+                        strokeWidth="1.2"
+                        strokeDasharray="4 3"
+                        strokeOpacity="0.65"
+                      />
+                    );
+                  })}
+
+              {/* SVG Fallback: Seasonal Gate Corridors (BLOCKED / CAUTION) */}
+              {showHazards &&
+                seasonalGatesData.features
+                  .filter((f) => f.properties.verdict !== 'PASS')
+                  .map((feat, idx) => {
+                    const segments =
+                      feat.geometry.type === 'LineString'
+                        ? [feat.geometry.coordinates]
+                        : feat.geometry.coordinates;
+                    const d = segments
+                      .filter((seg) => seg.length > 0)
+                      .map((seg) =>
+                        seg
+                          .map((pt, i) => {
+                            const [x, y] = svgFallbackProjection.project(pt[0], pt[1]);
+                            return `${i === 0 ? 'M' : 'L'}${x},${y}`;
+                          })
+                          .join(' ')
+                      )
+                      .join(' ');
+                    return (
+                      <path
+                        key={`gate-${idx}`}
+                        d={d}
+                        fill="none"
+                        stroke={feat.properties.verdict === 'BLOCKED' ? '#D84F29' : '#C39F58'}
+                        strokeWidth="3.5"
+                        strokeDasharray="3 3"
+                        opacity="0.75"
+                      />
+                    );
+                  })}
+
+              {/* SVG Fallback: Ocean & River Currents + Chevrons */}
+              {showCurrents &&
+                currentsData.features.map((feat, idx) => {
+                  const segments =
+                    feat.geometry.type === 'LineString'
+                      ? [feat.geometry.coordinates]
+                      : feat.geometry.coordinates;
+                  const d = segments
+                    .filter((seg) => seg.length > 0)
+                    .map((seg) =>
+                      seg
+                        .map((pt, i) => {
+                          const [x, y] = svgFallbackProjection.project(pt[0], pt[1]);
+                          return `${i === 0 ? 'M' : 'L'}${x},${y}`;
+                        })
+                        .join(' ')
+                    )
+                    .join(' ');
+                  const isArrow = feat.properties.kind === 'arrow';
+                  return (
+                    <path
+                      key={`cur-${idx}`}
+                      d={d}
+                      fill="none"
+                      stroke="#1B576E"
+                      strokeWidth={isArrow ? '1.8' : '1.5'}
+                      strokeDasharray={isArrow ? undefined : '5 3'}
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      opacity={isArrow ? '0.8' : '0.55'}
+                    />
+                  );
+                })}
+
+              {/* SVG Fallback: Geographic Wind Vector Grid */}
+              {showWind &&
+                windGridData.features.map((feat, idx) => {
+                  const coords = feat.geometry.coordinates;
+                  if (coords.length < 2) return null;
+                  const d = coords
+                    .map((pt, i) => {
+                      const [x, y] = svgFallbackProjection.project(pt[0], pt[1]);
+                      return `${i === 0 ? 'M' : 'L'}${x},${y}`;
+                    })
+                    .join(' ');
+                  return (
+                    <path
+                      key={`wnd-${idx}`}
+                      d={d}
+                      fill="none"
+                      stroke="#09384E"
+                      strokeWidth="1.2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      opacity="0.45"
+                    />
+                  );
+                })}
 
               {/* Blocked reference tracks */}
               {blockedCorridorsData.features.map((feat, idx) => {
@@ -959,6 +2044,40 @@ export default function VoyageCorridorMap({
                   </g>
                 );
               })}
+
+              {/* SVG Fallback: Selected Intermediate & Crew Custom Pins */}
+              {customPinsData.features.map((feat) => {
+                const [lon, lat] = feat.geometry.coordinates;
+                const [cx, cy] = svgFallbackProjection.project(lon, lat);
+                const props = feat.properties;
+                const fill = props.pinKind === 'custom' ? '#1B576E' : '#1B7A5E';
+                return (
+                  <g
+                    key={`pin-${props.id}`}
+                    data-testid={`svg-custom-pin-${props.id}`}
+                    aria-label={props.name}
+                  >
+                    <circle
+                      cx={cx}
+                      cy={cy}
+                      r={props.pinKind === 'custom' ? 6 : 5}
+                      fill={fill}
+                      stroke="#FAFBF4"
+                      strokeWidth="2"
+                    />
+                    <text
+                      x={cx + 8}
+                      y={cy - 4}
+                      fontSize="9.5"
+                      fontFamily="monospace"
+                      fontWeight="700"
+                      fill={fill}
+                    >
+                      {props.name}
+                    </text>
+                  </g>
+                );
+              })}
             </svg>
 
             {fallbackSelectedMarker && (
@@ -968,7 +2087,7 @@ export default function VoyageCorridorMap({
                   <button
                     type="button"
                     onClick={() => setFallbackSelectedMarker(null)}
-                    className="font-mono text-[10px] text-[#53717F] hover:text-[#09384E] cursor-pointer"
+                    className="font-mono text-[10px] text-[#53717F] hover:text-[#09384E] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E]"
                   >
                     Close
                   </button>
@@ -985,7 +2104,173 @@ export default function VoyageCorridorMap({
         )}
       </div>
 
-      {/* Corridor Water-Type & Marker Legend */}
+      {/* Integrated 12-Month Pelagic Climatology Scrubber Bar */}
+      <div
+        role="region"
+        aria-label="Seasonal climatology month scrubber"
+        className="border-t border-[#1B576E] bg-[#09384E] px-4 sm:px-5 py-3.5 text-[#FAFBF4] space-y-3"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2.5">
+          <div className="min-w-0">
+            <p className="font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-[#C39F58]">
+              SEASONAL CLIMATOLOGY &amp; GATE SCRUBBER
+            </p>
+            <div className="mt-0.5 flex flex-wrap items-baseline gap-2">
+              <span className="font-display text-lg sm:text-xl tracking-[0.04em] uppercase leading-none text-[#FAFBF4] tabular-nums">
+                {climatologyBrief.monthLabel} {routeDerivedYear}
+              </span>
+              <span className="font-mono text-[11px] text-[#CBE3E6] tabular-nums">
+                {climatologyBrief.activeHazardsCount} Active Hazard{' '}
+                {climatologyBrief.activeHazardsCount === 1 ? 'Zone' : 'Zones'}
+              </span>
+            </div>
+          </div>
+
+          {/* Live Gate & Hurricane Status Chips (zero raw emojis) */}
+          <div className="flex flex-wrap items-center gap-1.5" aria-live="polite">
+            {climatologyBrief.summaryBadges.map((badge) => {
+              const toneClass =
+                badge.status === 'closed' || badge.status === 'active'
+                  ? 'border-[#D84F29]/70 bg-[#D84F29]/20 text-[#FAFBF4]'
+                  : badge.status === 'caution'
+                    ? 'border-[#C39F58]/70 bg-[#C39F58]/20 text-[#FAFBF4]'
+                    : 'border-[#1B7A5E]/70 bg-[#1B7A5E]/25 text-[#E3F0F0]';
+              return (
+                <span
+                  key={badge.id}
+                  className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 font-mono text-[10px] font-bold uppercase tracking-[0.08em] tabular-nums ${toneClass}`}
+                >
+                  {renderSummaryBadgeIcon(badge.iconKind)}
+                  <span>{badge.label}:</span>
+                  <span>{badge.detail}</span>
+                </span>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Slider + Play/Pause + Sync / Shift Departure Actions */}
+        <div className="flex flex-wrap items-center gap-2.5">
+          <button
+            type="button"
+            disabled={prefersReducedMotion}
+            aria-pressed={isPlaying}
+            aria-label={
+              prefersReducedMotion
+                ? 'Seasonal playback disabled when reduced motion is enabled'
+                : isPlaying
+                  ? 'Pause monthly climatology cycle'
+                  : 'Play monthly climatology cycle'
+            }
+            title={
+              prefersReducedMotion
+                ? 'Disabled to honor prefers-reduced-motion'
+                : isPlaying
+                  ? 'Pause'
+                  : 'Animate Jan–Dec'
+            }
+            onClick={() => setIsPlaying((prev) => !prev)}
+            className="inline-flex min-h-[44px] min-w-[44px] sm:min-h-[36px] sm:min-w-[36px] items-center justify-center rounded-full border border-[#367684] bg-[#05202E] text-[#FAFBF4] hover:border-[#C39F58] transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C39F58]"
+          >
+            {isPlaying ? (
+              <Pause className="h-4 w-4 text-[#C39F58]" aria-hidden="true" />
+            ) : (
+              <Play className="h-4 w-4 text-[#C39F58]" aria-hidden="true" />
+            )}
+          </button>
+
+          <div className="flex-1 min-w-[160px] flex items-center gap-2.5">
+            <label htmlFor={scrubberId} className="sr-only">
+              Climatology preview month
+            </label>
+            <input
+              id={scrubberId}
+              type="range"
+              min={1}
+              max={12}
+              step={1}
+              value={effectiveMonth}
+              aria-valuetext={climatologyBrief.ariaValueText}
+              onChange={(e) => {
+                const next = Number(e.target.value);
+                setIsPlaying(false);
+                setPreviewMonth(next === routeDerivedMonth ? null : next);
+              }}
+              className="w-full h-2 cursor-pointer rounded-full accent-[#D84F29] bg-[#1B576E] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C39F58]"
+            />
+          </div>
+
+          {isPreviewingOverride && (
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setPreviewMonth(null);
+                  setIsPlaying(false);
+                }}
+                className="inline-flex min-h-[44px] sm:min-h-[34px] items-center gap-1.5 rounded-full border border-[#C39F58]/70 bg-[#05202E] hover:bg-[#1B576E] px-3 py-1 font-mono text-[10px] font-bold uppercase tracking-[0.08em] text-[#FAFBF4] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C39F58]"
+              >
+                <RotateCcw className="h-3 w-3 text-[#C39F58] shrink-0" aria-hidden="true" />
+                <span>
+                  Previewing {climatologyBrief.monthShort} · Sync to Route
+                </span>
+              </button>
+
+              {onApplyStartMonth && (
+                <button
+                  type="button"
+                  onClick={handleShiftDeparture}
+                  className="inline-flex min-h-[44px] sm:min-h-[34px] items-center gap-1.5 rounded-full bg-[#D84F29] hover:bg-[#BD3F1D] px-3.5 py-1 font-mono text-[10px] font-bold uppercase tracking-[0.1em] text-white transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FAFBF4]"
+                >
+                  <CalendarCheck className="h-3 w-3 shrink-0" aria-hidden="true" />
+                  <span>Shift Departure</span>
+                </button>
+              )}
+            </div>
+          )}
+        </div>
+
+        {/* 12-Month Quick-Pick Bar (JAN–DEC) */}
+        <div
+          role="group"
+          aria-label="Select climatology month"
+          className="grid grid-cols-6 sm:grid-cols-12 gap-1"
+        >
+          {MONTH_SHORT_NAMES.map((abbr, idx) => {
+            const monthNum = idx + 1;
+            const isActive = effectiveMonth === monthNum;
+            const isRouteMonth = routeDerivedMonth === monthNum;
+            return (
+              <button
+                key={abbr}
+                type="button"
+                aria-pressed={isActive}
+                onClick={() => {
+                  setIsPlaying(false);
+                  setPreviewMonth(monthNum === routeDerivedMonth ? null : monthNum);
+                }}
+                className={`relative flex flex-col items-center justify-center min-h-[44px] sm:min-h-[34px] rounded-lg border font-mono text-[10px] font-bold uppercase tracking-[0.08em] tabular-nums transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C39F58] ${
+                  isActive
+                    ? 'border-[#D84F29] bg-[#D84F29] text-white'
+                    : 'border-[#1B576E] bg-[#05202E]/70 text-[#CBE3E6] hover:border-[#C39F58] hover:text-[#FAFBF4]'
+                }`}
+              >
+                <span>{abbr}</span>
+                {isRouteMonth && (
+                  <span
+                    className={`mt-0.5 h-1 w-1 rounded-full ${
+                      isActive ? 'bg-[#FAFBF4]' : 'bg-[#C39F58]'
+                    }`}
+                    aria-hidden="true"
+                  />
+                )}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Corridor Water-Type, Overlay & Marker Legend */}
       <div className="flex flex-wrap items-center justify-between gap-3 px-4 sm:px-5 py-3 border-t border-[#D4D7C5] bg-[#FAFBF4] font-mono text-[10px] uppercase tracking-[0.1em] text-[#53717F]">
         <div className="flex flex-wrap items-center gap-3.5">
           <span className="inline-flex items-center gap-1.5">
@@ -1006,7 +2291,11 @@ export default function VoyageCorridorMap({
           </span>
           <span className="inline-flex items-center gap-1.5">
             <span className="h-1 w-4 rounded-full border-t-2 border-dashed border-[#D84F29]" aria-hidden="true" />
-            <span>Blocked Corridor</span>
+            <span>Blocked / Closed Gate</span>
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="h-1 w-4 rounded-full border-t-2 border-dashed border-[#1B576E]" aria-hidden="true" />
+            <span>Ocean Current</span>
           </span>
         </div>
 
@@ -1022,6 +2311,10 @@ export default function VoyageCorridorMap({
           <span className="inline-flex items-center gap-1.5">
             <span className="h-2.5 w-2.5 rounded-full bg-[#C39F58]" aria-hidden="true" />
             <span>Layover Hub</span>
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="h-2.5 w-2.5 rounded-full bg-[#1B7A5E]" aria-hidden="true" />
+            <span>Custom / Anchorage Stop</span>
           </span>
         </div>
       </div>

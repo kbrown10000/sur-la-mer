@@ -12,6 +12,7 @@ import {
   Trophy,
   Users,
 } from 'lucide-react';
+import { NAV_NODE_MAP } from '@/data/network/nodes';
 import { getAlternateRouteStory } from '@/data/network/alternate-route-stories';
 import {
   getVerdictBadgeClasses,
@@ -30,6 +31,86 @@ import type {
   VoyageScenario,
   VoyageTimelineResult,
 } from '@/types/routing';
+
+export type VoyageRegionFilterId =
+  | 'all'
+  | 'americas-lakes'
+  | 'atlantic-caribbean'
+  | 'pacific'
+  | 'mediterranean'
+  | 'northern-europe';
+
+export const VOYAGE_REGION_FILTERS: ReadonlyArray<{
+  id: VoyageRegionFilterId;
+  label: string;
+}> = [
+  { id: 'all', label: 'All' },
+  { id: 'americas-lakes', label: 'Americas & Lakes' },
+  { id: 'atlantic-caribbean', label: 'Atlantic & Caribbean' },
+  { id: 'pacific', label: 'Pacific' },
+  { id: 'mediterranean', label: 'Mediterranean' },
+  { id: 'northern-europe', label: 'Northern Europe' },
+];
+
+/**
+ * Classifies a VoyageScenario into a cruising-region chip bucket for scalable preset filtering.
+ * Uses explicit `scenario.regionGroup` when declared, falling back to destination/origin hydrography.
+ */
+export function classifyScenarioRegion(
+  scenario: VoyageScenario
+): Exclude<VoyageRegionFilterId, 'all'> {
+  if (scenario.regionGroup) {
+    switch (scenario.regionGroup) {
+      case 'americas-lakes':
+        return 'americas-lakes';
+      case 'pacific':
+        return 'pacific';
+      case 'mediterranean':
+        return 'mediterranean';
+      case 'northern-europe':
+        return 'northern-europe';
+      case 'atlantic-caribbean':
+      case 'caribbean':
+      case 'north-atlantic':
+      case 'flagship':
+      default:
+        return 'atlantic-caribbean';
+    }
+  }
+
+  const destNode = NAV_NODE_MAP.get(scenario.destinationNodeId);
+  const originNode = NAV_NODE_MAP.get(scenario.originNodeId);
+  const destBasin = destNode?.basin;
+  const originBasin = originNode?.basin;
+
+  if (
+    destBasin === 'mediterranean' ||
+    destBasin === 'eastern_mediterranean' ||
+    destBasin === 'adriatic'
+  ) {
+    return 'mediterranean';
+  }
+  if (
+    destBasin === 'central_pacific' ||
+    destBasin === 'south_pacific' ||
+    (destBasin === 'east_pacific' && originBasin === 'east_pacific')
+  ) {
+    return 'pacific';
+  }
+  if (destBasin === 'north_sea_baltic' || originBasin === 'north_sea_baltic') {
+    return 'northern-europe';
+  }
+  if (
+    originBasin === 'mediterranean' ||
+    originBasin === 'north_atlantic' ||
+    destBasin === 'caribbean' ||
+    destBasin === 'north_atlantic' ||
+    destBasin === 'subarctic_atlantic'
+  ) {
+    return 'atlantic-caribbean';
+  }
+  return 'americas-lakes';
+}
 
 export interface AlternateRouteBallotProps {
   curatedPresets: Array<{
@@ -62,6 +143,7 @@ type BallotFilter = 'all' | 'curated' | 'crew';
 interface BallotEntry {
   id: string;
   kind: 'curated' | 'crew';
+  region: Exclude<VoyageRegionFilterId, 'all'>;
   preset?: VoyageScenario;
   saved?: SavedScenarioSummary;
   scenario: VoyageScenario;
@@ -92,6 +174,7 @@ export default function AlternateRouteBallot({
   onCopyRouteLink,
 }: AlternateRouteBallotProps) {
   const [filter, setFilter] = useState<BallotFilter>('all');
+  const [regionFilter, setRegionFilter] = useState<VoyageRegionFilterId>('all');
   const [pitchOpenId, setPitchOpenId] = useState<string | null>(null);
   const [pitchName, setPitchName] = useState<string>(() =>
     signedInDisplayName ? signedInDisplayName : ''
@@ -99,11 +182,12 @@ export default function AlternateRouteBallot({
   const [pitchNote, setPitchNote] = useState<string>('');
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
-  const entries: BallotEntry[] = useMemo(() => {
+  const sourceEntries: BallotEntry[] = useMemo(() => {
     const curatedEntries: BallotEntry[] = curatedPresets.map(
       ({ preset, timeline }) => ({
         id: preset.id,
         kind: 'curated',
+        region: classifyScenarioRegion(preset),
         preset,
         scenario: preset,
         distanceNM: timeline.totalDistanceNM,
@@ -113,11 +197,8 @@ export default function AlternateRouteBallot({
       })
     );
 
-    const crewEntries: BallotEntry[] = savedScenarios.map((saved) => ({
-      id: saved.id,
-      kind: 'crew',
-      saved,
-      scenario: {
+    const crewEntries: BallotEntry[] = savedScenarios.map((saved) => {
+      const scenario: VoyageScenario = {
         id: saved.id,
         slug: saved.slug,
         title: saved.title,
@@ -129,16 +210,56 @@ export default function AlternateRouteBallot({
         corridorRefs: saved.corridorRefs,
         layovers: saved.layovers,
         bounds: { lonMin: -125, lonMax: 20, latMin: 5, latMax: 55 },
-      },
-      hasLayover: saved.layovers.length > 0,
-      authorHandle: saved.authorHandle,
-      isOfficial: saved.isOfficial,
-    }));
+      };
+      return {
+        id: saved.id,
+        kind: 'crew',
+        region: classifyScenarioRegion(scenario),
+        saved,
+        scenario,
+        hasLayover: saved.layovers.length > 0,
+        authorHandle: saved.authorHandle,
+        isOfficial: saved.isOfficial,
+      };
+    });
 
     if (filter === 'curated') return curatedEntries;
     if (filter === 'crew') return crewEntries;
     return [...curatedEntries, ...crewEntries];
   }, [curatedPresets, savedScenarios, filter]);
+
+  const regionCounts = useMemo(() => {
+    const counts: Record<VoyageRegionFilterId, number> = {
+      all: sourceEntries.length,
+      'americas-lakes': 0,
+      'atlantic-caribbean': 0,
+      pacific: 0,
+      mediterranean: 0,
+      'northern-europe': 0,
+    };
+    for (const entry of sourceEntries) {
+      counts[entry.region] += 1;
+    }
+    return counts;
+  }, [sourceEntries]);
+
+  const visibleRegionChips = useMemo(
+    () =>
+      VOYAGE_REGION_FILTERS.filter(
+        (chip) => chip.id === 'all' || regionCounts[chip.id] > 0
+      ),
+    [regionCounts]
+  );
+
+  const effectiveRegionFilter: VoyageRegionFilterId =
+    regionFilter !== 'all' && regionCounts[regionFilter] === 0
+      ? 'all'
+      : regionFilter;
+
+  const entries: BallotEntry[] = useMemo(() => {
+    if (effectiveRegionFilter === 'all') return sourceEntries;
+    return sourceEntries.filter((entry) => entry.region === effectiveRegionFilter);
+  }, [sourceEntries, effectiveRegionFilter]);
 
   // Identify single leader when at least one vote exists
   const leaderId = useMemo(() => {
@@ -277,6 +398,45 @@ export default function AlternateRouteBallot({
           )}
         </div>
       </div>
+
+      {/* Region Filter Chip Bar (defaults to 'All' so all presets stay visible on load; empty regions auto-hide until populated) */}
+      {visibleRegionChips.length > 1 && (
+        <div
+          role="group"
+          aria-label="Filter expeditions by cruising region"
+          className="flex flex-wrap items-center gap-1.5"
+        >
+          <span className="font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-[#53717F] mr-1">
+            Cruising Region:
+          </span>
+          {visibleRegionChips.map((chip) => {
+            const isActive = effectiveRegionFilter === chip.id;
+            const count = regionCounts[chip.id];
+            return (
+              <button
+                key={chip.id}
+                type="button"
+                aria-pressed={isActive}
+                onClick={() => setRegionFilter(chip.id)}
+                className={`inline-flex min-h-[44px] sm:min-h-[34px] items-center gap-1.5 rounded-full border px-3.5 py-1 font-mono text-[10px] font-bold uppercase tracking-[0.08em] tabular-nums transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E] ${
+                  isActive
+                    ? 'border-[#09384E] bg-[#09384E] text-[#FAFBF4]'
+                    : 'border-[#D4D7C5] bg-[#F2F4E7] text-[#2D4E5E] hover:bg-[#E3F0F0]'
+                }`}
+              >
+                <span>{chip.label}</span>
+                <span
+                  className={
+                    isActive ? 'text-[#C39F58]' : 'text-[#53717F]'
+                  }
+                >
+                  ({count})
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      )}
 
       {/* Live Vote Feedback Banner */}
       {voteFeedback && (

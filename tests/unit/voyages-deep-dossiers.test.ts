@@ -67,13 +67,13 @@ function assertContiguousScenario(scenario: VoyageScenario) {
   return summedNM;
 }
 
-describe('Deep Network Port Dossiers (22 Non-Flagship Hubs)', () => {
-  it('covers all 22 non-flagship NAV_NODES with complete marina, anchorage, airport, and approach data', () => {
+describe('Deep Network Port Dossiers (38 Non-Flagship Hubs)', () => {
+  it('covers all 38 non-flagship NAV_NODES with complete marina, anchorage, airport, and approach data', () => {
     const nonFlagshipNodes = NAV_NODES.filter((n) => !n.portSlug);
-    expect(nonFlagshipNodes).toHaveLength(22);
-    expect(NETWORK_PORT_DOSSIERS).toHaveLength(22);
-    expect(NETWORK_DOSSIER_NODE_IDS).toHaveLength(22);
-    expect(NETWORK_PORT_DOSSIER_MAP.size).toBe(22);
+    expect(nonFlagshipNodes).toHaveLength(38);
+    expect(NETWORK_PORT_DOSSIERS).toHaveLength(38);
+    expect(NETWORK_DOSSIER_NODE_IDS).toHaveLength(38);
+    expect(NETWORK_PORT_DOSSIER_MAP.size).toBe(38);
 
     for (const node of nonFlagshipNodes) {
       expect(isNetworkDossierNodeId(node.id)).toBe(true);
@@ -114,9 +114,9 @@ describe('Deep Network Port Dossiers (22 Non-Flagship Hubs)', () => {
     }
   });
 
-  it('generates static params and valid metadata for all 22 /voyages/ports/[id] routes plus fallback', async () => {
+  it('generates static params and valid metadata for all 38 /voyages/ports/[id] routes plus fallback', async () => {
     const params = generateStaticParams();
-    expect(params).toHaveLength(22);
+    expect(params).toHaveLength(38);
     expect(new Set(params.map((p) => p.id))).toEqual(
       new Set(NETWORK_DOSSIER_NODE_IDS)
     );
@@ -136,10 +136,10 @@ describe('Deep Network Port Dossiers (22 Non-Flagship Hubs)', () => {
   });
 });
 
-describe('Corridor Tactical Briefings (35 Network Edges + Flagship Fallback)', () => {
-  it('provides tactical briefings for all 35 network edges and handles forward/reverse lookup', () => {
-    expect(NETWORK_CORRIDOR_EDGES).toHaveLength(35);
-    expect(CORRIDOR_TACTICAL_BRIEFINGS.size).toBe(35);
+describe('Corridor Tactical Briefings (59 Network Edges + Flagship Fallback)', () => {
+  it('provides tactical briefings for all 59 network edges and handles forward/reverse lookup', () => {
+    expect(NETWORK_CORRIDOR_EDGES).toHaveLength(59);
+    expect(CORRIDOR_TACTICAL_BRIEFINGS.size).toBe(59);
 
     for (const edge of NETWORK_CORRIDOR_EDGES) {
       const forward = getCorridorTacticalBriefing(edge.id, 'forward');
@@ -161,9 +161,9 @@ describe('Corridor Tactical Briefings (35 Network Edges + Flagship Fallback)', (
   });
 });
 
-describe('Corridor Operational Playbooks (3 Field Manuals)', () => {
-  it('defines St. Lawrence Seaway (7 locks, 224 ft lift), Erie-Oswego (mast-down), and Gibraltar layover playbooks', () => {
-    expect(CORRIDOR_PLAYBOOKS).toHaveLength(3);
+describe('Corridor Operational Playbooks (7 Field Manuals)', () => {
+  it('defines St. Lawrence Seaway (7 locks, 224 ft lift), Erie-Oswego, Gibraltar layover, and 4 global cruising-ground playbooks', () => {
+    expect(CORRIDOR_PLAYBOOKS).toHaveLength(7);
 
     const seaway = CORRIDOR_PLAYBOOKS.find((p) => p.id === 'st-lawrence-seaway')!;
     expect(seaway).toBeDefined();
@@ -181,6 +181,17 @@ describe('Corridor Operational Playbooks (3 Field Manuals)', () => {
     )!;
     expect(gibraltar).toBeDefined();
     expect(gibraltar.phases).toHaveLength(4);
+
+    for (const newId of [
+      'pacific-puddle-jump-south-pacific',
+      'eastern-med-meltemi-adriatic',
+      'caribbean-hurricane-hole-arc',
+      'high-latitude-greenland-ice',
+    ] as const) {
+      const pb = CORRIDOR_PLAYBOOKS.find((p) => p.id === newId);
+      expect(pb, `Missing playbook '${newId}'`).toBeDefined();
+      expect(pb!.phases).toHaveLength(4);
+    }
 
     expect(pickDefaultCorridorPlaybookId(VOYAGE_A2_SCENARIO)).toBe(
       'st-lawrence-seaway'
@@ -261,10 +272,10 @@ describe('1-Click Secondary Variant & Layover Hub Builders', () => {
     expect(VOYAGE_A2_SCENARIO.layovers[0]?.targetResumeDay).toBe(18);
   });
 
-  it('preserves every locked flagship and graph count invariant', () => {
-    expect(NAV_NODES).toHaveLength(34);
-    expect(CORRIDOR_EDGES).toHaveLength(46);
-    expect(CURATED_VOYAGE_PRESETS).toHaveLength(5);
+  it('preserves every locked flagship and post-Phase 4B graph count invariant', () => {
+    expect(NAV_NODES).toHaveLength(50);
+    expect(CORRIDOR_EDGES).toHaveLength(70);
+    expect(CURATED_VOYAGE_PRESETS).toHaveLength(9);
     expect(CANONICAL_PORTS).toHaveLength(12);
     expect(BLUEWATER_PLAYBOOKS).toHaveLength(5);
   });

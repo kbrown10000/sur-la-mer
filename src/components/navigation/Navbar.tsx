@@ -164,7 +164,7 @@ export default function Navbar() {
   const isGuideGroupActive = GUIDE_LINKS.some((item) => isActive(item.href));
 
   return (
-    <header className="sticky top-0 z-50 w-full bg-[#F5F4E8]/95 backdrop-blur-md">
+    <header className="sticky top-0 z-50 w-full bg-[#F5F4E8]/95 backdrop-blur-md print:hidden">
       <div className="mx-auto flex h-[68px] max-w-7xl items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
         {/* Brand Emblem + Engraved Wordmark */}
         <Link

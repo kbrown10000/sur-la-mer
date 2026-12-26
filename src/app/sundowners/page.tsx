@@ -8,7 +8,9 @@ import CockpitEtiquette from '@/components/sundowners/CockpitEtiquette';
 import BoatCardStudio from '@/components/sundowners/BoatCardStudio';
 import DrinkLocker from '@/components/sundowners/DrinkLocker';
 import CockpitJukeboxSection from '@/components/sundowners/CockpitJukeboxSection';
-import { ArrowRight, Compass, Anchor, Sun, Radio } from 'lucide-react';
+import YardarmClockStrip from '@/components/sundowners/YardarmClockStrip';
+import CockpitArcadeHub from '@/components/sundowners/CockpitArcadeHub';
+import { ArrowRight, Compass, Anchor, Sun, Radio, Award } from 'lucide-react';
 import { buildSocialMetadata } from '@/lib/social-metadata';
 
 export const metadata: Metadata = buildSocialMetadata({
@@ -73,6 +75,13 @@ export default function SundownersPage() {
                 <Radio className="h-3.5 w-3.5 text-[#1B576E]" aria-hidden="true" />
                 <span>Buffett Jukebox &amp; Coach</span>
               </a>
+              <a
+                href="#cockpit-arcade"
+                className="inline-flex items-center gap-2 rounded-full border border-[#D4D7C5] bg-[#FAFBF4] px-5 py-3 font-mono text-xs font-bold uppercase tracking-[0.12em] text-[#09384E] transition-colors hover:bg-[#E3F0F0]"
+              >
+                <Award className="h-3.5 w-3.5 text-[#8C6B2C]" aria-hidden="true" />
+                <span>Cockpit Arcade</span>
+              </a>
             </div>
           </div>
 
@@ -105,6 +114,9 @@ export default function SundownersPage() {
               ))}
             </div>
           </div>
+
+          {/* Live "It's 5 O'Clock Somewhere" Yardarm Clock */}
+          <YardarmClockStrip />
         </div>
       </section>
 
@@ -144,6 +156,13 @@ export default function SundownersPage() {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-14">
         <CockpitJukeboxSection />
       </div>
+
+      {/* Band 5.6: The Cockpit Arcade (Roulette, Crew Rank Quiz, Horn Soundboard & Bottles) */}
+      <section className="mt-16 border-y border-[#D4D7C5] bg-[#E3F0F0] py-14">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <CockpitArcadeHub />
+        </div>
+      </section>
 
       {/* Band 6: Sunlit Seafoam Closing Invitation */}
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-14">

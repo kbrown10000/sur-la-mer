@@ -657,12 +657,14 @@ describe('Tier 5 Adversarial Hardening Regression Suite (GAP-A1..A7, Bonus Alias
         maxSustainedMotorSpeedKts: 3.2,
       };
 
+      // Use mast-up-only so the expanded 70-edge graph's coastal Halifax -> Maine -> NYC -> Erie
+      // mast-down detour does not bypass the upriver St. Lawrence opposing-current test case.
       const result = findNavigableRoutes(
         {
           originNodeId: 'quebec-city',
           destinationNodeId: 'montreal',
           startDateIso: '2028-07-01',
-          mode: 'compare-all',
+          mode: 'mast-up-only',
           allowMultiSeasonLayovers: true,
         },
         graph,

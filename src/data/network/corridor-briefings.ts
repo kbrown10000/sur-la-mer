@@ -538,6 +538,398 @@ const BRIEFING_ENTRIES: readonly CorridorTacticalBriefing[] = [
     vhfChannels: 'VHF 16 · 12 (Halifax Traffic) · 68 (RNSYS)',
     fuelStrategy: '750 NM summer SW passage fits cleanly with full 360 L tanks + spare jerry cans.',
   },
+
+  // ── Central & South Pacific (5) ──────────────────────────────────────────────
+  {
+    edgeId: 'sb-to-hawaii',
+    tacticalSummary:
+      'Exit the Santa Barbara Channel on the brisk NW coastal breeze, curve south of the Pacific High around 27°–29°N to lock into steady ENE trade winds, and surf downwind 2,220 NM to Diamond Head and Oahu.',
+    reverseTacticalSummary:
+      'Classic North Pacific return arc: climb north-northeast past 38°–42°N around the top of the Pacific High to catch the westerlies back toward California.',
+    watchoutHazards: [
+      'Dense container shipping lanes exiting Los Angeles / Long Beach and approaching Honolulu Main Harbor.',
+      'Chafe on asymmetric spinnaker halyards and boom preventers during 12–15 days of continuous trade-wind rolling.',
+      'Accelerated 25–30+ kt gusts funneling through the Kaiwi (Molokai) Channel on final approach to Diamond Head.',
+    ],
+    bailoutHarbors: ['Channel Islands / Catalina', 'Ensenada / Cedros Island (early turnback)', 'Hilo, Big Island (Hawaii)'],
+    vhfChannels: 'VHF 16 · 12 (Honolulu Harbor Traffic) · 68 (Ala Wai / Ko Olina)',
+    fuelStrategy:
+      '2,220 NM ocean passage requires 100% sail-first discipline — carry 360 L diesel (including 120 L deck jerry cans) strictly for Pacific High light-air patches and harbor entry.',
+  },
+  {
+    edgeId: 'hawaii-to-marquesas',
+    tacticalSummary:
+      'Depart Oahu well-east of rhumb line on a close-to-beam reach against the NE trades, cross the Intertropical Convergence Zone (ITCZ) near 5°–8°N at its narrowest longitude (~146°–149°W), then crack sheets in the SE trades straight to Nuku Hiva.',
+    reverseTacticalSummary:
+      'Make easting early before leaving the SE trades, sprint across the ITCZ squall belt under motor-sail if needed, and close-reach north into Hawaii.',
+    watchoutHazards: [
+      'Sharp ITCZ convective squall lines (25–35 kt gusts, torrential rain, rapid wind shifts) between 4°N and 9°N.',
+      'Counter-flowing Equatorial Countercurrent (+1–2 kt east set) vs South Equatorial Current (-1–1.5 kt west set) complicating VMG.',
+      'Avoid Nov 1–Apr 30 South Pacific tropical cyclone season across French Polynesia.',
+    ],
+    bailoutHarbors: ['Hilo, Big Island (early)', 'Christmas Island / Kiritimati (emergency west)', 'Hiva Oa (Atuona)'],
+    vhfChannels: 'VHF 16 · 67 (Marquesas Cruisers Net) · 12 (Taiohae Quay)',
+    fuelStrategy:
+      '2,140 NM bluewater crossing demands full 360 L diesel reserve specifically budgeted for 120–240 NM of ITCZ doldrum motoring.',
+  },
+  {
+    edgeId: 'cabo-to-marquesas',
+    tacticalSummary:
+      'Launch the iconic 2,660 NM Pacific Puddle Jump in late March–April: drop southwest out of Baja on NW trades, cross the narrow eastern ITCZ cleanly before Mexican hurricane season, and ride steady ESE trades into Taiohae Bay.',
+    reverseTacticalSummary:
+      'Not recommended as a direct upwind passage — return east via the high-latitude North Pacific westerlies through Hawaii.',
+    watchoutHazards: [
+      'Eastern Pacific hurricane genesis intensifies rapidly south of Baja after June 15 — clear 15°N well beforehand.',
+      'Zero mid-ocean haul-out or fuel refuges across 2,660 NM; inspect standing rigging, rudder bearings, and autopilots thoroughly in Cabo.',
+      'Floating fishing FADs (fish aggregating devices) and stray cargo logs along the equatorial current convergence.',
+    ],
+    bailoutHarbors: ['San José del Cabo / La Paz (early)', 'Socorro / Clarion Islands (no entry — Mexican Navy)', 'Atuona, Hiva Oa'],
+    vhfChannels: 'VHF 16 · 67 (Marquesas Cruisers Net) · SSB / Starlink GRIB',
+    fuelStrategy:
+      '2,660 NM endurance run — carry maximum 360 L diesel (240 L main + 120 L jerry cans) solely for ITCZ calms and battery-charging backup.',
+  },
+  {
+    edgeId: 'marquesas-to-tahiti',
+    tacticalSummary:
+      'Sail southwest on warm SE trade winds from Nuku Hiva into the low-lying Tuamotu coral atolls (Fakarava, Toau, Rangiroa), timing every pass entry strictly at slack water before the final 240 NM dash to Tahiti.',
+    reverseTacticalSummary:
+      'Sustained windward beat against 15–22 kt ESE trades and west-setting South Equatorial Current — use settled high-pressure lulls or north-swinging troughs.',
+    watchoutHazards: [
+      'Low Tuamotu coral rims (barely 6–10 ft above sea level) with fierce 4–7 kt pass currents and violent standing waves on wind-against-ebb.',
+      'Chart datum offsets on older Tuamotu charts — cross-verify every pass on high-resolution satellite imagery in bright overhead sun.',
+      'Mandatory VHF 12 Port Control clearance before entering Passe de Papeete.',
+    ],
+    bailoutHarbors: ['Fakarava (Rotoava / Garuae Pass)', 'Toau (Anse Amyot)', 'Rangiroa (Tiputa / Avatoru)'],
+    vhfChannels: 'VHF 16 · 12 (Papeete Port Control) · 09 (Marina Taina)',
+    fuelStrategy:
+      '780 NM downwind trade reach uses minimal engine hours; diesel top-ups available at Fakarava and Rangiroa if needed.',
+  },
+  {
+    edgeId: 'tahiti-to-fiji',
+    tacticalSummary:
+      'Ride classic austral-winter SE trades (May–Oct) west past Bora Bora, Palmerston/Niue, and Vava\'u (Tonga), crossing the ±180° International Date Line cleanly into Fiji\'s Koro Sea and Port Denarau well before November cyclone season.',
+    reverseTacticalSummary:
+      'Do not attempt direct upwind beats against SE trades; eastbound vessels drop south into 35°–40°S westerlies via New Zealand or Austral Islands.',
+    watchoutHazards: [
+      'Uncharted reefs, submerged seamounts (Beveridge Reef, Minerva Reefs), and Lau Group coral passes — cross reef zones strictly in high daylight.',
+      'Southern Ocean cold-front surges ("Maraamu" / South Pacific convergence troughs) driving sudden 30 kt SE gales and cross-swells.',
+      'Strict 48-hour FRCS Form C2-C pre-arrival notice and Fiji Biosecurity (BAF) inspection before clearing Port Denarau.',
+    ],
+    bailoutHarbors: ['Bora Bora / Raiatea', 'Alofi, Niue (mooring only)', 'Neiafu, Vava\'u (Tonga)', 'Savusavu, Fiji'],
+    vhfChannels: 'VHF 16 · 14 (Port Denarau) · 26 (Suva Radio)',
+    fuelStrategy:
+      '1,920 NM broken into easy 450–700 NM island hops; refuel at Bora Bora, Neiafu (Tonga), and Savusavu to maintain full safety reserves.',
+  },
+
+  // ── Eastern Mediterranean & Adriatic (6) ─────────────────────────────────────
+  {
+    edgeId: 'amalfi-to-sicily',
+    tacticalSummary:
+      'Slide south past the Aeolian volcanic islands (Stromboli & Vulcano) to enter the Strait of Messina precisely on the south-going tidal stream (up to 4.5 kts), then coast down Sicily\'s eastern shore beneath Mt. Etna into Syracuse.',
+    reverseTacticalSummary:
+      'Stage at Riposto or Reggio Calabria to catch the north-going Messina tidal stream at peak assist, watching steep chop off Capo Peloro in NW winds.',
+    watchoutHazards: [
+      'Mandatory Strait of Messina Traffic Separation Scheme (VTS VHF 10) with fast car ferries crisscrossing continuously between Messina and Villa San Giovanni.',
+      'Violent tidal eddies ("garofali") and standing overfalls off Punta Pezzo and Capo Peloro during spring tides.',
+      'Dense summer yacht traffic anchored around Lipari, Panarea, and Taormina.',
+    ],
+    bailoutHarbors: ['Tropea Marina', 'Lipari / Vulcano (Aeolians)', 'Reggio Calabria', 'Porto dell\'Etna (Riposto)'],
+    vhfChannels: 'VHF 16 · 10 (Messina VTS — mandatory) · 74 (Siracusa Marina)',
+    fuelStrategy:
+      '240 NM coastal hop comfortably inside S/V Sur La Mer\'s diesel envelope; top up at Tropea or Riposto if motoring through summer calms.',
+  },
+  {
+    edgeId: 'mallorca-to-sicily',
+    tacticalSummary:
+      'Bypass the Italian mainland on a sweeping 635 NM offshore arc south of Sardinia (Cagliari) and through the Sicily Channel past the Egadi Islands and Capo Passero straight into Syracuse.',
+    reverseTacticalSummary:
+      'Time departure behind a passing trough to avoid prolonged NW Mistral headwinds blowing down from the Gulf of Lion across Sardinia.',
+    watchoutHazards: [
+      'Violent winter and shoulder-season NW Mistral gales accelerating across the open Balearic–Sardinia basin.',
+      'Heavy East–West Mediterranean container-ship traffic lane through the Sicily Channel south of Marsala and Agrigento.',
+      'Sudden unforecast summer squalls and steep short Mediterranean chop when wind opposes the 0.5–1 kt eastbound Algerian Current.',
+    ],
+    bailoutHarbors: ['Cagliari / Villasimius (Sardinia)', 'Trapani / Marsala (West Sicily)', 'Licata / Marina di Ragusa'],
+    vhfChannels: 'VHF 16 · 12 (Cagliari / Trapani Port Control) · 74 (Siracusa)',
+    fuelStrategy:
+      '635 NM exceeds calm motoring range (515 NM) — refuel at Cagliari or Trapani/Licata during light summer Mediterranean air.',
+  },
+  {
+    edgeId: 'syracuse-to-corfu',
+    tacticalSummary:
+      'Cross the deep Ionian Sea northeast from Syracuse on an overnight 275 NM open-water passage, enjoying afternoon NW Maestral beam reaches into the verdant approach off Paxos and Corfu.',
+    reverseTacticalSummary:
+      'Expect calm overnight land breezes transitioning to brisk afternoon NW–W sea breezes; avoid departing into developing SE Scirocco lows.',
+    watchoutHazards: [
+      'Busy Adriatic-to-Suez commercial shipping corridor crossing diagonally across the central Ionian Basin.',
+      'Autumn Medicane (Mediterranean tropical-like cyclone) risk in September–November — verify 72-hour ECMWF guidance before departing.',
+      'Ferry wakes and narrow Albanian border channel north of Corfu Town.',
+    ],
+    bailoutHarbors: ['Crotone / Roccella Ionica (Calabria)', 'Santa Maria di Leuca (Italy)', 'Gaios / Lakka (Paxos)'],
+    vhfChannels: 'VHF 16 · 12 (Kerkyra Port Police) · 69 (Gouvia Marina)',
+    fuelStrategy:
+      '275 NM easily fits within calm diesel range; top off at Syracuse Marina Yachting before crossing.',
+  },
+  {
+    edgeId: 'corfu-to-split',
+    tacticalSummary:
+      'Exit the Corfu North Channel (staying west of Albanian territorial waters), ride the gentle +0.4 kt northbound Eastern Adriatic Current across the Strait of Otranto, and clear into Croatia at Dubrovnik or Split before island-hopping Dalmatia.',
+    reverseTacticalSummary:
+      'Watch for sharp katabatic NE Bora blasts sweeping off the Velebit and Biokovo peaks; enjoy brisk NW Maestral downwind reaches southbound.',
+    watchoutHazards: [
+      'Sudden, hurricane-force katabatic NE Bora gusts spilling down the Dalmatian coastal mountains with near-zero barometric warning.',
+      'Mandatory Croatian Schengen Port of Entry clearance (Cavtat, Dubrovnik, or Split) and online eNautika navigation safety vignette before visiting outer islands.',
+      'Dense summer charter fleet congestion in Splitska Vrata and Pakleni Islands.',
+    ],
+    bailoutHarbors: ['Otranto / Brindisi (Italy)', 'Bar / Kotor (Montenegro — non-Schengen)', 'Dubrovnik (ACI Komolac)', 'Korčula'],
+    vhfChannels: 'VHF 16 · 10 (Split / Dubrovnik Harbour Master) · 17 (ACI Marinas)',
+    fuelStrategy:
+      '305 NM coastal/island passage with abundant INA fuel docks at Dubrovnik, Korčula, Milna (Brač), and Split.',
+  },
+  {
+    edgeId: 'corfu-to-athens',
+    tacticalSummary:
+      'Coast south through the sheltered Ionian islands (Lefkas, Kefalonia, Zakynthos) and round the dramatic Peloponnese capes (Matapan & Maleas) on a settled weather window into the Saronic Gulf and Athens.',
+    reverseTacticalSummary:
+      'Use early morning lulls to clear Cape Maleas before summer Meltemi gusts peak, then enjoy warm afternoon beam reaches up the western Peloponnese.',
+    watchoutHazards: [
+      'Cape Maleas and Cape Matapan ("Cape Horn of the Mediterranean") generate violent 30–40+ kt acceleration gusts and steep opposing seas during July–August Meltemi blows.',
+      'Dense commercial shipping lanes rounding Cape Maleas between the Aegean and Western Mediterranean.',
+      'Confirm paid Greek e-TEPAI monthly cruising tax online prior to arrival.',
+    ],
+    bailoutHarbors: ['Lefkas Marina', 'Pylos / Methoni', 'Porto Kagio (Cape Matapan)', 'Monemvasia / Hydra'],
+    vhfChannels: 'VHF 16 · 12 (Piraeus Traffic) · 09 (Flisvos) · 71 (Alimos)',
+    fuelStrategy:
+      '355 NM passage with easy fuel stops at Lefkas, Kalamata, and Poros; depart Corfu topped off.',
+  },
+  {
+    edgeId: 'syracuse-to-athens',
+    tacticalSummary:
+      'Cross the Ionian Sea directly into the Gulf of Patras, pass beneath the 170-ft Rio–Antirrio suspension bridge into the Gulf of Corinth, and transit the dramatic 3.4 NM sheer-walled Corinth Canal straight into the Saronic Gulf and Athens.',
+    reverseTacticalSummary:
+      'Confirm AEDIK Corinth Canal open status on VHF 11 before booking; westbound departures into the Gulf of Corinth often face brisk afternoon WNW funnel winds.',
+    watchoutHazards: [
+      'Verify AEDIK Corinth Canal landslide/maintenance schedule prior to committing — if closed, divert south around Cape Maleas.',
+      'Strong funnel winds (25–30 kts) and opposing chop inside the narrow Gulf of Corinth and under the Rio–Antirrio Bridge.',
+      'Mandatory VHF 11 convoy instructions and single-direction scheduling at Poseidonia (west) and Isthmia (east) canal entrances.',
+    ],
+    bailoutHarbors: ['Zakynthos / Argostoli', 'Messolonghi Marina', 'Trizonia / Galaxidi', 'Corinth / Epidavros'],
+    vhfChannels: 'VHF 16 · 11 (Corinth Canal Control) · 09 (Flisvos) · 71 (Alimos)',
+    fuelStrategy:
+      '445 NM fits inside calm motoring envelope; convenient mid-leg fuel at Messolonghi, Patras, or Isthmia.',
+  },
+
+  // ── Full Caribbean (7) ───────────────────────────────────────────────────────
+  {
+    edgeId: 'st-martin-to-bvi',
+    tacticalSummary:
+      'Slip out of Simpson Bay or Marigot at dawn for a sparkling 95 NM beam-to-broad reach across the Anegada Passage into Virgin Gorda\'s North Sound or Road Town, Tortola.',
+    reverseTacticalSummary:
+      'Short, wet 95 NM windward beat into 15–22 kt ENE trades and 0.5 kt westbound current — depart North Sound late evening to tack into calmer dawn air.',
+    watchoutHazards: [
+      'Anegada\'s low-lying Horseshoe Reef projects 18 NM southeast of the island — keep well south on the St. Martin–Virgin Gorda rhumb line.',
+      'Steep Atlantic groundswell rolling through the 1,000-fathom Anegada Passage during winter north swells.',
+      'Clear BVI HM Customs via SailClear at Road Town or Spanish Town before swimming or stepping ashore.',
+    ],
+    bailoutHarbors: ['Anguilla (Road Bay)', 'Spanish Town (Virgin Gorda)', 'North Sound (Virgin Gorda)'],
+    vhfChannels: 'VHF 16 · 68 (Nanny Cay / BVI Marinas)',
+    fuelStrategy:
+      '95 NM daytime reach requires almost zero diesel; duty-free fuel available at Simpson Bay and Nanny Cay.',
+  },
+  {
+    edgeId: 'bvi-to-nassau',
+    tacticalSummary:
+      'Ride steady ENE trades and the +0.5 kt Antilles Current northwest outside Puerto Rico, Silver Bank, and Turks & Caicos, threading Crooked Island Passage into Exuma Sound and south of Eleuthera into Nassau.',
+    reverseTacticalSummary:
+      'Wait for a post-frontal NW–N wind shift ("Thorny Path" strategy) to make easting along the northern edge of the Bahamas before tackling Turks & Caicos.',
+    watchoutHazards: [
+      'Humpback whale sanctuary & shallow coral heads across Silver Bank and Mouchoir Bank — route strictly north of the 1,000-fathom edge.',
+      'Avoid the exposed northeastern reefs of Eleuthera ("Devil\'s Backbone") by staying south through Exuma Sound into Nassau.',
+      'Strictly avoid Aug–Oct peak Atlantic hurricane corridor.',
+    ],
+    bailoutHarbors: ['Puerto Rico (Culebra / San Juan)', 'Luperón, DR', 'Providenciales (Turks & Caicos)', 'George Town, Exumas'],
+    vhfChannels: 'VHF 16 · 68 (Nassau Harbour & Marinas)',
+    fuelStrategy:
+      '860 NM passage exceeds calm diesel range — sail the trades and plan Turks & Caicos or Exumas as midway fuel stops if winds drop.',
+  },
+  {
+    edgeId: 'st-lucia-to-grenadines',
+    tacticalSummary:
+      'Drop south along St. Lucia\'s dramatic Pitons lee, cross the breezy St. Vincent Channel (expect 25 kt acceleration gusts), and glide down St. Vincent\'s volcanic lee into Bequia\'s protected Admiralty Bay.',
+    reverseTacticalSummary:
+      'Stay close to St. Vincent\'s leeward shore to dodge the strongest westbound channel current before reaching north across to Rodney Bay.',
+    watchoutHazards: [
+      'Violent acceleration zones ("channel squalls") between St. Lucia and St. Vincent and again in Bequia Channel — reef early before leaving the island lee.',
+      'Unmarked Fish Aggregating Devices (FADs) and local pirogues along St. Vincent\'s west coast.',
+      'Pre-file SailClear for SVG customs clearance at Port Elizabeth, Bequia.',
+    ],
+    bailoutHarbors: ['Marigot Bay / Soufrière (St. Lucia)', 'Wallilabou / Cumberland Bay (St. Vincent)', 'Blue Lagoon, St. Vincent'],
+    vhfChannels: 'VHF 16 · 68 (Bequia Boat Services & Cruisers Net)',
+    fuelStrategy:
+      '70 NM day-sail; fuel easily available at Rodney Bay Marina and via Port Elizabeth fuel barge.',
+  },
+  {
+    edgeId: 'grenadines-to-grenada',
+    tacticalSummary:
+      'Island-hop 70 NM south past Mustique, Canouan, Tobago Cays, and Carriacou, giving the active submarine volcano Kick \'em Jenny a wide western berth before rounding Point Salines into Grenada\'s south-coast bays.',
+    reverseTacticalSummary:
+      'Brisk close reach northbound through the Grenadines; watch strong west-setting currents pushing boats leeward of island passages.',
+    watchoutHazards: [
+      'Kick \'em Jenny submarine volcano (5 NM north of Grenada) — strictly observe active exclusion zone (1.5–5 km radius).',
+      'Shallow coral heads around Tobago Cays, Petit St. Vincent, and Sandy Island (Carriacou) — daylight visual pilotage only.',
+      'Strong 1.5–2.5 kt west set off Point Salines when turning east toward Prickly Bay.',
+    ],
+    bailoutHarbors: ['Clifton Harbour (Union Island)', 'Hillsborough / Tyrell Bay (Carriacou)', 'St. George\'s (Port Louis)'],
+    vhfChannels: 'VHF 16 · 14 (Port Louis Marina) · 66 (Grenada Cruisers Net)',
+    fuelStrategy:
+      '70 NM short island chain; top off diesel at Tyrell Bay (Carriacou) or Port Louis / Prickly Bay.',
+  },
+  {
+    edgeId: 'grenada-to-curacao',
+    tacticalSummary:
+      'Depart Prickly Bay on a fast, exhilarating 430 NM downwind broad reach propelled by 18–24 kt ENE trades and a +0.8 kt westbound equatorial current, passing north of Los Testigos and Bonaire directly into Curaçao.',
+    reverseTacticalSummary:
+      'Punishing 430 NM dead-upwind slog against 20+ kt trades and 1–1.5 kt opposing current — instead sail north to Puerto Rico/BVI before dropping south.',
+    watchoutHazards: [
+      'Stay well clear (25+ NM offshore) of mainland Venezuela coast and unlit Venezuelan fishing boats near Los Testigos / Isla Margarita.',
+      'Narrow, reef-flanked S-curve entrance to Spanish Water Lagoon — time landfall strictly for daylight.',
+      'Below primary hurricane belt (~12°N), but strong Aug–Oct tropical waves still generate squalls and reverse swells.',
+    ],
+    bailoutHarbors: ['Kralendijk, Bonaire (mooring buoys only — marine park)', 'Willemstad / St. Anna Bay (24h Port Control)'],
+    vhfChannels: 'VHF 16 · 12 (Fort Nassau Port Control, Curaçao) · 67 (Spanish Water)',
+    fuelStrategy:
+      '430 NM downwind sleigh ride consumes very little fuel; keep full tanks from Grenada for harbor maneuvering.',
+  },
+  {
+    edgeId: 'curacao-to-panama',
+    tacticalSummary:
+      'Run 650 NM downwind across the Colombian Basin well offshore (50+ NM north of Cabo de la Vela / Punta Gallinas) to dodge extreme coastal gap winds, then drop smoothly into San Blas and Shelter Bay Marina.',
+    reverseTacticalSummary:
+      'Challenging windward passage; eastbound yachts follow the narrow Panama–Colombia coastal countercurrent close inshore during calm seasonal lulls.',
+    watchoutHazards: [
+      'Notorious 35–45 kt katabatic "Santa Marta / Cabo de la Vela" gale acceleration zone within 30 NM of the Colombian coast — stay 50–70 NM offshore.',
+      'Steep, breaking confused seas off Barranquilla (Magdalena River outflow) and drifting tree trunks.',
+      'Submit 96-hour ACP notice ahead if scheduling Panama Canal transit.',
+    ],
+    bailoutHarbors: ['Aruba (Oranjestad)', 'Santa Marta Marina (Colombia)', 'Cartagena (Club Náutico)', 'Porvenir / San Blas'],
+    vhfChannels: 'VHF 16 · 12 (Cristóbal Signal Station) · 74 (Shelter Bay Marina)',
+    fuelStrategy:
+      '650 NM downwind passage — carry full tanks from Curaçao; Santa Marta and Cartagena offer full-service midway refuel stops.',
+  },
+  {
+    edgeId: 'curacao-to-grand-cayman',
+    tacticalSummary:
+      'Reach 860 NM northwest across the warm central Caribbean Basin on steady easterly trade winds and a helpful +0.7 kt WNW current, passing safely south of Pedro Bank and Jamaica straight into George Town.',
+    reverseTacticalSummary:
+      'Long close-hauled beat into SE–E trades and opposing current; consider stopping in Port Antonio or Aruba to break up the passage.',
+    watchoutHazards: [
+      'Extensive unlit coral heads and fishing vessels across Pedro Bank and Rosalind Bank — keep strictly outside the 100-fathom shelf.',
+      'Busy Panama Canal–Windward Passage commercial container ship lanes crossing mid-passage.',
+      'Strictly avoid Aug–Oct peak Caribbean hurricane corridor.',
+    ],
+    bailoutHarbors: ['Aruba', 'Port Antonio / Montego Bay (Jamaica)', 'Cayman Brac'],
+    vhfChannels: 'VHF 16 · 16/68 (George Town Port Security, Grand Cayman)',
+    fuelStrategy:
+      '860 NM exceeds calm diesel range — sail the reliable beam trades with full tanks + 120 L jerry cans; Jamaica is midway bailout.',
+  },
+
+  // ── High-Latitude North Atlantic: Maine -> Newfoundland -> Greenland (6) ─────
+  {
+    edgeId: 'nyc-to-maine',
+    tacticalSummary:
+      'Time the Hell Gate flood tide east into Long Island Sound, stage at Newport or Buzzards Bay to catch the eastbound 4.5-kt tidal gate through the Cape Cod Canal (135 ft fixed bridge clearance), and cruise north across the Gulf of Maine to Mount Desert.',
+    reverseTacticalSummary:
+      'Catch the westbound ebb tide through Cape Cod Canal and time Hell Gate slack water entering New York Harbor; watch SW afternoon Buzzards Bay chop.',
+    watchoutHazards: [
+      'Mandatory tidal timing at both Hell Gate (up to 4.5 kts) and Cape Cod Canal (up to 4.5 kts; USACE traffic light signals).',
+      'Dense lobster-pot buoy fields along the entire Maine coast inside 30 fathoms and sudden cold-water advection fog.',
+      'Busy Boston Traffic Separation Scheme (TSS) crossing Massachusetts Bay.',
+    ],
+    bailoutHarbors: ['Port Jefferson / Block Island', 'Newport, RI', 'Provincetown / Gloucester, MA', 'Portland / Rockland, ME'],
+    vhfChannels: 'VHF 16 · 12 (Cape Cod Canal Traffic) · 09 (Maine Harbormasters)',
+    fuelStrategy:
+      '365 NM coastal leg with fuel every 30–50 NM; top off at Newport or Rockland before crossing to Nova Scotia.',
+  },
+  {
+    edgeId: 'maine-to-halifax',
+    tacticalSummary:
+      'Depart Bar Harbor on a clear SW high-pressure window across the mouth of the Bay of Fundy, giving Cape Sable a clean 15 NM offshore margin before coasting up Nova Scotia\'s south shore into Halifax Harbour.',
+    reverseTacticalSummary:
+      'Ride the helpful Nova Scotia Coastal Current southwest past Cape Sable, watching cross-channel Fundy tidal sets near Grand Manan.',
+    watchoutHazards: [
+      'Powerful Bay of Fundy cross-currents (2–3+ kts) and steep tide rips over Browns Bank and off Cape Sable.',
+      'Persistent June–July advection fog over frigid Scotian Shelf water — keep radar/AIS running continuously.',
+      'Call CBSA Telephone Reporting Centre (1-888-226-7277) immediately on arrival in Yarmouth, Shelburne, or Halifax.',
+    ],
+    bailoutHarbors: ['Yarmouth, NS', 'Shelburne Harbour, NS (deep bombproof bay)', 'Lunenburg, NS'],
+    vhfChannels: 'VHF 16 · 12 (Halifax Traffic) · 68 (RNSYS)',
+    fuelStrategy:
+      '235 NM coastal jump easily inside calm fuel range; Shelburne and Lunenburg provide clean mid-leg fuel.',
+  },
+  {
+    edgeId: 'halifax-to-st-johns',
+    tacticalSummary:
+      'Wait for June–August ice clearance before coasting east across the Scotian Shelf past Cape Breton and Saint-Pierre, rounding Cape Race on a clear high-pressure window into St. John\'s dramatic granite Narrows.',
+    reverseTacticalSummary:
+      'Enjoy a +0.5 kt southwest Labrador Current boost past Cape Race; watch sudden dense fog banks forming where cold water meets warmer Gulf Stream eddies.',
+    watchoutHazards: [
+      'Peak Iceberg Alley drift and pack ice off Cape Race and Avalon Peninsula through May 31 (blocked Nov 15–May 31).',
+      'Dense, multi-day Grand Banks advection fog and busy offshore oil-platform supply vessels.',
+      'Mandatory VHF 11 clearance from St. John\'s VTS before entering The Narrows.',
+    ],
+    bailoutHarbors: ['Louisbourg, NS', 'Saint-Pierre (French territory — EU customs)', 'Trepassey / Ferryland, NL'],
+    vhfChannels: 'VHF 16 · 11 (St. John\'s VTS) · 12 (Halifax Traffic)',
+    fuelStrategy:
+      '515 NM hits the edge of calm diesel range — top off 100% + 120 L jerry cans in Halifax or refuel at Louisbourg / Saint-Pierre.',
+  },
+  {
+    edgeId: 'cabot-to-st-johns',
+    tacticalSummary:
+      'Track east along Newfoundland\'s rugged, fjord-indented south coast past Burgeo and the French islands of Saint-Pierre & Miquelon, rounding Cape Race northbound into St. John\'s.',
+    reverseTacticalSummary:
+      'Watch brisk SW–W summer headwinds channeling along the south coast and heavy Cabot Strait commercial ferry traffic off Port aux Basques.',
+    watchoutHazards: [
+      'Heavy spring pack ice flowing out of Cabot Strait through late May (blocked Nov 15–May 31).',
+      'Steep submerged ledges off Cape Ray, Burin Peninsula, and Cape Race in thick Grand Banks fog.',
+      'Entering Saint-Pierre requires French customs clearance (non-Schengen French overseas collectivity).',
+    ],
+    bailoutHarbors: ['Port aux Basques, NL', 'Burgeo / Francois (fjord coves)', 'Saint-Pierre (FR)'],
+    vhfChannels: 'VHF 16 · 11 (St. John\'s VTS) · 12 (Port aux Basques VTS)',
+    fuelStrategy:
+      '335 NM coastal route fits well inside calm diesel range; fuel available at Port aux Basques and Saint-Pierre.',
+  },
+  {
+    edgeId: 'st-johns-to-qaqortoq',
+    tacticalSummary:
+      'Launch strictly in the late-June to August summer window once DMI radar charts confirm open leads around Cape Farewell: cross the 845 NM Labrador Sea staying well clear of residual Iceberg Alley bergs and the Storisen pack-ice tongue into Qaqortoq.',
+    reverseTacticalSummary:
+      'Depart South Greenland no later than early September ahead of deepening autumn Icelandic lows and early freezing spray.',
+    watchoutHazards: [
+      'Multi-year Storisen pack ice streaming around Cape Farewell into Julianehaab Bight until late June — verify daily DMI Sentinel-1 ice charts via Starlink.',
+      'Unlit growlers and bergy bits virtually invisible on radar in moderate chop — maintain strict 24-hour visual/radar bow watch.',
+      'Mandatory Joint Arctic Command pre-arrival filing and GREENPOS position reporting upon entering Greenland waters.',
+    ],
+    bailoutHarbors: ['St. Anthony / Battle Harbour, NL (early turnback)', 'Nanortalik, Greenland (outer South Greenland)', 'Arsuk / Paamiut'],
+    vhfChannels: 'VHF 16 · 12 (Qaqortoq Port) · Aasiaat Radio / GREENPOS',
+    fuelStrategy:
+      '845 NM subarctic crossing requires full 360 L diesel + 120 L extra deck jerry cans (480 L total recommended) to power diesel cabin heater and motor through pack-ice detours.',
+  },
+  {
+    edgeId: 'qaqortoq-to-nuuk',
+    tacticalSummary:
+      'Ride the helpful +0.6 kt northbound West Greenland Coastal Current 285 NM up the glaciated Davis Strait coast—choosing sheltered inside skerry leads or clear offshore water past Arsuk and Paamiut into Nuuk.',
+    reverseTacticalSummary:
+      'Expect mild opposing coastal current; stay well offshore in settled NW–N winds or duck into deep granite fjords whenever southern lows spin up.',
+    watchoutHazards: [
+      'Residual Storisen pack ice choking Julianehaab Bight through June 30 (blocked Oct 1–Jun 30).',
+      'Sudden violent katabatic Foehn winds spilling out of coastal fjords plus calved icebergs drifting out of Arsuk and Nuup Kangerlua.',
+      'Uncharted shoals outside Danish GST recommended inshore tracks — stay strictly on verified routes.',
+    ],
+    bailoutHarbors: ['Arsuk (deep sheltered fjord)', 'Paamiut (Frederikshaab — fuel & harbor)', 'Fiskenæsset (Qeqertarsuatsiaat)'],
+    vhfChannels: 'VHF 16 · 12 (Nuuk Port Control) · Aasiaat Radio / GREENPOS',
+    fuelStrategy:
+      '285 NM coastal run fits cleanly inside calm diesel envelope with reliable Polar Oil diesel quays at Qaqortoq, Paamiut, and Nuuk.',
+  },
 ];
 
 export const CORRIDOR_TACTICAL_BRIEFINGS: ReadonlyMap<

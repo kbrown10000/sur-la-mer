@@ -7,7 +7,7 @@ export const metadata: Metadata = buildSocialMetadata({
   title: 'Route Modeler | Multi-Destination Voyages & Corridors — S/V Sur La Mer',
   ogTitle: 'Multi-Destination Route Modeler — S/V Sur La Mer',
   description:
-    'Model and compare multi-destination sailing routes for S/V Sur La Mer across 34 ports and 46 maritime corridors: Santa Barbara to Lake Ontario (NOAA: Lake America), Florida to Toronto via Seaway or Erie–Oswego, and Gibraltar westbound with Caribbean winter layovers.',
+    'Model and compare multi-destination sailing routes for S/V Sur La Mer across 50 ports and 70 maritime corridors: Santa Barbara to Hawaii, Tahiti & Fiji, Gibraltar to Sicily, Greece & Croatia, Full Caribbean island-hopping, Maine to Greenland, and Lake Ontario (NOAA: Lake America) via Seaway or Erie–Oswego.',
   ogDescription:
     'Interactive multi-destination route modeler with bridge/depth/lock feasibility, multi-season layovers, 2026 tolls, and Multi-Leg GPX 1.1 export.',
   path: '/voyages',

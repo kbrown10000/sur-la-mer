@@ -1,3 +1,5 @@
+export type VesselPhotoCategory = 'below-deck' | 'under-sail' | 'at-anchor';
+
 export interface VesselPhoto {
   id: string;
   src: string;
@@ -8,9 +10,23 @@ export interface VesselPhoto {
   location: string;
   orientation: 'portrait' | 'landscape' | 'wide';
   objectPosition: string;
+  category: VesselPhotoCategory;
 }
 
 export const VESSEL_GALLERY_PHOTOS: VesselPhoto[] = [
+  {
+    id: 'saloon-below-deck',
+    src: '/images/vessel/saloon-below-deck.jpg',
+    alt: 'Kevin standing inside S/V Sur La Mer’s sunlit teak main saloon beside the port galley, cream U-shaped leather settee, folding teak dining table, and open doorway to the forward owner’s stateroom',
+    kicker: 'BELOW DECK · MAIN SALOON & GALLEY',
+    title: 'Sunlit Teak Saloon & Sea Galley',
+    caption:
+      'Step down the companionway into warm varnished teak, a U-shaped cream leather dinette for eight, twin-sink offshore galley to port, and the forward owner’s island stateroom just beyond the bulkhead.',
+    location: 'Aboard S/V Sur La Mer · Main Saloon',
+    orientation: 'wide',
+    objectPosition: '46% 36%',
+    category: 'below-deck',
+  },
   {
     id: 'sur-la-mer-slip',
     src: '/images/vessel/sur-la-mer-slip.jpg',
@@ -22,6 +38,7 @@ export const VESSEL_GALLERY_PHOTOS: VesselPhoto[] = [
     location: 'Santa Barbara Harbor, CA',
     orientation: 'portrait',
     objectPosition: '50% 52%',
+    category: 'at-anchor',
   },
   {
     id: 'spinnaker-sleigh-ride',
@@ -34,6 +51,7 @@ export const VESSEL_GALLERY_PHOTOS: VesselPhoto[] = [
     location: 'Santa Barbara Channel · Under Sail',
     orientation: 'portrait',
     objectPosition: '50% 42%',
+    category: 'under-sail',
   },
   {
     id: 'helm-santa-barbara-channel',
@@ -46,6 +64,7 @@ export const VESSEL_GALLERY_PHOTOS: VesselPhoto[] = [
     location: "Santa Barbara Channel · 34°20'N",
     orientation: 'landscape',
     objectPosition: '54% 24%',
+    category: 'under-sail',
   },
   {
     id: 'turquoise-cove-bluff',
@@ -58,6 +77,7 @@ export const VESSEL_GALLERY_PHOTOS: VesselPhoto[] = [
     location: 'Channel Islands National Park',
     orientation: 'portrait',
     objectPosition: '50% 44%',
+    category: 'at-anchor',
   },
   {
     id: 'dinghy-beach-cove',
@@ -70,6 +90,7 @@ export const VESSEL_GALLERY_PHOTOS: VesselPhoto[] = [
     location: 'Channel Islands · Beach Landing',
     orientation: 'wide',
     objectPosition: '50% 56%',
+    category: 'at-anchor',
   },
   {
     id: 'helm-joy-underway',
@@ -82,6 +103,7 @@ export const VESSEL_GALLERY_PHOTOS: VesselPhoto[] = [
     location: 'Offshore California Coast',
     orientation: 'portrait',
     objectPosition: '50% 22%',
+    category: 'under-sail',
   },
   {
     id: 'cockpit-brunch-channel-islands',
@@ -94,6 +116,7 @@ export const VESSEL_GALLERY_PHOTOS: VesselPhoto[] = [
     location: 'Channel Islands, California',
     orientation: 'landscape',
     objectPosition: '50% 38%',
+    category: 'at-anchor',
   },
   {
     id: 'aft-deck-davits-watch',
@@ -106,6 +129,7 @@ export const VESSEL_GALLERY_PHOTOS: VesselPhoto[] = [
     location: 'Channel Islands Anchorage',
     orientation: 'wide',
     objectPosition: '42% 45%',
+    category: 'at-anchor',
   },
   {
     id: 'sur-la-mer-anchored-cove',
@@ -118,6 +142,7 @@ export const VESSEL_GALLERY_PHOTOS: VesselPhoto[] = [
     location: 'California Coastal Anchorage',
     orientation: 'wide',
     objectPosition: '46% 48%',
+    category: 'at-anchor',
   },
 ];
 

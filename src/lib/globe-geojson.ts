@@ -16,6 +16,12 @@ import { CANONICAL_PORTS } from '@/data/ports';
 import { COASTAL_LEG_GUIDES } from '@/data/coastal-legs';
 import { PASSAGE_LEGS, CANONICAL_SLUGS_MAP } from '@/components/home/passage-data';
 import { getBasinHazardHeat, getBasinWindVector } from '@/lib/climatology-field';
+export {
+  computeAntimeridianSafeBounds,
+  normalizeLon180,
+  unwrapLonForBounds,
+  type AntimeridianSafeBounds,
+} from '@/lib/geo-antimeridian';
 import { getBoatPosition } from '@/lib/voyage-math';
 import type { CanonicalPort, CoastalLegGuide } from '@/types/ports';
 import type {
@@ -825,7 +831,7 @@ export function buildPortAnchoragesGeoJSON(
  */
 export function buildCurrentsGeoJSON(
   currents: OceanCurrentRibbon[] = OCEAN_CURRENTS
-): FeatureCollection<LineString, CurrentFeatureProperties> {
+): FeatureCollection<LineString | MultiLineString, CurrentFeatureProperties> {
   return {
     type: 'FeatureCollection',
     features: currents.map((curr) => ({
@@ -834,10 +840,9 @@ export function buildCurrentsGeoJSON(
         name: curr.name,
         speedKts: curr.speedKts,
       },
-      geometry: {
-        type: 'LineString',
-        coordinates: densifyGreatCircleCoords(curr.points, 2.0),
-      },
+      geometry: toAntimeridianSafeGeometry(
+        densifyGreatCircleCoords(curr.points, 2.0)
+      ),
     })),
   };
 }

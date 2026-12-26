@@ -1,7 +1,12 @@
 import crypto from 'crypto';
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { CORRIDOR_EDGE_MAP } from '@/data/network/corridors';
 import { FLAGSHIP_VOYAGE_ID } from '@/data/network/flagship-adapter';
-import { getVoyageLegCount, resolveKnownVoyageById } from '@/data/network/voyage-presets';
+import {
+  getVoyageById,
+  getVoyageLegCount,
+  resolveKnownVoyageById,
+} from '@/data/network/voyage-presets';
 import type {
   CrewProfile,
   LegParticipationRole,
@@ -207,7 +212,7 @@ export function resolveFallbackVoyageLegCount(
   voyageId: string = FLAGSHIP_VOYAGE_ID
 ): number {
   const normalized = normalizeVoyageId(voyageId);
-  const known = resolveKnownVoyageById(normalized);
+  const known = getVoyageById(normalized) ?? resolveKnownVoyageById(normalized);
   if (known) {
     return known.corridorRefs.length;
   }
@@ -223,14 +228,17 @@ export function resolveFallbackVoyageLegCount(
 
 export async function resolveVoyageMaxLegs(
   voyageId: string = FLAGSHIP_VOYAGE_ID,
-  supabase?: SupabaseClient | null
+  supabase?: SupabaseClient | null,
+  corridorId?: string | null
 ): Promise<number> {
   const normalized = normalizeVoyageId(voyageId);
-  const known = resolveKnownVoyageById(normalized);
+  // Precedence 1: Curated presets (preserves strict <= 11 for flagship sb-to-amalfi-2027 even when corridorId is supplied)
+  const known = getVoyageById(normalized) ?? resolveKnownVoyageById(normalized);
   if (known) {
     return known.corridorRefs.length;
   }
 
+  // Precedence 1b: Persisted DB voyage_scenarios
   if (supabase) {
     try {
       const tableQuery = supabase.from('voyage_scenarios');
@@ -245,11 +253,27 @@ export async function resolveVoyageMaxLegs(
         }
       }
     } catch {
-      // Fall through to local/default leg count when table or mock is absent
+      // Fall through to local fallback scenario store when table or mock is absent
     }
   }
 
-  return resolveFallbackVoyageLegCount(normalized);
+  // Precedence 1c: Fallback store voyage_scenarios
+  const store = getFallbackPlannerStore();
+  const saved = store.voyageScenarios.find(
+    (s) => s.id === normalized || s.slug === normalized
+  );
+  if (saved && saved.corridorRefs.length > 0) {
+    return saved.corridorRefs.length;
+  }
+
+  // Precedence 2: Valid corridorId on unsaved dynamic routes supports up to 30 legs (matching CreateScenarioSchema max 30 corridors)
+  const cleanCorridorId = typeof corridorId === 'string' ? corridorId.trim() : '';
+  if (cleanCorridorId && CORRIDOR_EDGE_MAP.has(cleanCorridorId)) {
+    return 30;
+  }
+
+  // Precedence 3: Legacy default (11)
+  return getVoyageLegCount(normalized);
 }
 
 export function toSafeCrewProfile(
@@ -566,19 +590,92 @@ export function deleteFallbackPassagePlan(id: string): boolean {
 // Custom Anchorages CRUD (used by Task 4 routes)
 // ---------------------------------------------------------------------------
 
+export interface ListFallbackCustomAnchoragesFilter {
+  voyageId?: string;
+  corridorIds?: string[];
+  legNumber?: number;
+}
+
 export function listFallbackCustomAnchorages(
   legNumber: number,
-  voyageId: string = FLAGSHIP_VOYAGE_ID
+  voyageId?: string
+): FallbackCustomAnchorage[];
+export function listFallbackCustomAnchorages(
+  filter: ListFallbackCustomAnchoragesFilter
+): FallbackCustomAnchorage[];
+export function listFallbackCustomAnchorages(
+  legOrFilter: number | ListFallbackCustomAnchoragesFilter,
+  voyageIdArg: string = FLAGSHIP_VOYAGE_ID
 ): FallbackCustomAnchorage[] {
   const store = getFallbackPlannerStore();
-  const targetVoyageId = normalizeVoyageId(voyageId);
-  return store.customAnchorages
-    .filter(
-      (a) =>
-        a.legNumber === legNumber &&
-        (a.voyageId || FLAGSHIP_VOYAGE_ID) === targetVoyageId
-    )
-    .sort((a, b) => a.milepostNM - b.milepostNM);
+
+  if (typeof legOrFilter === 'number') {
+    const targetVoyageId = normalizeVoyageId(voyageIdArg);
+    return store.customAnchorages
+      .filter(
+        (a) =>
+          a.legNumber === legOrFilter &&
+          (a.voyageId || FLAGSHIP_VOYAGE_ID) === targetVoyageId
+      )
+      .map((a) => ({
+        ...a,
+        voyageId: a.voyageId || FLAGSHIP_VOYAGE_ID,
+        corridorId: a.corridorId ?? null,
+      }))
+      .sort((a, b) => a.milepostNM - b.milepostNM);
+  }
+
+  const hasVoyage =
+    typeof legOrFilter.voyageId === 'string' &&
+    legOrFilter.voyageId.trim().length > 0;
+  const targetVoyageId = hasVoyage
+    ? normalizeVoyageId(legOrFilter.voyageId)
+    : null;
+  const corridorSet =
+    Array.isArray(legOrFilter.corridorIds) && legOrFilter.corridorIds.length > 0
+      ? new Set(
+          legOrFilter.corridorIds
+            .map((id) => id.trim())
+            .filter((id) => id.length > 0)
+        )
+      : null;
+
+  const deduped = new Map<string, FallbackCustomAnchorage>();
+  for (const row of store.customAnchorages) {
+    const rowVoyageId = row.voyageId || FLAGSHIP_VOYAGE_ID;
+    const rowCorridorId = row.corridorId ?? null;
+
+    if (
+      typeof legOrFilter.legNumber === 'number' &&
+      row.legNumber !== legOrFilter.legNumber
+    ) {
+      continue;
+    }
+
+    let matches = false;
+    if (targetVoyageId !== null && corridorSet !== null) {
+      matches =
+        rowVoyageId === targetVoyageId ||
+        (rowCorridorId !== null && corridorSet.has(rowCorridorId));
+    } else if (targetVoyageId !== null) {
+      matches = rowVoyageId === targetVoyageId;
+    } else if (corridorSet !== null) {
+      matches = rowCorridorId !== null && corridorSet.has(rowCorridorId);
+    }
+
+    if (matches && !deduped.has(row.id)) {
+      deduped.set(row.id, {
+        ...row,
+        voyageId: rowVoyageId,
+        corridorId: rowCorridorId,
+      });
+    }
+  }
+
+  return Array.from(deduped.values()).sort((a, b) => {
+    if (a.milepostNM !== b.milepostNM) return a.milepostNM - b.milepostNM;
+    return Date.parse(a.createdAt) - Date.parse(b.createdAt);
+  });
 }
 
 export function findFallbackCustomAnchorageById(
@@ -727,10 +824,38 @@ export function deleteFallbackAnchorageNote(id: string): boolean {
 // Voyage Scenarios CRUD (Multi-Destination Route Modeling)
 // ---------------------------------------------------------------------------
 
+function cloneCorridorRef(ref: CorridorRef): CorridorRef {
+  const cloned: CorridorRef = {
+    edgeId: ref.edgeId,
+    direction: ref.direction,
+    ...(ref.anchorNightsAtDest !== undefined
+      ? { anchorNightsAtDest: ref.anchorNightsAtDest }
+      : {}),
+  };
+  if (Array.isArray(ref.selectedAnchorageIds)) {
+    cloned.selectedAnchorageIds = [...ref.selectedAnchorageIds];
+  }
+  if (
+    ref.intermediateNightsByStop &&
+    typeof ref.intermediateNightsByStop === 'object' &&
+    !Array.isArray(ref.intermediateNightsByStop)
+  ) {
+    const cleanNights: Record<string, number> = {};
+    for (const [k, v] of Object.entries(ref.intermediateNightsByStop)) {
+      if (RESERVED_VOYAGE_ID_KEYS.has(k)) continue;
+      if (typeof v === 'number' && Number.isFinite(v)) {
+        cleanNights[k] = v;
+      }
+    }
+    cloned.intermediateNightsByStop = cleanNights;
+  }
+  return cloned;
+}
+
 function cloneScenario(s: FallbackVoyageScenario): FallbackVoyageScenario {
   return {
     ...s,
-    corridorRefs: s.corridorRefs.map((ref) => ({ ...ref })),
+    corridorRefs: s.corridorRefs.map(cloneCorridorRef),
     layovers: s.layovers.map((l) => ({
       ...l,
       recommendedHarbors: [...l.recommendedHarbors],
@@ -778,7 +903,7 @@ export function createFallbackVoyageScenario(
     vesselProfileId: input.vesselProfileId,
     originNodeId: input.originNodeId,
     destinationNodeId: input.destinationNodeId,
-    corridorRefs: input.corridorRefs.map((ref) => ({ ...ref })),
+    corridorRefs: input.corridorRefs.map(cloneCorridorRef),
     layovers: input.layovers.map((l) => ({
       ...l,
       recommendedHarbors: [...l.recommendedHarbors],
@@ -833,7 +958,7 @@ export function updateFallbackVoyageScenario(
   if (patch.destinationNodeId !== undefined)
     existing.destinationNodeId = patch.destinationNodeId;
   if (patch.corridorRefs !== undefined) {
-    existing.corridorRefs = patch.corridorRefs.map((ref) => ({ ...ref }));
+    existing.corridorRefs = patch.corridorRefs.map(cloneCorridorRef);
   }
   if (patch.layovers !== undefined) {
     existing.layovers = patch.layovers.map((l) => ({

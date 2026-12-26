@@ -9,6 +9,7 @@ import {
   ShieldCheck,
   Sparkles,
 } from 'lucide-react';
+import HorizontalScrollRail from '@/components/shared/HorizontalScrollRail';
 import {
   CORRIDOR_PLAYBOOKS,
   CORRIDOR_PLAYBOOK_MAP,
@@ -19,11 +20,15 @@ import type { VoyageScenario } from '@/types/routing';
 
 export interface CorridorPlaybookPanelProps {
   scenario: VoyageScenario;
+  playbooks?: readonly CorridorPlaybook[];
 }
 
 export default function CorridorPlaybookPanel({
   scenario,
+  playbooks,
 }: CorridorPlaybookPanelProps) {
+  const playbookList =
+    playbooks && playbooks.length > 0 ? playbooks : CORRIDOR_PLAYBOOKS;
   const suggestedId = pickDefaultCorridorPlaybookId(scenario);
   const [activeId, setActiveId] = useState<CorridorPlaybook['id']>(suggestedId);
 
@@ -32,59 +37,84 @@ export default function CorridorPlaybookPanel({
   }, [suggestedId, scenario.id]);
 
   const playbook =
-    CORRIDOR_PLAYBOOK_MAP.get(activeId) ?? CORRIDOR_PLAYBOOKS[0];
+    playbookList.find((pb) => pb.id === activeId) ??
+    playbookList[0] ??
+    CORRIDOR_PLAYBOOK_MAP.get(activeId) ??
+    CORRIDOR_PLAYBOOKS[0];
 
   const maxAbsLift = Math.max(
     1,
     ...(playbook.locks?.map((l) => Math.abs(l.cumulativeLiftFt)) ?? [1])
   );
 
+  const useScalableRail = playbookList.length > 3;
+
+  const renderPlaybookButton = (pb: CorridorPlaybook) => {
+    const isSelected = pb.id === playbook.id;
+    const isRecommended = pb.id === suggestedId;
+    return (
+      <button
+        key={pb.id}
+        type="button"
+        aria-pressed={isSelected}
+        data-rail-active={isSelected ? 'true' : undefined}
+        onClick={() => setActiveId(pb.id)}
+        className={`text-left min-h-[44px] rounded-xl border p-3.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E] cursor-pointer ${
+          useScalableRail ? 'shrink-0 w-[240px] sm:w-[260px]' : 'w-full'
+        } ${
+          isSelected
+            ? 'border-[#09384E] bg-[#09384E] text-[#FAFBF4]'
+            : 'border-[#D4D7C5] bg-[#F2F4E7] text-[#09384E] hover:bg-[#E3F0F0]'
+        }`}
+      >
+        <div className="flex items-center justify-between gap-2">
+          <span
+            className={`font-mono text-[10px] font-bold uppercase tracking-[0.12em] ${
+              isSelected ? 'text-[#C39F58]' : 'text-[#8C6B2C]'
+            }`}
+          >
+            {isRecommended ? 'Active Route Match' : 'Field Manual'}
+          </span>
+          <Lock
+            className={`h-3.5 w-3.5 shrink-0 ${
+              isSelected ? 'text-[#C39F58]' : 'text-[#1B576E]'
+            }`}
+            aria-hidden="true"
+          />
+        </div>
+        <div className="mt-1 font-bold text-sm leading-snug">
+          {pb.shortLabel}
+        </div>
+      </button>
+    );
+  };
+
   return (
     <div className="space-y-5">
-      {/* Playbook Tab Switcher */}
-      <div
-        role="tablist"
-        aria-label="Corridor Operational Playbooks"
-        className="grid grid-cols-1 md:grid-cols-3 gap-2.5"
-      >
-        {CORRIDOR_PLAYBOOKS.map((pb) => {
-          const isSelected = pb.id === activeId;
-          const isRecommended = pb.id === suggestedId;
-          return (
-            <button
-              key={pb.id}
-              type="button"
-              role="tab"
-              aria-selected={isSelected}
-              onClick={() => setActiveId(pb.id)}
-              className={`text-left rounded-xl border p-3.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E] cursor-pointer ${
-                isSelected
-                  ? 'border-[#09384E] bg-[#09384E] text-[#FAFBF4]'
-                  : 'border-[#D4D7C5] bg-[#F2F4E7] text-[#09384E] hover:bg-[#E3F0F0]'
-              }`}
-            >
-              <div className="flex items-center justify-between gap-2">
-                <span
-                  className={`font-mono text-[10px] font-bold uppercase tracking-[0.12em] ${
-                    isSelected ? 'text-[#C39F58]' : 'text-[#8C6B2C]'
-                  }`}
-                >
-                  {isRecommended ? 'Active Route Match' : 'Field Manual'}
-                </span>
-                <Lock
-                  className={`h-3.5 w-3.5 shrink-0 ${
-                    isSelected ? 'text-[#C39F58]' : 'text-[#1B576E]'
-                  }`}
-                  aria-hidden="true"
-                />
-              </div>
-              <div className="mt-1 font-bold text-sm leading-snug">
-                {pb.shortLabel}
-              </div>
-            </button>
-          );
-        })}
-      </div>
+      {/* Playbook Switcher (automatically scales via HorizontalScrollRail when > 3 field manuals exist) */}
+      {useScalableRail ? (
+        <div role="group" aria-label="Corridor Operational Playbooks">
+          <HorizontalScrollRail
+            label="Corridor Operational Playbooks"
+            leftAriaLabel="Scroll playbooks left"
+            rightAriaLabel="Scroll playbooks right"
+            activeKey={playbook.id}
+            itemCount={playbookList.length}
+            fadeFromClassName="from-[#FAFBF4]"
+            trackClassName="flex items-stretch gap-2.5 overflow-x-auto no-scrollbar py-0.5"
+          >
+            {playbookList.map(renderPlaybookButton)}
+          </HorizontalScrollRail>
+        </div>
+      ) : (
+        <div
+          role="group"
+          aria-label="Corridor Operational Playbooks"
+          className="grid grid-cols-1 md:grid-cols-3 gap-2.5"
+        >
+          {playbookList.map(renderPlaybookButton)}
+        </div>
+      )}
 
       {/* Playbook Header & Stats */}
       <div className="rounded-xl border border-[#D4D7C5] bg-[#F2F4E7]/65 p-5 space-y-4">

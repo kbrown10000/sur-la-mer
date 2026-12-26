@@ -12,7 +12,14 @@ export interface LockChamberStep {
 }
 
 export interface CorridorPlaybook {
-  id: 'st-lawrence-seaway' | 'erie-oswego-mast-down' | 'gibraltar-atlantic-layover';
+  id:
+    | 'st-lawrence-seaway'
+    | 'erie-oswego-mast-down'
+    | 'gibraltar-atlantic-layover'
+    | 'pacific-puddle-jump-south-pacific'
+    | 'eastern-med-meltemi-adriatic'
+    | 'caribbean-hurricane-hole-arc'
+    | 'high-latitude-greenland-ice';
   shortLabel: string;
   kicker: string;
   title: string;
@@ -330,6 +337,238 @@ export const CORRIDOR_PLAYBOOKS: readonly CorridorPlaybook[] = [
       'Compare Variant C2 (Azores–Bermuda, 5,190 NM) and C3 (Direct Northern, 3,976 NM) in the Comparator below if you ever consider a single-season spring push.',
     ],
   },
+  {
+    id: 'pacific-puddle-jump-south-pacific',
+    shortLabel: 'South Pacific & Dateline',
+    kicker: 'CENTRAL & SOUTH PACIFIC · ±180° ANTIMERIDIAN',
+    title: 'Pacific Puddle Jump, ITCZ, Tuamotu Passes & Fiji Cyclone Playbook',
+    subtitle:
+      '7,060 NM westbound trade-wind orchestration from Santa Barbara through Hawaii, the Marquesas, Tahiti, and across the International Date Line to Fiji',
+    vesselVerdictLabel: 'PASS — Mast-Up Bluewater · May–Oct Window',
+    summary:
+      'Crossing the Pacific combines steady NE and SE trade winds with four critical tactical gates: skirting the Pacific High to Oahu, timing the narrowest ITCZ crossing into the Marquesas, hitting slack water inside Tuamotu coral atoll passes, and arriving at Port Denarau / Vuda Marina in Fiji ahead of the November 1 tropical cyclone cutoff.',
+    stats: [
+      { label: 'Full Arc Mileage', value: '7,060 NM' },
+      { label: 'Prime Window', value: 'Apr 20 – Oct 31' },
+      { label: 'Antimeridian Node', value: '+177.38°E (Fiji)' },
+      { label: 'Cyclone Cutoff', value: 'Nov 1 – Apr 30' },
+      { label: 'Diesel Reserve', value: '360 L (w/ cans)' },
+    ],
+    phases: [
+      {
+        step: '01',
+        title: 'California → Hawaii Transpac Trade-Wind Run (2,220 NM)',
+        window: 'Late Apr–May',
+        detail:
+          'Exit Santa Barbara on brisk NW coastal winds, dip south of the Pacific High (~27°–29°N) to catch steady ENE trades, and carry spare spinnaker halyards plus chafe guards for 14–16 downwind days to Honolulu.',
+      },
+      {
+        step: '02',
+        title: 'Hawaii → Marquesas Across the ITCZ (2,140 NM)',
+        window: 'May–Jun',
+        detail:
+          'Make easting early out of Oahu before squaring off toward the narrowest ITCZ doldrum band (~146°–149°W). Reserve 150–200 NM of diesel strictly for light equatorial squall gaps before catching SE trades into Taiohae Bay.',
+      },
+      {
+        step: '03',
+        title: 'Tuamotu Atoll Passes & Society Islands (780 NM)',
+        window: 'Jun–Jul',
+        detail:
+          'Cross-check SHOM charts against high-res satellite imagery before approaching Fakarava or Rangiroa. Enter atoll passes strictly at daylight slack water — never into a 6-kt wind-against-ebb standing wave.',
+      },
+      {
+        step: '04',
+        title: 'Tahiti → Tonga → Fiji Across ±180° Dateline (1,920 NM)',
+        window: 'Jul–Oct',
+        detail:
+          'Break the final 1,920 NM into manageable hops via Bora Bora, Niue, and Vava\'u (Tonga). Submit Fiji FRCS Form C2-C 48 hours prior and reach Port Denarau or Vuda cyclone pits well ahead of Nov 1.',
+      },
+    ],
+    gearAndClearanceChecklist: [
+      'Complete full standing-rig tune, autopilot linear-drive spare check, and watermaker membrane service in Santa Barbara or Honolulu.',
+      'French Polynesia: pre-file arrival notice and arrange Long-Stay Visa (VLS-TS) or repatriation bond deposit for non-EU crew prior to Nuku Hiva.',
+      'Fiji: submit FRCS Form C2-C Advance Notice 48h prior and sanitize fresh produce/honey/wood before Biosecurity Authority of Fiji (BAF) boarding.',
+      'Carry high-resolution offline satellite imagery (Ovital/SASPlanet/MBTiles) for Tuamotu, Tonga, and Fiji coral passes.',
+    ],
+    proTips: [
+      'Alternative Puddle Jump trunk: compare Cabo San Lucas → Nuku Hiva (2,660 NM direct) in the interactive route finder if departing straight from Baja.',
+      'Book Vuda Marina cyclone-pit dry storage months in advance if leaving S/V Sur La Mer in Fiji between November and April.',
+    ],
+  },
+  {
+    id: 'eastern-med-meltemi-adriatic',
+    shortLabel: 'Eastern Med & Adriatic',
+    kicker: 'MESSINA STRAIT · AEGEAN MELTEMI · ADRIATIC BORA',
+    title: 'Eastern Mediterranean, Greek e-TEPAI, Meltemi & Adriatic Bora Playbook',
+    subtitle:
+      '1,820 NM sunlit island-hopping field manual from Gibraltar through Sicily, Ionian Greece, the Cyclades, and Croatia\'s Dalmatian archipelago',
+    vesselVerdictLabel: 'PASS — Mast-Up · May–Oct Prime Season',
+    summary:
+      'Sailing east beyond the Amalfi Coast unlocks Sicily, Greece, and Croatia—all inside the Schengen Area yet governed by distinct maritime wind regimes and national yacht taxes. Master the Strait of Messina tidal gate, time summer Cyclades passages around the fierce northerly Meltemi, respect katabatic Adriatic Bora warnings, and keep Greek e-TEPAI and Croatian eNautika receipts logged.',
+    stats: [
+      { label: 'Gibraltar → Split', value: '1,820 NM' },
+      { label: 'Messina Tidal Gate', value: 'Up to 4.5 kts' },
+      { label: 'Greece e-TEPAI', value: '€120 / mo (15m)' },
+      { label: 'Croatia eNautika', value: '~€215 vignette' },
+      { label: 'Prime Window', value: 'May – Jun · Sep – Oct' },
+    ],
+    phases: [
+      {
+        step: '01',
+        title: 'Strait of Messina Tidal Gate & Sicily (240 NM)',
+        window: 'May–Jun',
+        detail:
+          'Check into Messina VTS on VHF 10 and enter precisely on the south-going tidal stream (up to 4.5 kts). Stage at Syracuse (Ortigia) before crossing 275 NM across the open Ionian Sea to Corfu.',
+      },
+      {
+        step: '02',
+        title: 'Ionian Calm vs. Aegean Meltemi Strategy',
+        window: 'Jun–Sep',
+        detail:
+          'In July–August the Cyclades experience sustained 25–35 kt northerly Meltemi blows while Corfu and the Ionian enjoy gentle 12–18 kt afternoon Maestral sea breezes. Round Cape Maleas at dawn lulls or transit the Corinth Canal (VHF 11).',
+      },
+      {
+        step: '03',
+        title: 'Adriatic Crossing & Dalmatian Bora Shelter (305 NM)',
+        window: 'May–Oct',
+        detail:
+          'Clear into Croatia at Cavtat, Dubrovnik, or Split under Q-flag and register eNautika vignette online. Whenever high pressure builds over Central Europe, shelter behind western island faces against violent NE katabatic Bora gusts.',
+      },
+      {
+        step: '04',
+        title: 'Schengen 90/180 Clock & Winter Hub Positioning',
+        window: 'Oct–Nov',
+        detail:
+          'Remember that Italy, Greece, and Croatia ALL count inside the rolling 90/180-day Schengen limit (Croatia joined Jan 2023). Pause the clock in non-Schengen Gibraltar or Montenegro if needed; top winter yards sit at Gouvia, Split/Kaštela, and Lavrion.',
+      },
+    ],
+    gearAndClearanceChecklist: [
+      'Pay mandatory Greece AADE e-TEPAI monthly cruising tax online (~€8/m LOA = €120/mo for 15m yacht) before crossing into Greek waters.',
+      'Purchase Croatia MMPI eNautika navigation safety vignette and nautical sojourn tax online upon entering Croatian territorial waters.',
+      'Rig heavy stern-to med-mooring setup: 80+ m calibrated bow chain, stern lines with chafe sleeves, passerelle, and 8 oversized fenders.',
+      'Confirm AEDIK Corinth Canal open status on VHF 11 if routing Syracuse → Athens via the Gulf of Corinth (€290 one-way toll).',
+    ],
+    proTips: [
+      'From Syracuse, compare Corfu → Split (Adriatic) versus Syracuse → Athens (Corinth Canal) directly in the Route Modeler for 1-click Aegean access.',
+      'May–June and September–October deliver warm swimming water, lighter marina congestion, and far milder Meltemi winds than peak August.',
+    ],
+  },
+  {
+    id: 'caribbean-hurricane-hole-arc',
+    shortLabel: 'Caribbean & Hurricane Holes',
+    kicker: 'BVI · WINDWARDS · BELOW-BELT GRENADA & CURAÇAO',
+    title: 'Caribbean Island-Hop & Below-Belt Hurricane-Hole Positioning Playbook',
+    subtitle:
+      '940 NM winter trade-wind arc from Tortola down the Lesser Antilles into insured below-12.5°N sanctuaries at Grenada and Curaçao',
+    vesselVerdictLabel: 'PASS — Mast-Up · Dec–May Trade Winds',
+    summary:
+      'Linking the BVI, St. Martin, Antigua, St. Lucia, the Grenadines, Grenada, and Curaçao delivers effortless line-of-sight Caribbean sailing in winter while positioning S/V Sur La Mer south of 12.5°N ahead of June–November insurance hurricane cutoffs—and closes the Grand Caribbean Loop onward to Panama or Grand Cayman.',
+    stats: [
+      { label: 'BVI → Curaçao Arc', value: '940 NM' },
+      { label: 'Prime Trade Season', value: 'Dec 1 – May 31' },
+      { label: 'Insurance Cutoff', value: 'Below 12.5°N (Jun–Nov)' },
+      { label: 'Grenada → Curaçao', value: '430 NM Downwind' },
+      { label: 'Loop Extensions', value: 'Panama · Cayman · Nassau' },
+    ],
+    phases: [
+      {
+        step: '01',
+        title: 'Leeward Warm-Up: BVI → St. Martin → Antigua (185 NM)',
+        window: 'Jan–Feb',
+        detail:
+          'Cruise flat Sir Francis Drake Channel waters in Tortola, pick a settled easting window across the Anegada Passage to St. Martin, then reach south to English & Falmouth Harbour in Antigua.',
+      },
+      {
+        step: '02',
+        title: 'Windward Channel & Grenadines Jewel Box (325 NM)',
+        window: 'Feb–Apr',
+        detail:
+          'Reef early before leaving island lees into 25-kt Windward acceleration channels between St. Lucia, St. Vincent, and Bequia. Linger in Admiralty Bay and Tobago Cays before giving Kick \'em Jenny volcano a wide western berth.',
+      },
+      {
+        step: '03',
+        title: 'Below-Belt Hurricane Positioning: Grenada & Curaçao (430 NM)',
+        window: 'May–Jun',
+        detail:
+          'Most bluewater policies require positioning south of 12.5°N by June 15–July 1. Haul out in Grenada (Clarkes Court 242-ton lift) or surf 430 NM downwind on 20-kt trades into Curaçao\'s Spanish Water Lagoon and Dutch refit yards.',
+      },
+      {
+        step: '04',
+        title: 'Grand Caribbean Loop Options (Panama / Cayman / Bahamas)',
+        window: 'Nov–May',
+        detail:
+          'From Curaçao, run 650 NM downwind (50+ NM off Colombia\'s Cabo de la Vela gap winds) to Panama & San Blas, or reach 860 NM northwest to Grand Cayman to rejoin the flagship track.',
+      },
+    ],
+    gearAndClearanceChecklist: [
+      'Pre-register vessel and crew profiles on SailClear (BVI, St. Martin, St. Lucia, SVG, Grenada) and eSeaClear (Antigua) to slash clearance time.',
+      'Complete Curaçao online ED-cards and hail Fort Nassau Port Control on VHF 12 prior to entering Willemstad or Spanish Water.',
+      'Verify active Kick \'em Jenny submarine volcano exclusion zone notice (5 NM north of Grenada) prior to transiting from Carriacou.',
+      'Obtain BVI National Parks Trust mooring permit and Tobago Cays Marine Park pass before anchoring in protected reef zones.',
+    ],
+    proTips: [
+      'Never attempt Grenada → Curaçao in reverse against 22-kt trades and 1.2-kt opposing current; sail north from Curaçao to the BVI/Puerto Rico instead.',
+      'Reserve Grenada and Curaçao hurricane-season haul-out cradles by February — prime summer slots fill rapidly.',
+    ],
+  },
+  {
+    id: 'high-latitude-greenland-ice',
+    shortLabel: 'Maine → Greenland Ice',
+    kicker: 'HIGH-LATITUDE SUBARCTIC · 44°N TO 64°N',
+    title: 'Downeast Maine, Newfoundland & West Greenland Ice-Routing Playbook',
+    subtitle:
+      '1,880 NM subarctic summer expedition navigating Cape Sable tides, Grand Banks fog, Iceberg Alley, and South Greenland Storisen pack ice',
+    vesselVerdictLabel: 'PASS (Jul–Aug Only) — Ice-Gated Corridor',
+    summary:
+      'Pushing north from Bar Harbor past Halifax and St. John\'s across the Labrador Sea to Qaqortoq and Nuuk is a true high-latitude expedition with a razor-sharp 10-week summer operating window. Respect sea-ice melt timelines, monitor daily DMI Sentinel-1 radar ice imagery via Starlink, file mandatory Arctic Command GREENPOS reports, and exit south before September gales.',
+    stats: [
+      { label: 'Maine → Nuuk', value: '1,880 NM' },
+      { label: 'Ice-Clear Window', value: 'Jun 28 – Sep 5' },
+      { label: 'Labrador Crossing', value: '845 NM Offshore' },
+      { label: 'Greenland Tide', value: '10–15 ft Swing' },
+      { label: 'Reporting System', value: 'GREENPOS Mandatory' },
+    ],
+    phases: [
+      {
+        step: '01',
+        title: 'Downeast Maine → Halifax → St. John\'s Staging (750 NM)',
+        window: 'Late Jun–Early Jul',
+        detail:
+          'Cross the mouth of the Bay of Fundy in settled SW flow, clear Canadian CBSA in Halifax, and run the Scotian Shelf to St. John\'s once Canadian Ice Service confirms Grand Banks pack ice has retreated.',
+      },
+      {
+        step: '02',
+        title: 'Labrador Sea Crossing & Cape Farewell Ice Strategy (845 NM)',
+        window: 'Jul 5–25',
+        detail:
+          'Download daily Danish Meteorological Institute (DMI) satellite ice charts before casting off St. John\'s. Stay well west of Cape Farewell\'s Storisen pack-ice tongue, maintain 24/7 radar + bow visual growler watch, and carry extra diesel for cabin heat.',
+      },
+      {
+        step: '03',
+        title: 'Qaqortoq Entry & West Greenland Fjord Leads (285 NM)',
+        window: 'Mid Jul–Aug',
+        detail:
+          'Clear into Greenland Police at Qaqortoq and activate daily GREENPOS position reports. Ride the +0.6 kt northbound West Greenland Coastal Current past Arsuk and Paamiut to Nuuk under 20+ hours of arctic daylight.',
+      },
+      {
+        step: '04',
+        title: 'Pre-Equinox Southbound Exit Window',
+        window: 'Late Aug–Sep 5',
+        detail:
+          'Do not linger past early September: autumn Icelandic lows deepen rapidly, daylight shrinks fast, and freezing spray returns across Davis Strait and the Labrador Sea.',
+      },
+    ],
+    gearAndClearanceChecklist: [
+      'Submit mandatory pre-arrival vessel, crew, SAR insurance, and itinerary filing to Joint Arctic Command (Arktisk Kommando) and Greenland Police.',
+      'Configure daily GREENPOS reporting (via Starlink email / InReach / Aasiaat Radio) throughout Greenland territorial waters.',
+      'Inspect Webasto/Espar diesel cabin heater, carry 480 L diesel (including 240 L jerry cans), thermal immersion suits, and long floating ice-pole.',
+      'Load official Danish Geodata Agency (GST) ENC charts — never rely solely on third-party vector overlays inside uncharted Greenland skerries.',
+    ],
+    proTips: [
+      'Even in July, Storisen pack ice can temporarily block Julianehaab Bight for 48–72 hours under SW winds — maintain flexible fjord bailouts at Paamiut or Arsuk.',
+      'Notice how Greenland is an autonomous Danish realm OUTSIDE the Schengen Area — sailing from Europe or Canada to Greenland does not burn Schengen days.',
+    ],
+  },
 ];
 
 export const CORRIDOR_PLAYBOOK_MAP: ReadonlyMap<string, CorridorPlaybook> =
@@ -351,6 +590,45 @@ export function pickDefaultCorridorPlaybookId(
     edgeIds.has('gibraltar-to-azores-westbound')
   ) {
     return 'gibraltar-atlantic-layover';
+  }
+  if (
+    edgeIds.has('sb-to-hawaii') ||
+    edgeIds.has('hawaii-to-marquesas') ||
+    edgeIds.has('cabo-to-marquesas') ||
+    edgeIds.has('marquesas-to-tahiti') ||
+    edgeIds.has('tahiti-to-fiji')
+  ) {
+    return 'pacific-puddle-jump-south-pacific';
+  }
+  if (
+    edgeIds.has('amalfi-to-sicily') ||
+    edgeIds.has('mallorca-to-sicily') ||
+    edgeIds.has('syracuse-to-corfu') ||
+    edgeIds.has('corfu-to-split') ||
+    edgeIds.has('corfu-to-athens') ||
+    edgeIds.has('syracuse-to-athens')
+  ) {
+    return 'eastern-med-meltemi-adriatic';
+  }
+  if (
+    edgeIds.has('st-johns-to-qaqortoq') ||
+    edgeIds.has('qaqortoq-to-nuuk') ||
+    edgeIds.has('halifax-to-st-johns') ||
+    edgeIds.has('cabot-to-st-johns') ||
+    edgeIds.has('maine-to-halifax')
+  ) {
+    return 'high-latitude-greenland-ice';
+  }
+  if (
+    edgeIds.has('st-martin-to-bvi') ||
+    edgeIds.has('bvi-to-nassau') ||
+    edgeIds.has('st-lucia-to-grenadines') ||
+    edgeIds.has('grenadines-to-grenada') ||
+    edgeIds.has('grenada-to-curacao') ||
+    edgeIds.has('curacao-to-panama') ||
+    edgeIds.has('curacao-to-grand-cayman')
+  ) {
+    return 'caribbean-hurricane-hole-arc';
   }
   return 'st-lawrence-seaway';
 }

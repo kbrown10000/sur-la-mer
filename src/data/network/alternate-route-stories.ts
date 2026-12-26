@@ -288,12 +288,12 @@ export function getAlternateRouteStory(
 
   return {
     voyageId: scenario.id,
-    shortTitle: scenario.title,
+    shortTitle: scenario.shortTitle ?? scenario.title,
     badgeLabel: 'Crew-Pitched Route',
     pitchHeadline: `${originNode?.shortName ?? scenario.originNodeId} → ${destNode?.shortName ?? scenario.destinationNodeId}`,
     whyChoose:
       scenario.tagline ||
-      'Custom alternate expedition modeled on the live 34-node, 46-corridor maritime graph.',
+      'Custom alternate expedition modeled on the live multi-basin maritime graph.',
     bestForTags: [
       'Crew Proposal',
       scenario.layovers.length > 0 ? 'Multi-Season' : 'Direct Arc',

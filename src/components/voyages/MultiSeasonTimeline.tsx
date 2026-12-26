@@ -8,6 +8,7 @@ import {
   Compass,
   Fuel,
   Lock,
+  SlidersHorizontal,
   Snowflake,
   Waves,
   Wind,
@@ -38,6 +39,7 @@ export interface MultiSeasonTimelineProps {
   onSelectLayoverHub?: (hubId: VoyageCLayoverHubId) => void;
   activeLayoverHubId?: string;
   onAdjustLayoverResume?: (monthIndex: number, day: number) => void;
+  onOpenStopCustomizer?: () => void;
 }
 
 const MONTH_SHORT = [
@@ -154,6 +156,7 @@ export default function MultiSeasonTimeline({
   onSelectLayoverHub,
   activeLayoverHubId,
   onAdjustLayoverResume,
+  onOpenStopCustomizer,
 }: MultiSeasonTimelineProps) {
   // Collect distinct 4-gate seasonal rules active along this scenario
   const seasonalGates = useMemo(() => {
@@ -280,7 +283,17 @@ export default function MultiSeasonTimeline({
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="flex flex-wrap items-end gap-3">
+          {onOpenStopCustomizer && (
+            <button
+              type="button"
+              onClick={onOpenStopCustomizer}
+              className="inline-flex min-h-[44px] sm:min-h-[38px] items-center gap-1.5 rounded-full border border-[#B08B4B] bg-[#F2F4E7] hover:bg-[#E3F0F0] px-4 py-1.5 font-mono text-[11px] font-bold uppercase tracking-[0.08em] text-[#09384E] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E]"
+            >
+              <SlidersHorizontal className="h-3.5 w-3.5 text-[#8C6B2C]" aria-hidden="true" />
+              <span>Customize Stops &amp; Nights</span>
+            </button>
+          )}
           <label className="flex flex-col gap-1">
             <span className="font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-[#53717F] flex items-center gap-1.5">
               <Calendar className="h-3.5 w-3.5 text-[#8C6B2C]" aria-hidden="true" />
@@ -467,7 +480,7 @@ export default function MultiSeasonTimeline({
                           type="button"
                           onClick={() => onSelectLayoverHub(hub.id)}
                           aria-pressed={isCurrent}
-                          className={`rounded-full border px-3 py-1 font-mono text-[10px] font-bold uppercase tracking-[0.06em] tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E] cursor-pointer ${
+                          className={`inline-flex min-h-[44px] sm:min-h-[34px] items-center rounded-full border px-3 py-1 font-mono text-[10px] font-bold uppercase tracking-[0.06em] tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E] cursor-pointer ${
                             isCurrent
                               ? 'border-[#09384E] bg-[#09384E] text-[#FAFBF4]'
                               : 'border-[#B08B4B] bg-[#FAFBF4] text-[#09384E] hover:bg-[#E3F0F0]'
@@ -482,7 +495,7 @@ export default function MultiSeasonTimeline({
 
               {/* Interactive Resume Window Adjuster */}
               {idx === 0 && onAdjustLayoverResume && (
-                <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+                <div className="mt-2.5 flex flex-wrap items-center gap-1.5 min-w-0">
                   <span className="font-mono text-[10px] font-bold uppercase tracking-[0.12em] text-[#53717F]">
                     Resume Window:
                   </span>
@@ -504,7 +517,7 @@ export default function MultiSeasonTimeline({
                         type="button"
                         onClick={() => onAdjustLayoverResume(win.monthIndex, win.day)}
                         aria-pressed={isCurrent}
-                        className={`rounded-full border px-2.5 py-0.5 font-mono text-[10px] font-bold tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E] cursor-pointer ${
+                        className={`inline-flex min-h-[44px] sm:min-h-[34px] items-center rounded-full border px-3 py-1 font-mono text-[10px] font-bold tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E] cursor-pointer ${
                           isCurrent
                             ? 'border-[#1B576E] bg-[#1B576E] text-[#FAFBF4]'
                             : 'border-[#D4D7C5] bg-[#FAFBF4] text-[#2D4E5E] hover:bg-[#E3F0F0]'
