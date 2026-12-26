@@ -131,7 +131,7 @@ export interface MonthClimatologyBrief {
 }
 
 const UNICODE_EMOJI_PATTERN =
-  /[\u{1F300}-\u{1FAFF}\u{2600}-\u{26FF}\u{2700}-\u{27BF}\u{FE0E}\u{FE0F}\u{200D}]+/gu;
+  /[\u{1F1E6}-\u{1F1FF}\u{1F300}-\u{1FAFF}\u{2600}-\u{26FF}\u{2700}-\u{27BF}\u{FE0E}\u{FE0F}\u{200D}]+/gu;
 
 /**
  * Strips leading or embedded Unicode emoji symbols so zero raw emojis ever reach
@@ -417,6 +417,11 @@ export function buildWindVectorGridGeoJSON(
 
       const endLon = Math.max(-179.5, Math.min(179.5, lon + dLon));
       const endLat = clampLat(lat + dLat);
+
+      // Guard against antimeridian clamping inverting a wind shaft (e.g. lon === -180 with dLon < 0 -> endLon = -179.5 > lon)
+      if ((dLon < 0 && endLon >= lon) || (dLon > 0 && endLon <= lon)) {
+        continue;
+      }
 
       const bearingDeg = computeBearingDeg(lon, lat, endLon, endLat);
       const directionLabel = bearingToCompassLabel(bearingDeg);

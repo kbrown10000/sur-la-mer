@@ -1,14 +1,20 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import React from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import {
   classifyScenarioRegion,
   VOYAGE_REGION_FILTERS,
 } from '@/components/voyages/AlternateRouteBallot';
+import CorridorPlaybookPanel from '@/components/voyages/CorridorPlaybookPanel';
 import { groupNavNodesByRegion } from '@/components/voyages/OriginDestSearchBar';
 import { CORRIDOR_TACTICAL_BRIEFINGS } from '@/data/network/corridor-briefings';
-import { CORRIDOR_PLAYBOOKS } from '@/data/network/corridor-playbooks';
-import { CORRIDOR_EDGES } from '@/data/network/corridors';
+import {
+  CORRIDOR_PLAYBOOKS,
+  type CorridorPlaybook,
+} from '@/data/network/corridor-playbooks';
+import { CORRIDOR_EDGES, getRouteGraph } from '@/data/network/corridors';
 import { NAV_NODES } from '@/data/network/nodes';
 import { NETWORK_PORT_DOSSIERS } from '@/data/network/port-dossiers';
 import { CURATED_VOYAGE_PRESETS } from '@/data/network/voyage-presets';
@@ -35,7 +41,10 @@ import {
   computeVoyageRegulatoryLedger,
   EU_SCHENGEN_COUNTRIES,
 } from '@/lib/regulatory-ledger';
-import { buildWindVectorGridGeoJSON } from '@/lib/voyage-chart-overlays';
+import {
+  buildWindVectorGridGeoJSON,
+  stripEmojiPrefix,
+} from '@/lib/voyage-chart-overlays';
 import type {
   CorridorEdge,
   NavNode,
@@ -44,7 +53,8 @@ import type {
 } from '@/types/routing';
 import type { ClimatologyBasinId } from '@/types/voyage';
 
-const RAW_EMOJI_REGEX = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{26FF}\u{2700}-\u{27BF}]/u;
+const RAW_EMOJI_REGEX =
+  /[\u{1F1E6}-\u{1F1FF}\u{1F300}-\u{1FAFF}\u{2600}-\u{26FF}\u{2700}-\u{27BF}]/u;
 
 function makeNode(
   id: string,
@@ -699,6 +709,301 @@ describe('Phase 4A: Global Engine, Antimeridian Bounds, Climatology, Sovereign L
       expect(CORRIDOR_TACTICAL_BRIEFINGS.size).toBe(35);
       expect(CORRIDOR_PLAYBOOKS).toHaveLength(3);
       expect(buildStormZonesGeoJSON(9).features).toHaveLength(2);
+    });
+  });
+
+  describe('6. Iteration 2 Hardening Regressions', () => {
+    it('ranks open zero-layover multi-caution routes (4 cautions vs 36d layover AND 10 cautions vs 164d layover) #1 in lowest-risk mode while preserving Gibraltar -> Toronto Nov 15 winter layover', () => {
+      const buildMultiCautionGraph = (
+        cautionLegCount: number,
+        detourBlockStartMmDd: string,
+        detourBlockEndMmDd: string
+      ): RouteGraph => {
+        const nodes = new Map<string, NavNode>();
+        const edges = new Map<string, CorridorEdge>();
+        nodes.set('origin', makeNode('origin', 'Origin Hub', 25.77, -80.19, 'US', true));
+        nodes.set('dest', makeNode('dest', 'Destination', 43.64, -79.39, 'CA', false));
+        nodes.set('detour-mid', makeNode('detour-mid', 'Northern Detour', 47.56, -52.71, 'CA', false));
+
+        const legDist = Math.round(2400 / cautionLegCount);
+        let prevId = 'origin';
+        for (let i = 1; i <= cautionLegCount; i += 1) {
+          const nextId = i === cautionLegCount ? 'dest' : `wp-${i}`;
+          if (nextId !== 'dest') {
+            nodes.set(
+              nextId,
+              makeNode(nextId, `Waypoint ${i}`, 26 + i * 1.5, -79 + i * 0.5, 'US', false)
+            );
+          }
+          edges.set(
+            `direct-leg-${i}`,
+            makeEdge(
+              `direct-leg-${i}`,
+              prevId,
+              nextId,
+              legDist,
+              [
+                [-80, 26 + (i - 1) * 1.5],
+                [-79, 26 + i * 1.5],
+              ],
+              {
+                constraints: {
+                  seasonalGates: [
+                    {
+                      gateType: 'sea-ice-icebergs',
+                      label: `Caution Gate ${i}`,
+                      windows: [
+                        {
+                          startMmDd: '01-01',
+                          endMmDd: '12-31',
+                          severity: 'CAUTION',
+                          note: `Persistent shoulder caution ${i}`,
+                        },
+                      ],
+                      authority: 'USCG/CCG',
+                      lastVerifiedYear: 2026,
+                    },
+                  ],
+                  hazardTags: [],
+                },
+              }
+            )
+          );
+          prevId = nextId;
+        }
+
+        // Longer 3,200 NM detour hitting a BLOCKED gate -> Stage 2 synthesizes layover -> washes to PASS
+        edges.set(
+          'detour-leg-1',
+          makeEdge(
+            'detour-leg-1',
+            'origin',
+            'detour-mid',
+            1700,
+            [
+              [-80.19, 25.77],
+              [-52.71, 47.56],
+            ],
+            {
+              constraints: {
+                seasonalGates: [
+                  {
+                    gateType: 'sea-ice-icebergs',
+                    label: 'Detour Pack Ice Closure',
+                    windows: [
+                      {
+                        startMmDd: detourBlockStartMmDd,
+                        endMmDd: detourBlockEndMmDd,
+                        severity: 'BLOCKED',
+                        note: 'Blocked until spring melt',
+                      },
+                    ],
+                    authority: 'CCG',
+                    lastVerifiedYear: 2026,
+                  },
+                ],
+                hazardTags: ['sea-ice'],
+              },
+            }
+          )
+        );
+        edges.set(
+          'detour-leg-2',
+          makeEdge('detour-leg-2', 'detour-mid', 'dest', 1500, [
+            [-52.71, 47.56],
+            [-79.39, 43.64],
+          ])
+        );
+
+        return { nodes, edges };
+      };
+
+      // Case A: 4 cautions (risk 240) vs 36-day layover-laundered PASS detour (risk 234)
+      const fourCautionGraph = buildMultiCautionGraph(4, '12-01', '06-05');
+      const res4 = findNavigableRoutes(
+        {
+          originNodeId: 'origin',
+          destinationNodeId: 'dest',
+          startDateIso: '2028-05-01',
+          mode: 'lowest-risk',
+          allowMultiSeasonLayovers: true,
+          maxCandidates: 4,
+        },
+        fourCautionGraph,
+        SUR_LA_MER_ENVELOPE
+      );
+      expect(res4.candidates.length).toBeGreaterThanOrEqual(2);
+      expect(res4.candidates[0].totalDistanceNM).toBe(2400);
+      expect(res4.candidates[0].timeline.layovers).toHaveLength(0);
+      expect(res4.candidates[0].overallVerdict).toBe('CAUTION');
+      const laundered36 = res4.candidates.find((c) => c.totalDistanceNM === 3200);
+      expect(laundered36).toBeDefined();
+      expect(laundered36?.timeline.layovers.length).toBeGreaterThan(0);
+      expect(laundered36?.totalLayoverDays).toBeGreaterThanOrEqual(30);
+
+      // Case B: 10 cautions (risk 600) vs 164-day winter layover-laundered PASS detour (risk 540)
+      const tenCautionGraph = buildMultiCautionGraph(10, '11-15', '06-12');
+      const res10 = findNavigableRoutes(
+        {
+          originNodeId: 'origin',
+          destinationNodeId: 'dest',
+          startDateIso: '2028-01-01',
+          mode: 'lowest-risk',
+          allowMultiSeasonLayovers: true,
+          maxCandidates: 4,
+        },
+        tenCautionGraph,
+        SUR_LA_MER_ENVELOPE
+      );
+      expect(res10.candidates.length).toBeGreaterThanOrEqual(2);
+      expect(res10.candidates[0].totalDistanceNM).toBe(2400);
+      expect(res10.candidates[0].timeline.layovers).toHaveLength(0);
+      expect(res10.candidates[0].overallVerdict).toBe('CAUTION');
+      const laundered164 = res10.candidates.find((c) => c.totalDistanceNM === 3200);
+      expect(laundered164).toBeDefined();
+      expect(laundered164?.timeline.layovers.length).toBeGreaterThan(0);
+      expect(laundered164?.totalLayoverDays).toBeGreaterThanOrEqual(150);
+
+      // Case C: Real 34-node graph Gibraltar -> Toronto departing 2027-11-15 still resolves via winter layover across all 5 modes
+      const realGraph = getRouteGraph();
+      for (const mode of [
+        'compare-all',
+        'mast-up-only',
+        'lowest-risk',
+        'shortest',
+        'fastest',
+      ] as const) {
+        const gibRes = findNavigableRoutes(
+          {
+            originNodeId: 'gibraltar',
+            destinationNodeId: 'toronto',
+            startDateIso: '2027-11-15',
+            mode,
+            allowMultiSeasonLayovers: true,
+            maxCandidates: 3,
+          },
+          realGraph,
+          SUR_LA_MER_ENVELOPE
+        );
+        expect(gibRes.candidates.length, `Mode ${mode} should find candidates`).toBeGreaterThan(0);
+        expect(gibRes.candidates[0].overallVerdict, `Mode ${mode} must not be BLOCKED`).not.toBe(
+          'BLOCKED'
+        );
+        expect(gibRes.candidates[0].timeline.layovers.length).toBeGreaterThan(0);
+      }
+    });
+
+    it('double-clamps extreme polar bounds (|lat| >= 89) so latMin <= latMax always holds', () => {
+      const northPole = computeAntimeridianSafeBounds([[0, 89]], 1);
+      expect(northPole.latMin).toBeLessThanOrEqual(northPole.latMax);
+      expect(northPole.sw[1]).toBeLessThanOrEqual(northPole.ne[1]);
+      expect(northPole.latMin).toBe(85);
+      expect(northPole.latMax).toBe(85);
+
+      const southPole = computeAntimeridianSafeBounds([[0, -89]], 1);
+      expect(southPole.latMin).toBeLessThanOrEqual(southPole.latMax);
+      expect(southPole.sw[1]).toBeLessThanOrEqual(southPole.ne[1]);
+      expect(southPole.latMin).toBe(-85);
+      expect(southPole.latMax).toBe(-85);
+    });
+
+    it('strips Regional Indicator flag emojis and prevents antimeridian wind-shaft direction inversion at lon === -180', () => {
+      expect(stripEmojiPrefix('🇫🇯 Fiji Cyclone Belt')).toBe('Fiji Cyclone Belt');
+      expect(stripEmojiPrefix('🇳🇴 North Sea Gale')).toBe('North Sea Gale');
+
+      // Bounds centered directly on 180° (170..190) with odd cols so a sample lands squarely on lon === -180
+      const datelineGrid = buildWindVectorGridGeoJSON(
+        { lonMin: 170, lonMax: 190, latMin: -25, latMax: 25 },
+        7,
+        5
+      );
+      const shafts = datelineGrid.features.filter((f) => f.properties.kind === 'shaft');
+      expect(shafts.length).toBeGreaterThan(0);
+      for (const shaft of shafts) {
+        const [[startLon], [endLon]] = shaft.geometry.coordinates;
+        const { uEast } = shaft.properties;
+        if (uEast < -0.02) {
+          expect(endLon).toBeLessThan(startLon);
+        } else if (uEast > 0.02) {
+          expect(endLon).toBeGreaterThan(startLon);
+        }
+      }
+    });
+
+    it('emits symmetric EU Customs Union arrival clearance on reverse NO -> ES crossing without duplicate Schengen immigration stamp', () => {
+      const nodes = new Map<string, NavNode>([
+        ['bergen', makeNode('bergen', 'Bergen', 60.39, 5.32, 'NO')],
+        ['vigo', makeNode('vigo', 'Vigo', 42.24, -8.72, 'ES')],
+      ]);
+      const edges = new Map<string, CorridorEdge>([
+        [
+          'bergen-to-vigo',
+          makeEdge('bergen-to-vigo', 'bergen', 'vigo', 1100, [
+            [5.32, 60.39],
+            [-8.72, 42.24],
+          ]),
+        ],
+      ]);
+      const scenario: VoyageScenario = {
+        id: 'test-no-to-es',
+        slug: 'test-no-to-es',
+        title: 'Bergen -> Vigo',
+        tagline: 'Reverse non-EU Schengen to EU Customs Union crossing',
+        vesselProfileId: SUR_LA_MER_ENVELOPE.id,
+        originNodeId: 'bergen',
+        destinationNodeId: 'vigo',
+        defaultStartDateIso: '2028-07-01',
+        corridorRefs: [{ edgeId: 'bergen-to-vigo', direction: 'forward' }],
+        layovers: [],
+        bounds: { lonMin: -12, lonMax: 8, latMin: 40, latMax: 62 },
+      };
+
+      const ledger = computeVoyageRegulatoryLedger(
+        scenario,
+        nodes,
+        edges,
+        SUR_LA_MER_ENVELOPE
+      );
+      expect(ledger.clearances).toHaveLength(1);
+      const clearance = ledger.clearances[0];
+      expect(clearance.rule.id).toBe('eu-customs-union-arrival-es');
+      expect(clearance.rule.id).not.toMatch(/^schengen-entry-/);
+      expect(clearance.rule.jurisdiction).toMatch(/EU Customs Union/i);
+      expect(clearance.rule.procedure).toMatch(/without a new Schengen passport immigration stamp/i);
+      expect(RAW_EMOJI_REGEX.test(clearance.rule.procedure)).toBe(false);
+    });
+
+    it('renders CorridorPlaybookPanel with 7 playbooks using role="group" and aria-pressed (zero role="tablist" wrapping scroll arrows)', () => {
+      const sevenPlaybooks: CorridorPlaybook[] = [
+        ...CORRIDOR_PLAYBOOKS,
+        ...(['pacific-trades', 'med-meltemi', 'caribbean-island-hop', 'north-atlantic-greenland'] as const).map(
+          (suffix, idx) => ({
+            ...CORRIDOR_PLAYBOOKS[0],
+            id: suffix as unknown as CorridorPlaybook['id'],
+            shortLabel: `Synthetic Field Manual ${idx + 4}`,
+            title: `Synthetic Playbook ${idx + 4}`,
+          })
+        ),
+      ];
+
+      const html = renderToStaticMarkup(
+        React.createElement(CorridorPlaybookPanel, {
+          scenario: CURATED_VOYAGE_PRESETS[0],
+          playbooks: sevenPlaybooks,
+        })
+      );
+
+      expect(html).not.toContain('role="tablist"');
+      expect(html).not.toContain('role="tab"');
+      expect(html).toContain('role="group"');
+      expect(html).toContain('aria-label="Corridor Operational Playbooks"');
+      expect(html).toContain('aria-pressed="true"');
+      expect(html).toContain('aria-pressed="false"');
+      // Confirms scalable HorizontalScrollRail activated for 7 playbooks
+      expect(html).toContain('Scroll playbooks left');
+      expect(html).toContain('Scroll playbooks right');
+      expect(RAW_EMOJI_REGEX.test(html)).toBe(false);
+      expect(html).not.toContain('NaN');
     });
   });
 });

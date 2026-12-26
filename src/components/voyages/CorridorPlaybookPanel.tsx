@@ -20,11 +20,15 @@ import type { VoyageScenario } from '@/types/routing';
 
 export interface CorridorPlaybookPanelProps {
   scenario: VoyageScenario;
+  playbooks?: readonly CorridorPlaybook[];
 }
 
 export default function CorridorPlaybookPanel({
   scenario,
+  playbooks,
 }: CorridorPlaybookPanelProps) {
+  const playbookList =
+    playbooks && playbooks.length > 0 ? playbooks : CORRIDOR_PLAYBOOKS;
   const suggestedId = pickDefaultCorridorPlaybookId(scenario);
   const [activeId, setActiveId] = useState<CorridorPlaybook['id']>(suggestedId);
 
@@ -33,24 +37,25 @@ export default function CorridorPlaybookPanel({
   }, [suggestedId, scenario.id]);
 
   const playbook =
-    CORRIDOR_PLAYBOOK_MAP.get(activeId) ?? CORRIDOR_PLAYBOOKS[0];
+    playbookList.find((pb) => pb.id === activeId) ??
+    CORRIDOR_PLAYBOOK_MAP.get(activeId) ??
+    playbookList[0];
 
   const maxAbsLift = Math.max(
     1,
     ...(playbook.locks?.map((l) => Math.abs(l.cumulativeLiftFt)) ?? [1])
   );
 
-  const useScalableRail = CORRIDOR_PLAYBOOKS.length > 3;
+  const useScalableRail = playbookList.length > 3;
 
-  const renderTabButton = (pb: CorridorPlaybook) => {
+  const renderPlaybookButton = (pb: CorridorPlaybook) => {
     const isSelected = pb.id === activeId;
     const isRecommended = pb.id === suggestedId;
     return (
       <button
         key={pb.id}
         type="button"
-        role="tab"
-        aria-selected={isSelected}
+        aria-pressed={isSelected}
         data-rail-active={isSelected ? 'true' : undefined}
         onClick={() => setActiveId(pb.id)}
         className={`text-left min-h-[44px] rounded-xl border p-3.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E] cursor-pointer ${
@@ -85,28 +90,28 @@ export default function CorridorPlaybookPanel({
 
   return (
     <div className="space-y-5">
-      {/* Playbook Tab Switcher (automatically scales via HorizontalScrollRail when > 3 field manuals exist) */}
+      {/* Playbook Switcher (automatically scales via HorizontalScrollRail when > 3 field manuals exist) */}
       {useScalableRail ? (
-        <div role="tablist" aria-label="Corridor Operational Playbooks">
+        <div role="group" aria-label="Corridor Operational Playbooks">
           <HorizontalScrollRail
             label="Corridor Operational Playbooks"
             leftAriaLabel="Scroll playbooks left"
             rightAriaLabel="Scroll playbooks right"
             activeKey={activeId}
-            itemCount={CORRIDOR_PLAYBOOKS.length}
+            itemCount={playbookList.length}
             fadeFromClassName="from-[#FAFBF4]"
             trackClassName="flex items-stretch gap-2.5 overflow-x-auto no-scrollbar py-0.5"
           >
-            {CORRIDOR_PLAYBOOKS.map(renderTabButton)}
+            {playbookList.map(renderPlaybookButton)}
           </HorizontalScrollRail>
         </div>
       ) : (
         <div
-          role="tablist"
+          role="group"
           aria-label="Corridor Operational Playbooks"
           className="grid grid-cols-1 md:grid-cols-3 gap-2.5"
         >
-          {CORRIDOR_PLAYBOOKS.map(renderTabButton)}
+          {playbookList.map(renderPlaybookButton)}
         </div>
       )}
 

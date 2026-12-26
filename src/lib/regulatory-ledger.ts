@@ -532,6 +532,37 @@ function createSchengenRule(toZone: string): BorderClearanceRule {
   }
 }
 
+function createEuCustomsUnionArrivalRule(toZone: string): BorderClearanceRule {
+  const countryLabelByZone: Record<string, string> = {
+    PT: 'Portugal',
+    ES: 'Spain',
+    FR: 'France',
+    IT: 'Italy',
+    GR: 'Greece',
+    HR: 'Croatia',
+    SE: 'Sweden',
+    DK: 'Denmark',
+    FI: 'Finland',
+    DE: 'Germany',
+    NL: 'Netherlands',
+  };
+  const countryLabel = countryLabelByZone[toZone] ?? toZone;
+  return {
+    id: `eu-customs-union-arrival-${toZone.toLowerCase()}`,
+    jurisdiction: `${countryLabel} (EU Customs Union Arrival)`,
+    triggerOnEnteringCustomsZone: toZone,
+    authority: `${countryLabel} National Customs Authority (EU Customs Union)`,
+    procedure:
+      'Arriving from a non-EU Schengen state (such as Norway) into the EU Customs Union requires customs and vessel VAT / Temporary Admission declaration at an authorized customs port, without a new Schengen passport immigration stamp.',
+    skipperOnlyShoreRule: false,
+    inTransitExemptionNote:
+      'Intra-Schengen crossing — no duplicate Schengen immigration entry stamp is issued and the 90/180-day Schengen clock continues uninterrupted.',
+    restrictionsWarning:
+      'Declare dutiable stores, fuel, and crew goods exceeding EU allowances; confirm non-EU yacht 18-month EU VAT Temporary Admission documentation.',
+    lastVerifiedYear: 2026,
+  };
+}
+
 function toNodeMap(
   nodes: ReadonlyMap<string, NavNode> | readonly NavNode[]
 ): ReadonlyMap<string, NavNode> {
@@ -625,11 +656,17 @@ export function computeVoyageRegulatoryLedger(
 
       if (SCHENGEN_ZONES.has(toZone)) {
         // Emit Schengen 90/180 entry when crossing from a non-Schengen zone into Schengen;
-        // for non-EU Schengen states like Norway, emit separate sovereign customs clearance when arriving from EU Schengen.
+        // for non-EU Schengen states like Norway, emit separate sovereign customs clearance when arriving from EU Schengen,
+        // and emit an EU Customs Union arrival notice (no duplicate Schengen immigration stamp) on the reverse crossing.
         if (!SCHENGEN_ZONES.has(effectiveFromZone)) {
           sovereignRule = createSchengenRule(toZone);
         } else if (NON_EU_CUSTOMS_SCHENGEN_ZONES.has(toZone)) {
           sovereignRule = SOVEREIGN_CLEARANCE_BY_ZONE.get(toZone);
+        } else if (
+          NON_EU_CUSTOMS_SCHENGEN_ZONES.has(effectiveFromZone) &&
+          !NON_EU_CUSTOMS_SCHENGEN_ZONES.has(toZone)
+        ) {
+          sovereignRule = createEuCustomsUnionArrivalRule(toZone);
         }
       } else {
         sovereignRule = SOVEREIGN_CLEARANCE_BY_ZONE.get(toZone);

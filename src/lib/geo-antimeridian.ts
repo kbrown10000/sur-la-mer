@@ -122,8 +122,8 @@ export function computeAntimeridianSafeBounds(
     ? Math.min(360, maxLon360 + safePad)
     : Math.min(180, maxLon180 + safePad);
   const latClamp = safePad > 0 ? 85 : 90;
-  const latMin = Math.max(-latClamp, minLat - safePad);
-  const latMax = Math.min(latClamp, maxLat + safePad);
+  const latMin = Math.max(-latClamp, Math.min(latClamp, minLat - safePad));
+  const latMax = Math.max(-latClamp, Math.min(latClamp, maxLat + safePad));
 
   return {
     lonMin,

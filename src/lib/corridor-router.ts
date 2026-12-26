@@ -460,6 +460,15 @@ function compareCandidates(
       return a.totalDistanceNM - b.totalDistanceNM;
 
     case 'lowest-risk': {
+      const aHasLayover = a.timeline.layovers.length > 0 || a.totalLayoverDays > 0;
+      const bHasLayover = b.timeline.layovers.length > 0 || b.totalLayoverDays > 0;
+      const aOpenDirect =
+        !aHasLayover && (a.overallVerdict === 'PASS' || a.overallVerdict === 'CAUTION');
+      const bOpenDirect =
+        !bHasLayover && (b.overallVerdict === 'PASS' || b.overallVerdict === 'CAUTION');
+      if (aOpenDirect && bHasLayover) return -1;
+      if (bOpenDirect && aHasLayover) return 1;
+
       const aRisk = computeCandidateRiskScore(a);
       const bRisk = computeCandidateRiskScore(b);
       if (aRisk !== bRisk) return aRisk - bRisk;

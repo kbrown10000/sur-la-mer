@@ -165,10 +165,12 @@ function computeScenarioBounds(
   if (coords.length === 0) {
     const b = scenario.bounds;
     const crosses = b.lonMax > 180 || b.lonMin > b.lonMax;
+    const unwrappedMax = b.lonMin > b.lonMax ? b.lonMax + 360 : b.lonMax;
     return {
       ...b,
+      lonMax: unwrappedMax,
       sw: [b.lonMin, b.latMin],
-      ne: [b.lonMax, b.latMax],
+      ne: [unwrappedMax, b.latMax],
       crossesAntimeridian: crosses,
     };
   }
@@ -1747,7 +1749,7 @@ export default function VoyageCorridorMap({
                 <span>Hydrographic Schematic View (Static SVG Fallback)</span>
               </span>
               <span className="font-mono text-[10px] text-[#53717F] tabular-nums">
-                {climatologyBrief.monthShort} {routeDerivedYear} &bull; Lat {bounds.latMin.toFixed(1)}°..{bounds.latMax.toFixed(1)}° &bull; Lon {bounds.lonMin.toFixed(1)}°..{bounds.lonMax.toFixed(1)}°
+                {climatologyBrief.monthShort} {routeDerivedYear} &bull; Lat {bounds.latMin.toFixed(1)}°..{bounds.latMax.toFixed(1)}° &bull; Lon {normalizeLon180(bounds.lonMin).toFixed(1)}°..{normalizeLon180(bounds.lonMax).toFixed(1)}°
               </span>
             </div>
 
