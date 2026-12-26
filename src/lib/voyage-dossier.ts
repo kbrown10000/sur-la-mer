@@ -33,10 +33,29 @@ import {
   computeVoyageBudget,
   sanitizeVoyageBudgetOptions,
 } from '@/lib/voyage-budget';
+import {
+  buildPreDepartureChecklist,
+  sanitizeChecklistStatusMap,
+  sanitizeCustomReadinessItems,
+  summarizeReadinessProgress,
+} from '@/lib/readiness-checklist';
+import {
+  deriveLegTimezoneOffsetHours,
+  generateOffshoreWatchBill,
+  isMultiDayOffshoreLeg,
+  sanitizeWatchBillConfig,
+} from '@/lib/watch-bill';
 import type {
   VoyageBudgetOptions,
   VoyageBudgetSummary,
 } from '@/types/budget';
+import type {
+  ChecklistItemStatus,
+  CustomReadinessItem,
+  ReadinessChecklistItem,
+  WatchBillConfig,
+  WatchBillSchedule,
+} from '@/types/readiness';
 import type { PlannerAnchorage } from '@/types/planner';
 import type { CanonicalPortSlug } from '@/types/ports';
 import type {
@@ -229,11 +248,17 @@ export interface VoyageDossierDraftPayload {
   namingMode?: NamingDisplayMode;
   customAnchorages?: PlannerAnchorage[];
   budgetOptions?: Partial<VoyageBudgetOptions>;
+  watchBillConfig?: Partial<WatchBillConfig>;
+  checklistStatus?: Record<string, ChecklistItemStatus>;
+  customChecklistItems?: CustomReadinessItem[];
   createdAtIso: string;
 }
 
 export interface VoyageDossierBuildOptions {
   budgetOptions?: Partial<VoyageBudgetOptions>;
+  watchBillConfig?: Partial<WatchBillConfig>;
+  checklistStatus?: Record<string, ChecklistItemStatus>;
+  customChecklistItems?: CustomReadinessItem[];
 }
 
 export interface VoyageDossierData {
@@ -325,6 +350,15 @@ export interface VoyageDossierData {
   };
   // Section 7: Cruising Kitty, Voyage Budget & Per-Berth Estimate
   budgetAndKitty: VoyageBudgetSummary;
+  // Section 8: Offshore Watch Bill & Pre-Departure Readiness Checklist
+  watchBillAndReadiness: {
+    qualifyingLegsCount: number;
+    activeLegLabel: string;
+    watchBill: WatchBillSchedule;
+    checklist: ReadinessChecklistItem[];
+    checklistStatus: Record<string, ChecklistItemStatus>;
+    completionPct: number;
+  };
 }
 
 export interface BuildVoyageDossierUrlOptions {
@@ -613,6 +647,29 @@ export function loadVoyageDossierDraft(draftKey: string): VoyageDossierDraftPayl
         return null;
       }
       parsed.budgetOptions = sanitizeVoyageBudgetOptions(parsed.budgetOptions);
+    }
+
+    if (parsed.watchBillConfig !== undefined) {
+      if (!isPlainRecord(parsed.watchBillConfig)) {
+        return null;
+      }
+      parsed.watchBillConfig = sanitizeWatchBillConfig(parsed.watchBillConfig);
+    }
+
+    if (parsed.checklistStatus !== undefined) {
+      if (!isPlainRecord(parsed.checklistStatus)) {
+        return null;
+      }
+      parsed.checklistStatus = sanitizeChecklistStatusMap(parsed.checklistStatus);
+    }
+
+    if (parsed.customChecklistItems !== undefined) {
+      if (!Array.isArray(parsed.customChecklistItems)) {
+        return null;
+      }
+      parsed.customChecklistItems = sanitizeCustomReadinessItems(
+        parsed.customChecklistItems
+      );
     }
 
     const scenario = parsed.scenario;
@@ -1214,6 +1271,77 @@ export function buildVoyageDossierData(
     NAV_NODE_MAP
   );
 
+  // Section 8: Offshore Watch Bill & Pre-Departure Readiness Checklist
+  const qualifyingOffshoreLegs = timeline.legs.filter((leg) => {
+    const edge = CORRIDOR_EDGE_MAP.get(leg.edgeId);
+    return edge ? isMultiDayOffshoreLeg(leg, edge) : false;
+  });
+
+  const requestedLegNum =
+    typeof options?.watchBillConfig?.legNumber === 'number' &&
+    options.watchBillConfig.legNumber >= 1 &&
+    options.watchBillConfig.legNumber <= timeline.legs.length
+      ? options.watchBillConfig.legNumber
+      : typeof options?.watchBillConfig?.selectedWatchLegNumber === 'number' &&
+          options.watchBillConfig.selectedWatchLegNumber >= 1 &&
+          options.watchBillConfig.selectedWatchLegNumber <= timeline.legs.length
+        ? options.watchBillConfig.selectedWatchLegNumber
+        : null;
+
+  const activeWatchLeg =
+    (requestedLegNum !== null ? timeline.legs[requestedLegNum - 1] : null) ??
+    qualifyingOffshoreLegs[0] ??
+    timeline.legs[0] ??
+    null;
+
+  const watchFromNode = activeWatchLeg
+    ? NAV_NODE_MAP.get(activeWatchLeg.fromNodeId)
+    : undefined;
+  const watchToNode = activeWatchLeg
+    ? NAV_NODE_MAP.get(activeWatchLeg.toNodeId)
+    : undefined;
+  const derivedWatchTz =
+    watchFromNode && watchToNode
+      ? deriveLegTimezoneOffsetHours(watchFromNode.lon, watchToNode.lon)
+      : 0;
+
+  const resolvedWatchConfig = sanitizeWatchBillConfig(
+    options?.watchBillConfig,
+    {
+      legNumber: activeWatchLeg ? activeWatchLeg.legIndex + 1 : 0,
+      timezoneOffsetHours: derivedWatchTz,
+    }
+  );
+  const watchBill = generateOffshoreWatchBill(resolvedWatchConfig, {
+    daysCount: 3,
+  });
+
+  const activeLegLabel = activeWatchLeg
+    ? `L${String(activeWatchLeg.legIndex + 1).padStart(2, '0')}: ${
+        watchFromNode?.shortName ?? activeWatchLeg.fromNodeId
+      } -> ${watchToNode?.shortName ?? activeWatchLeg.toNodeId} (${Math.round(
+        activeWatchLeg.distanceNM
+      ).toLocaleString()} NM · ${activeWatchLeg.underwayDays.toFixed(1)}d)`
+    : `${scenario.title} (Whole-Voyage Watch Bill)`;
+
+  const safeCustomChecklistItems = sanitizeCustomReadinessItems(
+    options?.customChecklistItems ?? []
+  );
+  const safeChecklistStatus = sanitizeChecklistStatusMap(
+    options?.checklistStatus ?? {}
+  );
+  const checklist = buildPreDepartureChecklist(
+    scenario,
+    timeline,
+    ledger,
+    vessel,
+    safeCustomChecklistItems
+  );
+  const checklistSummary = summarizeReadinessProgress(
+    checklist,
+    safeChecklistStatus
+  );
+
   const layoverNodeIds = new Set(scenario.layovers.map((l) => l.nodeId));
   const originNode = NAV_NODE_MAP.get(scenario.originNodeId);
   const destNode = NAV_NODE_MAP.get(scenario.destinationNodeId);
@@ -1606,6 +1734,14 @@ export function buildVoyageDossierData(
       crewChangeWindows,
     },
     budgetAndKitty,
+    watchBillAndReadiness: {
+      qualifyingLegsCount: qualifyingOffshoreLegs.length,
+      activeLegLabel,
+      watchBill,
+      checklist,
+      checklistStatus: safeChecklistStatus,
+      completionPct: checklistSummary.completionPct,
+    },
   };
 }
 
