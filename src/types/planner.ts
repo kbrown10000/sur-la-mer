@@ -4,6 +4,8 @@ export type PlannerAnchorageKind = 'anchorage' | 'harbor' | 'waypoint';
 
 export interface PlannerAnchorage {
   id: string;
+  voyageId?: string;
+  corridorId?: string | null;
   legNumber: number;
   tier: PlannerAnchorageTier;
   kind: PlannerAnchorageKind;

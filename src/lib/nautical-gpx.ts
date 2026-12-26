@@ -1,3 +1,4 @@
+import { NETWORK_PORT_DOSSIER_MAP } from '@/data/network/port-dossiers';
 import { calculateDistanceNM, calculateBearing } from '@/lib/voyage-math';
 import {
   ApproachLeg,
@@ -524,7 +525,180 @@ interface ResolvedGpxLeg {
   fromNodeId: string;
   toNodeId: string;
   anchorNightsAtDest: number;
+  selectedAnchorageIds?: string[];
+  intermediateNightsByStop?: Record<string, number>;
   orderedWaypoints: [number, number][];
+}
+
+interface ResolvedIntermediateGpxStop {
+  id: string;
+  name: string;
+  lat: number;
+  lon: number;
+  sym: string;
+  desc: string;
+  nights: number;
+}
+
+const GPX_FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+
+function slugifyGpxStop(input: string): string {
+  return input
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 48);
+}
+
+function getSafeStopNights(
+  nightsMap: Record<string, number> | undefined,
+  stopId: string
+): number {
+  if (!nightsMap || typeof nightsMap !== 'object' || GPX_FORBIDDEN_KEYS.has(stopId)) {
+    return 0;
+  }
+  if (!Object.hasOwn(nightsMap, stopId)) {
+    return 0;
+  }
+  const val = nightsMap[stopId];
+  return typeof val === 'number' && Number.isFinite(val)
+    ? Math.max(0, Math.round(val))
+    : 0;
+}
+
+function resolveLegIntermediateStops(
+  leg: ResolvedGpxLeg,
+  customAnchorages?: readonly PlannerAnchorage[]
+): ResolvedIntermediateGpxStop[] {
+  const selectedIds = new Set(
+    Array.isArray(leg.selectedAnchorageIds) ? leg.selectedAnchorageIds : []
+  );
+  const stops: ResolvedIntermediateGpxStop[] = [];
+  const seenIds = new Set<string>();
+
+  const pushStop = (stop: ResolvedIntermediateGpxStop) => {
+    if (seenIds.has(stop.id)) return;
+    if (!Number.isFinite(stop.lat) || !Number.isFinite(stop.lon)) return;
+    seenIds.add(stop.id);
+    stops.push({
+      ...stop,
+      lat: clampCoordinate(stop.lat, -90, 90),
+      lon: clampCoordinate(stop.lon, -180, 180),
+    });
+  };
+
+  // 1. Selected curated port-dossier anchorages
+  if (selectedIds.size > 0) {
+    const destDossier = NETWORK_PORT_DOSSIER_MAP.get(leg.toNodeId);
+    if (destDossier?.anchorages) {
+      for (const spot of destDossier.anchorages) {
+        const stopId = `dossier-${leg.toNodeId}-${slugifyGpxStop(spot.name)}`;
+        if (!selectedIds.has(stopId)) continue;
+        const nights = getSafeStopNights(leg.intermediateNightsByStop, stopId);
+        const descParts = [
+          formatDDM(spot.lat, spot.lon),
+          `Intermediate Anchorage (${leg.edge.name})`,
+        ];
+        if (Number.isFinite(spot.depthFt)) descParts.push(`Depth ${spot.depthFt} ft`);
+        if (spot.shelter) descParts.push(`Shelter: ${spot.shelter}`);
+        if (nights > 0) descParts.push(`${nights} planned night${nights === 1 ? '' : 's'}`);
+        pushStop({
+          id: stopId,
+          name: spot.name,
+          lat: spot.lat,
+          lon: spot.lon,
+          sym: 'Anchorage',
+          desc: descParts.join(' | '),
+          nights,
+        });
+      }
+    }
+
+    // 2. Selected intermediate fuel stops
+    const fuelStops = leg.edge.intermediateFuelStops ?? [];
+    fuelStops.forEach((label, idx) => {
+      const clean = label.trim();
+      if (!clean) return;
+      const stopId = `fuel-${leg.edge.id}-${slugifyGpxStop(clean)}`;
+      if (!selectedIds.has(stopId)) return;
+      const frac = (idx + 1) / (fuelStops.length + 1);
+      const pt = interpolatePolylinePoint(leg.orderedWaypoints, frac);
+      if (!pt) return;
+      const nights = getSafeStopNights(leg.intermediateNightsByStop, stopId);
+      const descParts = [
+        formatDDM(pt[1], pt[0]),
+        `Selected Intermediate Fuel Stop (${leg.edge.name})`,
+      ];
+      if (nights > 0) descParts.push(`${nights} planned night${nights === 1 ? '' : 's'}`);
+      pushStop({
+        id: stopId,
+        name: `${clean} (Fuel Stop)`,
+        lat: pt[1],
+        lon: pt[0],
+        sym: 'Fuel',
+        desc: descParts.join(' | '),
+        nights,
+      });
+    });
+  }
+
+  // 3. Matching crew custom pins
+  if (Array.isArray(customAnchorages) && customAnchorages.length > 0) {
+    const legNum = leg.legIndex + 1;
+    for (const pin of customAnchorages) {
+      if (!Number.isFinite(pin.lat) || !Number.isFinite(pin.lon)) continue;
+      const matchesCorridor = pin.corridorId === leg.edge.id;
+      const matchesLegacy =
+        !pin.corridorId &&
+        (pin.legNumber === leg.edge.legacyLegNumber || pin.legNumber === legNum);
+      const explicitlySelected = selectedIds.has(pin.id);
+      if (!matchesCorridor && !matchesLegacy && !explicitlySelected) continue;
+
+      const nights = getSafeStopNights(leg.intermediateNightsByStop, pin.id);
+      const descParts = [
+        formatDDM(pin.lat, pin.lon),
+        `Crew Custom Stop (${leg.edge.name})`,
+      ];
+      if (typeof pin.depthFt === 'number' && Number.isFinite(pin.depthFt)) {
+        descParts.push(`Depth ${pin.depthFt} ft`);
+      }
+      if (pin.shelterQuality) {
+        descParts.push(`Shelter: ${pin.shelterQuality}`);
+      }
+      if (pin.subtitle) {
+        descParts.push(pin.subtitle);
+      }
+      if (pin.createdByHandle) {
+        descParts.push(`Pinned by @${pin.createdByHandle}`);
+      }
+      if (nights > 0) {
+        descParts.push(`${nights} planned night${nights === 1 ? '' : 's'}`);
+      }
+      pushStop({
+        id: pin.id,
+        name: pin.name,
+        lat: pin.lat,
+        lon: pin.lon,
+        sym: 'Anchorage',
+        desc: descParts.join(' | '),
+        nights,
+      });
+    }
+  }
+
+  // Sort along leg progression from departure waypoint so <rtept> stays geographically ordered
+  if (stops.length > 1 && leg.orderedWaypoints.length > 0) {
+    const [startLon, startLat] = leg.orderedWaypoints[0];
+    stops.sort(
+      (a, b) =>
+        calculateDistanceNM(startLat, startLon, a.lat, a.lon) -
+        calculateDistanceNM(startLat, startLon, b.lat, b.lon)
+    );
+  }
+
+  return stops;
 }
 
 function resolveScenarioLegs(
@@ -592,6 +766,8 @@ function resolveScenarioLegs(
       fromNodeId,
       toNodeId,
       anchorNightsAtDest: safeAnchorNights,
+      selectedAnchorageIds: ref.selectedAnchorageIds,
+      intermediateNightsByStop: ref.intermediateNightsByStop,
       orderedWaypoints,
     });
   });
@@ -699,7 +875,8 @@ export function generateMultiLegVoyageGpx(
   resolvedEdges: readonly CorridorEdge[] | ReadonlyMap<string, CorridorEdge>,
   nodes: readonly NavNode[] | ReadonlyMap<string, NavNode>,
   vessel: VesselEnvelope,
-  generatedAt?: Date
+  generatedAt?: Date,
+  customAnchorages?: readonly PlannerAnchorage[]
 ): string {
   const effectiveDate =
     generatedAt && Number.isFinite(generatedAt.getTime())
@@ -730,6 +907,7 @@ export function generateMultiLegVoyageGpx(
   const wptMap = new Map<string, GpxWaypointRecord>();
   const fuelStopNamesSeen = new Set<string>();
   const allPoints: Array<[number, number]> = [];
+  const legCustomStops = new Map<number, ResolvedIntermediateGpxStop[]>();
 
   const registerPointForBounds = (lon: number, lat: number) => {
     if (Number.isFinite(lon) && Number.isFinite(lat)) {
@@ -889,6 +1067,26 @@ export function generateMultiLegVoyageGpx(
         sym: 'Fuel',
       });
     });
+
+    // Toggled curated intermediate anchorages & crew-pinned custom stops
+    const activeIntermediate = resolveLegIntermediateStops(leg, customAnchorages);
+    if (activeIntermediate.length > 0) {
+      legCustomStops.set(leg.legIndex, activeIntermediate);
+      for (const stop of activeIntermediate) {
+        registerPointForBounds(stop.lon, stop.lat);
+        const wptKey = `custom:${leg.edge.id}:${stop.id}`;
+        if (!wptMap.has(wptKey)) {
+          wptMap.set(wptKey, {
+            key: wptKey,
+            lat: stop.lat,
+            lon: stop.lon,
+            name: stop.name,
+            desc: stop.desc,
+            sym: stop.sym,
+          });
+        }
+      }
+    }
   }
 
   // Ensure destination & any remaining layover hubs are included
@@ -941,7 +1139,7 @@ export function generateMultiLegVoyageGpx(
   }
   lines.push('  </metadata>');
 
-  // 2. <wpt> pins (ports, locks/chokes, fuel stops, layover hubs)
+  // 2. <wpt> pins (ports, locks/chokes, fuel stops, layover hubs, custom/selected stops)
   for (const wpt of wptMap.values()) {
     lines.push(`  <wpt lat="${wpt.lat}" lon="${wpt.lon}">`);
     lines.push(`    <name>${escapeMultiLegXml(wpt.name)}</name>`);
@@ -963,9 +1161,24 @@ export function generateMultiLegVoyageGpx(
     lines.push(`    <desc>${escapeMultiLegXml(routeDesc)}</desc>`);
     lines.push(`    <number>${legNum}</number>`);
 
+    const customStops = legCustomStops.get(leg.legIndex) ?? [];
+    const lastIdx = leg.orderedWaypoints.length - 1;
+
     leg.orderedWaypoints.forEach(([lon, lat], wpIdx) => {
       const isFirst = wpIdx === 0;
-      const isLast = wpIdx === leg.orderedWaypoints.length - 1;
+      const isLast = wpIdx === lastIdx;
+
+      // Before the final destination <rtept>, insert any active intermediate/custom stops in geographic order
+      if (isLast && customStops.length > 0) {
+        for (const stop of customStops) {
+          lines.push(`    <rtept lat="${stop.lat}" lon="${stop.lon}">`);
+          lines.push(`      <name>${escapeMultiLegXml(stop.name)}</name>`);
+          lines.push(`      <desc>${escapeMultiLegXml(stop.desc)}</desc>`);
+          lines.push(`      <sym>${escapeMultiLegXml(stop.sym)}</sym>`);
+          lines.push('    </rtept>');
+        }
+      }
+
       const ptName = isFirst
         ? fromNode?.shortName || leg.fromNodeId
         : isLast
@@ -1038,7 +1251,8 @@ export function generateMultiLegFloatPlanText(
   nodes: readonly NavNode[] | ReadonlyMap<string, NavNode>,
   vessel: VesselEnvelope,
   timeline?: VoyageTimelineResult,
-  ledger?: VoyageRegulatoryLedger
+  ledger?: VoyageRegulatoryLedger,
+  customAnchorages?: readonly PlannerAnchorage[]
 ): string {
   const nodeMap = normalizeNodeMap(nodes);
   const resolvedLegs = resolveScenarioLegs(scenario, resolvedEdges, nodeMap);
@@ -1131,6 +1345,14 @@ export function generateMultiLegFloatPlanText(
     );
     if (leg.edge.intermediateFuelStops && leg.edge.intermediateFuelStops.length > 0) {
       out.push(`  Fuel Stops: ${leg.edge.intermediateFuelStops.join(', ')}`);
+    }
+    const intermediateStops = resolveLegIntermediateStops(leg, customAnchorages);
+    if (intermediateStops.length > 0) {
+      const stopLabels = intermediateStops.map(
+        (s) =>
+          `${s.name} (${formatDDM(s.lat, s.lon)}${s.nights > 0 ? `, ${s.nights}n` : ''})`
+      );
+      out.push(`  Intermediate & Custom Stops: ${stopLabels.join('; ')}`);
     }
     if (tLeg && tLeg.feasibility.findings.length > 0) {
       for (const finding of tLeg.feasibility.findings) {

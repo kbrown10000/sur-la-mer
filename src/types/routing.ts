@@ -230,6 +230,8 @@ export interface CorridorRef {
   edgeId: string;
   direction: 'forward' | 'reverse';
   anchorNightsAtDest?: number;
+  selectedAnchorageIds?: string[];
+  intermediateNightsByStop?: Record<string, number>;
 }
 
 export interface VoyageScenario {
@@ -318,6 +320,7 @@ export interface TimelineLegSegment {
   underwayHours: number;
   underwayDays: number;
   anchorNightsAtDest: number;
+  intermediateAnchorNights?: number;
   projectedCurrentKts: number;
   feasibility: FeasibilityResult;
 }

@@ -1496,4 +1496,106 @@ describe('Multi-Voyage SQL Migration, Scenarios API & Cross-Voyage Isolation', (
     const errJson = await errRes.json();
     expect(errJson.fallback).toBe(true);
   });
+
+  it('round-trips selectedAnchorageIds and intermediateNightsByStop across POST/GET/PATCH and strips/rejects prototype keys', async () => {
+    const skipper = await signupCrew('kevinp2', 'Kevin P2', '10.44.9.1');
+
+    const payloadWithStops = {
+      ...VALID_MIAMI_TORONTO_PAYLOAD,
+      slug: 'miami-toronto-stops-roundtrip',
+      corridorRefs: VALID_MIAMI_TORONTO_PAYLOAD.corridorRefs.map((ref, idx) =>
+        idx === 0
+          ? {
+              ...ref,
+              selectedAnchorageIds: ['dossier-halifax-nw-arm', 'fuel-miami-halifax-1'],
+              intermediateNightsByStop: {
+                'dossier-halifax-nw-arm': 3,
+                'fuel-miami-halifax-1': 0,
+              },
+            }
+          : ref
+      ),
+    };
+
+    const postRes = await scenariosPOST(
+      makeJsonReq(
+        'http://localhost:3000/api/voyages/scenarios',
+        'POST',
+        payloadWithStops,
+        { cookie: skipper.cookie, ip: '10.44.9.2' }
+      )
+    );
+    expect(postRes.status).toBe(201);
+    const created = (await postRes.json()).scenario;
+    expect(created.corridorRefs[0].selectedAnchorageIds).toEqual([
+      'dossier-halifax-nw-arm',
+      'fuel-miami-halifax-1',
+    ]);
+    expect(created.corridorRefs[0].intermediateNightsByStop).toEqual({
+      'dossier-halifax-nw-arm': 3,
+      'fuel-miami-halifax-1': 0,
+    });
+
+    // Mutate returned arrays/records locally to confirm fallback store deep-cloning prevents aliasing
+    created.corridorRefs[0].selectedAnchorageIds.push('mutated-leak');
+    created.corridorRefs[0].intermediateNightsByStop['dossier-halifax-nw-arm'] = 29;
+
+    const getRes = await scenarioGET(
+      makeJsonReq(`http://localhost:3000/api/voyages/scenarios/${created.id}`, 'GET'),
+      { params: Promise.resolve({ id: created.id }) }
+    );
+    expect(getRes.status).toBe(200);
+    const fetched = (await getRes.json()).scenario;
+    expect(fetched.corridorRefs[0].selectedAnchorageIds).toEqual([
+      'dossier-halifax-nw-arm',
+      'fuel-miami-halifax-1',
+    ]);
+    expect(fetched.corridorRefs[0].intermediateNightsByStop).toEqual({
+      'dossier-halifax-nw-arm': 3,
+      'fuel-miami-halifax-1': 0,
+    });
+
+    // PATCH updates intermediateNightsByStop cleanly
+    const patchRes = await scenarioPATCH(
+      makeJsonReq(
+        `http://localhost:3000/api/voyages/scenarios/${created.id}`,
+        'PATCH',
+        {
+          corridorRefs: VALID_MIAMI_TORONTO_PAYLOAD.corridorRefs.map((ref, idx) =>
+            idx === 0
+              ? {
+                  ...ref,
+                  selectedAnchorageIds: ['dossier-halifax-nw-arm'],
+                  intermediateNightsByStop: { 'dossier-halifax-nw-arm': 5 },
+                }
+              : ref
+          ),
+        },
+        { cookie: skipper.cookie, ip: '10.44.9.3' }
+      ),
+      { params: Promise.resolve({ id: created.id }) }
+    );
+    expect(patchRes.status).toBe(200);
+    const patched = (await patchRes.json()).scenario;
+    expect(patched.corridorRefs[0].intermediateNightsByStop).toEqual({
+      'dossier-halifax-nw-arm': 5,
+    });
+
+    // Prototype key inside intermediateNightsByStop is rejected with 400
+    const protoPayload = JSON.stringify({
+      ...VALID_MIAMI_TORONTO_PAYLOAD,
+      slug: 'miami-toronto-proto-stops',
+    }).replace(
+      '"anchorNightsAtDest":4',
+      '"anchorNightsAtDest":4,"intermediateNightsByStop":{"__proto__":2,"safe-stop":1}'
+    );
+    const protoRes = await scenariosPOST(
+      makeJsonReq('http://localhost:3000/api/voyages/scenarios', 'POST', undefined, {
+        cookie: skipper.cookie,
+        ip: '10.44.9.4',
+        rawBody: protoPayload,
+      })
+    );
+    expect(protoRes.status).toBe(400);
+  });
 });

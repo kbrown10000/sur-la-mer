@@ -160,6 +160,24 @@ const CorridorRefSchema = z.object({
     }),
   direction: z.enum(['forward', 'reverse']),
   anchorNightsAtDest: z.number().int().min(0).max(365).optional(),
+  selectedAnchorageIds: z
+    .array(z.string().trim().min(1).max(80))
+    .max(20)
+    .optional(),
+  intermediateNightsByStop: z
+    .record(z.string().trim().min(1).max(80), z.number().int().min(0).max(30))
+    .refine((rec) => Object.keys(rec).length <= 20, {
+      message: 'intermediateNightsByStop may contain at most 20 stops.',
+    })
+    .transform((rec) => {
+      const clean: Record<string, number> = {};
+      for (const [key, val] of Object.entries(rec)) {
+        if (FORBIDDEN_JSON_KEYS.has(key)) continue;
+        clean[key] = val;
+      }
+      return clean;
+    })
+    .optional(),
 });
 
 const LayoverBlockSchema = z.object({
@@ -278,14 +296,70 @@ function normalizeCorridorRefs(raw: unknown): CorridorRef[] {
   if (!Array.isArray(raw)) {
     return [];
   }
-  return raw.filter(
-    (item): item is CorridorRef =>
-      Boolean(item) &&
-      typeof item === 'object' &&
-      typeof (item as CorridorRef).edgeId === 'string' &&
-      ((item as CorridorRef).direction === 'forward' ||
-        (item as CorridorRef).direction === 'reverse')
-  );
+  const out: CorridorRef[] = [];
+  for (const item of raw) {
+    if (!item || typeof item !== 'object') continue;
+    const rec = item as Record<string, unknown>;
+    if (
+      typeof rec.edgeId !== 'string' ||
+      (rec.direction !== 'forward' && rec.direction !== 'reverse')
+    ) {
+      continue;
+    }
+    const normalized: CorridorRef = {
+      edgeId: rec.edgeId,
+      direction: rec.direction,
+    };
+    if (
+      typeof rec.anchorNightsAtDest === 'number' &&
+      Number.isFinite(rec.anchorNightsAtDest)
+    ) {
+      normalized.anchorNightsAtDest = Math.max(
+        0,
+        Math.min(365, Math.round(rec.anchorNightsAtDest))
+      );
+    }
+    if (Array.isArray(rec.selectedAnchorageIds)) {
+      const cleanIds: string[] = [];
+      for (const rawId of rec.selectedAnchorageIds) {
+        if (typeof rawId !== 'string') continue;
+        const trimmed = rawId.trim();
+        if (trimmed.length >= 1 && trimmed.length <= 80 && !FORBIDDEN_JSON_KEYS.has(trimmed)) {
+          cleanIds.push(trimmed);
+          if (cleanIds.length >= 20) break;
+        }
+      }
+      normalized.selectedAnchorageIds = cleanIds;
+    }
+    if (
+      rec.intermediateNightsByStop &&
+      typeof rec.intermediateNightsByStop === 'object' &&
+      !Array.isArray(rec.intermediateNightsByStop)
+    ) {
+      const cleanNights: Record<string, number> = {};
+      let count = 0;
+      for (const [k, v] of Object.entries(
+        rec.intermediateNightsByStop as Record<string, unknown>
+      )) {
+        const trimmedKey = k.trim();
+        if (
+          !trimmedKey ||
+          trimmedKey.length > 80 ||
+          FORBIDDEN_JSON_KEYS.has(trimmedKey)
+        ) {
+          continue;
+        }
+        if (typeof v === 'number' && Number.isFinite(v)) {
+          cleanNights[trimmedKey] = Math.max(0, Math.min(30, Math.round(v)));
+          count += 1;
+          if (count >= 20) break;
+        }
+      }
+      normalized.intermediateNightsByStop = cleanNights;
+    }
+    out.push(normalized);
+  }
+  return out;
 }
 
 function normalizeLayovers(raw: unknown): LayoverBlock[] {

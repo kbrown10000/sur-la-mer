@@ -36,6 +36,7 @@ import {
   getVerdictBadgeClasses,
   VerdictIcon,
 } from '@/components/voyages/VesselCompatibilityRibbon';
+import type { PlannerAnchorage } from '@/types/planner';
 import type {
   RankedRouteCandidate,
   RouteVoteTier,
@@ -60,6 +61,7 @@ export interface ScenarioComparatorDrawerProps {
   myVotes?: Record<string, RouteVoteTier>;
   onVote?: (voyageId: string, tier: RouteVoteTier) => Promise<void>;
   onRemoveVote?: (voyageId: string) => Promise<void>;
+  customAnchorages?: PlannerAnchorage[];
 }
 
 function computePeakHazardRiskPct(timeline: VoyageTimelineResult): number {
@@ -125,6 +127,7 @@ export default function ScenarioComparatorDrawer({
   myVotes,
   onVote,
   onRemoveVote,
+  customAnchorages,
 }: ScenarioComparatorDrawerProps) {
   const [copyStatus, setCopyStatus] = useState<'idle' | 'copied' | 'error'>('idle');
 
@@ -175,7 +178,9 @@ export default function ScenarioComparatorDrawer({
       syncedScenario,
       CORRIDOR_EDGE_MAP,
       NAV_NODE_MAP,
-      vessel
+      vessel,
+      undefined,
+      customAnchorages
     );
     const filename = getVoyageGpxFilename(syncedScenario);
     triggerClientBlobDownload(xml, filename, 'application/gpx+xml;charset=utf-8');
@@ -188,7 +193,8 @@ export default function ScenarioComparatorDrawer({
       NAV_NODE_MAP,
       vessel,
       activeTimeline,
-      activeLedger
+      activeLedger,
+      customAnchorages
     );
     const gpxName = getVoyageGpxFilename(activeScenario);
     const txtName = gpxName.replace(/\.gpx$/i, '-float-plan.txt');

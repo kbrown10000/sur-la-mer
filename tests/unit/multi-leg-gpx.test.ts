@@ -559,4 +559,107 @@ describe('Multi-Leg GPX 1.1 & Float Plan Exporter', () => {
     expect(floatPlan).not.toContain('NaN');
     expect(floatPlan).not.toContain('Infinity');
   });
+
+  it('exports toggled intermediate stops and crew customAnchorages as <wpt> and <rtept> without altering legacy output when omitted', () => {
+    const legacyGpx = generateMultiLegVoyageGpx(
+      VOYAGE_B1_SCENARIO,
+      CORRIDOR_EDGE_MAP,
+      NAV_NODE_MAP,
+      SUR_LA_MER_ENVELOPE,
+      fixedDate
+    );
+    const legacyGpxExplicitUndefined = generateMultiLegVoyageGpx(
+      VOYAGE_B1_SCENARIO,
+      CORRIDOR_EDGE_MAP,
+      NAV_NODE_MAP,
+      SUR_LA_MER_ENVELOPE,
+      fixedDate,
+      undefined
+    );
+    expect(legacyGpxExplicitUndefined).toBe(legacyGpx);
+
+    const legacyFloatPlan = generateMultiLegFloatPlanText(
+      VOYAGE_B1_SCENARIO,
+      CORRIDOR_EDGE_MAP,
+      NAV_NODE_MAP,
+      SUR_LA_MER_ENVELOPE
+    );
+    expect(legacyFloatPlan).not.toContain('Intermediate & Custom Stops:');
+
+    const customizedScenario: VoyageScenario = {
+      ...VOYAGE_B1_SCENARIO,
+      corridorRefs: VOYAGE_B1_SCENARIO.corridorRefs.map((ref) =>
+        ref.edgeId === 'montreal-to-kingston-seaway'
+          ? {
+              ...ref,
+              selectedAnchorageIds: ['fuel-montreal-to-kingston-seaway-cornwall'],
+              intermediateNightsByStop: {
+                'fuel-montreal-to-kingston-seaway-cornwall': 1,
+              },
+            }
+          : ref
+      ),
+    };
+
+    const customPin = {
+      id: 'custom-pin-b1-1',
+      voyageId: VOYAGE_B1_SCENARIO.id,
+      corridorId: 'montreal-to-kingston-seaway',
+      legNumber: 6,
+      tier: 'custom' as const,
+      kind: 'anchorage' as const,
+      name: 'Morrisburg Quiet Bight',
+      shortName: 'Morrisburg Quiet Bight',
+      lat: 44.89,
+      lon: -75.18,
+      formattedCoords: "44°53.40'N, 075°10.80'W",
+      milepostNM: 92,
+      zoneLabel: 'Crew Custom Pin',
+      country: 'Canada',
+      depthFt: 16,
+      shelterQuality: 'Calm SW lee',
+      createdByHandle: 'sarah',
+    };
+
+    const customGpx = generateMultiLegVoyageGpx(
+      customizedScenario,
+      CORRIDOR_EDGE_MAP,
+      NAV_NODE_MAP,
+      SUR_LA_MER_ENVELOPE,
+      fixedDate,
+      [customPin]
+    );
+
+    // Strict GPX element order preserved
+    expect(customGpx.indexOf('<wpt ')).toBeLessThan(customGpx.indexOf('<rte>'));
+    expect(customGpx.lastIndexOf('</wpt>')).toBeLessThan(customGpx.indexOf('<rte>'));
+    expect(customGpx.lastIndexOf('</rte>')).toBeLessThan(customGpx.indexOf('<extensions>'));
+
+    // Both custom pin and toggled fuel stop appear in <wpt> AND <rtept>
+    const wptSection = customGpx.slice(
+      customGpx.indexOf('<wpt '),
+      customGpx.indexOf('<rte>')
+    );
+    const rteSection = customGpx.slice(
+      customGpx.indexOf('<rte>'),
+      customGpx.indexOf('<extensions>')
+    );
+    expect(wptSection).toContain('Morrisburg Quiet Bight');
+    expect(rteSection).toContain('Morrisburg Quiet Bight');
+    expect(wptSection).toContain('Cornwall (Fuel Stop)');
+    expect(rteSection).toContain('Cornwall (Fuel Stop)');
+
+    const customFloatPlan = generateMultiLegFloatPlanText(
+      customizedScenario,
+      CORRIDOR_EDGE_MAP,
+      NAV_NODE_MAP,
+      SUR_LA_MER_ENVELOPE,
+      undefined,
+      undefined,
+      [customPin]
+    );
+    expect(customFloatPlan).toContain('Intermediate & Custom Stops:');
+    expect(customFloatPlan).toContain('Morrisburg Quiet Bight');
+    expect(customFloatPlan).toContain('Cornwall (Fuel Stop)');
+  });
 });
