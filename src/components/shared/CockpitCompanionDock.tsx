@@ -12,6 +12,8 @@ import {
   Disc3,
   ExternalLink,
   MessageSquareQuote,
+  Mic,
+  PhoneOff,
   Play,
   Radio,
   Send,
@@ -36,11 +38,14 @@ import {
   type CoachAnswer,
 } from '@/lib/sailor-coach';
 import { playSunsetConch } from '@/lib/conch-audio';
+import { useCrew } from '@/components/crew/CrewProvider';
+import { useVoiceGuideSession } from '@/components/shared/useVoiceGuideSession';
+import VoiceGuidePanel from '@/components/shared/VoiceGuidePanel';
 
 export const COCKPIT_RADIO_EVENT = 'sur-la-mer:cockpit-companion';
 
 export interface CockpitCompanionEventDetail {
-  tab: 'coach' | 'radio';
+  tab: 'voice' | 'coach' | 'radio';
   trackId?: string;
   autoPlay?: boolean;
 }
@@ -50,11 +55,12 @@ export function dispatchCockpitCompanionEvent(detail: CockpitCompanionEventDetai
   window.dispatchEvent(new CustomEvent<CockpitCompanionEventDetail>(COCKPIT_RADIO_EVENT, { detail }));
 }
 
-type DockTab = 'coach' | 'radio';
+type DockTab = 'voice' | 'coach' | 'radio';
 
 export default function CockpitCompanionDock() {
+  const { crew, isLoading: isCrewLoading, openAuthModal } = useCrew();
   const [isOpen, setIsOpen] = useState(false);
-  const [activeTab, setActiveTab] = useState<DockTab>('coach');
+  const [activeTab, setActiveTab] = useState<DockTab>('voice');
 
   // Coach Salty state
   const [coachMode, setCoachMode] = useState<CoachModeId>('first-timer');
@@ -67,6 +73,14 @@ export default function CockpitCompanionDock() {
   const [trackIndex, setTrackIndex] = useState(0);
   const [isPlaying, setIsPlaying] = useState(false);
   const [statusMessage, setStatusMessage] = useState('');
+
+  // Live Gemini Voice Guide session (persists across route navigation & minimize)
+  const voiceSession = useVoiceGuideSession({
+    crew,
+    onSessionStarted: () => setIsPlaying(false),
+    onStatusAnnouncement: setStatusMessage,
+  });
+  const isVoiceLive = voiceSession.status === 'live' || voiceSession.status === 'connecting';
 
   const lastTriggerRef = useRef<HTMLButtonElement | null>(null);
   const closeButtonRef = useRef<HTMLButtonElement | null>(null);
@@ -215,8 +229,8 @@ export default function CockpitCompanionDock() {
           id="cockpit-companion-drawer"
           role="dialog"
           aria-modal="false"
-          aria-label="Coach Salty and Jimmy Buffett Cockpit Radio"
-          className="w-[calc(100vw-2rem)] max-w-[400px] overflow-hidden rounded-2xl border border-[#1B576E] bg-[#FAFBF4] text-[#09384E] shadow-xl"
+          aria-label="Voice Guide, Coach Salty, and Jimmy Buffett Cockpit Radio"
+          className="w-[calc(100vw-2rem)] max-w-[416px] overflow-hidden rounded-2xl border border-[#1B576E] bg-[#FAFBF4] text-[#09384E] shadow-xl"
         >
           {/* Pelagic Header + Tab Bar */}
           <div className="border-b border-[#1B576E] bg-[#09384E] px-4 py-3 text-[#FAFBF4]">
@@ -226,7 +240,11 @@ export default function CockpitCompanionDock() {
                   S/V SUR LA MER &bull; COCKPIT COMPANION
                 </p>
                 <h2 className="font-display text-2xl tracking-[0.04em] leading-none text-[#FAFBF4] uppercase mt-0.5">
-                  {activeTab === 'coach' ? 'COACH SALTY MCGUFFIN' : 'BUFFETT COCKPIT RADIO'}
+                  {activeTab === 'voice'
+                    ? 'VOYAGE VOICE GUIDE'
+                    : activeTab === 'coach'
+                      ? 'COACH SALTY MCGUFFIN'
+                      : 'BUFFETT COCKPIT RADIO'}
                 </h2>
               </div>
               <button
@@ -241,10 +259,35 @@ export default function CockpitCompanionDock() {
             </div>
 
             <div
-              className="mt-3 grid grid-cols-2 gap-1.5 rounded-xl bg-[#05202E] p-1"
+              className="mt-3 grid grid-cols-3 gap-1 rounded-xl bg-[#05202E] p-1"
               role="tablist"
               aria-label="Cockpit Companion Tabs"
             >
+              <button
+                id="cockpit-tab-voice"
+                type="button"
+                role="tab"
+                aria-selected={activeTab === 'voice'}
+                aria-controls="cockpit-tabpanel"
+                onClick={() => setActiveTab('voice')}
+                className={`inline-flex min-h-[40px] touch-manipulation items-center justify-center gap-1 rounded-lg px-2 py-1.5 font-mono text-[10px] font-bold uppercase tracking-[0.1em] transition-colors ${
+                  activeTab === 'voice'
+                    ? 'bg-[#FAFBF4] text-[#09384E]'
+                    : 'text-[#CBE3E6] hover:text-[#FAFBF4]'
+                }`}
+              >
+                <Mic className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span>Voice</span>
+                {isVoiceLive && (
+                  <>
+                    <span
+                      className="h-2 w-2 shrink-0 rounded-full bg-[#D84F29]"
+                      aria-hidden="true"
+                    />
+                    <span className="sr-only"> (live)</span>
+                  </>
+                )}
+              </button>
               <button
                 id="cockpit-tab-coach"
                 type="button"
@@ -252,14 +295,14 @@ export default function CockpitCompanionDock() {
                 aria-selected={activeTab === 'coach'}
                 aria-controls="cockpit-tabpanel"
                 onClick={() => setActiveTab('coach')}
-                className={`inline-flex min-h-[40px] touch-manipulation items-center justify-center gap-1.5 rounded-lg px-3 py-1.5 font-mono text-[11px] font-bold uppercase tracking-[0.12em] transition-colors ${
+                className={`inline-flex min-h-[40px] touch-manipulation items-center justify-center gap-1 rounded-lg px-2 py-1.5 font-mono text-[10px] font-bold uppercase tracking-[0.1em] transition-colors ${
                   activeTab === 'coach'
                     ? 'bg-[#FAFBF4] text-[#09384E]'
                     : 'text-[#CBE3E6] hover:text-[#FAFBF4]'
                 }`}
               >
-                <MessageSquareQuote className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Coach Salty</span>
+                <MessageSquareQuote className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span>Coach</span>
               </button>
               <button
                 id="cockpit-tab-radio"
@@ -268,18 +311,18 @@ export default function CockpitCompanionDock() {
                 aria-selected={activeTab === 'radio'}
                 aria-controls="cockpit-tabpanel"
                 onClick={() => setActiveTab('radio')}
-                className={`inline-flex min-h-[40px] touch-manipulation items-center justify-center gap-1.5 rounded-lg px-3 py-1.5 font-mono text-[11px] font-bold uppercase tracking-[0.12em] transition-colors ${
+                className={`inline-flex min-h-[40px] touch-manipulation items-center justify-center gap-1 rounded-lg px-2 py-1.5 font-mono text-[10px] font-bold uppercase tracking-[0.1em] transition-colors ${
                   activeTab === 'radio'
                     ? 'bg-[#FAFBF4] text-[#09384E]'
                     : 'text-[#CBE3E6] hover:text-[#FAFBF4]'
                 }`}
               >
-                <Radio className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Buffett Radio</span>
+                <Radio className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span>Radio</span>
                 {isPlaying && (
                   <>
                     <span
-                      className="h-2 w-2 rounded-full bg-[#D84F29]"
+                      className="h-2 w-2 shrink-0 rounded-full bg-[#D84F29]"
                       aria-hidden="true"
                     />
                     <span className="sr-only"> (playing)</span>
@@ -293,10 +336,23 @@ export default function CockpitCompanionDock() {
           <div
             id="cockpit-tabpanel"
             role="tabpanel"
-            aria-labelledby={activeTab === 'coach' ? 'cockpit-tab-coach' : 'cockpit-tab-radio'}
+            aria-labelledby={
+              activeTab === 'voice'
+                ? 'cockpit-tab-voice'
+                : activeTab === 'coach'
+                  ? 'cockpit-tab-coach'
+                  : 'cockpit-tab-radio'
+            }
             className="max-h-[70vh] overflow-y-auto overscroll-contain p-4 space-y-4"
           >
-            {activeTab === 'coach' ? (
+            {activeTab === 'voice' ? (
+              <VoiceGuidePanel
+                crew={crew}
+                isCrewLoading={isCrewLoading}
+                openAuthModal={openAuthModal}
+                session={voiceSession}
+              />
+            ) : activeTab === 'coach' ? (
               <>
                 {/* Mode Selector */}
                 <div className="flex flex-wrap gap-1.5" role="group" aria-label="Coaching topics">
@@ -669,16 +725,54 @@ export default function CockpitCompanionDock() {
       )}
 
       {/* Minimized Floating Pill Bar */}
-      <div className="flex items-center gap-1.5 rounded-full border border-[#C39F58]/70 bg-[#09384E]/95 p-1.5 text-[#FAFBF4] shadow-lg backdrop-blur-sm">
+      <div className="flex items-center gap-1 rounded-full border border-[#C39F58]/70 bg-[#09384E]/95 p-1.5 text-[#FAFBF4] shadow-lg backdrop-blur-sm">
+        <button
+          type="button"
+          onClick={(e) => openDock('voice', e.currentTarget)}
+          aria-expanded={isOpen && activeTab === 'voice'}
+          aria-controls="cockpit-companion-drawer"
+          className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-full px-3 py-1.5 font-mono text-[11px] font-bold uppercase tracking-[0.12em] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C39F58] ${
+            isVoiceLive
+              ? 'bg-[#D84F29] text-white hover:bg-[#BD3F1D]'
+              : 'text-[#FAFBF4] hover:bg-[#1B576E]'
+          }`}
+        >
+          <Mic
+            className={`h-4 w-4 ${isVoiceLive ? 'text-white' : 'text-[#C39F58]'}`}
+            aria-hidden="true"
+          />
+          <span>{isVoiceLive ? 'Voice Live' : 'Voice Guide'}</span>
+          {isVoiceLive && (
+            <span
+              className="h-2 w-2 shrink-0 rounded-full bg-[#FAFBF4]"
+              aria-hidden="true"
+            />
+          )}
+        </button>
+
+        {isVoiceLive && (
+          <button
+            type="button"
+            onClick={voiceSession.stopSession}
+            aria-label="End Voice Guide call"
+            className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-[#FAFBF4]/30 bg-[#05202E] text-[#FAFBF4] transition-colors hover:bg-[#D84F29] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FAFBF4]"
+          >
+            <PhoneOff className="h-3.5 w-3.5" aria-hidden="true" />
+          </button>
+        )}
+
+        <span className="h-5 w-px bg-[#1B576E]" aria-hidden="true" />
+
         <button
           type="button"
           onClick={(e) => openDock('coach', e.currentTarget)}
           aria-expanded={isOpen && activeTab === 'coach'}
           aria-controls="cockpit-companion-drawer"
-          className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full px-3.5 py-1.5 font-mono text-[11px] font-bold uppercase tracking-[0.12em] text-[#FAFBF4] transition-colors hover:bg-[#1B576E] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C39F58]"
+          className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full px-3 py-1.5 font-mono text-[11px] font-bold uppercase tracking-[0.12em] text-[#FAFBF4] transition-colors hover:bg-[#1B576E] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C39F58]"
         >
           <Compass className="h-4 w-4 text-[#C39F58]" aria-hidden="true" />
-          <span>Coach Salty</span>
+          <span className="hidden sm:inline">Coach Salty</span>
+          <span className="sm:hidden">Coach</span>
         </button>
 
         <span className="h-5 w-px bg-[#1B576E]" aria-hidden="true" />
@@ -688,11 +782,11 @@ export default function CockpitCompanionDock() {
           onClick={(e) => openDock('radio', e.currentTarget)}
           aria-expanded={isOpen && activeTab === 'radio'}
           aria-controls="cockpit-companion-drawer"
-          className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full px-3.5 py-1.5 font-mono text-[11px] font-bold uppercase tracking-[0.12em] text-[#FAFBF4] transition-colors hover:bg-[#1B576E] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C39F58]"
+          className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full px-3 py-1.5 font-mono text-[11px] font-bold uppercase tracking-[0.12em] text-[#FAFBF4] transition-colors hover:bg-[#1B576E] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C39F58]"
         >
           <Radio className="h-4 w-4 text-[#C39F58]" aria-hidden="true" />
-          <span className="max-w-[140px] truncate">
-            {isPlaying ? activeTrack.title : 'Buffett Radio'}
+          <span className="max-w-[110px] truncate">
+            {isPlaying ? activeTrack.title : 'Radio'}
           </span>
           {isPlaying && (
             <span
