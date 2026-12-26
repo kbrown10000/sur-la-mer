@@ -5,19 +5,15 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import {
   Anchor,
-  ArrowLeftRight,
   BookmarkCheck,
   BookmarkPlus,
   BookOpen,
   CloudSun,
-  Compass,
   Fuel,
   Gauge,
   Globe,
   MapPin,
-  Navigation,
   Printer,
-  Search,
   SlidersHorizontal,
   Users,
   Wind,
@@ -31,6 +27,7 @@ import CrewScenarioLibraryCard, {
   type CrewLibraryEditInput,
 } from '@/components/voyages/CrewScenarioLibraryCard';
 import MultiSeasonTimeline from '@/components/voyages/MultiSeasonTimeline';
+import OriginDestSearchBar from '@/components/voyages/OriginDestSearchBar';
 import RoutePortDossiersPanel from '@/components/voyages/RoutePortDossiersPanel';
 import ScenarioComparatorDrawer from '@/components/voyages/ScenarioComparatorDrawer';
 import StopCustomizerPanel from '@/components/voyages/StopCustomizerPanel';
@@ -46,6 +43,7 @@ import VoyageProvisioningPanel from '@/components/voyages/VoyageProvisioningPane
 import { BASIN_BY_ID, BASIN_REGISTRY } from '@/data/network/basins-and-aliases';
 import {
   CORRIDOR_EDGE_MAP,
+  CORRIDOR_EDGES,
   getRouteGraph,
 } from '@/data/network/corridors';
 import { NAV_NODE_MAP, NAV_NODES } from '@/data/network/nodes';
@@ -1767,7 +1765,7 @@ export default function VoyageModelerClient() {
                 VOYAGE ROUTE STUDIO
               </h1>
               <p className="text-base sm:text-lg text-[#1B576E] font-semibold mt-2">
-                Model Any Port Pair Across 34 Maritime Nodes &amp; 46 Water-Following Corridors &mdash; Locks, Bridge Clearances, Multi-Season Layovers &amp; 2026 Tolls
+                Model Any Port Pair Across {NAV_NODES.length} Maritime Nodes &amp; {CORRIDOR_EDGES.length} Water-Following Corridors &mdash; Locks, Bridge Clearances, Multi-Season Layovers &amp; 2026 Tolls
               </p>
               <p className="text-sm text-[#2D4E5E] mt-2 leading-relaxed">
                 Evaluate <em>S/V Sur La Mer</em> (49&apos;1&quot; &times; 7&apos;1&quot; Draft &times; 67&apos;0&quot; Op. Air Draft) from Santa Barbara to {formattedLakeName}, Florida to Toronto, Gibraltar westbound across the Atlantic trades, or the flagship 9,350 NM crossing to Amalfi.
@@ -1844,95 +1842,23 @@ export default function VoyageModelerClient() {
             className="scroll-mt-24 rounded-2xl border border-[#D4D7C5] bg-[#FAFBF4] p-4 sm:p-5"
           >
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-              <p className="font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-[#8C6B2C]">
-                CUSTOM ALTERNATE ROUTE BUILDER &bull; 34 PORTS &amp; 46 CORRIDORS
+              <p className="font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-[#8C6B2C] tabular-nums">
+                CUSTOM ALTERNATE ROUTE BUILDER &bull; {NAV_NODES.length} PORTS &amp; {CORRIDOR_EDGES.length} CORRIDORS
               </p>
               <span className="font-mono text-[10px] text-[#53717F]">
                 Model any origin, destination &amp; optional via stops
               </span>
             </div>
-            <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
-              <div className="md:col-span-4">
-                <label
-                  htmlFor="voyage-origin-input"
-                  className="block font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-[#53717F] mb-1"
-                >
-                  Origin Port or Basin
-                </label>
-                <div className="relative">
-                  <Navigation
-                    className="h-4 w-4 text-[#1B576E] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
-                    aria-hidden="true"
-                  />
-                  <input
-                    id="voyage-origin-input"
-                    type="text"
-                    list="voyage-node-suggestions"
-                    aria-label="Origin port or basin"
-                    placeholder="Santa Barbara, Miami, Gibraltar..."
-                    value={originInput}
-                    onChange={(e) => setOriginInput(e.target.value)}
-                    className="w-full rounded-xl border border-[#D4D7C5] bg-[#F2F4E7] pl-9 pr-3 py-2.5 text-sm font-semibold text-[#09384E] placeholder:text-[#53717F]/70 focus:border-[#1B576E] focus:bg-[#FAFBF4] focus:outline-none focus:ring-2 focus:ring-[#1B576E]/25"
-                  />
-                </div>
-              </div>
 
-              <div className="md:col-span-1 flex justify-center">
-                <button
-                  type="button"
-                  onClick={handleSwapEndpoints}
-                  aria-label="Swap origin and destination"
-                  title="Swap origin and destination"
-                  className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-[#D4D7C5] bg-[#F2F4E7] hover:bg-[#E3F0F0] text-[#09384E] transition-colors cursor-pointer"
-                >
-                  <ArrowLeftRight className="h-4 w-4" aria-hidden="true" />
-                </button>
-              </div>
-
-              <div className="md:col-span-5">
-                <label
-                  htmlFor="voyage-dest-input"
-                  className="block font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-[#53717F] mb-1"
-                >
-                  Destination (Port, Basin, or Alias)
-                </label>
-                <div className="relative">
-                  <Search
-                    className="h-4 w-4 text-[#8C6B2C] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
-                    aria-hidden="true"
-                  />
-                  <input
-                    id="voyage-dest-input"
-                    type="search"
-                    list="voyage-node-suggestions"
-                    aria-label="Destination port or basin search"
-                    placeholder='Try "Lake America", "Toronto", "Gulf of America", "Chicago"'
-                    value={destInput}
-                    onChange={(e) => setDestInput(e.target.value)}
-                    className="w-full rounded-xl border border-[#D4D7C5] bg-[#F2F4E7] pl-9 pr-3 py-2.5 text-sm font-semibold text-[#09384E] placeholder:text-[#53717F]/70 focus:border-[#1B576E] focus:bg-[#FAFBF4] focus:outline-none focus:ring-2 focus:ring-[#1B576E]/25"
-                  />
-                </div>
-              </div>
-
-              <div className="md:col-span-2">
-                <button
-                  type="submit"
-                  className="w-full inline-flex items-center justify-center gap-2 rounded-full bg-[#D84F29] hover:bg-[#BD3F1D] px-5 py-2.5 font-mono text-xs font-bold uppercase tracking-[0.14em] text-white transition-colors shadow-sm cursor-pointer"
-                >
-                  <Compass className="h-4 w-4" aria-hidden="true" />
-                  <span>Model Route</span>
-                </button>
-              </div>
-            </div>
-
-            <datalist id="voyage-node-suggestions">
-              {QUICK_DESTINATION_SUGGESTIONS.map((s) => (
-                <option key={s} value={s} />
-              ))}
-              {NAV_NODES.map((n) => (
-                <option key={n.id} value={n.name} />
-              ))}
-            </datalist>
+            <OriginDestSearchBar
+              nodes={NAV_NODES}
+              quickSuggestions={QUICK_DESTINATION_SUGGESTIONS}
+              originInput={originInput}
+              destInput={destInput}
+              onOriginChange={setOriginInput}
+              onDestChange={setDestInput}
+              onSwapEndpoints={handleSwapEndpoints}
+            />
 
             {/* Optional Must-Stop Via Waypoints (0–2) */}
             <div className="mt-4 pt-3.5 border-t border-[#D4D7C5] flex flex-wrap items-center gap-2">

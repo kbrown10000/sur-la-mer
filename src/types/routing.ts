@@ -9,17 +9,24 @@ export type { GeoBounds };
 
 export type HydrographicBasin =
   | 'east_pacific'
+  | 'central_pacific'
+  | 'south_pacific'
   | 'panama_canal'
   | 'caribbean'
   | 'gulf_of_mexico'
   | 'us_east_coast'
   | 'north_atlantic'
+  | 'subarctic_atlantic'
+  | 'north_sea_baltic'
   | 'st_lawrence_estuary'
   | 'st_lawrence_seaway'
   | 'great_lakes'
   | 'inland_canal_us'
   | 'inland_river_us'
-  | 'mediterranean';
+  | 'mediterranean'
+  | 'eastern_mediterranean'
+  | 'adriatic'
+  | 'patagonia_high_lat';
 
 export type WaterType =
   | 'ocean'
@@ -43,10 +50,30 @@ export type KnownCustomsZone =
   | 'LC'
   | 'AG'
   | 'MF'
+  | 'VG'
+  | 'VC'
+  | 'GD'
+  | 'CW'
   | 'UK-GI'
+  | 'GB'
   | 'PT'
   | 'ES'
-  | 'IT';
+  | 'FR'
+  | 'IT'
+  | 'GR'
+  | 'HR'
+  | 'NO'
+  | 'SE'
+  | 'DK'
+  | 'FI'
+  | 'DE'
+  | 'NL'
+  | 'GL'
+  | 'PF'
+  | 'FJ'
+  | 'TO'
+  | 'EC'
+  | 'CL';
 
 export interface GeographicAlias {
   label: string;
@@ -132,7 +159,11 @@ export type CorridorHazardTag =
   | 'strong-river-current'
   | 'shoaling'
   | 'commercial-shipping'
-  | 'lock-overhang-risk';
+  | 'lock-overhang-risk'
+  | 'meltemi-bora'
+  | 'atoll-passes'
+  | 'itcz-squalls'
+  | 'storisen-pack-ice';
 
 export interface TransitConstraints {
   minControllingDepthFt?: number;
@@ -238,6 +269,16 @@ export interface VoyageScenario {
   id: string;
   slug: string;
   title: string;
+  shortTitle?: string;
+  regionGroup?:
+    | 'flagship'
+    | 'americas-lakes'
+    | 'atlantic-caribbean'
+    | 'pacific'
+    | 'mediterranean'
+    | 'caribbean'
+    | 'north-atlantic'
+    | 'northern-europe';
   tagline: string;
   isFlagship?: boolean;
   isCuratedPreset?: boolean;

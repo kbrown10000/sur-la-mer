@@ -10,7 +10,10 @@ export type ExpandedOceanSector =
   | 'us-east-coast'
   | 'north-atlantic-westbound'
   | 'st-lawrence-great-lakes'
-  | 'inland-waterways';
+  | 'inland-waterways'
+  | 'central-south-pacific'
+  | 'eastern-mediterranean'
+  | 'subarctic-north-atlantic';
 
 export type PassageStyle =
   | 'coastal-with-3day-hops'

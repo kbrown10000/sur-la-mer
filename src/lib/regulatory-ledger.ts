@@ -77,7 +77,25 @@ const REFERENCE_FX_TO_USD: Record<LedgerCurrency, number> = {
   EUR: 1.08,
 };
 
-const SCHENGEN_ZONES = new Set(['ES', 'PT', 'IT']);
+export const EU_SCHENGEN_COUNTRIES: ReadonlySet<string> = new Set([
+  'ES',
+  'PT',
+  'FR',
+  'IT',
+  'GR',
+  'HR',
+  'NO',
+  'SE',
+  'DK',
+  'FI',
+  'DE',
+  'NL',
+]);
+
+const SCHENGEN_ZONES = EU_SCHENGEN_COUNTRIES;
+
+/** Schengen states outside the EU Customs Union that still require sovereign customs clearance when arriving from EU Schengen ports. */
+const NON_EU_CUSTOMS_SCHENGEN_ZONES: ReadonlySet<string> = new Set(['NO']);
 
 const SOVEREIGN_CLEARANCE_BY_ZONE: ReadonlyMap<string, BorderClearanceRule> = new Map([
   [
@@ -250,26 +268,268 @@ const SOVEREIGN_CLEARANCE_BY_ZONE: ReadonlyMap<string, BorderClearanceRule> = ne
       lastVerifiedYear: 2026,
     },
   ],
+  [
+    'VG',
+    {
+      id: 'bvi-sailclear',
+      jurisdiction: 'British Virgin Islands (HM Customs)',
+      triggerOnEnteringCustomsZone: 'VG',
+      authority: 'BVI HM Customs & Immigration Department',
+      procedure:
+        'Pre-file vessel and crew manifest on SailClear prior to arrival, hoist Q-flag, and clear in at Road Town (Tortola), West End (Soper\'s Hole), or Spanish Town (Virgin Gorda).',
+      phoneOrPortal: 'https://www.sailclear.com',
+      skipperOnlyShoreRule: true,
+      restrictionsWarning:
+        'Obtain BVI National Parks Trust mooring permit and cruising permit before anchoring at The Baths, Norman Island, or Anegada.',
+      lastVerifiedYear: 2026,
+    },
+  ],
+  [
+    'VC',
+    {
+      id: 'svg-sailclear',
+      jurisdiction: 'St. Vincent and the Grenadines (Customs & Immigration)',
+      triggerOnEnteringCustomsZone: 'VC',
+      authority: 'SVG Customs & Excise Department',
+      procedure:
+        'Pre-register crew and vessel manifest via SailClear and clear in at Port Elizabeth (Bequia), Clifton (Union Island), or Blue Lagoon (St. Vincent).',
+      phoneOrPortal: 'https://www.sailclear.com',
+      skipperOnlyShoreRule: true,
+      lastVerifiedYear: 2026,
+    },
+  ],
+  [
+    'GD',
+    {
+      id: 'grenada-sailclear',
+      jurisdiction: 'Grenada (Customs & Immigration)',
+      triggerOnEnteringCustomsZone: 'GD',
+      authority: 'Grenada Customs & Excise Division',
+      procedure:
+        'Submit SailClear pre-arrival declaration and clear in at St. George\'s (Port Louis), Prickly Bay, or Hillsborough (Carriacou).',
+      phoneOrPortal: 'https://www.sailclear.com',
+      skipperOnlyShoreRule: true,
+      lastVerifiedYear: 2026,
+    },
+  ],
+  [
+    'CW',
+    {
+      id: 'curacao-port-clearance',
+      jurisdiction: 'Curaçao (Immigration & Customs)',
+      triggerOnEnteringCustomsZone: 'CW',
+      authority: 'Curaçao Maritime Authority (Fort Nassau Port Control) & Customs',
+      procedure:
+        'Complete online Curaçao ED-cards prior to arrival, hail Fort Nassau Port Control on VHF 12 approaching Willemstad or Spanish Water, and obtain anchoring permit & immigration clearance.',
+      phoneOrPortal: 'https://dicardcuracao.com / VHF 12 Fort Nassau',
+      skipperOnlyShoreRule: true,
+      lastVerifiedYear: 2026,
+    },
+  ],
+  [
+    'PF',
+    {
+      id: 'french-polynesia-douanes',
+      jurisdiction: 'French Polynesia (Gendarmerie & Douanes)',
+      triggerOnEnteringCustomsZone: 'PF',
+      authority: 'Gendarmerie Nationale & Direction Régionale des Douanes (Papeete / Nuku Hiva)',
+      procedure:
+        'File official pre-arrival notice before landfall in the Marquesas (Taiohae, Nuku Hiva) or Society Islands (Papeete, Tahiti) and clear Immigration (PAF/Gendarmerie) and Customs (Douanes) within 24 hours.',
+      phoneOrPortal: 'https://www.polynesie-francaise.pref.gouv.fr',
+      skipperOnlyShoreRule: true,
+      restrictionsWarning:
+        'Non-EU crew require either a Long-Stay Visa (VLS-TS) or a repatriation bond deposit (caution) via a certified yacht agent or local bank; strict biosecurity inspection for plants and produce.',
+      lastVerifiedYear: 2026,
+    },
+  ],
+  [
+    'FJ',
+    {
+      id: 'fiji-frcs-biosecurity',
+      jurisdiction: 'Fiji (FRCS & Biosecurity Authority)',
+      triggerOnEnteringCustomsZone: 'FJ',
+      authority: 'Fiji Revenue & Customs Service (FRCS), Immigration & Biosecurity Authority of Fiji (BAF)',
+      procedure:
+        'Submit mandatory FRCS Form C2-C Advance Notice of Arrival at least 48 hours prior to reaching a Port of Entry (Port Denarau, Vuda, Savusavu, or Suva) and hoist Q-flag until boarded by Health, Customs, Immigration, and BAF.',
+      phoneOrPortal: 'https://www.frcs.org.fj (Form C2-C 48h Pre-Arrival)',
+      skipperOnlyShoreRule: true,
+      restrictionsWarning:
+        'Zero-tolerance biosecurity rules on fresh food/wood/meat; obtain outer-island cruising permit and observe traditional sevusevu protocol when anchoring in village bays.',
+      lastVerifiedYear: 2026,
+    },
+  ],
+  [
+    'TO',
+    {
+      id: 'tonga-customs-quarantine',
+      jurisdiction: 'Tonga (Customs, Immigration & Quarantine)',
+      triggerOnEnteringCustomsZone: 'TO',
+      authority: 'Tonga Ministry of Revenue & Customs & Ministry of Agriculture Quarantine',
+      procedure:
+        'Submit 24–48 hour pre-arrival notification to Tonga Customs before entering Neiafu (Vava\'u), Pangai (Ha\'apai), or Nuku\'alofa (Tongatapu); remain aboard under Q-flag until boarding inspection completes.',
+      phoneOrPortal: 'https://www.revenue.gov.to / VHF 16 Neiafu Harbour',
+      skipperOnlyShoreRule: true,
+      restrictionsWarning:
+        'No Sunday commercial clearance operations; strict quarantine inspection on fresh fruit, honey, and animal products.',
+      lastVerifiedYear: 2026,
+    },
+  ],
+  [
+    'EC',
+    {
+      id: 'ecuador-galapagos-autographo',
+      jurisdiction: 'Ecuador / Galápagos (DIRNEA, PNG & ABG)',
+      triggerOnEnteringCustomsZone: 'EC',
+      authority: 'Armada del Ecuador (DIRNEA), Galápagos National Park (PNG) & ABG Biosecurity',
+      procedure:
+        'Engage a licensed Galápagos maritime agent prior to departure to secure the mandatory Autógrafo cruising permit, schedule ABG underwater hull biosecurity inspection, and clear into Puerto Baquerizo Moreno (San Cristóbal), Puerto Ayora, or Puerto Villamil.',
+      phoneOrPortal: 'https://www.galapagos.gob.ec (PNG / ABG Biosecurity)',
+      skipperOnlyShoreRule: true,
+      restrictionsWarning:
+        'Strict hull-fouling inspection (diver verification required before anchoring), zero-discharge marine reserve rules, and mandatory transit agent representation.',
+      lastVerifiedYear: 2026,
+    },
+  ],
+  [
+    'CL',
+    {
+      id: 'chile-directemar-zarpe',
+      jurisdiction: 'Chile (Armada de Chile / DIRECTEMAR & SAG)',
+      triggerOnEnteringCustomsZone: 'CL',
+      authority: 'Armada de Chile (DIRECTEMAR), PDI Immigration & SAG Biosecurity',
+      procedure:
+        'Submit pre-arrival notice and clear into an authorized Port of Entry (Valdivia, Puerto Montt, Punta Arenas, or Puerto Williams), obtain an official Chilean Zarpe specifying Patagonian channel waypoints, and file daily CHILREP / VHF position reports.',
+      phoneOrPortal: 'https://www.directemar.cl (DIRECTEMAR / CHILREP)',
+      skipperOnlyShoreRule: true,
+      restrictionsWarning:
+        'SAG enforces strict zero-tolerance agricultural biosecurity; Patagonian channel navigation requires approved Armada Zarpe and mandatory safety/VHF reporting.',
+      lastVerifiedYear: 2026,
+    },
+  ],
+  [
+    'GB',
+    {
+      id: 'uk-border-force-spcr',
+      jurisdiction: 'United Kingdom (UK Border Force)',
+      triggerOnEnteringCustomsZone: 'GB',
+      authority: 'UK Border Force & HM Revenue and Customs (HMRC)',
+      procedure:
+        'File a mandatory online Submit a Pleasure Craft Report (sPCR) between 24 and 2 hours prior to arrival in UK territorial waters, hoist the Q-flag upon entering the 12 NM limit, and contact National Yachtline on arrival.',
+      phoneOrPortal: 'https://www.spcr.homeoffice.gov.uk (UK sPCR) / +44 300 123 2012',
+      skipperOnlyShoreRule: true,
+      inTransitExemptionNote:
+        'Non-Schengen & non-EU customs territory — clearing out of Schengen into the UK pauses the 90/180-day Schengen clock.',
+      restrictionsWarning:
+        'Verify UK Electronic Travel Authorisation (ETA) for non-UK/Irish crew and declare red diesel / VAT temporary admission status.',
+      lastVerifiedYear: 2026,
+    },
+  ],
+  [
+    'NO',
+    {
+      id: 'norway-tolletaten-customs',
+      jurisdiction: 'Norway (Tolletaten — Non-EU Customs)',
+      triggerOnEnteringCustomsZone: 'NO',
+      authority: 'Norwegian Customs (Tolletaten) & Norwegian Coastal Administration',
+      procedure:
+        'Norway is inside the Schengen Area but OUTSIDE the EU Customs Union: report arrival to Norwegian Customs (Tolletaten), declare alcohol/tobacco/provisions exceeding Norwegian duty-free allowances, and confirm temporary vessel importation terms.',
+      phoneOrPortal: 'https://www.toll.no (Tolletaten Maritime Arrival)',
+      skipperOnlyShoreRule: false,
+      inTransitExemptionNote:
+        'Arriving from another Schengen state does not reset the 90/180-day Schengen immigration clock, but customs clearance is still mandatory because Norway is non-EU.',
+      restrictionsWarning:
+        'Strict customs duty quotas on spirits, wine, beer, and tobacco; non-EU vessels should verify 18-month EU VAT Temporary Admission reset rules separately.',
+      lastVerifiedYear: 2026,
+    },
+  ],
+  [
+    'GL',
+    {
+      id: 'greenland-arctic-command',
+      jurisdiction: 'Greenland (Arctic Command & Greenland Police)',
+      triggerOnEnteringCustomsZone: 'GL',
+      authority: 'Joint Arctic Command (Arktisk Kommando) & Greenland Police (Kalaallit Nunaanni Politiit)',
+      procedure:
+        'Submit mandatory pre-arrival vessel, crew, and SAR/ice-routing notification to Joint Arctic Command and Greenland Police before landfall; clear into an authorized Port of Entry (Qaqortoq, Nuuk, or Nanortalik).',
+      phoneOrPortal: 'https://politi.gl / JRCC Greenland (Arktisk Kommando)',
+      skipperOnlyShoreRule: true,
+      inTransitExemptionNote:
+        'Autonomous Danish realm OUTSIDE both the Schengen Area and EU Customs Union — pauses the 90/180-day Schengen clock.',
+      restrictionsWarning:
+        'Mandatory GREENPOS position reporting when transiting Greenland coastal waters; carry polar SAR insurance and verify Storisen pack-ice charts.',
+      lastVerifiedYear: 2026,
+    },
+  ],
 ]);
 
 function createSchengenRule(toZone: string): BorderClearanceRule {
-  const countryLabel =
-    toZone === 'PT'
-      ? 'Portugal (Azores / Schengen)'
-      : toZone === 'ES'
-        ? 'Spain (Schengen)'
-        : 'Italy (Schengen)';
-  return {
-    id: `schengen-entry-${toZone.toLowerCase()}`,
-    jurisdiction: `${countryLabel} — Schengen Area`,
-    triggerOnEnteringCustomsZone: toZone,
-    authority: 'Schengen Border Guard / Maritime Police (Polícia Marítima / Guardia Civil / Capitaneria)',
-    procedure:
-      'Present passports for formal Schengen entry stamp upon entering the Schengen Area. Non-EU crew are strictly limited to 90 days within any rolling 180-day window across all Schengen member states.',
-    restrictionsWarning:
-      'Track rolling 90/180-day Schengen clock carefully; verify vessel VAT / Temporary Admission status (18-month EU TA limit for non-EU flagged yachts).',
-    lastVerifiedYear: 2026,
-  };
+  switch (toZone) {
+    case 'GR':
+      return {
+        id: 'schengen-entry-gr',
+        jurisdiction: 'Greece (Schengen — DEKPA / TEPAI) — Schengen Area',
+        triggerOnEnteringCustomsZone: 'GR',
+        authority: 'Hellenic Coast Guard (Port Police), Customs & AADE e-TEPAI',
+        procedure:
+          'Clear into an official Greek Port of Entry (Corfu, Argostoli, Patras, Piraeus, or Rhodes), obtain Schengen passport entry stamps, pay monthly TEPAI cruising tax via e-TEPAI prior to entry, and validate Transit Log / DEKPA.',
+        phoneOrPortal: 'https://www.aade.gr (e-TEPAI Cruising Tax Portal)',
+        restrictionsWarning:
+          'Track rolling 90/180-day Schengen clock; non-EU flagged yachts require an Unlimited Transit Log (UTL) and proof of paid monthly e-TEPAI before leaving first Port of Entry.',
+        lastVerifiedYear: 2026,
+      };
+    case 'HR':
+      return {
+        id: 'schengen-entry-hr',
+        jurisdiction: 'Croatia (Schengen — eNautika & Harbour Master) — Schengen Area',
+        triggerOnEnteringCustomsZone: 'HR',
+        authority: 'Croatian Maritime Police & Harbour Master (Lučka Kapetanija)',
+        procedure:
+          'Proceed directly to a year-round or seasonal Croatian Port of Entry (Dubrovnik, Split, Zadar, Pula, or Umag) under Q-flag to receive Schengen entry stamps (Croatia joined Schengen Jan 2023) and purchase mandatory navigation safety vignette & sojourn tax via eNautika.',
+        phoneOrPortal: 'https://enautika.pomorstvo.hr (eNautika Vignette & Sojourn Tax)',
+        restrictionsWarning:
+          'Track rolling 90/180-day Schengen clock (Croatia days count inside Schengen since Jan 1, 2023); maintain up-to-date crew list and proof of hull/third-party liability insurance.',
+        lastVerifiedYear: 2026,
+      };
+    case 'NO':
+      return {
+        id: 'schengen-entry-no',
+        jurisdiction: 'Norway (Schengen & Non-EU Customs) — Schengen Area',
+        triggerOnEnteringCustomsZone: 'NO',
+        authority: 'Norwegian Police (Politiet — Schengen Border) & Norwegian Customs (Tolletaten)',
+        procedure:
+          'Report arrival at an authorized Norwegian Port of Entry (Bergen, Stavanger, Kristiansand, or Tromsø) for formal Schengen entry stamps AND separate Norwegian Customs (Tolletaten) clearance, as Norway is Schengen but outside the EU Customs Union.',
+        phoneOrPortal: 'https://www.toll.no (Tolletaten) / Norwegian Police Border Control',
+        restrictionsWarning:
+          'Days in Norway count toward the rolling 90/180-day Schengen limit; strict Norwegian customs quotas apply to alcohol, tobacco, and vessel provisions.',
+        lastVerifiedYear: 2026,
+      };
+    default: {
+      const countryLabelByZone: Record<string, string> = {
+        PT: 'Portugal (Azores / Schengen)',
+        ES: 'Spain (Schengen)',
+        FR: 'France (Schengen)',
+        IT: 'Italy (Schengen)',
+        SE: 'Sweden (Schengen)',
+        DK: 'Denmark (Schengen)',
+        FI: 'Finland (Schengen)',
+        DE: 'Germany (Schengen)',
+        NL: 'Netherlands (Schengen)',
+      };
+      const countryLabel = countryLabelByZone[toZone] ?? `${toZone} (Schengen)`;
+      return {
+        id: `schengen-entry-${toZone.toLowerCase()}`,
+        jurisdiction: `${countryLabel} — Schengen Area`,
+        triggerOnEnteringCustomsZone: toZone,
+        authority:
+          'Schengen Border Guard / Maritime Police (Polícia Marítima / Guardia Civil / Capitaneria / Coast Guard)',
+        procedure:
+          'Present passports for formal Schengen entry stamp upon entering the Schengen Area. Non-EU crew are strictly limited to 90 days within any rolling 180-day window across all Schengen member states.',
+        restrictionsWarning:
+          'Track rolling 90/180-day Schengen clock carefully; verify vessel VAT / Temporary Admission status (18-month EU TA limit for non-EU flagged yachts).',
+        lastVerifiedYear: 2026,
+      };
+    }
+  }
 }
 
 function toNodeMap(
@@ -364,9 +624,12 @@ export function computeVoyageRegulatoryLedger(
       let sovereignRule: BorderClearanceRule | undefined;
 
       if (SCHENGEN_ZONES.has(toZone)) {
-        // Only emit Schengen 90/180 entry when crossing from a non-Schengen zone into Schengen
-        if (!(SCHENGEN_ZONES.has(effectiveFromZone) && SCHENGEN_ZONES.has(toZone))) {
+        // Emit Schengen 90/180 entry when crossing from a non-Schengen zone into Schengen;
+        // for non-EU Schengen states like Norway, emit separate sovereign customs clearance when arriving from EU Schengen.
+        if (!SCHENGEN_ZONES.has(effectiveFromZone)) {
           sovereignRule = createSchengenRule(toZone);
+        } else if (NON_EU_CUSTOMS_SCHENGEN_ZONES.has(toZone)) {
+          sovereignRule = SOVEREIGN_CLEARANCE_BY_ZONE.get(toZone);
         }
       } else {
         sovereignRule = SOVEREIGN_CLEARANCE_BY_ZONE.get(toZone);

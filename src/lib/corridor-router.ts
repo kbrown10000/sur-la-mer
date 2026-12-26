@@ -1,3 +1,4 @@
+import { computeAntimeridianSafeBounds } from '@/lib/geo-antimeridian';
 import {
   computeVoyageTimeline,
   parseUtcIsoDate,
@@ -49,9 +50,13 @@ const VERDICT_SORT_RANK: Record<FeasibilityVerdict, number> = {
 const HAZARD_RISK_WEIGHTS: Record<string, number> = {
   'icebergs-fog': 320,
   'sea-ice': 380,
+  'storisen-pack-ice': 360,
   'hurricane-belt': 140,
+  'meltemi-bora': 150,
+  'atoll-passes': 130,
   'gap-winds': 120,
   'gulf-stream-north-wall': 110,
+  'itcz-squalls': 100,
   'strong-river-current': 80,
   'lock-overhang-risk': 220,
   shoaling: 160,
@@ -258,43 +263,40 @@ function computeDynamicBounds(
   arcs: DirectedArc[],
   nodes: ReadonlyMap<string, NavNode>
 ): GeoBounds {
-  let lonMin = 180;
-  let lonMax = -180;
-  let latMin = 90;
-  let latMax = -90;
-  let count = 0;
-
-  const include = (lon: number, lat: number) => {
-    if (!Number.isFinite(lon) || !Number.isFinite(lat)) return;
-    lonMin = Math.min(lonMin, lon);
-    lonMax = Math.max(lonMax, lon);
-    latMin = Math.min(latMin, lat);
-    latMax = Math.max(latMax, lat);
-    count += 1;
-  };
+  const coords: [number, number][] = [];
 
   for (const arc of arcs) {
     for (const [lon, lat] of arc.edge.waypoints) {
-      include(lon, lat);
+      if (Number.isFinite(lon) && Number.isFinite(lat)) {
+        coords.push([lon, lat]);
+      }
     }
     const fromNode = nodes.get(arc.fromNodeId);
     const toNode = nodes.get(arc.toNodeId);
-    if (fromNode) include(fromNode.lon, fromNode.lat);
-    if (toNode) include(toNode.lon, toNode.lat);
+    if (fromNode && Number.isFinite(fromNode.lon) && Number.isFinite(fromNode.lat)) {
+      coords.push([fromNode.lon, fromNode.lat]);
+    }
+    if (toNode && Number.isFinite(toNode.lon) && Number.isFinite(toNode.lat)) {
+      coords.push([toNode.lon, toNode.lat]);
+    }
   }
 
-  if (count === 0) {
+  if (coords.length === 0) {
     return { lonMin: -126, lonMax: 20.5, latMin: 4, latMax: 56 };
   }
 
-  const lonPad = Math.max(2, (lonMax - lonMin) * 0.08);
-  const latPad = Math.max(2, (latMax - latMin) * 0.08);
+  const rawBounds = computeAntimeridianSafeBounds(coords, 0);
+  const lonPad = Math.max(2, (rawBounds.lonMax - rawBounds.lonMin) * 0.08);
+  const latPad = Math.max(2, (rawBounds.latMax - rawBounds.latMin) * 0.08);
+
+  const minLonLimit = rawBounds.crossesAntimeridian ? 0 : -180;
+  const maxLonLimit = rawBounds.crossesAntimeridian ? 360 : 180;
 
   return {
-    lonMin: Number(Math.max(-180, lonMin - lonPad).toFixed(2)),
-    lonMax: Number(Math.min(180, lonMax + lonPad).toFixed(2)),
-    latMin: Number(Math.max(-85, latMin - latPad).toFixed(2)),
-    latMax: Number(Math.min(85, latMax + latPad).toFixed(2)),
+    lonMin: Number(Math.max(minLonLimit, rawBounds.lonMin - lonPad).toFixed(2)),
+    lonMax: Number(Math.min(maxLonLimit, rawBounds.lonMax + lonPad).toFixed(2)),
+    latMin: Number(Math.max(-85, rawBounds.latMin - latPad).toFixed(2)),
+    latMax: Number(Math.min(85, rawBounds.latMax + latPad).toFixed(2)),
   };
 }
 
@@ -336,6 +338,36 @@ function buildCandidateLabel(
   if (hasErie && !viaHints.includes('Hudson / Erie–Oswego')) {
     viaHints.push('Hudson / Erie–Oswego');
   }
+
+  const globalRegionHints: ReadonlyArray<{ pattern: RegExp; label: string }> = [
+    { pattern: /hawaii|honolulu/i, label: 'Hawaii' },
+    { pattern: /tahiti|marquesas|papeete/i, label: 'Tahiti' },
+    { pattern: /fiji|denarau/i, label: 'Fiji' },
+    { pattern: /corfu/i, label: 'Corfu' },
+    { pattern: /split|dubrovnik|adriatic/i, label: 'Adriatic' },
+    { pattern: /athens|aegean|cyclades/i, label: 'Aegean' },
+    { pattern: /bvi|tortola/i, label: 'BVI' },
+    { pattern: /grenada|grenadines/i, label: 'Grenadines' },
+    { pattern: /curacao|bonaire|aruba/i, label: 'ABC Islands' },
+    { pattern: /greenland|nuuk|qaqortoq/i, label: 'Greenland' },
+  ];
+  for (const hint of globalRegionHints) {
+    const matchesArc = arcs.some(
+      (a) =>
+        hint.pattern.test(a.edge.id) ||
+        hint.pattern.test(a.fromNodeId) ||
+        hint.pattern.test(a.toNodeId)
+    );
+    if (
+      matchesArc &&
+      !viaHints.includes(hint.label) &&
+      !hint.pattern.test(originNode.id) &&
+      !hint.pattern.test(destNode.id)
+    ) {
+      viaHints.push(hint.label);
+    }
+  }
+
   if (timeline.layovers.length > 0) {
     viaHints.push(`Layover: ${timeline.layovers[0].nodeName}`);
   }
@@ -358,6 +390,24 @@ function buildRejectionSummary(
   return `${edge.name} excluded — ${parts.join('; ')}`;
 }
 
+/**
+ * Computes an effective sorting rank that prevents a route whose legs hit a BLOCKED
+ * seasonal gate from "laundering" that block into an involuntary synthesized layover
+ * (e.g. a 36–180 day deferral) to outrank a direct zero-layover open route (PASS or CAUTION),
+ * while still allowing a layover-resolved route to beat a permanently BLOCKED route.
+ */
+function computeEffectiveVerdictRank(candidate: RankedRouteCandidate): number {
+  const baseRank = VERDICT_SORT_RANK[candidate.overallVerdict];
+  const hasAutoLayover =
+    candidate.timeline.layovers.length > 0 || candidate.totalLayoverDays > 0;
+  if (!hasAutoLayover || candidate.overallVerdict === 'BLOCKED') {
+    return baseRank;
+  }
+  if (candidate.overallVerdict === 'PASS') return 1.5;
+  if (candidate.overallVerdict === 'CAUTION') return 1.75;
+  return 2.5;
+}
+
 function computeCandidateRiskScore(candidate: RankedRouteCandidate): number {
   let score = 0;
   for (const leg of candidate.legFeasibility) {
@@ -366,6 +416,14 @@ function computeCandidateRiskScore(candidate: RankedRouteCandidate): number {
       else if (f.severity === 'CONDITIONAL_MAST_DOWN') score += 120;
       else if (f.severity === 'CAUTION') score += 60;
     }
+  }
+  if (candidate.timeline.layovers.length > 0 || candidate.totalLayoverDays > 0) {
+    const layoverCount = Math.max(1, candidate.timeline.layovers.length);
+    const longDeferralPenalty = candidate.totalLayoverDays > 120 ? 120 : 0;
+    score +=
+      layoverCount * 180 +
+      Math.min(240, Math.round(candidate.totalLayoverDays * 1.5)) +
+      longDeferralPenalty;
   }
   return score;
 }
@@ -381,8 +439,8 @@ function compareCandidates(
     return aBlocked - bBlocked;
   }
 
-  const aVerdictRank = VERDICT_SORT_RANK[a.overallVerdict];
-  const bVerdictRank = VERDICT_SORT_RANK[b.overallVerdict];
+  const aVerdictRank = computeEffectiveVerdictRank(a);
+  const bVerdictRank = computeEffectiveVerdictRank(b);
   const aTotalDays = a.totalUnderwayDays + a.totalLayoverDays;
   const bTotalDays = b.totalUnderwayDays + b.totalLayoverDays;
 
@@ -392,7 +450,7 @@ function compareCandidates(
         return a.totalDistanceNM - b.totalDistanceNM;
       }
       if (aVerdictRank !== bVerdictRank) return aVerdictRank - bVerdictRank;
-      return a.totalUnderwayDays - b.totalUnderwayDays;
+      return aTotalDays - bTotalDays;
 
     case 'fastest':
       if (aTotalDays !== bTotalDays) {

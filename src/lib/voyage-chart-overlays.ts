@@ -357,17 +357,33 @@ export function buildWindVectorGridGeoJSON(
   const m = normalizeMonthInt(monthNum);
   const clampedDensity = Math.max(3, Math.min(14, Math.round(Number.isFinite(density) ? density : 7)));
 
-  const lonMin = Math.max(-178, Math.min(178, Number.isFinite(bounds.lonMin) ? bounds.lonMin : -125));
-  const lonMax = Math.max(-178, Math.min(178, Number.isFinite(bounds.lonMax) ? bounds.lonMax : 20));
+  const rawLonMin = Number.isFinite(bounds.lonMin) ? bounds.lonMin : -125;
+  const rawLonMax = Number.isFinite(bounds.lonMax) ? bounds.lonMax : 20;
   const latMin = Math.max(-72, Math.min(72, Number.isFinite(bounds.latMin) ? bounds.latMin : 5));
   const latMax = Math.max(-72, Math.min(72, Number.isFinite(bounds.latMax) ? bounds.latMax : 55));
 
-  const loLon = Math.min(lonMin, lonMax);
-  const hiLon = Math.max(lonMin, lonMax);
+  let loLon: number;
+  let hiLon: number;
+  if (rawLonMax > 180) {
+    // Already unwrapped Pacific / antimeridian bounds (e.g., 174..244)
+    const unwrappedMin = rawLonMin < 0 ? rawLonMin + 360 : rawLonMin;
+    loLon = Math.max(0, Math.min(360, unwrappedMin));
+    hiLon = Math.max(loLon, Math.min(360, rawLonMax));
+  } else if (rawLonMin > rawLonMax) {
+    // Inverted dateline-crossing bounds (e.g., lonMin: 170, lonMax: -115 -> 170..245)
+    loLon = Math.max(-180, Math.min(180, rawLonMin));
+    hiLon = Math.min(540, rawLonMax + 360);
+  } else {
+    const clampedMin = Math.max(-178, Math.min(178, rawLonMin));
+    const clampedMax = Math.max(-178, Math.min(178, rawLonMax));
+    loLon = Math.min(clampedMin, clampedMax);
+    hiLon = Math.max(clampedMin, clampedMax);
+  }
+
   const loLat = Math.min(latMin, latMax);
   const hiLat = Math.max(latMin, latMax);
 
-  const lonSpan = Math.max(4, hiLon - loLon);
+  const lonSpan = Math.max(4, Math.min(356, hiLon - loLon));
   const latSpan = Math.max(4, hiLat - loLat);
 
   const cols =
