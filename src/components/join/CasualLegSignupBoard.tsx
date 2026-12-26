@@ -94,6 +94,9 @@ const ROLE_OPTIONS: { value: LegParticipationRole; label: string; short: string 
   { value: 'both', label: 'Both / Flexible', short: 'Both' },
 ];
 
+const UUID_REGEX =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 const SECTOR_TABS: { id: 'all' | OceanSector; label: string }[] = [
   { id: 'all', label: 'All 11 Legs' },
   { id: 'pacific-coastal', label: 'Pacific' },
@@ -176,9 +179,8 @@ export default function CasualLegSignupBoard({
     return clean && clean.length > 0 ? clean : FLAGSHIP_VOYAGE_ID;
   });
   const [savedScenarios, setSavedScenarios] = useState<SavedScenarioSummary[]>([]);
+  const [savedScenariosLoaded, setSavedScenariosLoaded] = useState(false);
   const [routeTallies, setRouteTallies] = useState<Record<string, VoyageRouteTally>>({});
-
-  const isFlagshipActive = activeVoyageId === FLAGSHIP_VOYAGE_ID;
 
   const activeScenario: VoyageScenario = useMemo(() => {
     const known = resolveKnownVoyageById(activeVoyageId);
@@ -190,6 +192,17 @@ export default function CasualLegSignupBoard({
     return CURATED_VOYAGE_PRESETS[0];
   }, [activeVoyageId, savedScenarios]);
 
+  const isPendingSavedUuid = useMemo(
+    () =>
+      !savedScenariosLoaded &&
+      UUID_REGEX.test(activeVoyageId) &&
+      !savedScenarios.some((s) => s.id === activeVoyageId),
+    [savedScenariosLoaded, activeVoyageId, savedScenarios]
+  );
+
+  const isFlagshipActive =
+    !isPendingSavedUuid && activeScenario.id === FLAGSHIP_VOYAGE_ID;
+
   const effectiveVoyageId = useMemo(() => {
     const known = resolveKnownVoyageById(activeVoyageId);
     if (known) return known.id;
@@ -197,8 +210,9 @@ export default function CasualLegSignupBoard({
       (s) => s.id === activeVoyageId || s.slug === activeVoyageId
     );
     if (saved) return saved.id;
-    return activeVoyageId;
-  }, [activeVoyageId, savedScenarios]);
+    if (isPendingSavedUuid) return activeVoyageId;
+    return activeScenario.id;
+  }, [activeVoyageId, savedScenarios, isPendingSavedUuid, activeScenario.id]);
 
   const adaptedAlternateData = useMemo(() => {
     if (isFlagshipActive) return null;
@@ -309,16 +323,25 @@ export default function CasualLegSignupBoard({
       if (votesData?.success && votesData.tallies) {
         setRouteTallies(votesData.tallies);
       }
+      setSavedScenariosLoaded(true);
     });
     return () => controller.abort();
   }, []);
 
   const activeVoyageIdRef = useRef(effectiveVoyageId);
-  activeVoyageIdRef.current = effectiveVoyageId;
+  const sessionEpochRef = useRef(0);
+  if (activeVoyageIdRef.current !== effectiveVoyageId) {
+    activeVoyageIdRef.current = effectiveVoyageId;
+    sessionEpochRef.current += 1;
+  }
+  const regsRequestIdRef = useRef(0);
+  const hostsRequestIdRef = useRef(0);
 
   const loadRegistrations = useCallback(
     async (signal?: AbortSignal) => {
       const targetVoyageId = effectiveVoyageId;
+      const requestEpoch = sessionEpochRef.current;
+      const requestId = ++regsRequestIdRef.current;
       try {
         setLoadingRegs(true);
         const res = await fetch(
@@ -328,7 +351,9 @@ export default function CasualLegSignupBoard({
         if (
           !res.ok ||
           signal?.aborted ||
-          activeVoyageIdRef.current !== targetVoyageId
+          activeVoyageIdRef.current !== targetVoyageId ||
+          sessionEpochRef.current !== requestEpoch ||
+          regsRequestIdRef.current !== requestId
         ) {
           return;
         }
@@ -336,6 +361,8 @@ export default function CasualLegSignupBoard({
         if (
           !signal?.aborted &&
           activeVoyageIdRef.current === targetVoyageId &&
+          sessionEpochRef.current === requestEpoch &&
+          regsRequestIdRef.current === requestId &&
           data.success &&
           Array.isArray(data.registrations)
         ) {
@@ -344,7 +371,12 @@ export default function CasualLegSignupBoard({
       } catch {
         // Keep current registrations on transient error or abort
       } finally {
-        if (!signal?.aborted && activeVoyageIdRef.current === targetVoyageId) {
+        if (
+          !signal?.aborted &&
+          activeVoyageIdRef.current === targetVoyageId &&
+          sessionEpochRef.current === requestEpoch &&
+          regsRequestIdRef.current === requestId
+        ) {
           setLoadingRegs(false);
         }
       }
@@ -355,6 +387,8 @@ export default function CasualLegSignupBoard({
   const loadLegHosts = useCallback(
     async (signal?: AbortSignal) => {
       const targetVoyageId = effectiveVoyageId;
+      const requestEpoch = sessionEpochRef.current;
+      const requestId = ++hostsRequestIdRef.current;
       try {
         const res = await fetch(
           `/api/legs/hosts?voyageId=${encodeURIComponent(targetVoyageId)}`,
@@ -363,7 +397,9 @@ export default function CasualLegSignupBoard({
         if (
           !res.ok ||
           signal?.aborted ||
-          activeVoyageIdRef.current !== targetVoyageId
+          activeVoyageIdRef.current !== targetVoyageId ||
+          sessionEpochRef.current !== requestEpoch ||
+          hostsRequestIdRef.current !== requestId
         ) {
           return;
         }
@@ -371,6 +407,8 @@ export default function CasualLegSignupBoard({
         if (
           !signal?.aborted &&
           activeVoyageIdRef.current === targetVoyageId &&
+          sessionEpochRef.current === requestEpoch &&
+          hostsRequestIdRef.current === requestId &&
           data.success &&
           Array.isArray(data.hosts)
         ) {
@@ -386,6 +424,9 @@ export default function CasualLegSignupBoard({
   useEffect(() => {
     setRegistrations([]);
     setLegHosts(isFlagshipActive ? SEEDED_LEG_HOSTS : []);
+    setBusyLeg(null);
+    setConfirmingKey(null);
+    setSavingPrivateNote(false);
   }, [effectiveVoyageId, isFlagshipActive]);
 
   useEffect(() => {
@@ -562,6 +603,8 @@ export default function CasualLegSignupBoard({
       const effectiveCrew = actingCrew ?? crew;
       if (!effectiveCrew) return;
 
+      const targetVoyageId = effectiveVoyageId;
+      const requestEpoch = sessionEpochRef.current;
       const draft = overrideDraft ?? getDraftForLeg(legNumber);
 
       setBusyLeg(legNumber);
@@ -572,7 +615,7 @@ export default function CasualLegSignupBoard({
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            voyageId: effectiveVoyageId,
+            voyageId: targetVoyageId,
             ...(corridorId ? { corridorId } : {}),
             legNumber,
             status: targetStatus,
@@ -585,6 +628,12 @@ export default function CasualLegSignupBoard({
           }),
         });
         const data = (await res.json()) as LegRegistrationsResponse;
+        if (
+          activeVoyageIdRef.current !== targetVoyageId ||
+          sessionEpochRef.current !== requestEpoch
+        ) {
+          return;
+        }
         if (!res.ok || !data.success || !data.registration) {
           setFeedback({
             type: 'error',
@@ -618,12 +667,22 @@ export default function CasualLegSignupBoard({
         void refreshCrew();
         onRegistrationsUpdated?.();
       } catch {
-        setFeedback({
-          type: 'error',
-          text: 'Network error saving your leg signup. Please try again.',
-        });
+        if (
+          activeVoyageIdRef.current === targetVoyageId &&
+          sessionEpochRef.current === requestEpoch
+        ) {
+          setFeedback({
+            type: 'error',
+            text: 'Network error saving your leg signup. Please try again.',
+          });
+        }
       } finally {
-        setBusyLeg(null);
+        if (
+          activeVoyageIdRef.current === targetVoyageId &&
+          sessionEpochRef.current === requestEpoch
+        ) {
+          setBusyLeg((prev) => (prev === legNumber ? null : prev));
+        }
       }
     },
     [crew, effectiveVoyageId, getDraftForLeg, refreshCrew, onRegistrationsUpdated]
@@ -700,16 +759,24 @@ export default function CasualLegSignupBoard({
 
   const handleClearLeg = async (legNumber: number) => {
     if (!crew) return;
+    const targetVoyageId = effectiveVoyageId;
+    const requestEpoch = sessionEpochRef.current;
     setBusyLeg(legNumber);
     setFeedback(null);
     try {
       const res = await fetch(
-        `/api/legs/registrations?voyageId=${encodeURIComponent(effectiveVoyageId)}&leg=${legNumber}`,
+        `/api/legs/registrations?voyageId=${encodeURIComponent(targetVoyageId)}&leg=${legNumber}`,
         {
           method: 'DELETE',
         }
       );
       const data = (await res.json()) as { success?: boolean; message?: string };
+      if (
+        activeVoyageIdRef.current !== targetVoyageId ||
+        sessionEpochRef.current !== requestEpoch
+      ) {
+        return;
+      }
       if (!res.ok || !data.success) {
         setFeedback({
           type: 'error',
@@ -720,26 +787,36 @@ export default function CasualLegSignupBoard({
       setRegistrations((prev) =>
         prev.filter((r) => !(r.crewId === crew.id && r.legNumber === legNumber))
       );
-      if (expandedLeg === legNumber) {
-        setExpandedLeg(null);
-      }
+      setExpandedLeg((prev) => (prev === legNumber ? null : prev));
       setFeedback({
         type: 'success',
         text: `Cleared your signup for Leg ${legNumber}.`,
       });
       onRegistrationsUpdated?.();
     } catch {
-      setFeedback({
-        type: 'error',
-        text: 'Network error clearing leg signup. Please try again.',
-      });
+      if (
+        activeVoyageIdRef.current === targetVoyageId &&
+        sessionEpochRef.current === requestEpoch
+      ) {
+        setFeedback({
+          type: 'error',
+          text: 'Network error clearing leg signup. Please try again.',
+        });
+      }
     } finally {
-      setBusyLeg(null);
+      if (
+        activeVoyageIdRef.current === targetVoyageId &&
+        sessionEpochRef.current === requestEpoch
+      ) {
+        setBusyLeg((prev) => (prev === legNumber ? null : prev));
+      }
     }
   };
 
   const handleSkipperToggleConfirm = async (reg: LegRegistrationRecord) => {
     if (!crew?.isSkipper) return;
+    const targetVoyageId = effectiveVoyageId;
+    const requestEpoch = sessionEpochRef.current;
     const key = `${reg.crewId}:${reg.legNumber}`;
     const nextStatus: 'confirmed' | 'in' =
       reg.status === 'confirmed' ? 'in' : 'confirmed';
@@ -751,13 +828,19 @@ export default function CasualLegSignupBoard({
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          voyageId: effectiveVoyageId,
+          voyageId: targetVoyageId,
           crewId: reg.crewId,
           legNumber: reg.legNumber,
           status: nextStatus,
         }),
       });
       const data = (await res.json()) as LegRegistrationsResponse;
+      if (
+        activeVoyageIdRef.current !== targetVoyageId ||
+        sessionEpochRef.current !== requestEpoch
+      ) {
+        return;
+      }
       if (!res.ok || !data.success || !data.registration) {
         setFeedback({
           type: 'error',
@@ -782,12 +865,22 @@ export default function CasualLegSignupBoard({
       });
       onRegistrationsUpdated?.();
     } catch {
-      setFeedback({
-        type: 'error',
-        text: 'Network error updating berth confirmation.',
-      });
+      if (
+        activeVoyageIdRef.current === targetVoyageId &&
+        sessionEpochRef.current === requestEpoch
+      ) {
+        setFeedback({
+          type: 'error',
+          text: 'Network error updating berth confirmation.',
+        });
+      }
     } finally {
-      setConfirmingKey(null);
+      if (
+        activeVoyageIdRef.current === targetVoyageId &&
+        sessionEpochRef.current === requestEpoch
+      ) {
+        setConfirmingKey((prev) => (prev === key ? null : prev));
+      }
     }
   };
 
@@ -804,6 +897,8 @@ export default function CasualLegSignupBoard({
     const existing = myRegsByLeg.get(firstLeg);
     if (!existing) return;
 
+    const targetVoyageId = effectiveVoyageId;
+    const requestEpoch = sessionEpochRef.current;
     setSavingPrivateNote(true);
     setFeedback(null);
     try {
@@ -811,7 +906,7 @@ export default function CasualLegSignupBoard({
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          voyageId: effectiveVoyageId,
+          voyageId: targetVoyageId,
           legNumber: existing.legNumber,
           status: existing.status,
           participationRole: existing.participationRole,
@@ -821,6 +916,12 @@ export default function CasualLegSignupBoard({
         }),
       });
       const data = (await res.json()) as LegRegistrationsResponse;
+      if (
+        activeVoyageIdRef.current !== targetVoyageId ||
+        sessionEpochRef.current !== requestEpoch
+      ) {
+        return;
+      }
       if (!res.ok || !data.success) {
         setFeedback({
           type: 'error',
@@ -835,14 +936,29 @@ export default function CasualLegSignupBoard({
           : 'Cleared your private note to skippers.',
       });
       await refreshCrew();
-      onRegistrationsUpdated?.();
+      if (
+        activeVoyageIdRef.current === targetVoyageId &&
+        sessionEpochRef.current === requestEpoch
+      ) {
+        onRegistrationsUpdated?.();
+      }
     } catch {
-      setFeedback({
-        type: 'error',
-        text: 'Network error saving private note. Please try again.',
-      });
+      if (
+        activeVoyageIdRef.current === targetVoyageId &&
+        sessionEpochRef.current === requestEpoch
+      ) {
+        setFeedback({
+          type: 'error',
+          text: 'Network error saving private note. Please try again.',
+        });
+      }
     } finally {
-      setSavingPrivateNote(false);
+      if (
+        activeVoyageIdRef.current === targetVoyageId &&
+        sessionEpochRef.current === requestEpoch
+      ) {
+        setSavingPrivateNote(false);
+      }
     }
   };
 
@@ -2208,7 +2324,12 @@ export default function CasualLegSignupBoard({
         legOptions={activeHostedLegOptions}
         onClose={() => setHostModalOpen(false)}
         onHostedSuccess={(newHost) => {
-          if (activeVoyageIdRef.current !== effectiveVoyageId) return;
+          if (
+            activeVoyageIdRef.current !== effectiveVoyageId ||
+            (newHost.voyageId && newHost.voyageId !== effectiveVoyageId)
+          ) {
+            return;
+          }
           setLegHosts((prev) => {
             const next = prev.filter((h) => h.legNumber !== newHost.legNumber);
             return [...next, newHost].sort((a, b) => a.legNumber - b.legNumber);

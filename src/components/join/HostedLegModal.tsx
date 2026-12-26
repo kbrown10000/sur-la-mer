@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   X,
   Users,
@@ -84,13 +84,29 @@ export default function HostedLegModal({
   const [savedHost, setSavedHost] = useState<LegHostRecord | null>(null);
   const [copied, setCopied] = useState(false);
 
+  const activeVoyageIdRef = useRef(effectiveVoyageId);
+  const openRef = useRef(open);
+  const modalSessionRef = useRef(0);
+  if (
+    activeVoyageIdRef.current !== effectiveVoyageId ||
+    openRef.current !== open
+  ) {
+    activeVoyageIdRef.current = effectiveVoyageId;
+    openRef.current = open;
+    modalSessionRef.current += 1;
+  }
+
   useEffect(() => {
     setTitle('');
     setTagline('');
+    setSubmitting(false);
   }, [effectiveVoyageId]);
 
   useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      setSubmitting(false);
+      return;
+    }
     const validLeg = resolvedLegOptions.some((o) => o.legNumber === initialLegNumber)
       ? initialLegNumber
       : (resolvedLegOptions[0]?.legNumber ?? 1);
@@ -98,6 +114,7 @@ export default function HostedLegModal({
     setSavedHost(null);
     setErrorMessage(null);
     setCopied(false);
+    setSubmitting(false);
   }, [open, initialLegNumber, effectiveVoyageId, resolvedLegOptions]);
 
   useEffect(() => {
@@ -127,6 +144,8 @@ export default function HostedLegModal({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    const targetVoyageId = effectiveVoyageId;
+    const requestSession = modalSessionRef.current;
     setErrorMessage(null);
     setSubmitting(true);
 
@@ -135,7 +154,7 @@ export default function HostedLegModal({
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          voyageId: effectiveVoyageId,
+          voyageId: targetVoyageId,
           corridorId: selectedLegOption?.corridorId ?? null,
           legNumber,
           hostName,
@@ -147,6 +166,12 @@ export default function HostedLegModal({
         }),
       });
       const data = (await res.json()) as LegHostCreateResponse;
+      if (
+        modalSessionRef.current !== requestSession ||
+        activeVoyageIdRef.current !== targetVoyageId
+      ) {
+        return;
+      }
       if (!res.ok || !data.success) {
         const firstErr = data.errors
           ? Object.values(data.errors).flat()[0]
@@ -162,9 +187,19 @@ export default function HostedLegModal({
         onHostedSuccess(data.host);
       }
     } catch {
-      setErrorMessage('Network hiccup — please check your connection and try again.');
+      if (
+        modalSessionRef.current === requestSession &&
+        activeVoyageIdRef.current === targetVoyageId
+      ) {
+        setErrorMessage('Network hiccup — please check your connection and try again.');
+      }
     } finally {
-      setSubmitting(false);
+      if (
+        modalSessionRef.current === requestSession &&
+        activeVoyageIdRef.current === targetVoyageId
+      ) {
+        setSubmitting(false);
+      }
     }
   };
 

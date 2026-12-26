@@ -95,16 +95,24 @@ export default function VoyageCorridorNotesPanel({
 
   const activeKey = `${voyageId}::${corridorIdsKey}`;
   const activeKeyRef = useRef(activeKey);
-  activeKeyRef.current = activeKey;
+  const sessionEpochRef = useRef(0);
+  if (activeKeyRef.current !== activeKey) {
+    activeKeyRef.current = activeKey;
+    sessionEpochRef.current += 1;
+  }
+  const fetchSeqRef = useRef(0);
 
   const firstLegNumberRef = useRef<number>(legs[0]?.legNumber ?? 1);
   firstLegNumberRef.current = legs[0]?.legNumber ?? 1;
 
   useEffect(() => {
+    fetchSeqRef.current += 1;
     setFilterLeg('all');
     setSelectedLegNumber(firstLegNumberRef.current);
     setFeedback(null);
     setNotes([]);
+    setSubmitting(false);
+    setDeletingId(null);
   }, [voyageId, corridorIdsKey]);
 
   useEffect(() => {
@@ -116,8 +124,13 @@ export default function VoyageCorridorNotesPanel({
 
   const fetchNotes = useCallback(
     async (signal?: AbortSignal) => {
-      if (!voyageId) return;
+      if (!voyageId) {
+        setLoading(false);
+        return;
+      }
       const requestKey = `${voyageId}::${corridorIdsKey}`;
+      const requestEpoch = sessionEpochRef.current;
+      const seq = ++fetchSeqRef.current;
       setLoading(true);
       try {
         const params = new URLSearchParams();
@@ -129,7 +142,13 @@ export default function VoyageCorridorNotesPanel({
           cache: 'no-store',
           signal,
         });
-        if (!res.ok || signal?.aborted || activeKeyRef.current !== requestKey) {
+        if (
+          !res.ok ||
+          signal?.aborted ||
+          activeKeyRef.current !== requestKey ||
+          sessionEpochRef.current !== requestEpoch ||
+          fetchSeqRef.current !== seq
+        ) {
           return;
         }
         const data = (await res.json()) as {
@@ -139,6 +158,8 @@ export default function VoyageCorridorNotesPanel({
         if (
           !signal?.aborted &&
           activeKeyRef.current === requestKey &&
+          sessionEpochRef.current === requestEpoch &&
+          fetchSeqRef.current === seq &&
           data.success &&
           Array.isArray(data.notes)
         ) {
@@ -147,7 +168,12 @@ export default function VoyageCorridorNotesPanel({
       } catch {
         // Ignore abort / transient offline fetch errors
       } finally {
-        if (!signal?.aborted && activeKeyRef.current === requestKey) {
+        if (
+          !signal?.aborted &&
+          activeKeyRef.current === requestKey &&
+          sessionEpochRef.current === requestEpoch &&
+          fetchSeqRef.current === seq
+        ) {
           setLoading(false);
         }
       }
@@ -214,6 +240,7 @@ export default function VoyageCorridorNotesPanel({
     if (!targetLeg) return;
 
     const requestKey = activeKeyRef.current;
+    const requestEpoch = sessionEpochRef.current;
     setSubmitting(true);
     setFeedback(null);
     try {
@@ -233,7 +260,12 @@ export default function VoyageCorridorNotesPanel({
         note?: AnchorageNoteRecord;
         message?: string;
       };
-      if (activeKeyRef.current !== requestKey) return;
+      if (
+        activeKeyRef.current !== requestKey ||
+        sessionEpochRef.current !== requestEpoch
+      ) {
+        return;
+      }
       if (!res.ok || !data.success || !data.note) {
         setFeedback({
           kind: 'error',
@@ -248,14 +280,20 @@ export default function VoyageCorridorNotesPanel({
         text: `Posted crew note on Leg ${targetLeg.legNumber}.`,
       });
     } catch {
-      if (activeKeyRef.current === requestKey) {
+      if (
+        activeKeyRef.current === requestKey &&
+        sessionEpochRef.current === requestEpoch
+      ) {
         setFeedback({
           kind: 'error',
           text: 'Network error posting note. Please try again.',
         });
       }
     } finally {
-      if (activeKeyRef.current === requestKey) {
+      if (
+        activeKeyRef.current === requestKey &&
+        sessionEpochRef.current === requestEpoch
+      ) {
         setSubmitting(false);
       }
     }
@@ -264,31 +302,48 @@ export default function VoyageCorridorNotesPanel({
   const handleDelete = async (noteId: string) => {
     if (!crew) return;
     const requestKey = activeKeyRef.current;
+    const requestEpoch = sessionEpochRef.current;
     setDeletingId(noteId);
     setFeedback(null);
     try {
       const res = await fetch(`/api/passages/notes/${encodeURIComponent(noteId)}`, {
         method: 'DELETE',
       });
-      if (activeKeyRef.current !== requestKey) return;
+      if (
+        activeKeyRef.current !== requestKey ||
+        sessionEpochRef.current !== requestEpoch
+      ) {
+        return;
+      }
       if (res.ok) {
         setNotes((prev) => prev.filter((n) => n.id !== noteId));
         setFeedback({ kind: 'ok', text: 'Deleted crew note.' });
       } else {
         const data = (await res.json().catch(() => null)) as { message?: string } | null;
-        if (activeKeyRef.current !== requestKey) return;
+        if (
+          activeKeyRef.current !== requestKey ||
+          sessionEpochRef.current !== requestEpoch
+        ) {
+          return;
+        }
         setFeedback({
           kind: 'error',
           text: data?.message || 'Unable to delete note right now.',
         });
       }
     } catch {
-      if (activeKeyRef.current === requestKey) {
+      if (
+        activeKeyRef.current === requestKey &&
+        sessionEpochRef.current === requestEpoch
+      ) {
         setFeedback({ kind: 'error', text: 'Network error deleting note.' });
       }
     } finally {
-      if (activeKeyRef.current === requestKey) {
-        setDeletingId(null);
+      if (
+        activeKeyRef.current === requestKey &&
+        sessionEpochRef.current === requestEpoch
+      ) {
+        setDeletingId((prev) => (prev === noteId ? null : prev));
       }
     }
   };

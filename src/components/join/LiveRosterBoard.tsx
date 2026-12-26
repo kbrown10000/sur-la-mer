@@ -71,18 +71,26 @@ export default function LiveRosterBoard({
   }, [effectiveVoyageId, isFlagshipScope, initialPortFilter]);
 
   const activeVoyageIdRef = useRef(effectiveVoyageId);
-  activeVoyageIdRef.current = effectiveVoyageId;
+  const sessionEpochRef = useRef(0);
+  if (activeVoyageIdRef.current !== effectiveVoyageId) {
+    activeVoyageIdRef.current = effectiveVoyageId;
+    sessionEpochRef.current += 1;
+  }
+  const requestIdRef = useRef(0);
 
   // Clear previous voyage manifest entries immediately on voyage/scope switch
   // (keeps refreshKey-only refreshes flicker-free)
   useEffect(() => {
     setEntries([]);
     setLoading(true);
+    setRefreshing(false);
   }, [effectiveVoyageId]);
 
   const fetchRoster = useCallback(
     async (signal?: AbortSignal) => {
       const targetVoyageId = effectiveVoyageId;
+      const requestEpoch = sessionEpochRef.current;
+      const requestId = ++requestIdRef.current;
       try {
         setRefreshing(true);
         const url = isFlagshipScope
@@ -92,12 +100,16 @@ export default function LiveRosterBoard({
         if (
           res.ok &&
           !signal?.aborted &&
-          activeVoyageIdRef.current === targetVoyageId
+          activeVoyageIdRef.current === targetVoyageId &&
+          sessionEpochRef.current === requestEpoch &&
+          requestIdRef.current === requestId
         ) {
           const data: RosterListResponse = await res.json();
           if (
             !signal?.aborted &&
             activeVoyageIdRef.current === targetVoyageId &&
+            sessionEpochRef.current === requestEpoch &&
+            requestIdRef.current === requestId &&
             data.success &&
             Array.isArray(data.entries)
           ) {
@@ -106,11 +118,21 @@ export default function LiveRosterBoard({
           }
         }
       } catch (err) {
-        if (!signal?.aborted && activeVoyageIdRef.current === targetVoyageId) {
+        if (
+          !signal?.aborted &&
+          activeVoyageIdRef.current === targetVoyageId &&
+          sessionEpochRef.current === requestEpoch &&
+          requestIdRef.current === requestId
+        ) {
           console.warn('Failed to load live roster:', err);
         }
       } finally {
-        if (!signal?.aborted && activeVoyageIdRef.current === targetVoyageId) {
+        if (
+          !signal?.aborted &&
+          activeVoyageIdRef.current === targetVoyageId &&
+          sessionEpochRef.current === requestEpoch &&
+          requestIdRef.current === requestId
+        ) {
           setLoading(false);
           setRefreshing(false);
         }

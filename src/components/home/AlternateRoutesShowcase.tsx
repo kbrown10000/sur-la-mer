@@ -79,7 +79,9 @@ export default function AlternateRoutesShowcase() {
         const topA = tallyA?.topPickCount ?? 0;
         const topB = tallyB?.topPickCount ?? 0;
         if (topB !== topA) return topB - topA;
-        if (a.fallbackRank !== b.fallbackRank) return a.fallbackRank - b.fallbackRank;
+        if (scoreA === 0 && a.fallbackRank !== b.fallbackRank) {
+          return a.fallbackRank - b.fallbackRank;
+        }
         return a.presetIndex - b.presetIndex;
       })
       .slice(0, 4);

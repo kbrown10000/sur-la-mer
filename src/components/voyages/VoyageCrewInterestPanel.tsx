@@ -94,13 +94,22 @@ export default function VoyageCrewInterestPanel({
   }>({ kind: 'idle' });
 
   const activeVoyageIdRef = useRef(effectiveVoyageId);
-  activeVoyageIdRef.current = effectiveVoyageId;
+  const sessionEpochRef = useRef(0);
+  if (activeVoyageIdRef.current !== effectiveVoyageId) {
+    activeVoyageIdRef.current = effectiveVoyageId;
+    sessionEpochRef.current += 1;
+  }
+  const regsSeqRef = useRef(0);
+  const hostsSeqRef = useRef(0);
 
   const fetchRegs = useCallback(
     async (signal?: AbortSignal) => {
       const targetVoyageId = effectiveVoyageId;
+      const requestEpoch = sessionEpochRef.current;
+      const seq = ++regsSeqRef.current;
       if (!canPersistRegistrations) {
         setRegistrations([]);
+        setLoading(false);
         return;
       }
       setLoading(true);
@@ -112,12 +121,16 @@ export default function VoyageCrewInterestPanel({
         if (
           res.ok &&
           !signal?.aborted &&
-          activeVoyageIdRef.current === targetVoyageId
+          activeVoyageIdRef.current === targetVoyageId &&
+          sessionEpochRef.current === requestEpoch &&
+          regsSeqRef.current === seq
         ) {
           const data = await res.json();
           if (
             !signal?.aborted &&
             activeVoyageIdRef.current === targetVoyageId &&
+            sessionEpochRef.current === requestEpoch &&
+            regsSeqRef.current === seq &&
             Array.isArray(data?.registrations)
           ) {
             setRegistrations(data.registrations);
@@ -126,7 +139,12 @@ export default function VoyageCrewInterestPanel({
       } catch {
         // Ignore abort / offline errors gracefully
       } finally {
-        if (!signal?.aborted && activeVoyageIdRef.current === targetVoyageId) {
+        if (
+          !signal?.aborted &&
+          activeVoyageIdRef.current === targetVoyageId &&
+          sessionEpochRef.current === requestEpoch &&
+          regsSeqRef.current === seq
+        ) {
           setLoading(false);
         }
       }
@@ -137,6 +155,8 @@ export default function VoyageCrewInterestPanel({
   const fetchHosts = useCallback(
     async (signal?: AbortSignal) => {
       const targetVoyageId = effectiveVoyageId;
+      const requestEpoch = sessionEpochRef.current;
+      const seq = ++hostsSeqRef.current;
       if (!canPersistRegistrations) {
         setLegHosts([]);
         return;
@@ -149,12 +169,16 @@ export default function VoyageCrewInterestPanel({
         if (
           res.ok &&
           !signal?.aborted &&
-          activeVoyageIdRef.current === targetVoyageId
+          activeVoyageIdRef.current === targetVoyageId &&
+          sessionEpochRef.current === requestEpoch &&
+          hostsSeqRef.current === seq
         ) {
           const data = (await res.json()) as LegHostsResponse;
           if (
             !signal?.aborted &&
             activeVoyageIdRef.current === targetVoyageId &&
+            sessionEpochRef.current === requestEpoch &&
+            hostsSeqRef.current === seq &&
             data.success &&
             Array.isArray(data.hosts)
           ) {
@@ -173,7 +197,9 @@ export default function VoyageCrewInterestPanel({
     setRegistrations([]);
     setLegHosts([]);
     setEditingLeg(null);
+    setConfirmingKey(null);
     setFeedback({ kind: 'idle' });
+    setLoading(false);
     void fetchRegs(controller.signal);
     void fetchHosts(controller.signal);
     return () => controller.abort();
@@ -252,6 +278,7 @@ export default function VoyageCrewInterestPanel({
     e.preventDefault();
     if (!crew) return;
     const targetVoyageId = effectiveVoyageId;
+    const requestEpoch = sessionEpochRef.current;
     setFeedback({ kind: 'saving' });
     try {
       const res = await fetch('/api/legs/registrations', {
@@ -268,7 +295,12 @@ export default function VoyageCrewInterestPanel({
         }),
       });
       const data = await res.json();
-      if (activeVoyageIdRef.current !== targetVoyageId) return;
+      if (
+        activeVoyageIdRef.current !== targetVoyageId ||
+        sessionEpochRef.current !== requestEpoch
+      ) {
+        return;
+      }
       if (!res.ok) {
         setFeedback({
           kind: 'error',
@@ -283,7 +315,10 @@ export default function VoyageCrewInterestPanel({
       setEditingLeg(null);
       await fetchRegs();
     } catch {
-      if (activeVoyageIdRef.current === targetVoyageId) {
+      if (
+        activeVoyageIdRef.current === targetVoyageId &&
+        sessionEpochRef.current === requestEpoch
+      ) {
         setFeedback({ kind: 'error', text: 'Network error saving signup.' });
       }
     }
@@ -292,13 +327,19 @@ export default function VoyageCrewInterestPanel({
   const handleWithdraw = async (legNumber: number) => {
     if (!crew) return;
     const targetVoyageId = effectiveVoyageId;
+    const requestEpoch = sessionEpochRef.current;
     setFeedback({ kind: 'saving' });
     try {
       const res = await fetch(
         `/api/legs/registrations?voyageId=${encodeURIComponent(targetVoyageId)}&leg=${legNumber}`,
         { method: 'DELETE' }
       );
-      if (activeVoyageIdRef.current !== targetVoyageId) return;
+      if (
+        activeVoyageIdRef.current !== targetVoyageId ||
+        sessionEpochRef.current !== requestEpoch
+      ) {
+        return;
+      }
       if (res.ok) {
         setFeedback({ kind: 'ok', text: `Withdrew from Leg ${legNumber}.` });
         setEditingLeg(null);
@@ -307,7 +348,10 @@ export default function VoyageCrewInterestPanel({
         setFeedback({ kind: 'error', text: 'Unable to remove signup.' });
       }
     } catch {
-      if (activeVoyageIdRef.current === targetVoyageId) {
+      if (
+        activeVoyageIdRef.current === targetVoyageId &&
+        sessionEpochRef.current === requestEpoch
+      ) {
         setFeedback({ kind: 'error', text: 'Network error removing signup.' });
       }
     }
@@ -316,6 +360,7 @@ export default function VoyageCrewInterestPanel({
   const handleSkipperToggleConfirm = async (reg: LegRegistrationRecord) => {
     if (!crew?.isSkipper) return;
     const targetVoyageId = effectiveVoyageId;
+    const requestEpoch = sessionEpochRef.current;
     const key = `${reg.crewId}:${reg.legNumber}`;
     setConfirmingKey(key);
     setFeedback({ kind: 'idle' });
@@ -333,7 +378,12 @@ export default function VoyageCrewInterestPanel({
         }),
       });
       const data = await res.json();
-      if (activeVoyageIdRef.current !== targetVoyageId) return;
+      if (
+        activeVoyageIdRef.current !== targetVoyageId ||
+        sessionEpochRef.current !== requestEpoch
+      ) {
+        return;
+      }
       if (!res.ok) {
         setFeedback({
           kind: 'error',
@@ -350,12 +400,18 @@ export default function VoyageCrewInterestPanel({
       });
       await fetchRegs();
     } catch {
-      if (activeVoyageIdRef.current === targetVoyageId) {
+      if (
+        activeVoyageIdRef.current === targetVoyageId &&
+        sessionEpochRef.current === requestEpoch
+      ) {
         setFeedback({ kind: 'error', text: 'Network error updating confirmation.' });
       }
     } finally {
-      if (activeVoyageIdRef.current === targetVoyageId) {
-        setConfirmingKey(null);
+      if (
+        activeVoyageIdRef.current === targetVoyageId &&
+        sessionEpochRef.current === requestEpoch
+      ) {
+        setConfirmingKey((prev) => (prev === key ? null : prev));
       }
     }
   };
@@ -748,7 +804,12 @@ export default function VoyageCrewInterestPanel({
         legOptions={hostedLegOptions}
         onClose={() => setHostModalOpen(false)}
         onHostedSuccess={(newHost) => {
-          if (activeVoyageIdRef.current !== effectiveVoyageId) return;
+          if (
+            activeVoyageIdRef.current !== effectiveVoyageId ||
+            (newHost.voyageId && newHost.voyageId !== effectiveVoyageId)
+          ) {
+            return;
+          }
           setLegHosts((prev) => {
             const next = prev.filter((h) => h.legNumber !== newHost.legNumber);
             return [...next, newHost].sort((a, b) => a.legNumber - b.legNumber);
