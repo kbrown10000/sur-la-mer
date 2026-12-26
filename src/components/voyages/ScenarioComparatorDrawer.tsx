@@ -44,6 +44,7 @@ import {
   getVerdictBadgeClasses,
   VerdictIcon,
 } from '@/components/voyages/VesselCompatibilityRibbon';
+import type { VoyageBudgetSummary } from '@/types/budget';
 import type { PlannerAnchorage } from '@/types/planner';
 import type {
   RankedRouteCandidate,
@@ -58,6 +59,7 @@ export interface ScenarioComparatorDrawerProps {
   activeScenario: VoyageScenario;
   activeTimeline: VoyageTimelineResult;
   activeLedger: VoyageRegulatoryLedger;
+  activeBudgetSummary?: VoyageBudgetSummary;
   comparedCandidates: RankedRouteCandidate[];
   selectedCandidateId: string;
   onSelectCandidate: (candidate: RankedRouteCandidate) => void;
@@ -126,6 +128,7 @@ export default function ScenarioComparatorDrawer({
   activeScenario,
   activeTimeline,
   activeLedger,
+  activeBudgetSummary,
   comparedCandidates,
   selectedCandidateId,
   onSelectCandidate,
@@ -224,7 +227,8 @@ export default function ScenarioComparatorDrawer({
       vessel,
       activeTimeline,
       activeLedger,
-      customAnchorages
+      customAnchorages,
+      activeBudgetSummary
     );
     const gpxName = getVoyageGpxFilename(activeScenario);
     const txtName = gpxName.replace(/\.gpx$/i, '-float-plan.txt');

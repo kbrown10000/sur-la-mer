@@ -93,6 +93,16 @@ const FORBIDDEN_INTERMEDIATE_KEYS = new Set([
   '__proto__',
   'constructor',
   'prototype',
+  'tostring',
+  'valueof',
+  'tolocalestring',
+  'hasownproperty',
+  'isprototypeof',
+  'propertyisenumerable',
+  '__definegetter__',
+  '__definesetter__',
+  '__lookupgetter__',
+  '__lookupsetter__',
 ]);
 
 /**
@@ -109,7 +119,7 @@ export function computeIntermediateAnchorNights(ref: CorridorRef): number {
     : null;
   let total = 0;
   for (const [stopId, nights] of Object.entries(raw)) {
-    if (FORBIDDEN_INTERMEDIATE_KEYS.has(stopId)) {
+    if (FORBIDDEN_INTERMEDIATE_KEYS.has(stopId.toLowerCase())) {
       continue;
     }
     if (selectedSet !== null && !selectedSet.has(stopId)) {
