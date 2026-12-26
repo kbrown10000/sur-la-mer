@@ -358,6 +358,46 @@ describe('Whales Data & GeoJSON Infrastructure', () => {
       expect(computeSpeciesZonesBounds('gray', [])).toBeNull();
     });
 
+    it('expands degenerate, collinear, and near-zero polygon bounds to at least 0.5 degrees', () => {
+      const baseZone = WHALE_ZONES.find((z) => z.id === 'santa-barbara-channel')!;
+
+      const singlePointBounds = computeSpeciesZonesBounds('gray', [
+        { ...baseZone, polygon: [[-120.0, 34.0]] },
+      ]);
+      expect(singlePointBounds).not.toBeNull();
+      expect(singlePointBounds![1][0] - singlePointBounds![0][0]).toBeGreaterThanOrEqual(0.5);
+      expect(singlePointBounds![1][1] - singlePointBounds![0][1]).toBeGreaterThanOrEqual(0.5);
+      expect(singlePointBounds).toEqual([
+        [-120.25, 33.75],
+        [-119.75, 34.25],
+      ]);
+
+      const collinearBounds = computeSpeciesZonesBounds('gray', [
+        {
+          ...baseZone,
+          polygon: [
+            [-120.0, 34.0],
+            [-120.0, 35.0],
+            [-120.0, 34.0],
+          ],
+        },
+      ]);
+      expect(collinearBounds).not.toBeNull();
+      expect(collinearBounds![1][0] - collinearBounds![0][0]).toBeGreaterThanOrEqual(0.5);
+      expect(collinearBounds![1][1] - collinearBounds![0][1]).toBeCloseTo(1.0);
+
+      const boundaryBounds = computeSpeciesZonesBounds('gray', [
+        { ...baseZone, polygon: [[180.0, 85.0]] },
+      ]);
+      expect(boundaryBounds).not.toBeNull();
+      expect(boundaryBounds![0][0]).toBeGreaterThanOrEqual(-180);
+      expect(boundaryBounds![1][0]).toBeLessThanOrEqual(180);
+      expect(boundaryBounds![0][1]).toBeGreaterThanOrEqual(-85);
+      expect(boundaryBounds![1][1]).toBeLessThanOrEqual(85);
+      expect(boundaryBounds![1][0] - boundaryBounds![0][0]).toBeGreaterThanOrEqual(0.5);
+      expect(boundaryBounds![1][1] - boundaryBounds![0][1]).toBeGreaterThanOrEqual(0.5);
+    });
+
     it('exports FULL_VOYAGE_WHALE_BOUNDS covering the global voyage theater', () => {
       expect(FULL_VOYAGE_WHALE_BOUNDS).toEqual([
         [-122.5, 6.0],

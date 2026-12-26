@@ -90,10 +90,42 @@ export function getZonesForSpecies(
   );
 }
 
+const MIN_SPECIES_BOUNDS_SPAN = 0.5;
+
+function padBoundsAxis(
+  min: number,
+  max: number,
+  limitMin: number,
+  limitMax: number
+): [number, number] {
+  const clampedMin = Math.max(limitMin, Math.min(limitMax, min));
+  const clampedMax = Math.max(limitMin, Math.min(limitMax, max));
+
+  if (clampedMax - clampedMin >= MIN_SPECIES_BOUNDS_SPAN) {
+    return [clampedMin, clampedMax];
+  }
+
+  const mid = (clampedMin + clampedMax) / 2;
+  const halfSpan = MIN_SPECIES_BOUNDS_SPAN / 2;
+  let nextMin = Math.max(limitMin, mid - halfSpan);
+  let nextMax = Math.min(limitMax, mid + halfSpan);
+
+  if (nextMax - nextMin < MIN_SPECIES_BOUNDS_SPAN) {
+    if (nextMin === limitMin) {
+      nextMax = Math.min(limitMax, limitMin + MIN_SPECIES_BOUNDS_SPAN);
+    } else if (nextMax === limitMax) {
+      nextMin = Math.max(limitMin, limitMax - MIN_SPECIES_BOUNDS_SPAN);
+    }
+  }
+
+  return [nextMin, nextMax];
+}
+
 /**
  * Computes [[minLon, minLat], [maxLon, maxLat]] across all polygon vertices
  * of zones matching activeSpecies, returning null when no zones match or no
- * valid polygon vertices exist.
+ * valid polygon vertices exist. Expands axes narrower than 0.5 degrees around
+ * their midpoint (clamped to [-180, 180] x [-85, 85]) for safe MapLibre fitBounds.
  */
 export function computeSpeciesZonesBounds(
   activeSpecies: WhaleSpeciesId | 'all',
@@ -130,9 +162,12 @@ export function computeSpeciesZonesBounds(
     return null;
   }
 
+  const [paddedMinLon, paddedMaxLon] = padBoundsAxis(minLon, maxLon, -180, 180);
+  const [paddedMinLat, paddedMaxLat] = padBoundsAxis(minLat, maxLat, -85, 85);
+
   return [
-    [minLon, minLat],
-    [maxLon, maxLat],
+    [paddedMinLon, paddedMinLat],
+    [paddedMaxLon, paddedMaxLat],
   ];
 }
 
