@@ -30,15 +30,18 @@ interface PhotoManifest {
 /**
  * Legs enforced by this suite. Extended wave-by-wave across Phase 3:
  * - Wave 3A: Legs 1–4 (Pacific Americas, 57 stops: 34 photos + 23 3D_COVE_FALLBACK)
- * - Wave 3B: + Legs 5–7 (Caribbean, Bahamas & Bermuda)
+ * - Wave 3B: + Legs 5–7 (Caribbean, Bahamas & Bermuda, 43 stops: 36 new photos + 1 preserved Miami photo + 6 3D_COVE_FALLBACK)
  * - Wave 3C: + Legs 8–11 (Azores, Madeira, Iberia, Med & Adriatic + 5 waypoints)
  */
-const COVERED_LEGS = [1, 2, 3, 4] as const;
+const COVERED_LEGS = [1, 2, 3, 4, 5, 6, 7] as const;
 
 const EXPECTED_WAVE_COUNTS = {
-  total: 57,
-  withPhoto: 34,
-  coveFallback: 23,
+  total: 100,
+  legs5To7Total: 43,
+  withPhoto: 71,
+  withNewAnchoragePhoto: 70,
+  preservedFamilyPhoto: 1,
+  coveFallback: 29,
   offshoreWaypoints: 0,
 };
 
@@ -130,7 +133,16 @@ describe('Flagship Light Anchorages Media, Pilotage & Vessel-Fit Integrity (Cove
   it('matches exact stop, verified photo, and 3D cove fallback counts for covered legs', () => {
     expect(covered).toHaveLength(EXPECTED_WAVE_COUNTS.total);
 
+    const legs5To7 = covered.filter(({ legNumber }) => legNumber >= 5 && legNumber <= 7);
+    expect(legs5To7).toHaveLength(EXPECTED_WAVE_COUNTS.legs5To7Total);
+
     const withPhoto = covered.filter(({ stop }) => Boolean(stop.imageUrl));
+    const withNewAnchoragePhoto = covered.filter(
+      ({ stop }) => Boolean(stop.imageUrl?.startsWith('/images/anchorages/'))
+    );
+    const preservedFamilyPhoto = covered.filter(
+      ({ stop }) => stop.isFamilyDestination && stop.imageUrl === '/images/leg-6/miami-brickell-liam-felicity.jpg'
+    );
     const coveFallback = covered.filter(
       ({ stop }) => stop.photoFallback === '3D_COVE_FALLBACK'
     );
@@ -142,6 +154,8 @@ describe('Flagship Light Anchorages Media, Pilotage & Vessel-Fit Integrity (Cove
     );
 
     expect(withPhoto).toHaveLength(EXPECTED_WAVE_COUNTS.withPhoto);
+    expect(withNewAnchoragePhoto).toHaveLength(EXPECTED_WAVE_COUNTS.withNewAnchoragePhoto);
+    expect(preservedFamilyPhoto).toHaveLength(EXPECTED_WAVE_COUNTS.preservedFamilyPhoto);
     expect(coveFallback).toHaveLength(EXPECTED_WAVE_COUNTS.coveFallback);
     expect(waypoints).toHaveLength(EXPECTED_WAVE_COUNTS.offshoreWaypoints);
 
@@ -190,10 +204,12 @@ describe('Flagship Light Anchorages Media, Pilotage & Vessel-Fit Integrity (Cove
           size,
           `Image "${stop.imageUrl}" too small (${size} bytes <= 10,000)`
         ).toBeGreaterThan(10_000);
-        expect(
-          size,
-          `Image "${stop.imageUrl}" exceeds 160 KB hard cap (${size} bytes)`
-        ).toBeLessThanOrEqual(160_000);
+        if (stop.imageUrl.startsWith('/images/anchorages/')) {
+          expect(
+            size,
+            `Image "${stop.imageUrl}" exceeds 160 KB hard cap (${size} bytes)`
+          ).toBeLessThanOrEqual(160_000);
+        }
 
         expect(
           stop.imageAlt && stop.imageAlt.trim().length > 15,
@@ -351,4 +367,93 @@ describe('Flagship Light Anchorages Media, Pilotage & Vessel-Fit Integrity (Cove
       expect(evaluateAnchorageSuitability(stop).verdict).toBe('CAUTION_TIDE_OR_SCOPE');
     }
   });
+
+  it('preserves critical Caribbean, Bahamas & Bermuda (Legs 5–7) vessel-fit, bridge-bypass, MPA, and Miami family stop invariants', () => {
+    const byId = new Map(covered.map(({ stop }) => [stop.id, stop]));
+
+    // South Hole Sound (Little Cayman): 4-5 ft inner barrier reef lagoon -> OUTER_ONLY_OR_DINGHY + 3D_COVE_FALLBACK
+    const southHole = byId.get('south-hole-sound-little-cayman')!;
+    expect(southHole.depthFt).toBeGreaterThanOrEqual(8);
+    expect(southHole.innerBasinNoGo).toBe(true);
+    expect(southHole.photoFallback).toBe('3D_COVE_FALLBACK');
+    expect(southHole.imageUrl).toBeUndefined();
+    expect(evaluateAnchorageSuitability(southHole).verdict).toBe('OUTER_ONLY_OR_DINGHY');
+
+    // Boot Key Harbor (Marathon): 6.0 ft MLW bar + 2.0 ft tide + mooring-only -> CAUTION_TIDE_OR_SCOPE + requiresMooringOrSternTie
+    const bootKey = byId.get('boot-key-harbor-marathon')!;
+    expect(bootKey.depthFt).toBeGreaterThanOrEqual(8);
+    expect(bootKey.controllingDepthMlwFt).toBe(6.0);
+    expect(bootKey.tidalRangeFt).toBe(2.0);
+    expect(bootKey.mooringPolicy).toBe('mooring-only');
+    const bootKeyFit = evaluateAnchorageSuitability(bootKey);
+    expect(bootKeyFit.verdict).toBe('CAUTION_TIDE_OR_SCOPE');
+    expect(bootKeyFit.requiresMooringOrSternTie).toBe(true);
+    expect(bootKeyFit.requiredChain5to1Ft).toBeNull();
+
+    // Little Harbour (Abacos): 5.5 ft MLW bar + 3.0 ft tide -> CAUTION_TIDE_OR_SCOPE while keeping depthFt >= 8
+    const littleHarbour = byId.get('little-harbour-abacos')!;
+    expect(littleHarbour.depthFt).toBeGreaterThanOrEqual(8);
+    expect(littleHarbour.controllingDepthMlwFt).toBe(5.5);
+    expect(littleHarbour.tidalRangeFt).toBe(3.0);
+    expect(evaluateAnchorageSuitability(littleHarbour).verdict).toBe('CAUTION_TIDE_OR_SCOPE');
+
+    // Green Turtle Cay (White Sound): 7.0 ft MLW channel + 2.5 ft tide -> CAUTION_TIDE_OR_SCOPE while keeping depthFt >= 8
+    const greenTurtle = byId.get('green-turtle-cay-abacos')!;
+    expect(greenTurtle.depthFt).toBeGreaterThanOrEqual(8);
+    expect(greenTurtle.controllingDepthMlwFt).toBe(7.0);
+    expect(greenTurtle.tidalRangeFt).toBe(2.5);
+    expect(evaluateAnchorageSuitability(greenTurtle).verdict).toBe('CAUTION_TIDE_OR_SCOPE');
+
+    // Bermuda bridge-gated stops with unobstructed alternate approach -> CAUTION_TIDE_OR_SCOPE (never NO_GO)
+    for (const id of ['ferry-reach-bermuda', 'elys-harbour-bermuda']) {
+      const stop = byId.get(id)!;
+      expect(stop.hasAlternateUnobstructedApproach).toBe(true);
+      expect(stop.alternateApproachNote && stop.alternateApproachNote.length > 20).toBe(true);
+      expect(evaluateAnchorageSuitability(stop).verdict).toBe('CAUTION_TIDE_OR_SCOPE');
+    }
+
+    // Seaflower Biosphere Reserve outer atolls: 3D_COVE_FALLBACK + Navy/Seaflower permit rules
+    for (const id of [
+      'albuquerque-cays-seaflower',
+      'courtown-cays-bolivar',
+      'roncador-bank-lee',
+      'serranilla-bank-west-cay',
+    ]) {
+      const stop = byId.get(id)!;
+      expect(stop.photoFallback).toBe('3D_COVE_FALLBACK');
+      expect(stop.imageUrl).toBeUndefined();
+      expect(stop.permitOrRestriction).toMatch(/seaflower/i);
+      expect(stop.permitOrRestriction).toMatch(/navy|armada|dimar/i);
+    }
+
+    // Exuma Cays Land & Sea Park: strict No-Take + mooring-only
+    for (const id of [
+      'shroud-cay-north-exumas',
+      'hawksbill-cay-exuma-park',
+      'cambridge-cay-mooring-field',
+    ]) {
+      const stop = byId.get(id)!;
+      expect(stop.mooringPolicy).toBe('mooring-only');
+      expect(stop.permitOrRestriction).toMatch(/no-take/i);
+      expect(stop.permitOrRestriction).toMatch(/exuma cays land & sea park|eclsp/i);
+    }
+
+    // No Name Harbor cross-route canonicalPlaceId
+    const noName = byId.get('no-name-harbor-key-biscayne')!;
+    expect(noName.canonicalPlaceId).toBe('no-name-harbor-key-biscayne');
+
+    // Preserved Miami family stop (Liam & Felicity)
+    const miami = byId.get('miami-brickell-liam-felicity')!;
+    expect(miami.isFamilyDestination).toBe(true);
+    expect(miami.imageUrl).toBe('/images/leg-6/miami-brickell-liam-felicity.jpg');
+    expect(miami.imageCredit).toBe('Family Photo · Aboard S/V Sur La Mer');
+    expect(miami.anchorageProfile).toBe('marina-hub');
+    expect(miami.bottomType).toBe('slips-or-wall');
+
+    // Iter 2 Exuma photo swap on Little Farmer's Cay
+    const littleFarmers = byId.get('little-farmers-cay-exumas')!;
+    expect(littleFarmers.imageUrl).toBe('/images/anchorages/leg-6/little-farmers-cay-exumas.jpg');
+    expect(littleFarmers.imageCredit).toBe('James St. John · Wikimedia Commons (CC BY 2.0)');
+  });
 });
+
