@@ -59,12 +59,14 @@ const CATEGORY_ORDER: readonly BudgetCategory[] = [
 
 function formatUsd(amount: number, decimals = 0): string {
   if (!Number.isFinite(amount)) return '$0';
+  const rounded = Number(amount.toFixed(decimals));
+  const normalized = rounded === 0 ? 0 : rounded;
   return new Intl.NumberFormat('en-US', {
     style: 'currency',
     currency: 'USD',
     minimumFractionDigits: decimals,
     maximumFractionDigits: decimals,
-  }).format(amount);
+  }).format(normalized);
 }
 
 export default function VoyageBudgetPanel({
@@ -515,7 +517,9 @@ export default function VoyageBudgetPanel({
               <div className="flex items-center justify-between gap-2">
                 <dt className="text-[#1B7A5E]">Less Refundable Deposits</dt>
                 <dd className="font-bold text-[#1B7A5E]">
-                  -{formatUsd(summary.totalRefundableDepositsUsd, 2)}
+                  {summary.totalRefundableDepositsUsd > 0
+                    ? `-${formatUsd(summary.totalRefundableDepositsUsd, 2)}`
+                    : formatUsd(0, 2)}
                 </dd>
               </div>
               {summary.totalRefundProcessingFeesUsd > 0 && (

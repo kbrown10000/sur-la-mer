@@ -1,5 +1,8 @@
+import React from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { SHOAL_CRUISER_ENVELOPE } from '@/components/voyages/VesselCompatibilityRibbon';
+import VoyageBudgetPanel from '@/components/voyages/VoyageBudgetPanel';
 import { CORRIDOR_EDGE_MAP } from '@/data/network/corridors';
 import { FLAGSHIP_VOYAGE_SCENARIO } from '@/data/network/flagship-adapter';
 import { NAV_NODE_MAP } from '@/data/network/nodes';
@@ -816,5 +819,105 @@ describe('Voyage Budget & Cruising Kitty Engine (Phase 3)', () => {
         configurable: true,
       });
     }
+  });
+
+  it('normalizes negative zero in roundMoney and renders $0.00 (never -$0.00 or -$0) in VoyageBudgetPanel on zero-deposit routes', () => {
+    // 1. Zero-bond preset (fl-to-toronto-erie) and waived FP bond preset both produce +0 deposits
+    const erie = runBudgetForScenario(VOYAGE_B2_SCENARIO);
+    expect(Object.is(erie.budget.totalRefundableDepositsUsd, 0)).toBe(true);
+
+    const pacificWaived = runBudgetForScenario(
+      VOYAGE_PACIFIC_SCENARIO,
+      SUR_LA_MER_ENVELOPE,
+      { waivePfRepatriationBond: true }
+    );
+    expect(Object.is(pacificWaived.budget.totalRefundableDepositsUsd, 0)).toBe(
+      true
+    );
+
+    const pacificBonded = runBudgetForScenario(
+      VOYAGE_PACIFIC_SCENARIO,
+      SUR_LA_MER_ENVELOPE,
+      { crewCount: 4, waivePfRepatriationBond: false }
+    );
+    expect(pacificBonded.budget.totalRefundableDepositsUsd).toBe(7200);
+
+    // 2. Synthetic negative sub-cent fee input must normalize to +0 (never -0) via roundMoney
+    const syntheticLedger = {
+      ...erie.ledger,
+      feeItems: [
+        {
+          edgeId: VOYAGE_B2_SCENARIO.corridorRefs[0].edgeId,
+          corridorName: 'Synthetic Sub-Cent Fee Check',
+          feeId: 'synthetic-neg-subcent',
+          label: 'Synthetic Zero Check',
+          currency: 'USD' as const,
+          unitAmount: -0.001,
+          quantity: 1,
+          unit: 'flat' as const,
+          tariffVersion: '2026-test',
+          upfrontCash: -0.001,
+          refundableDepositAmount: -0.001,
+          refundProcessingFee: -0.001,
+          netCost: 0,
+          notes: 'Synthetic sub-cent negative zero regression test',
+        },
+      ],
+    };
+    const syntheticBudget = computeVoyageBudget(
+      VOYAGE_B2_SCENARIO,
+      erie.timeline,
+      SUR_LA_MER_ENVELOPE,
+      syntheticLedger,
+      erie.fuelLedger,
+      undefined,
+      NAV_NODE_MAP,
+      CORRIDOR_EDGE_MAP
+    );
+    const syntheticItem = syntheticBudget.lineItems.find(
+      (i) => i.id.endsWith('synthetic-neg-subcent')
+    );
+    expect(syntheticItem).toBeDefined();
+    expect(Object.is(syntheticItem!.upfrontUsd, 0)).toBe(true);
+    expect(Object.is(syntheticItem!.refundableDepositUsd, 0)).toBe(true);
+    expect(Object.is(syntheticItem!.netUsd, 0)).toBe(true);
+    expect(Object.is(syntheticBudget.totalRefundableDepositsUsd, 0)).toBe(true);
+    expect(Object.is(syntheticBudget.totalRefundProcessingFeesUsd, 0)).toBe(
+      true
+    );
+
+    // 3. VoyageBudgetPanel SSR renders $0.00 and never -$0.00 / -$0 on zero-bond routes
+    const erieHtml = renderToStaticMarkup(
+      React.createElement(VoyageBudgetPanel, {
+        summary: erie.budget,
+        options: erie.budget.options,
+        onChangeOptions: () => {},
+      })
+    );
+    expect(erieHtml).toContain('Less Refundable Deposits');
+    expect(erieHtml).toContain('$0.00');
+    expect(erieHtml).not.toContain('-$0.00');
+    expect(erieHtml).not.toMatch(/-\$0\b/);
+
+    const pacificWaivedHtml = renderToStaticMarkup(
+      React.createElement(VoyageBudgetPanel, {
+        summary: pacificWaived.budget,
+        options: pacificWaived.budget.options,
+        onChangeOptions: () => {},
+      })
+    );
+    expect(pacificWaivedHtml).toContain('$0.00');
+    expect(pacificWaivedHtml).not.toContain('-$0.00');
+    expect(pacificWaivedHtml).not.toMatch(/-\$0\b/);
+
+    // Non-zero deposit still shows negative deduction (-$7,200.00)
+    const pacificBondedHtml = renderToStaticMarkup(
+      React.createElement(VoyageBudgetPanel, {
+        summary: pacificBonded.budget,
+        options: pacificBonded.budget.options,
+        onChangeOptions: () => {},
+      })
+    );
+    expect(pacificBondedHtml).toContain('-$7,200.00');
   });
 });

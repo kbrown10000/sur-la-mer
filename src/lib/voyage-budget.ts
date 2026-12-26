@@ -67,7 +67,8 @@ const FORBIDDEN_PROTO_KEYS = new Set([
 
 function roundMoney(value: number): number {
   if (!Number.isFinite(value)) return 0;
-  return Number(value.toFixed(2));
+  const rounded = Number(value.toFixed(2));
+  return rounded === 0 ? 0 : rounded;
 }
 
 function clampInt(
