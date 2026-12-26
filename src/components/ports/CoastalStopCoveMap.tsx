@@ -70,6 +70,8 @@ export default function CoastalStopCoveMap(props: CoastalStopCoveMapProps) {
 
   const onSelectRef = useRef(onSelectStop);
   onSelectRef.current = onSelectStop;
+  const isTiltedRef = useRef(isTilted);
+  isTiltedRef.current = isTilted;
 
   const legGeo = useMemo(
     () => (leg ? buildCoastalLegGeoJSON(leg) : null),
@@ -83,11 +85,22 @@ export default function CoastalStopCoveMap(props: CoastalStopCoveMapProps) {
     );
   }, [legGeo, activeStopId]);
 
+  const activeStopRef = useRef<ResolvedCoastalStop | undefined>(activeStop);
+  activeStopRef.current = activeStop;
+
+  const singleTargetId = singleTarget?.id;
+  const singleTargetName = singleTarget?.name;
+  const singleTargetLat = singleTarget?.lat;
+  const singleTargetLon = singleTarget?.lon;
+  const singleTargetDepthFt = singleTarget?.depthFt;
+
   const initialCenter = useMemo<[number, number] | null>(() => {
-    if (singleTarget) return [singleTarget.lon, singleTarget.lat];
+    if (singleTargetLon !== undefined && singleTargetLat !== undefined) {
+      return [singleTargetLon, singleTargetLat];
+    }
     if (activeStop) return [activeStop.lon, activeStop.lat];
     return null;
-  }, [singleTarget, activeStop]);
+  }, [singleTargetLon, singleTargetLat, activeStop]);
 
   const targetName = singleTarget?.name ?? activeStop?.name ?? leg?.heading ?? 'Anchorage';
   const targetCoords =
@@ -212,14 +225,23 @@ export default function CoastalStopCoveMap(props: CoastalStopCoveMapProps) {
     markersRef.current.forEach(({ marker }) => marker.remove());
     markersRef.current = [];
 
-    if (singleTarget) {
+    if (
+      singleTargetId !== undefined &&
+      singleTargetName !== undefined &&
+      singleTargetLat !== undefined &&
+      singleTargetLon !== undefined
+    ) {
       trackSrc?.setData(EMPTY_TRACK_GEOJSON);
 
       const btn = document.createElement('button');
       btn.type = 'button';
-      btn.className = 'group relative flex items-center gap-1.5 focus:outline-none';
+      btn.className =
+        'group relative flex items-center gap-1.5 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C39F58] focus-visible:ring-offset-2 focus-visible:ring-offset-[#09384E]';
       btn.style.cursor = 'pointer';
-      btn.setAttribute('aria-label', `Re-center 3D satellite cove on ${singleTarget.name}`);
+      btn.setAttribute(
+        'aria-label',
+        `Re-center 3D satellite cove on ${singleTargetName}`
+      );
 
       const dot = document.createElement('span');
       dot.setAttribute('data-badge', '');
@@ -230,18 +252,18 @@ export default function CoastalStopCoveMap(props: CoastalStopCoveMapProps) {
       const label = document.createElement('span');
       label.setAttribute('data-name', '');
       label.className =
-        'whitespace-nowrap rounded-md border border-[#C39F58]/80 bg-[#09384E]/92 px-2.5 py-0.5 text-[11px] font-bold text-[#FAFBF4] shadow-md backdrop-blur-sm';
+        'whitespace-nowrap rounded-md border border-[#C39F58]/80 bg-[#09384E]/90 px-2.5 py-0.5 text-[11px] font-bold text-[#FAFBF4] shadow-md backdrop-blur-sm';
       label.textContent =
-        singleTarget.depthFt != null
-          ? `${singleTarget.name} · ${singleTarget.depthFt} ft`
-          : singleTarget.name;
+        singleTargetDepthFt != null
+          ? `${singleTargetName} · ${singleTargetDepthFt} ft`
+          : singleTargetName;
 
       btn.appendChild(dot);
       btn.appendChild(label);
 
       btn.addEventListener('click', (evt) => {
         evt.stopPropagation();
-        flyToCoords(singleTarget.lon, singleTarget.lat, isTilted, 13.4);
+        flyToCoords(singleTargetLon, singleTargetLat, isTiltedRef.current, 13.4);
       });
 
       const marker = new maplibregl.Marker({
@@ -249,14 +271,14 @@ export default function CoastalStopCoveMap(props: CoastalStopCoveMapProps) {
         anchor: 'left',
         opacityWhenCovered: '0.45',
       })
-        .setLngLat([singleTarget.lon, singleTarget.lat])
+        .setLngLat([singleTargetLon, singleTargetLat])
         .addTo(map);
 
-      markersRef.current = [{ id: singleTarget.id, marker, el: btn }];
+      markersRef.current = [{ id: singleTargetId, marker, el: btn }];
 
-      if (prevStopIdRef.current !== singleTarget.id) {
-        prevStopIdRef.current = singleTarget.id;
-        flyToCoords(singleTarget.lon, singleTarget.lat, isTilted, 13.2);
+      if (prevStopIdRef.current !== singleTargetId) {
+        prevStopIdRef.current = singleTargetId;
+        flyToCoords(singleTargetLon, singleTargetLat, isTiltedRef.current, 13.2);
       }
       return;
     }
@@ -274,7 +296,8 @@ export default function CoastalStopCoveMap(props: CoastalStopCoveMapProps) {
     legGeo.stops.forEach((stop) => {
       const btn = document.createElement('button');
       btn.type = 'button';
-      btn.className = 'group relative flex items-center gap-1.5 focus:outline-none';
+      btn.className =
+        'group relative flex items-center gap-1.5 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C39F58] focus-visible:ring-offset-2 focus-visible:ring-offset-[#09384E]';
       btn.style.cursor = 'pointer';
       btn.setAttribute('aria-label', `Fly 3D satellite map to ${stop.name}`);
 
@@ -311,16 +334,27 @@ export default function CoastalStopCoveMap(props: CoastalStopCoveMapProps) {
 
     markersRef.current = created;
 
-    if (prevLegIdRef.current !== leg.id && activeStop) {
+    const initialLegStop = activeStopRef.current ?? legGeo.stops[0];
+    if (prevLegIdRef.current !== leg.id && initialLegStop) {
       prevLegIdRef.current = leg.id;
-      prevStopIdRef.current = activeStop.id;
-      flyToCoords(activeStop.lon, activeStop.lat, isTilted);
+      prevStopIdRef.current = initialLegStop.id;
+      flyToCoords(initialLegStop.lon, initialLegStop.lat, isTiltedRef.current);
     }
-  }, [leg, legGeo, singleTarget, isLoaded, activeStop, isTilted, flyToCoords]);
+  }, [
+    leg,
+    legGeo,
+    singleTargetId,
+    singleTargetName,
+    singleTargetLat,
+    singleTargetLon,
+    singleTargetDepthFt,
+    isLoaded,
+    flyToCoords,
+  ]);
 
   // Highlight active stop marker & fly camera on stop selection change (leg mode)
   useEffect(() => {
-    if (isSingleTargetMode) return;
+    if (isSingleTargetMode || !legGeo) return;
     markersRef.current.forEach(({ id, el }) => {
       const isSelected = id === activeStopId;
       const badge = el.querySelector<HTMLElement>('[data-badge]');
@@ -340,9 +374,9 @@ export default function CoastalStopCoveMap(props: CoastalStopCoveMapProps) {
 
     if (isLoaded && activeStop && prevStopIdRef.current !== activeStopId) {
       prevStopIdRef.current = activeStopId;
-      flyToCoords(activeStop.lon, activeStop.lat, isTilted);
+      flyToCoords(activeStop.lon, activeStop.lat, isTiltedRef.current);
     }
-  }, [isSingleTargetMode, activeStopId, activeStop, isLoaded, isTilted, flyToCoords]);
+  }, [isSingleTargetMode, legGeo, activeStopId, activeStop, isLoaded, flyToCoords]);
 
   // Sync 3D terrain toggle
   useEffect(() => {
@@ -357,6 +391,7 @@ export default function CoastalStopCoveMap(props: CoastalStopCoveMapProps) {
 
   const handleTogglePitch = () => {
     const nextTilted = !isTilted;
+    isTiltedRef.current = nextTilted;
     setIsTilted(nextTilted);
     mapRef.current?.easeTo({
       pitch: nextTilted ? 56 : 0,

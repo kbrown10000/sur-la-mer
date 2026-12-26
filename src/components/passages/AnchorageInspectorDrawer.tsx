@@ -219,7 +219,15 @@ export default function AnchorageInspectorDrawer({
     ? 'Special Family Destination'
     : stop.tier === 'custom'
       ? 'Crew Custom Pin'
-      : PROFILE_LABELS[profile];
+      : stop.anchorageProfile
+        ? PROFILE_LABELS[stop.anchorageProfile]
+        : isOffshoreWaypoint
+          ? PROFILE_LABELS['offshore-waypoint']
+          : stop.tier === 'featured'
+            ? stop.kind === 'harbor'
+              ? 'Featured Harbor'
+              : 'Featured Anchorage'
+            : PROFILE_LABELS[profile];
 
   // Compute primary depth cell display with optional MHW tide readout
   const baseDepthFt = stop.controllingDepthMlwFt ?? stop.depthFt;
@@ -263,6 +271,8 @@ export default function AnchorageInspectorDrawer({
       shoreCell ||
       stop.shoreServices?.summary
   );
+  const wildCoveShoreSummary =
+    stop.shoreServices?.summary?.trim().replace(/\.+$/, '') || '';
 
   const isStrictRestriction = Boolean(
     stop.permitOrRestriction &&
@@ -418,7 +428,7 @@ export default function AnchorageInspectorDrawer({
             aria-pressed={voteSummary.votedByMe}
             className={`min-h-[36px] px-3.5 py-1.5 rounded-full font-mono text-[11px] font-bold tabular-nums border transition-colors inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 ${
               voteSummary.votedByMe
-                ? 'bg-[#D84F29]/12 border-[#D84F29] text-[#D84F29]'
+                ? 'bg-[#D84F29]/10 border-[#D84F29] text-[#D84F29]'
                 : 'bg-[#FAFBF4] border-[#D4D7C5] text-[#2D4E5E] hover:border-[#D84F29]/60 hover:text-[#D84F29]'
             }`}
           >
@@ -539,8 +549,17 @@ export default function AnchorageInspectorDrawer({
                         : 'text-[#2D4E5E] hover:text-[#09384E]'
                     }`}
                   >
-                    <Camera className="w-3 h-3" aria-hidden="true" />
-                    <span>Photo</span>
+                    {hasPhoto ? (
+                      <>
+                        <Camera className="w-3 h-3" aria-hidden="true" />
+                        <span>Photo</span>
+                      </>
+                    ) : (
+                      <>
+                        <Compass className="w-3 h-3" aria-hidden="true" />
+                        <span>Leg Chart</span>
+                      </>
+                    )}
                   </button>
                   <button
                     type="button"
@@ -658,9 +677,18 @@ export default function AnchorageInspectorDrawer({
                   <div className="font-mono text-xs font-bold text-[#09384E] tabular-nums mt-0.5">
                     {baseDepthFt !== undefined ? `${baseDepthFt} ft MLW` : 'Charted'}
                   </div>
-                  {mhwDepthFt !== null && (
+                  {(mhwDepthFt !== null ||
+                    (hasControllingBar && stop.depthFt !== undefined)) && (
                     <div className="font-mono text-[9px] text-[#53717F] tabular-nums">
-                      {mhwDepthFt} ft MHW
+                      {mhwDepthFt !== null ? `${mhwDepthFt} ft MHW` : null}
+                      {mhwDepthFt !== null &&
+                      hasControllingBar &&
+                      stop.depthFt !== undefined
+                        ? ' · '
+                        : null}
+                      {hasControllingBar && stop.depthFt !== undefined
+                        ? `Basin ${stop.depthFt} ft`
+                        : null}
                     </div>
                   )}
                 </div>
@@ -779,7 +807,7 @@ export default function AnchorageInspectorDrawer({
                       <span
                         className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 font-mono text-[9px] font-bold uppercase tracking-wider ${
                           dinghyMeta.isHazard
-                            ? 'border-[#D84F29]/45 bg-[#D84F29]/12 text-[#BD3F1D]'
+                            ? 'border-[#D84F29]/45 bg-[#D84F29]/10 text-[#BD3F1D]'
                             : 'border-[#D4D7C5] bg-[#F2F4E7] text-[#2D4E5E]'
                         }`}
                       >
@@ -799,7 +827,7 @@ export default function AnchorageInspectorDrawer({
               )}
 
               {/* Profile-Appropriate Shore Services Reality Strip */}
-              {profile === 'wild-cove' ? (
+              {stop.anchorageProfile === 'wild-cove' ? (
                 <div className="rounded-xl bg-[#F2F4E7] border border-[#D4D7C5] px-3 py-2 text-xs text-[#2D4E5E] flex items-start gap-2">
                   <Shield className="w-3.5 h-3.5 text-[#8C6B2C] shrink-0 mt-0.5" aria-hidden="true" />
                   <div>
@@ -808,8 +836,8 @@ export default function AnchorageInspectorDrawer({
                     </span>
                     <span className="text-[#09384E]">
                       Self-sufficient hook &mdash; no shore services
-                      {stop.shoreServices?.summary
-                        ? ` (${stop.shoreServices.summary})`
+                      {wildCoveShoreSummary
+                        ? ` (${wildCoveShoreSummary})`
                         : ''}
                       .
                     </span>
@@ -866,7 +894,7 @@ export default function AnchorageInspectorDrawer({
                 <div
                   className={`rounded-xl border px-3 py-2.5 text-xs flex items-start gap-2 ${
                     isStrictRestriction
-                      ? 'border-[#D84F29]/40 bg-[#D84F29]/8 text-[#09384E]'
+                      ? 'border-[#D84F29]/40 bg-[#D84F29]/10 text-[#09384E]'
                       : 'border-[#D4D7C5] bg-[#F2F4E7] text-[#09384E]'
                   }`}
                 >
@@ -959,7 +987,9 @@ export default function AnchorageInspectorDrawer({
               </span>
             </div>
             <span className="font-mono text-[10px] text-[#53717F]">
-              Shared across all crew on this harbor
+              {isOffshoreWaypoint
+                ? 'Shared across all crew on this waypoint'
+                : 'Shared across all crew on this harbor'}
             </span>
           </div>
 
@@ -1020,7 +1050,9 @@ export default function AnchorageInspectorDrawer({
             </div>
           ) : (
             <p className="text-xs text-[#53717F] italic">
-              No crew tips here yet &mdash; drop a holding note, shore landing tip, or swell warning!
+              {isOffshoreWaypoint
+                ? 'No crew tips here yet — drop a GRIB timing note, trough strategy, or routing tip!'
+                : 'No crew tips here yet — drop a holding note, shore landing tip, or swell warning!'}
             </p>
           )}
 
@@ -1033,7 +1065,9 @@ export default function AnchorageInspectorDrawer({
               onChange={(e) => setNoteBody(e.target.value)}
               placeholder={
                 crew
-                  ? `Add a tip or note for ${stop.shortName}…`
+                  ? isOffshoreWaypoint
+                    ? `Add a weather or routing note for ${stop.shortName}…`
+                    : `Add a tip or note for ${stop.shortName}…`
                   : 'Add a crew tip (prompts quick crew sign-in)…'
               }
               className="flex-1 rounded-full border border-[#D4D7C5] bg-[#FAFBF4] px-3.5 py-2 text-xs text-[#09384E] placeholder:text-[#53717F]/70 focus:outline-none focus:border-[#1B576E]"

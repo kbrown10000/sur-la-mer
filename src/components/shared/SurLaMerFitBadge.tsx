@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
   Anchor,
@@ -55,7 +55,7 @@ function getVerdictStyle(verdict: AnchorageFitVerdict): {
     case 'GOOD_FIT':
       return {
         pillClass:
-          'border-[#1B7A5E]/40 bg-[#1B7A5E]/12 text-[#145F49]',
+          'border-[#1B7A5E]/40 bg-[#1B7A5E]/10 text-[#145F49]',
         icon: 'check',
       };
     case 'CAUTION_TIDE_OR_SCOPE':
@@ -73,13 +73,13 @@ function getVerdictStyle(verdict: AnchorageFitVerdict): {
     case 'OUTER_ONLY_OR_DINGHY':
       return {
         pillClass:
-          'border-[#D84F29]/45 bg-[#D84F29]/12 text-[#BD3F1D]',
+          'border-[#D84F29]/45 bg-[#D84F29]/10 text-[#BD3F1D]',
         icon: 'alert',
       };
     case 'NO_GO_DRAFT_OR_BRIDGE':
       return {
         pillClass:
-          'border-[#BD3F1D] bg-[#D84F29] text-[#FAFBF4]',
+          'border-[#9A3115] bg-[#BD3F1D] text-[#FAFBF4]',
         icon: 'alert',
       };
     case 'OFFSHORE_WAYPOINT':
@@ -136,6 +136,18 @@ export default function SurLaMerFitBadge({
         result.verdict !== 'GOOD_FIT'
     );
   const [advisoriesOpen, setAdvisoriesOpen] = useState(initialOpen);
+
+  const verdict = result?.verdict;
+  const hasAdvisories = Boolean(result && result.advisories.length > 0);
+  useEffect(() => {
+    if (defaultExpanded !== undefined) {
+      setAdvisoriesOpen(defaultExpanded);
+    } else {
+      setAdvisoriesOpen(
+        Boolean(verdict && verdict !== 'GOOD_FIT' && hasAdvisories)
+      );
+    }
+  }, [verdict, hasAdvisories, defaultExpanded]);
 
   if (!result) return null;
   if (result.verdict === 'OFFSHORE_WAYPOINT' && !showOffshoreWaypoint) {
@@ -199,6 +211,7 @@ export default function SurLaMerFitBadge({
 
   return (
     <div
+      role="region"
       className={`rounded-xl border border-[#D4D7C5] bg-[#FAFBF4] p-3 space-y-2.5 ${className}`}
       aria-label={`S/V Sur La Mer vessel fit: ${result.label}`}
     >

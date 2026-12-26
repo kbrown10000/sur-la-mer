@@ -20,7 +20,7 @@ export interface AnchoragePhotoLightboxProps {
  */
 export function normalizePhotoCredit(credit?: string): string | null {
   if (!credit) return null;
-  const cleaned = credit.trim().replace(/^photo:\s*/i, '').trim();
+  const cleaned = credit.trim().replace(/^(?:photo:\s*)+/i, '').trim();
   return cleaned.length > 0 ? cleaned : null;
 }
 
@@ -117,7 +117,7 @@ export default function AnchoragePhotoLightbox({
 
   return (
     <div
-      className="fixed inset-0 z-[100] flex items-center justify-center bg-pelagic-950/88 backdrop-blur-sm p-4 sm:p-6 overscroll-contain"
+      className="fixed inset-0 z-[100] flex items-center justify-center bg-pelagic-950/90 backdrop-blur-sm p-4 sm:p-6 overscroll-contain"
       onClick={onClose}
     >
       <div

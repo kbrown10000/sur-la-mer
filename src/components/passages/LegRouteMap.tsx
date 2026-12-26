@@ -322,10 +322,54 @@ export default function LegRouteMap({
     return Boolean(
       inspectedStop &&
         inspectedStop.kind !== 'waypoint' &&
+        inspectedStop.anchorageProfile !== 'offshore-waypoint' &&
         Number.isFinite(inspectedStop.lat) &&
         Number.isFinite(inspectedStop.lon)
     );
   }, [inspectedStop]);
+
+  const inspectedId = inspectedStop?.id;
+  const inspectedName = inspectedStop?.name;
+  const inspectedLat = inspectedStop?.lat;
+  const inspectedLon = inspectedStop?.lon;
+  const inspectedFormattedCoords = inspectedStop?.formattedCoords;
+  const inspectedDepthFt = inspectedStop?.depthFt;
+  const inspectedSubtitle = inspectedStop?.subtitle;
+  const inspectedZoneLabel = inspectedStop?.zoneLabel;
+  const inspectedCountry = inspectedStop?.country;
+
+  const singleCoveTarget = useMemo(() => {
+    if (
+      !inspectedId ||
+      !inspectedName ||
+      inspectedLat === undefined ||
+      inspectedLon === undefined ||
+      !inspectedFormattedCoords
+    ) {
+      return null;
+    }
+    return {
+      id: inspectedId,
+      name: inspectedName,
+      lat: inspectedLat,
+      lon: inspectedLon,
+      formattedCoords: inspectedFormattedCoords,
+      depthFt: inspectedDepthFt,
+      subtitle:
+        inspectedSubtitle ||
+        `${inspectedZoneLabel ?? ''} · ${inspectedCountry ?? ''}`,
+    };
+  }, [
+    inspectedId,
+    inspectedName,
+    inspectedLat,
+    inspectedLon,
+    inspectedFormattedCoords,
+    inspectedDepthFt,
+    inspectedSubtitle,
+    inspectedZoneLabel,
+    inspectedCountry,
+  ]);
 
   const isInspectedInCoastalGuide = useMemo(() => {
     if (!inspectedStop || !coastalLegGuide) return false;
@@ -933,7 +977,7 @@ export default function LegRouteMap({
 
       {/* Drop Custom Pin Guidance Banner */}
       {dropPinMode && !show3DCove && (
-        <div className="px-4 py-2 bg-[#D84F29]/12 border-b border-[#D84F29]/30 flex items-center justify-between gap-2 text-xs text-[#09384E]">
+        <div className="px-4 py-2 bg-[#D84F29]/10 border-b border-[#D84F29]/30 flex items-center justify-between gap-2 text-xs text-[#09384E]">
           <div className="flex items-center gap-2">
             <Crosshair className="w-4 h-4 text-[#D84F29] shrink-0" />
             <span>
@@ -964,22 +1008,12 @@ export default function LegRouteMap({
               activeStopId={inspectedStop.id}
               onSelectStop={(id) => onInspectStop(id)}
             />
-          ) : (
+          ) : singleCoveTarget ? (
             <CoastalStopCoveMap
               key="single-target-cove"
-              singleTarget={{
-                id: inspectedStop.id,
-                name: inspectedStop.name,
-                lat: inspectedStop.lat,
-                lon: inspectedStop.lon,
-                formattedCoords: inspectedStop.formattedCoords,
-                depthFt: inspectedStop.depthFt,
-                subtitle:
-                  inspectedStop.subtitle ||
-                  `${inspectedStop.zoneLabel} · ${inspectedStop.country}`,
-              }}
+              singleTarget={singleCoveTarget}
             />
-          )
+          ) : null
         ) : webglAvailable ? (
           <div ref={containerRef} className="h-full w-full" />
         ) : (

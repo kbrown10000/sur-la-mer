@@ -322,6 +322,7 @@ export default function AnchorageRouteBuilder({
     return Boolean(
       inspectedStop &&
         inspectedStop.kind !== 'waypoint' &&
+        inspectedStop.anchorageProfile !== 'offshore-waypoint' &&
         Number.isFinite(inspectedStop.lat) &&
         Number.isFinite(inspectedStop.lon)
     );
@@ -1517,7 +1518,7 @@ export default function AnchorageRouteBuilder({
                             aria-label={`Heart ${stop.shortName}`}
                             className={`inline-flex items-center gap-1 rounded-full px-2 py-1 font-mono text-[10px] font-bold tabular-nums border transition-colors cursor-pointer disabled:opacity-50 ${
                               vote.votedByMe
-                                ? 'bg-[#D84F29]/12 border-[#D84F29] text-[#D84F29]'
+                                ? 'bg-[#D84F29]/10 border-[#D84F29] text-[#D84F29]'
                                 : 'bg-[#FAFBF4] border-[#D4D7C5] text-[#53717F] hover:border-[#D84F29]/50 hover:text-[#D84F29]'
                             }`}
                           >
