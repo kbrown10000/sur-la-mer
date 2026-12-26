@@ -62,6 +62,7 @@ import type {
   VoyageTimelineResult,
   WaterType,
 } from '@/types/routing';
+import type { CorridorSamplePoint } from '@/types/weather-router';
 import type { VesselEnvelope } from '@/types/yacht';
 import type {
   Feature,
@@ -92,6 +93,7 @@ export interface VoyageCorridorMapProps {
   selectedIntermediateStops?: SelectedIntermediateStopMarker[];
   pinDropMode?: boolean;
   onMapClickPin?: (lat: number, lon: number) => void;
+  liveWeatherSamplePoints?: CorridorSamplePoint[];
 }
 
 type MapMode = '3d-globe' | '2d-nautical';
@@ -106,6 +108,7 @@ const BLOCKED_CORRIDORS_SOURCE_ID = 'voyage-blocked-corridors';
 const ACTIVE_TRACKS_SOURCE_ID = 'voyage-active-tracks';
 const MARKERS_SOURCE_ID = 'voyage-choke-port-markers';
 const CUSTOM_PINS_SOURCE_ID = 'voyage-custom-pins-source';
+const WEATHER_SAMPLES_SOURCE_ID = 'voyage-weather-samples-source';
 
 const BLOCKED_REFERENCE_IDS = [
   'miami-to-norfolk-icw',
@@ -487,6 +490,39 @@ function buildCustomPinsGeoJSON(
   return { type: 'FeatureCollection', features };
 }
 
+interface WeatherSampleFeatureProperties {
+  label: string;
+  cumulativeNM: number;
+  bearingDeg: number;
+  coordsLabel: string;
+  modeLabel: string;
+}
+
+function buildWeatherSamplesGeoJSON(
+  points?: CorridorSamplePoint[]
+): FeatureCollection<Point, WeatherSampleFeatureProperties> {
+  if (!points || points.length === 0) {
+    return { type: 'FeatureCollection', features: [] };
+  }
+  const features: Feature<Point, WeatherSampleFeatureProperties>[] = points
+    .filter((pt) => Number.isFinite(pt.lat) && Number.isFinite(pt.lon))
+    .map((pt) => ({
+      type: 'Feature',
+      geometry: {
+        type: 'Point',
+        coordinates: [pt.lon, pt.lat],
+      },
+      properties: {
+        label: pt.label,
+        cumulativeNM: pt.cumulativeNM,
+        bearingDeg: pt.bearingDeg,
+        coordsLabel: formatDDM(pt.lat, pt.lon),
+        modeLabel: pt.isInland ? 'Inland Wind Sample' : 'Marine Weather Sample',
+      },
+    }));
+  return { type: 'FeatureCollection', features };
+}
+
 export default function VoyageCorridorMap({
   activeScenario,
   comparedCandidates,
@@ -501,6 +537,7 @@ export default function VoyageCorridorMap({
   selectedIntermediateStops,
   pinDropMode = false,
   onMapClickPin,
+  liveWeatherSamplePoints,
 }: VoyageCorridorMapProps) {
   const scrubberId = useId();
   const mobileLayersTrayId = useId();
@@ -614,6 +651,11 @@ export default function VoyageCorridorMap({
     [customAnchorages, selectedIntermediateStops]
   );
 
+  const weatherSamplesData = useMemo(
+    () => buildWeatherSamplesGeoJSON(liveWeatherSamplePoints),
+    [liveWeatherSamplePoints]
+  );
+
   // Climatology & Seasonal Gate Overlay GeoJSONs (pure, memoized)
   const scenarioEdges = useMemo(() => {
     const edges: CorridorEdge[] = [];
@@ -652,6 +694,7 @@ export default function VoyageCorridorMap({
   const blockedDataRef = useRef(blockedCorridorsData);
   const markersDataRef = useRef(markersData);
   const customPinsDataRef = useRef(customPinsData);
+  const weatherSamplesDataRef = useRef(weatherSamplesData);
   const hazardsDataRef = useRef(hazardsData);
   const seasonalGatesDataRef = useRef(seasonalGatesData);
   const currentsDataRef = useRef(currentsData);
@@ -671,6 +714,7 @@ export default function VoyageCorridorMap({
   blockedDataRef.current = blockedCorridorsData;
   markersDataRef.current = markersData;
   customPinsDataRef.current = customPinsData;
+  weatherSamplesDataRef.current = weatherSamplesData;
   hazardsDataRef.current = hazardsData;
   seasonalGatesDataRef.current = seasonalGatesData;
   currentsDataRef.current = currentsData;
@@ -1019,6 +1063,23 @@ export default function VoyageCorridorMap({
           },
         });
 
+        map.addSource(WEATHER_SAMPLES_SOURCE_ID, {
+          type: 'geojson',
+          data: weatherSamplesDataRef.current,
+        });
+        map.addLayer({
+          id: 'voyage-weather-samples-circle',
+          type: 'circle',
+          source: WEATHER_SAMPLES_SOURCE_ID,
+          paint: {
+            'circle-radius': 4.5,
+            'circle-color': '#367684',
+            'circle-stroke-color': '#FAFBF4',
+            'circle-stroke-width': 1.8,
+            'circle-opacity': 0.92,
+          },
+        });
+
         map.addSource(MARKERS_SOURCE_ID, {
           type: 'geojson',
           data: markersDataRef.current,
@@ -1104,10 +1165,45 @@ export default function VoyageCorridorMap({
             .addTo(map);
         });
 
+        map.on('click', 'voyage-weather-samples-circle', (e: maplibregl.MapLayerMouseEvent) => {
+          if (pinDropModeRef.current) return;
+          const higherHits = map.queryRenderedFeatures(e.point, {
+            layers: ['voyage-markers-circle', 'voyage-custom-pins'],
+          });
+          if (higherHits.length > 0) return;
+
+          const feat = e.features?.[0];
+          if (!feat || feat.geometry.type !== 'Point') return;
+          const props = feat.properties as unknown as WeatherSampleFeatureProperties;
+          const coords = feat.geometry.coordinates as [number, number];
+          const bearingVal = Math.round(Number(props.bearingDeg || 0));
+
+          popupRef.current?.remove();
+          const html = `
+            <div class="p-3 max-w-[260px] text-[#09384E]">
+              <div class="font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-[#367684]">${escapeXml(props.modeLabel)} &bull; ${escapeXml(props.coordsLabel)}</div>
+              <div class="font-bold text-sm mt-0.5 leading-snug">${escapeXml(props.label)}</div>
+              <div class="mt-1 font-mono text-xs text-[#2D4E5E] tabular-nums">Course ${String(bearingVal).padStart(3, '0')}&deg;T</div>
+            </div>
+          `;
+          popupRef.current = new maplibregl.Popup({
+            className: 'chartroom-map-popup',
+            maxWidth: '280px',
+            offset: 10,
+          })
+            .setLngLat(coords)
+            .setHTML(html)
+            .addTo(map);
+        });
+
         map.on('click', 'voyage-active-line', (e: maplibregl.MapLayerMouseEvent) => {
           if (pinDropModeRef.current) return;
           const markerHits = map.queryRenderedFeatures(e.point, {
-            layers: ['voyage-markers-circle', 'voyage-custom-pins'],
+            layers: [
+              'voyage-markers-circle',
+              'voyage-custom-pins',
+              'voyage-weather-samples-circle',
+            ],
           });
           if (markerHits.length > 0) return;
 
@@ -1151,6 +1247,7 @@ export default function VoyageCorridorMap({
             layers: [
               'voyage-custom-pins',
               'voyage-markers-circle',
+              'voyage-weather-samples-circle',
               'voyage-active-line',
             ],
           });
@@ -1191,6 +1288,7 @@ export default function VoyageCorridorMap({
             layers: [
               'voyage-custom-pins',
               'voyage-markers-circle',
+              'voyage-weather-samples-circle',
               'voyage-active-line',
               'voyage-currents-line',
               'voyage-currents-arrows',
@@ -1228,6 +1326,7 @@ export default function VoyageCorridorMap({
             layers: [
               'voyage-custom-pins',
               'voyage-markers-circle',
+              'voyage-weather-samples-circle',
               'voyage-active-line',
               'voyage-currents-line',
               'voyage-currents-arrows',
@@ -1271,6 +1370,7 @@ export default function VoyageCorridorMap({
         const interactiveLayers = [
           'voyage-custom-pins',
           'voyage-markers-circle',
+          'voyage-weather-samples-circle',
           'voyage-active-line',
           'voyage-currents-line',
           'voyage-currents-arrows',
@@ -1462,6 +1562,21 @@ export default function VoyageCorridorMap({
       // Non-fatal custom pin sync error
     }
   }, [customPinsData, mapLoaded]);
+
+  // Effect 4B (ISOLATED): Sync live 7-day weather sample waypoints WITHOUT touching fitBounds or existing overlays
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !mapLoaded) return;
+
+    try {
+      const weatherSrc = map.getSource(WEATHER_SAMPLES_SOURCE_ID) as
+        | maplibregl.GeoJSONSource
+        | undefined;
+      weatherSrc?.setData(weatherSamplesData);
+    } catch {
+      // Non-fatal weather sample marker sync error
+    }
+  }, [weatherSamplesData, mapLoaded]);
 
   // Effect 5 (ISOLATED): Pin-drop crosshair cursor & coordinate capture while pinDropMode is active
   useEffect(() => {
