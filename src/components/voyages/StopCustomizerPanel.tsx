@@ -1040,6 +1040,8 @@ export default function StopCustomizerPanel({
                         const hasVerifiedPhoto = Boolean(
                           typeof stop.imageUrl === 'string' &&
                             stop.imageUrl.startsWith('/images/') &&
+                            !stop.imageUrl.includes('..') &&
+                            !stop.imageUrl.includes('\\') &&
                             stop.photoFallback !== '3D_COVE_FALLBACK'
                         );
                         const displayDepthFt =

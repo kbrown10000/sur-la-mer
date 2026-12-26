@@ -180,6 +180,7 @@ export default function RoutePortDossiersPanel({
               </div>
 
               <NetworkPortAnchoragesSection
+                key={networkDossier.nodeId}
                 anchorages={networkDossier.anchorages}
                 layout={isAnchorageFirst ? 'grid' : 'stack'}
                 compactFitBadge={!isAnchorageFirst}

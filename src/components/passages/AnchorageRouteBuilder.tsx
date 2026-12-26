@@ -987,7 +987,7 @@ export default function AnchorageRouteBuilder({
             <select
               value={startStopId}
               onChange={(e) => updateEndpoints(e.target.value, endStopId)}
-              className="w-full rounded-xl border border-[#D4D7C5] bg-[#F2F4E7] px-3 py-2 text-xs font-semibold text-[#09384E] focus:outline-none focus:border-[#1B576E]"
+              className="w-full rounded-xl border border-[#D4D7C5] bg-[#F2F4E7] px-3 py-2 text-xs font-semibold text-[#09384E] focus:outline-none focus:border-[#1B576E] focus-visible:ring-2 focus-visible:ring-[#1B576E]/30"
             >
               {catalog.map((s) => (
                 <option key={s.id} value={s.id}>
@@ -1006,7 +1006,7 @@ export default function AnchorageRouteBuilder({
             <select
               value={endStopId}
               onChange={(e) => updateEndpoints(startStopId, e.target.value)}
-              className="w-full rounded-xl border border-[#D4D7C5] bg-[#F2F4E7] px-3 py-2 text-xs font-semibold text-[#09384E] focus:outline-none focus:border-[#1B576E]"
+              className="w-full rounded-xl border border-[#D4D7C5] bg-[#F2F4E7] px-3 py-2 text-xs font-semibold text-[#09384E] focus:outline-none focus:border-[#1B576E] focus-visible:ring-2 focus-visible:ring-[#1B576E]/30"
             >
               {catalog.map((s) => (
                 <option key={s.id} value={s.id}>
@@ -1049,7 +1049,7 @@ export default function AnchorageRouteBuilder({
                   const found = sortedPlans.find((p) => p.id === chosenId);
                   if (found) applySavedPlan(found, true);
                 }}
-                className="flex-1 min-w-[180px] rounded-xl border border-[#D4D7C5] bg-[#F2F4E7] px-3 py-2 text-xs font-semibold text-[#09384E] focus:outline-none focus:border-[#1B576E]"
+                className="flex-1 min-w-[180px] rounded-xl border border-[#D4D7C5] bg-[#F2F4E7] px-3 py-2 text-xs font-semibold text-[#09384E] focus:outline-none focus:border-[#1B576E] focus-visible:ring-2 focus-visible:ring-[#1B576E]/30"
               >
                 <option value="">Unsaved Working Route</option>
                 {sortedPlans.map((p) => (
@@ -1121,7 +1121,7 @@ export default function AnchorageRouteBuilder({
                 value={planTitle}
                 onChange={(e) => setPlanTitle(e.target.value)}
                 placeholder="Draft title (e.g. Kevin's Baja Gunkhole)"
-                className="md:col-span-5 rounded-lg border border-[#D4D7C5] bg-[#FAFBF4] px-3 py-2 text-xs text-[#09384E] focus:outline-none focus:border-[#1B576E]"
+                className="md:col-span-5 rounded-lg border border-[#D4D7C5] bg-[#FAFBF4] px-3 py-2 text-xs text-[#09384E] focus:outline-none focus:border-[#1B576E] focus-visible:ring-2 focus-visible:ring-[#1B576E]/30"
               />
               <input
                 type="text"
@@ -1129,7 +1129,7 @@ export default function AnchorageRouteBuilder({
                 value={planDescription}
                 onChange={(e) => setPlanDescription(e.target.value)}
                 placeholder="Short pitch or notes for crew (optional)"
-                className="md:col-span-7 rounded-lg border border-[#D4D7C5] bg-[#FAFBF4] px-3 py-2 text-xs text-[#09384E] focus:outline-none focus:border-[#1B576E]"
+                className="md:col-span-7 rounded-lg border border-[#D4D7C5] bg-[#FAFBF4] px-3 py-2 text-xs text-[#09384E] focus:outline-none focus:border-[#1B576E] focus-visible:ring-2 focus-visible:ring-[#1B576E]/30"
               />
             </div>
 

@@ -1201,6 +1201,8 @@ export default function VoyageCorridorMap({
             fullStop &&
             typeof fullStop.imageUrl === 'string' &&
             fullStop.imageUrl.startsWith('/images/') &&
+            !fullStop.imageUrl.includes('..') &&
+            !fullStop.imageUrl.includes('\\') &&
             fullStop.photoFallback !== '3D_COVE_FALLBACK'
           ) {
             const imgWrap = document.createElement('div');
@@ -1265,7 +1267,7 @@ export default function VoyageCorridorMap({
               const inspectBtn = document.createElement('button');
               inspectBtn.type = 'button';
               inspectBtn.className =
-                'mt-1 inline-flex min-h-[36px] w-full items-center justify-center rounded-full bg-[#09384E] hover:bg-[#1B576E] px-3 py-1.5 font-mono text-[10px] font-bold uppercase tracking-[0.1em] text-[#FAFBF4] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E] focus-visible:ring-offset-2';
+                'mt-1 inline-flex min-h-[44px] sm:min-h-[36px] w-full items-center justify-center rounded-full bg-[#09384E] hover:bg-[#1B576E] px-3 py-1.5 font-mono text-[10px] font-bold uppercase tracking-[0.1em] text-[#FAFBF4] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E] focus-visible:ring-offset-2';
               inspectBtn.textContent = 'Inspect Anchorage';
               inspectBtn.addEventListener('click', () => {
                 popupRef.current?.remove();
@@ -2202,7 +2204,7 @@ export default function VoyageCorridorMap({
                         setFallbackSelectedMarker(props);
                       }
                     }}
-                    className="cursor-pointer focus:outline-none"
+                    className="cursor-pointer focus:outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#1B576E]"
                   >
                     <circle
                       cx={cx}

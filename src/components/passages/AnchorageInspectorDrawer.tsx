@@ -162,7 +162,11 @@ export default function AnchorageInspectorDrawer({
   );
 
   const hasPhoto = Boolean(
-    stop.imageUrl && stop.photoFallback !== '3D_COVE_FALLBACK'
+    typeof stop.imageUrl === 'string' &&
+      stop.imageUrl.startsWith('/images/') &&
+      !stop.imageUrl.includes('..') &&
+      !stop.imageUrl.includes('\\') &&
+      stop.photoFallback !== '3D_COVE_FALLBACK'
   );
 
   const canDeletePin =
@@ -543,7 +547,7 @@ export default function AnchorageInspectorDrawer({
                     onClick={() => {
                       if (is3DCoveActive) onToggle3DCove();
                     }}
-                    className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 font-mono text-[10px] font-bold uppercase tracking-wider transition-colors cursor-pointer ${
+                    className={`inline-flex min-h-[44px] sm:min-h-[32px] items-center gap-1 rounded-full px-2.5 py-1 font-mono text-[10px] font-bold uppercase tracking-wider transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E] ${
                       !is3DCoveActive
                         ? 'bg-[#09384E] text-[#FAFBF4]'
                         : 'text-[#2D4E5E] hover:text-[#09384E]'
@@ -567,7 +571,7 @@ export default function AnchorageInspectorDrawer({
                     onClick={() => {
                       if (!is3DCoveActive) onToggle3DCove();
                     }}
-                    className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 font-mono text-[10px] font-bold uppercase tracking-wider transition-colors cursor-pointer ${
+                    className={`inline-flex min-h-[44px] sm:min-h-[32px] items-center gap-1 rounded-full px-2.5 py-1 font-mono text-[10px] font-bold uppercase tracking-wider transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E] ${
                       is3DCoveActive
                         ? 'bg-[#09384E] text-[#C39F58]'
                         : 'text-[#2D4E5E] hover:text-[#09384E]'
@@ -615,7 +619,7 @@ export default function AnchorageInspectorDrawer({
                 <div className="space-y-1.5">
                   <div className="relative flex flex-col justify-between rounded-xl border border-[#D4D7C5] bg-[#E3F0F0] chart-grid-bg aspect-[16/10] p-4 overflow-hidden">
                     <div className="flex items-start justify-between gap-2">
-                      <span className="font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-[#8C6B2C]">
+                      <span className="font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-[#6E521F]">
                         3D Satellite Cove
                       </span>
                       <Mountain
@@ -637,7 +641,7 @@ export default function AnchorageInspectorDrawer({
                       <button
                         type="button"
                         onClick={onToggle3DCove}
-                        className={`inline-flex min-h-[36px] items-center justify-center gap-1.5 rounded-full px-3.5 py-1.5 font-mono text-[10px] font-bold uppercase tracking-wider transition-colors cursor-pointer self-start ${
+                        className={`inline-flex min-h-[44px] sm:min-h-[36px] items-center justify-center gap-1.5 rounded-full px-3.5 py-1.5 font-mono text-[10px] font-bold uppercase tracking-wider transition-colors cursor-pointer self-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E] focus-visible:ring-offset-2 ${
                           is3DCoveActive
                             ? 'bg-[#09384E] text-[#C39F58]'
                             : 'bg-[#09384E] hover:bg-[#1B576E] text-[#FAFBF4]'
@@ -1021,7 +1025,7 @@ export default function AnchorageInspectorDrawer({
                           @{n.authorHandle}
                         </span>
                         {n.authorIsSkipper && (
-                          <span className="font-mono text-[9px] font-bold uppercase px-1.5 py-0.2 rounded bg-[#09384E] text-[#C39F58]">
+                          <span className="font-mono text-[9px] font-bold uppercase px-1.5 py-0.5 rounded bg-[#09384E] text-[#C39F58]">
                             Skipper
                           </span>
                         )}
@@ -1070,7 +1074,7 @@ export default function AnchorageInspectorDrawer({
                     : `Add a tip or note for ${stop.shortName}…`
                   : 'Add a crew tip (prompts quick crew sign-in)…'
               }
-              className="flex-1 rounded-full border border-[#D4D7C5] bg-[#FAFBF4] px-3.5 py-2 text-xs text-[#09384E] placeholder:text-[#53717F]/70 focus:outline-none focus:border-[#1B576E]"
+              className="flex-1 min-w-0 rounded-full border border-[#D4D7C5] bg-[#FAFBF4] px-3.5 py-2 text-xs text-[#09384E] placeholder:text-[#53717F]/70 focus:outline-none focus:border-[#1B576E] focus-visible:ring-2 focus-visible:ring-[#1B576E]/30"
             />
             <button
               type="submit"

@@ -1266,7 +1266,7 @@ export default function LegRouteMap({
               value={pinName}
               onChange={(e) => setPinName(e.target.value)}
               placeholder="Cove / Anchorage Name *"
-              className="sm:col-span-5 rounded-lg border border-[#D4D7C5] bg-[#FAFBF4] px-3 py-2 text-xs text-[#09384E] focus:outline-none focus:border-[#1B576E]"
+              className="sm:col-span-5 rounded-lg border border-[#D4D7C5] bg-[#FAFBF4] px-3 py-2 text-xs text-[#09384E] focus:outline-none focus:border-[#1B576E] focus-visible:ring-2 focus-visible:ring-[#1B576E]/30"
             />
             <input
               type="number"
@@ -1275,7 +1275,7 @@ export default function LegRouteMap({
               value={pinDepthFt}
               onChange={(e) => setPinDepthFt(e.target.value)}
               placeholder="Depth (ft)"
-              className="sm:col-span-2 rounded-lg border border-[#D4D7C5] bg-[#FAFBF4] px-3 py-2 text-xs font-mono tabular-nums text-[#09384E] focus:outline-none focus:border-[#1B576E]"
+              className="sm:col-span-2 rounded-lg border border-[#D4D7C5] bg-[#FAFBF4] px-3 py-2 text-xs font-mono tabular-nums text-[#09384E] focus:outline-none focus:border-[#1B576E] focus-visible:ring-2 focus-visible:ring-[#1B576E]/30"
             />
             <input
               type="text"
@@ -1283,7 +1283,7 @@ export default function LegRouteMap({
               value={pinShelterNote}
               onChange={(e) => setPinShelterNote(e.target.value)}
               placeholder="Shelter / holding (optional)"
-              className="sm:col-span-5 rounded-lg border border-[#D4D7C5] bg-[#FAFBF4] px-3 py-2 text-xs text-[#09384E] focus:outline-none focus:border-[#1B576E]"
+              className="sm:col-span-5 rounded-lg border border-[#D4D7C5] bg-[#FAFBF4] px-3 py-2 text-xs text-[#09384E] focus:outline-none focus:border-[#1B576E] focus-visible:ring-2 focus-visible:ring-[#1B576E]/30"
             />
           </div>
 
@@ -1294,7 +1294,7 @@ export default function LegRouteMap({
               value={pinVibeNote}
               onChange={(e) => setPinVibeNote(e.target.value)}
               placeholder="Why stop here? (surf break, fish tacos, great sunset...)"
-              className="flex-1 rounded-lg border border-[#D4D7C5] bg-[#FAFBF4] px-3 py-2 text-xs text-[#09384E] focus:outline-none focus:border-[#1B576E]"
+              className="flex-1 min-w-0 rounded-lg border border-[#D4D7C5] bg-[#FAFBF4] px-3 py-2 text-xs text-[#09384E] focus:outline-none focus:border-[#1B576E] focus-visible:ring-2 focus-visible:ring-[#1B576E]/30"
             />
             <button
               type="submit"

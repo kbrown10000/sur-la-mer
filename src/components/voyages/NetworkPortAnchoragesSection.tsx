@@ -144,6 +144,8 @@ function NetworkAnchorageCard({
   const hasPhoto = Boolean(
     typeof spot.imageUrl === 'string' &&
       spot.imageUrl.startsWith('/images/') &&
+      !spot.imageUrl.includes('..') &&
+      !spot.imageUrl.includes('\\') &&
       spot.photoFallback !== '3D_COVE_FALLBACK'
   );
 
@@ -223,8 +225,10 @@ function NetworkAnchorageCard({
             <button
               type="button"
               aria-pressed={!is3DActive}
-              onClick={() => onToggle3D(null)}
-              className={`inline-flex min-h-[32px] items-center gap-1 rounded-full px-2.5 py-1 font-mono text-[10px] font-bold uppercase tracking-wider transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E] ${
+              onClick={() => {
+                if (is3DActive) onToggle3D(null);
+              }}
+              className={`inline-flex min-h-[44px] sm:min-h-[32px] items-center gap-1 rounded-full px-2.5 py-1 font-mono text-[10px] font-bold uppercase tracking-wider transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E] ${
                 !is3DActive
                   ? 'bg-[#09384E] text-[#FAFBF4]'
                   : 'text-[#2D4E5E] hover:text-[#09384E]'
@@ -246,7 +250,7 @@ function NetworkAnchorageCard({
               type="button"
               aria-pressed={is3DActive}
               onClick={() => onToggle3D(is3DActive ? null : cardKey)}
-              className={`inline-flex min-h-[32px] items-center gap-1 rounded-full px-2.5 py-1 font-mono text-[10px] font-bold uppercase tracking-wider transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E] ${
+              className={`inline-flex min-h-[44px] sm:min-h-[32px] items-center gap-1 rounded-full px-2.5 py-1 font-mono text-[10px] font-bold uppercase tracking-wider transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E] ${
                 is3DActive
                   ? 'bg-[#09384E] text-[#C39F58]'
                   : 'text-[#2D4E5E] hover:text-[#09384E]'
@@ -305,7 +309,7 @@ function NetworkAnchorageCard({
           <div className="space-y-1">
             <div className="relative flex aspect-[16/10] w-full flex-col justify-between overflow-hidden rounded-xl border border-[#D4D7C5] bg-[#E3F0F0] chart-grid-bg p-3.5">
               <div className="flex items-start justify-between gap-2">
-                <span className="font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-[#8C6B2C]">
+                <span className="font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-[#6E521F]">
                   3D Satellite Cove
                 </span>
                 <Mountain className="h-4 w-4 text-[#1B576E]" aria-hidden="true" />
@@ -321,7 +325,7 @@ function NetworkAnchorageCard({
               <button
                 type="button"
                 onClick={() => onToggle3D(cardKey)}
-                className="inline-flex min-h-[36px] self-start items-center gap-1.5 rounded-full bg-[#09384E] hover:bg-[#1B576E] px-3.5 py-1.5 font-mono text-[10px] font-bold uppercase tracking-wider text-[#FAFBF4] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E] focus-visible:ring-offset-2"
+                className="inline-flex min-h-[44px] sm:min-h-[36px] self-start items-center gap-1.5 rounded-full bg-[#09384E] hover:bg-[#1B576E] px-3.5 py-1.5 font-mono text-[10px] font-bold uppercase tracking-wider text-[#FAFBF4] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E] focus-visible:ring-offset-2"
               >
                 <Globe className="h-3.5 w-3.5 text-[#C39F58]" aria-hidden="true" />
                 <span>Launch 3D Satellite Cove</span>

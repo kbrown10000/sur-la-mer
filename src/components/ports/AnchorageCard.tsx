@@ -57,6 +57,12 @@ export default function AnchorageCard({
     fitVerdict.verdict !== 'OFFSHORE_WAYPOINT';
 
   const cleanCredit = normalizePhotoCredit(anchorage.imageCredit);
+  const hasSafePhoto = Boolean(
+    typeof anchorage.imageUrl === 'string' &&
+      anchorage.imageUrl.startsWith('/images/') &&
+      !anchorage.imageUrl.includes('..') &&
+      !anchorage.imageUrl.includes('\\')
+  );
 
   const handleCopyCoords = () => {
     navigator.clipboard?.writeText(anchorage.formattedCoords);
@@ -75,7 +81,7 @@ export default function AnchorageCard({
       >
         <div>
           {/* Verified Anchorage Photograph (Click to Expand Lightbox) */}
-          {anchorage.imageUrl && (
+          {hasSafePhoto && anchorage.imageUrl && (
             <button
               type="button"
               onClick={() => setLightboxOpen(true)}
@@ -285,7 +291,7 @@ export default function AnchorageCard({
         </div>
       </article>
 
-      {anchorage.imageUrl && (
+      {hasSafePhoto && anchorage.imageUrl && (
         <AnchoragePhotoLightbox
           isOpen={lightboxOpen}
           onClose={() => setLightboxOpen(false)}

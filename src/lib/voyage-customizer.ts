@@ -763,8 +763,12 @@ export function computeFuelStopLedger(
     for (const stopName of recommendedFuelStops) {
       const expectedId = `fuel-${edge.id}-${slugifyId(stopName)}`;
       const normLabel = stopName.trim().toLowerCase();
-      const matchingCurated = curatedFuelStops.find((stop) =>
-        stop.replacesFuelStopLabels?.some((l) => l.trim().toLowerCase() === normLabel)
+      const matchingCurated = curatedFuelStops.find(
+        (stop) =>
+          !matchedCuratedIds.has(stop.id) &&
+          stop.replacesFuelStopLabels?.some(
+            (l) => l.trim().toLowerCase() === normLabel
+          )
       );
       if (selectedIds.has(expectedId) || matchingCurated) {
         toggledFuelStops.push(stopName);

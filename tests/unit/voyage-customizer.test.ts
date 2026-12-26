@@ -661,4 +661,39 @@ describe('Phase 2: Interactive Stop Customizer & Anchorage Planner Engine', () =
     expect(ledger[0].refueledMidLeg).toBe(true);
     expect(ledger[0].toggledFuelStops).toContain("Cap-à-l'Aigle");
   });
+
+  it('counts multi-label curated fuel stop gl-arsuk-fjord-paamiut once on qaqortoq-to-nuuk', () => {
+    const greenlandSingleLeg: VoyageScenario = {
+      ...VOYAGE_B1_SCENARIO,
+      id: 'greenland-single-fuel-dedup',
+      originNodeId: 'qaqortoq-greenland',
+      destinationNodeId: 'nuuk-greenland',
+      corridorRefs: [
+        {
+          edgeId: 'qaqortoq-to-nuuk',
+          direction: 'forward',
+          anchorNightsAtDest: 0,
+          selectedAnchorageIds: ['gl-arsuk-fjord-paamiut'],
+        },
+      ],
+      layovers: [],
+    };
+    const tl = computeVoyageTimeline(
+      greenlandSingleLeg,
+      CORRIDOR_EDGE_MAP,
+      NAV_NODE_MAP,
+      SUR_LA_MER_ENVELOPE,
+      '2028-07-15'
+    );
+    const ledger = computeFuelStopLedger(
+      greenlandSingleLeg,
+      tl,
+      SUR_LA_MER_ENVELOPE,
+      CORRIDOR_EDGE_MAP,
+      NAV_NODE_MAP
+    );
+    expect(ledger).toHaveLength(1);
+    expect(ledger[0].refueledMidLeg).toBe(true);
+    expect(ledger[0].toggledFuelStops).toHaveLength(1);
+  });
 });

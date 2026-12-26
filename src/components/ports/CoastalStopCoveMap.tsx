@@ -502,7 +502,7 @@ export default function CoastalStopCoveMap(props: CoastalStopCoveMapProps) {
         <button
           type="button"
           onClick={() => setTerrainEnabled((v) => !v)}
-          className={`inline-flex min-h-[36px] items-center gap-1 rounded-full border px-3 py-1.5 font-mono text-[10px] font-bold uppercase tracking-wider backdrop-blur-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C39F58] cursor-pointer ${
+          className={`inline-flex min-h-[44px] sm:min-h-[36px] items-center gap-1 rounded-full border px-3 py-1.5 font-mono text-[10px] font-bold uppercase tracking-wider backdrop-blur-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C39F58] cursor-pointer ${
             terrainEnabled
               ? 'border-[#C39F58] bg-[#09384E]/90 text-[#E5CC8F]'
               : 'border-[#C39F58]/50 bg-[#09384E]/65 text-[#CBE3E6]'
@@ -515,7 +515,7 @@ export default function CoastalStopCoveMap(props: CoastalStopCoveMapProps) {
         <button
           type="button"
           onClick={handleTogglePitch}
-          className="inline-flex min-h-[36px] items-center gap-1 rounded-full border border-[#C39F58]/70 bg-[#09384E]/90 px-3 py-1.5 font-mono text-[10px] font-bold uppercase tracking-wider text-[#FAFBF4] backdrop-blur-sm hover:bg-[#09384E] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C39F58] transition-colors cursor-pointer"
+          className="inline-flex min-h-[44px] sm:min-h-[36px] items-center gap-1 rounded-full border border-[#C39F58]/70 bg-[#09384E]/90 px-3 py-1.5 font-mono text-[10px] font-bold uppercase tracking-wider text-[#FAFBF4] backdrop-blur-sm hover:bg-[#09384E] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C39F58] transition-colors cursor-pointer"
         >
           <Eye className="h-3 w-3 text-[#C39F58]" aria-hidden="true" />
           <span>{isTilted ? 'Top-Down' : '3D Tilt'}</span>
@@ -523,7 +523,7 @@ export default function CoastalStopCoveMap(props: CoastalStopCoveMapProps) {
         <button
           type="button"
           onClick={handleResetView}
-          className="inline-flex min-h-[36px] items-center gap-1 rounded-full border border-[#C39F58]/70 bg-[#09384E]/90 px-3 py-1.5 font-mono text-[10px] font-bold uppercase tracking-wider text-[#FAFBF4] backdrop-blur-sm hover:bg-[#09384E] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C39F58] transition-colors cursor-pointer"
+          className="inline-flex min-h-[44px] sm:min-h-[36px] items-center gap-1 rounded-full border border-[#C39F58]/70 bg-[#09384E]/90 px-3 py-1.5 font-mono text-[10px] font-bold uppercase tracking-wider text-[#FAFBF4] backdrop-blur-sm hover:bg-[#09384E] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C39F58] transition-colors cursor-pointer"
           title={
             singleTarget
               ? `Re-center 3D satellite view on ${singleTarget.name}`

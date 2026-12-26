@@ -173,7 +173,7 @@ export default function LegAnchoragesShowcase({
                 type="button"
                 data-rail-active={isActive ? 'true' : undefined}
                 onClick={() => handleSwitchLeg(leg.id)}
-                className={`inline-flex min-h-[40px] shrink-0 snap-start items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-all ${
+                className={`inline-flex min-h-[44px] sm:min-h-[40px] shrink-0 snap-start items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E] ${
                   isActive
                     ? 'bg-[#09384E] text-[#FAFBF4] shadow-sm'
                     : 'bg-[#F2F4E7] text-[#2D4E5E] hover:text-[#09384E] border border-[#D4D7C5]'
@@ -348,7 +348,7 @@ export default function LegAnchoragesShowcase({
                   type="button"
                   data-rail-active={isActive ? 'true' : undefined}
                   onClick={() => handleSelectStop(stop.id)}
-                  className={`group flex items-center gap-2.5 rounded-xl px-3 py-2 text-left transition-all shrink-0 border ${
+                  className={`group flex items-center gap-2.5 rounded-xl px-3 py-2 text-left transition-colors shrink-0 border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E] ${
                     isActive
                       ? 'bg-[#09384E] text-[#FAFBF4] border-[#09384E] shadow-sm'
                       : 'bg-[#F2F4E7] text-[#09384E] border-[#D4D7C5] hover:border-[#8C6B2C]'
@@ -395,7 +395,7 @@ export default function LegAnchoragesShowcase({
           <div className="lg:col-span-6 bg-[#F2F4E7] border-b lg:border-b-0 lg:border-r border-[#D4D7C5] flex flex-col justify-between">
             <div>
               <div
-                className={`relative w-full overflow-hidden bg-[#E3F0F0] transition-all ${
+                className={`relative w-full overflow-hidden bg-[#E3F0F0] transition-colors ${
                   mediaView === 'satellite3d'
                     ? 'h-[310px] sm:h-[360px]'
                     : 'aspect-[16/10]'
@@ -440,26 +440,28 @@ export default function LegAnchoragesShowcase({
                 >
                   <button
                     type="button"
+                    aria-pressed={mediaView === 'photo'}
                     onClick={() => setMediaView('photo')}
-                    className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 font-mono text-[10px] font-bold uppercase tracking-wider transition-all ${
+                    className={`inline-flex min-h-[44px] sm:min-h-[32px] items-center gap-1 rounded-full px-2.5 py-1 font-mono text-[10px] font-bold uppercase tracking-wider transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FAFBF4] ${
                       mediaView === 'photo'
                         ? 'bg-[#E5CC8F] text-[#09384E] shadow-sm'
                         : 'text-[#FAFBF4]/90 hover:text-[#FAFBF4]'
                     }`}
                   >
-                    <Camera className="h-3 w-3" />
+                    <Camera className="h-3 w-3" aria-hidden="true" />
                     <span>Photo</span>
                   </button>
                   <button
                     type="button"
+                    aria-pressed={mediaView === 'satellite3d'}
                     onClick={() => setMediaView('satellite3d')}
-                    className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 font-mono text-[10px] font-bold uppercase tracking-wider transition-all ${
+                    className={`inline-flex min-h-[44px] sm:min-h-[32px] items-center gap-1 rounded-full px-2.5 py-1 font-mono text-[10px] font-bold uppercase tracking-wider transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FAFBF4] ${
                       mediaView === 'satellite3d'
                         ? 'bg-[#E5CC8F] text-[#09384E] shadow-sm'
                         : 'text-[#FAFBF4]/90 hover:text-[#FAFBF4]'
                     }`}
                   >
-                    <Globe className="h-3 w-3" />
+                    <Globe className="h-3 w-3" aria-hidden="true" />
                     <span>3D Satellite</span>
                   </button>
                 </div>
@@ -708,7 +710,7 @@ export default function LegAnchoragesShowcase({
                 key={stop.id}
                 type="button"
                 onClick={() => handleSelectStop(stop.id, true)}
-                className={`group text-left rounded-2xl overflow-hidden border transition-all flex flex-col bg-[#FAFBF4] ${
+                className={`group text-left rounded-2xl overflow-hidden border transition-colors flex flex-col bg-[#FAFBF4] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E] ${
                   isSelected
                     ? 'border-[#D84F29] ring-2 ring-[#D84F29]/25 shadow-md'
                     : 'border-[#D4D7C5] hover:border-[#8C6B2C] shadow-sm'
