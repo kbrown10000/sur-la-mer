@@ -1,4 +1,6 @@
 import { describe, it, expect } from 'vitest';
+import { LEG_LIGHT_ANCHORAGES } from '@/data/leg-light-anchorages';
+import { getNetworkPortDossier } from '@/data/network/port-dossiers';
 import {
   evaluateAnchorageSuitability,
   inferAnchorageProfile,
@@ -314,3 +316,86 @@ describe('S/V Sur La Mer Anchorage Vessel-Fit Engine (evaluateAnchorageSuitabili
     expect(inferAnchorageProfile({ kind: 'anchorage' })).toBe('wild-cove');
   });
 });
+
+describe('Verified Codebase Data Accuracy Regressions (Task 1.2)', () => {
+  const allLightStops = Object.values(LEG_LIGHT_ANCHORAGES).flat();
+  const findLight = (id: string) => {
+    const found = allLightStops.find((s) => s.id === id);
+    expect(found, `Expected light stop "${id}" to exist`).toBeDefined();
+    return found!;
+  };
+
+  it('fixes Playa Venao subtitle to state west of Punta Mala', () => {
+    const venao = findLight('playa-venao-azuero');
+    expect(venao.subtitle?.toLowerCase()).toContain('west of punta mala');
+    expect(venao.subtitle?.toLowerCase()).not.toContain('east of punta mala');
+  });
+
+  it('orders Isla Grande / Puerto Lindo west of (earlier milepost than) Linton Bay Marina eastbound', () => {
+    const islaGrande = findLight('isla-grande-puerto-lindo');
+    const lintonBay = findLight('linton-bay-marina-panama');
+    expect(islaGrande.milepostNM).toBeLessThan(lintonBay.milepostNM);
+  });
+
+  it('fixes Boot Key Harbor controllingDepthMlwFt to 6.0 ft while preserving depthFt >= 8 invariant', () => {
+    const bootKey = findLight('boot-key-harbor-marathon');
+    expect(bootKey.depthFt).toBeGreaterThanOrEqual(8);
+    expect(bootKey.controllingDepthMlwFt).toBe(6.0);
+    expect(bootKey.tidalRangeFt).toBe(2.0);
+    expect(bootKey.mooringPolicy).toBe('mooring-only');
+    expect(bootKey.shelterQuality).not.toMatch(/8\s*ft controlling depth/i);
+
+    const fit = evaluateAnchorageSuitability(bootKey);
+    expect(fit.verdict).toBe('CAUTION_TIDE_OR_SCOPE');
+    expect(fit.requiresMooringOrSternTie).toBe(true);
+  });
+
+  it('fixes Bahia del Sol pilot waypoint coordinates, shiftingBarHazard, and mooringPolicy', () => {
+    const bahia = findLight('bahia-del-sol-el-salvador');
+    expect(bahia.lat).toBeCloseTo(13.277, 3);
+    expect(bahia.lon).toBeCloseTo(-88.895, 3);
+    expect(bahia.depthFt).toBeGreaterThanOrEqual(8);
+    expect(bahia.shiftingBarHazard).toBe(true);
+    expect(bahia.mooringPolicy).toBe('mooring-preferred');
+
+    const fit = evaluateAnchorageSuitability(bahia);
+    expect(fit.verdict).toBe('CAUTION_TIDE_OR_SCOPE');
+    expect(fit.requiresMooringOrSternTie).toBe(true);
+  });
+
+  it('fixes East Lemmon Cays San Blas coordinates to (9.563, -78.860)', () => {
+    const lemmon = findLight('east-lemmon-cays-san-blas');
+    expect(lemmon.lat).toBeCloseTo(9.563, 3);
+    expect(lemmon.lon).toBeCloseTo(-78.86, 3);
+  });
+
+  it('fixes Puerto Los Cabos VHF 22A and Marina Pez Vela VHF 69 / 14 ft depth', () => {
+    const plc = findLight('puerto-los-cabos-san-jose');
+    expect(plc.vhfChannel).toContain('22A');
+
+    const pezVela = findLight('marina-pez-vela-quepos');
+    expect(pezVela.vhfChannel).toContain('69');
+    expect(pezVela.depthFt).toBe(14);
+  });
+
+  it('marks Mobile Weeks Bay and Key West Garrison Bight as innerBasinNoGo -> OUTER_ONLY_OR_DINGHY, and Norfolk Hospital Point at 8.5 ft MLW', () => {
+    const mobileDossier = getNetworkPortDossier('mobile-al');
+    const weeksBay = mobileDossier?.anchorages.find((a) => /weeks bay/i.test(a.name));
+    expect(weeksBay).toBeDefined();
+    expect(weeksBay!.innerBasinNoGo).toBe(true);
+    expect(evaluateAnchorageSuitability(weeksBay!).verdict).toBe('OUTER_ONLY_OR_DINGHY');
+
+    const keyWestDossier = getNetworkPortDossier('key-west');
+    const garrisonBight = keyWestDossier?.anchorages.find((a) => /garrison bight/i.test(a.name));
+    expect(garrisonBight).toBeDefined();
+    expect(garrisonBight!.innerBasinNoGo).toBe(true);
+    expect(evaluateAnchorageSuitability(garrisonBight!).verdict).toBe('OUTER_ONLY_OR_DINGHY');
+
+    const norfolkDossier = getNetworkPortDossier('norfolk-va');
+    const hospitalPoint = norfolkDossier?.anchorages.find((a) => /hospital point/i.test(a.name));
+    expect(hospitalPoint).toBeDefined();
+    expect(hospitalPoint!.controllingDepthMlwFt).toBe(8.5);
+    expect(evaluateAnchorageSuitability(hospitalPoint!).verdict).toBe('CAUTION_TIDE_OR_SCOPE');
+  });
+});
+

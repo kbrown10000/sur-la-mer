@@ -1,4 +1,5 @@
 import { NAV_NODE_MAP } from '@/data/network/nodes';
+import type { AnchorageVesselFitMetadata } from '@/types/anchorage-profile';
 
 export interface NetworkMarinaEntry {
   name: string;
@@ -11,7 +12,8 @@ export interface NetworkMarinaEntry {
   skipperTip: string;
 }
 
-export interface NetworkAnchorageSpot {
+export interface NetworkAnchorageSpot extends AnchorageVesselFitMetadata {
+  id?: string;
   name: string;
   lat: number;
   lon: number;
@@ -19,6 +21,13 @@ export interface NetworkAnchorageSpot {
   holding: string;
   shelter: string;
   note: string;
+  vhfChannel?: string;
+  imageUrl?: string;
+  imageAlt?: string;
+  imageCredit?: string;
+  dinghyAndLanding?: string;
+  skipperTip?: string;
+  recommendedStay?: string;
 }
 
 export interface NetworkAirportHub {
@@ -30,6 +39,7 @@ export interface NetworkAirportHub {
 
 export interface NetworkPortDossier {
   nodeId: string;
+  primaryBerthingMode?: 'marina-hub' | 'anchorage-first' | 'canal-lock';
   regionLabel: string;
   tagline: string;
   overview: string;
@@ -817,9 +827,14 @@ export const NETWORK_PORT_DOSSIERS: readonly NetworkPortDossier[] = [
         lat: 24.569,
         lon: -81.786,
         depthFt: 10,
+        controllingDepthMlwFt: 4.5,
+        airDraftLimitFt: 50,
+        innerBasinNoGo: true,
+        innerBasinNoGoReason:
+          'NOAA Coast Pilot 5: Fleming Cut 18 ft fixed bridge, Garrison Bight 50 ft overhead cables (34 ft inside), 4.5 ft Trumbo Pt shoal, and 150-yd Naval Restricted Area (33 CFR 334.610); stage strictly in Man of War Harbor (14–24 ft) or Stock Island / Key West Bight slips.',
         holding: 'Marl / sand',
         shelter: 'Good from E–SE',
-        note: 'Verify tide for 7\'1" fin keel before moving close to Garrison Bight shoals.',
+        note: 'Inner Garrison Bight & Fleming Cut are HARD NO-GO for S/V Sur La Mer (18 ft bridge, 50 ft cables, 4.5 ft shoals); stage outside in Man of War Harbor or deep slips.',
       },
     ],
     airport: {
@@ -1045,9 +1060,14 @@ export const NETWORK_PORT_DOSSIERS: readonly NetworkPortDossier[] = [
         lat: 30.382,
         lon: -87.848,
         depthFt: 9,
+        controllingDepthMlwFt: 4.0,
+        airDraftLimitFt: 56,
+        innerBasinNoGo: true,
+        innerBasinNoGoReason:
+          'NOAA Coast Pilot 5: Interior depth is 2–5 ft MLW (~4 ft entrance channel) with a 56 ft overhead power cable across the entrance; anchor outside N/NW of Mobile Point (20–45 ft) or stage at Dog River.',
         holding: 'Soft mud',
         shelter: 'Good except W chop',
-        note: 'Confirm draft and wind-driven low water before closing the eastern bay shore.',
+        note: 'Weeks Bay interior is HARD NO-GO for S/V Sur La Mer (2–5 ft interior + 56 ft overhead wire); stage outside Mobile Point or Dog River and watch winter norther blowouts (-2+ ft).',
       },
     ],
     airport: {
@@ -1107,9 +1127,10 @@ export const NETWORK_PORT_DOSSIERS: readonly NetworkPortDossier[] = [
         lat: 36.847,
         lon: -76.302,
         depthFt: 14,
+        controllingDepthMlwFt: 8.5,
         holding: 'Mud',
         shelter: 'Good except sustained N fetch',
-        note: 'Classic overnight staging beside the ferry dock and Elizabeth River channel.',
+        note: 'Classic overnight staging beside the ferry dock and Elizabeth River channel; sheltered pocket west of red markers carries 8–9 ft MLW — anchor on the outer 10–12 ft contour clear of ship traffic.',
       },
       {
         name: 'Little Creek Outer Cove',
