@@ -370,13 +370,62 @@ export function mapVesselIdToQueryParam(
   return 'sur-la-mer';
 }
 
+const MAX_DOSSIER_DRAFT_BYTES = 256_000;
+
+const FORBIDDEN_PROTO_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+
+const UNICODE_EMOJI_STRIP_REGEX =
+  /[\p{Extended_Pictographic}\u{1F1E6}-\u{1F1FF}\u{2600}-\u{27BF}\uFE0E\uFE0F\u200D]/gu;
+
+export function stripUnicodeEmojis(value: string): string {
+  return value
+    .replace(UNICODE_EMOJI_STRIP_REGEX, '')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
+}
+
+function isValidGeoCoordinate(lat: number, lon: number): boolean {
+  return (
+    Number.isFinite(lat) &&
+    Number.isFinite(lon) &&
+    Math.abs(lat) <= 90 &&
+    Math.abs(lon) <= 180
+  );
+}
+
+function parseValidCalendarDateIso(raw?: string | null): string | null {
+  if (typeof raw !== 'string') return null;
+  const trimmed = raw.trim();
+  const match = /^(\d{4})-(\d{2})-(\d{2})(?:$|[T\s])/.exec(trimmed);
+  if (!match) return null;
+  const y = Number(match[1]);
+  const m = Number(match[2]);
+  const d = Number(match[3]);
+  if (m < 1 || m > 12 || d < 1 || d > 31) return null;
+  const dt = new Date(Date.UTC(y, m - 1, d));
+  if (
+    Number.isNaN(dt.getTime()) ||
+    dt.getUTCFullYear() !== y ||
+    dt.getUTCMonth() !== m - 1 ||
+    dt.getUTCDate() !== d
+  ) {
+    return null;
+  }
+  return `${match[1]}-${match[2]}-${match[3]}`;
+}
+
+function isPlainRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
 export function buildVoyageDossierUrl(options: BuildVoyageDossierUrlOptions): string {
   const params = new URLSearchParams();
   if (options.scenarioIdOrSlug && options.scenarioIdOrSlug.trim()) {
     params.set('scenario', options.scenarioIdOrSlug.trim());
   }
-  if (options.startDateIso && /^\d{4}-\d{2}-\d{2}/.test(options.startDateIso.trim())) {
-    params.set('start', options.startDateIso.trim().slice(0, 10));
+  const validStartDate = parseValidCalendarDateIso(options.startDateIso);
+  if (validStartDate) {
+    params.set('start', validStartDate);
   }
   if (options.vesselId && options.vesselId.trim()) {
     params.set('vessel', mapVesselIdToQueryParam(options.vesselId.trim()));
@@ -404,15 +453,18 @@ export function buildVoyageDossierUrl(options: BuildVoyageDossierUrlOptions): st
 }
 
 export function saveVoyageDossierDraft(payload: VoyageDossierDraftPayload): string | null {
-  if (typeof window === 'undefined' || !window.sessionStorage) {
+  if (typeof window === 'undefined') {
     return null;
   }
   try {
+    const storage = window.sessionStorage;
+    if (!storage) return null;
+    const serialized = JSON.stringify(payload);
+    if (serialized.length > MAX_DOSSIER_DRAFT_BYTES) {
+      return null;
+    }
     const token = `draft-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
-    window.sessionStorage.setItem(
-      `${DOSSIER_DRAFT_STORAGE_PREFIX}${token}`,
-      JSON.stringify(payload)
-    );
+    storage.setItem(`${DOSSIER_DRAFT_STORAGE_PREFIX}${token}`, serialized);
     return token;
   } catch {
     return null;
@@ -420,22 +472,110 @@ export function saveVoyageDossierDraft(payload: VoyageDossierDraftPayload): stri
 }
 
 export function loadVoyageDossierDraft(draftKey: string): VoyageDossierDraftPayload | null {
-  if (typeof window === 'undefined' || !window.sessionStorage || !draftKey) {
+  if (typeof window === 'undefined' || typeof draftKey !== 'string' || !draftKey.trim()) {
     return null;
   }
   try {
-    const raw = window.sessionStorage.getItem(`${DOSSIER_DRAFT_STORAGE_PREFIX}${draftKey}`);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw) as VoyageDossierDraftPayload;
+    const storage = window.sessionStorage;
+    if (!storage) return null;
+    const raw = storage.getItem(`${DOSSIER_DRAFT_STORAGE_PREFIX}${draftKey}`);
+    if (!raw || raw.length > MAX_DOSSIER_DRAFT_BYTES) {
+      return null;
+    }
+    let hasForbiddenKey = false;
+    const parsed: unknown = JSON.parse(raw, (key, value) => {
+      if (FORBIDDEN_PROTO_KEYS.has(key)) {
+        hasForbiddenKey = true;
+        return undefined;
+      }
+      return value;
+    });
+    if (hasForbiddenKey || !isPlainRecord(parsed)) {
+      return null;
+    }
+    if (typeof parsed.startDateIso !== 'string' || !parsed.startDateIso.trim()) {
+      return null;
+    }
     if (
-      !parsed ||
-      typeof parsed !== 'object' ||
-      !parsed.scenario ||
-      !Array.isArray(parsed.scenario.corridorRefs)
+      parsed.vesselKey !== undefined &&
+      parsed.vesselKey !== 'sur-la-mer' &&
+      parsed.vesselKey !== 'shoal-cruiser'
     ) {
       return null;
     }
-    return parsed;
+    if (parsed.customAnchorages !== undefined) {
+      if (!Array.isArray(parsed.customAnchorages)) {
+        return null;
+      }
+      for (const pin of parsed.customAnchorages) {
+        if (
+          !isPlainRecord(pin) ||
+          typeof pin.id !== 'string' ||
+          !pin.id.trim() ||
+          typeof pin.name !== 'string' ||
+          typeof pin.lat !== 'number' ||
+          !Number.isFinite(pin.lat) ||
+          typeof pin.lon !== 'number' ||
+          !Number.isFinite(pin.lon)
+        ) {
+          return null;
+        }
+      }
+    }
+
+    const scenario = parsed.scenario;
+    if (
+      !isPlainRecord(scenario) ||
+      typeof scenario.id !== 'string' ||
+      !scenario.id.trim() ||
+      typeof scenario.title !== 'string' ||
+      typeof scenario.originNodeId !== 'string' ||
+      !scenario.originNodeId.trim() ||
+      typeof scenario.destinationNodeId !== 'string' ||
+      !scenario.destinationNodeId.trim() ||
+      !Array.isArray(scenario.layovers) ||
+      !Array.isArray(scenario.corridorRefs)
+    ) {
+      return null;
+    }
+
+    for (const lv of scenario.layovers) {
+      if (!isPlainRecord(lv)) {
+        return null;
+      }
+    }
+
+    for (const ref of scenario.corridorRefs) {
+      if (
+        !isPlainRecord(ref) ||
+        typeof ref.edgeId !== 'string' ||
+        !ref.edgeId.trim() ||
+        (ref.direction !== 'forward' && ref.direction !== 'reverse')
+      ) {
+        return null;
+      }
+      if (
+        ref.anchorNightsAtDest !== undefined &&
+        (typeof ref.anchorNightsAtDest !== 'number' || !Number.isFinite(ref.anchorNightsAtDest))
+      ) {
+        return null;
+      }
+      if (
+        ref.selectedAnchorageIds !== undefined &&
+        (!Array.isArray(ref.selectedAnchorageIds) ||
+          !ref.selectedAnchorageIds.every((id) => typeof id === 'string'))
+      ) {
+        return null;
+      }
+      if (
+        ref.intermediateNightsByStop !== undefined &&
+        !isPlainRecord(ref.intermediateNightsByStop)
+      ) {
+        return null;
+      }
+    }
+
+    return parsed as unknown as VoyageDossierDraftPayload;
   } catch {
     return null;
   }
@@ -471,9 +611,9 @@ export function normalizePrintablePortDossier(
       lat: node.lat,
       lon: node.lon,
       formattedCoords: formatDDM(node.lat, node.lon),
-      regionLabel: networkDossier.regionLabel,
-      tagline: networkDossier.tagline,
-      overview: networkDossier.overview,
+      regionLabel: stripUnicodeEmojis(networkDossier.regionLabel),
+      tagline: stripUnicodeEmojis(networkDossier.tagline),
+      overview: stripUnicodeEmojis(networkDossier.overview),
       chartRef: networkDossier.approachBrief.chartRef,
       vhfWorking: networkDossier.approachBrief.vhfWorking,
       tidalOrWaterNote: networkDossier.approachBrief.tidalOrWaterNote,
@@ -574,9 +714,9 @@ export function normalizePrintablePortDossier(
       lat: node.lat,
       lon: node.lon,
       formattedCoords: formatDDM(node.lat, node.lon),
-      regionLabel: `${flagshipPort.region} · ${node.country}`,
-      tagline: flagshipPort.tagline,
-      overview: flagshipPort.whyRegretMissing,
+      regionLabel: `${stripUnicodeEmojis(flagshipPort.region)} · ${node.country}`,
+      tagline: stripUnicodeEmojis(flagshipPort.tagline),
+      overview: stripUnicodeEmojis(flagshipPort.whyRegretMissing),
       chartRef: pilotage?.navarea
         ? `${pilotage.navarea.code} (${pilotage.navarea.region})`
         : 'Official Electronic Navigational Charts (ENC)',
@@ -843,18 +983,18 @@ function computeSchematicBounds(
       crossesAntimeridian = true;
     }
     for (const pt of seg.waypoints) {
-      if (Number.isFinite(pt[0]) && Number.isFinite(pt[1])) {
+      if (isValidGeoCoordinate(pt[1], pt[0])) {
         allPoints.push(pt);
       }
     }
   }
   for (const stop of stops) {
-    if (Number.isFinite(stop.lon) && Number.isFinite(stop.lat)) {
+    if (isValidGeoCoordinate(stop.lat, stop.lon)) {
       allPoints.push([stop.lon, stop.lat]);
     }
   }
   for (const m of intermediateMarkers) {
-    if (Number.isFinite(m.lon) && Number.isFinite(m.lat)) {
+    if (isValidGeoCoordinate(m.lat, m.lon)) {
       allPoints.push([m.lon, m.lat]);
     }
   }
@@ -900,9 +1040,16 @@ function computeSchematicBounds(
   const lonPad = Math.max(2.5, lonSpan * 0.12);
   const latPad = Math.max(2.0, latSpan * 0.16);
 
+  const clampedLonMin = crossesAntimeridian
+    ? Math.max(0, lonMin - lonPad)
+    : Math.max(-180, lonMin - lonPad);
+  const clampedLonMax = crossesAntimeridian
+    ? Math.min(360, lonMax + lonPad)
+    : Math.min(180, lonMax + lonPad);
+
   return {
-    lonMin: lonMin - lonPad,
-    lonMax: lonMax + lonPad,
+    lonMin: clampedLonMin,
+    lonMax: clampedLonMax,
     latMin: Math.max(-80, latMin - latPad),
     latMax: Math.min(82, latMax + latPad),
     crossesAntimeridian,
@@ -1039,7 +1186,7 @@ export function buildVoyageDossierData(
 
   for (let i = 0; i < timeline.legs.length; i += 1) {
     const leg = timeline.legs[i];
-    const ref = scenario.corridorRefs[i];
+    const ref = scenario.corridorRefs[leg.legIndex];
     const edge = CORRIDOR_EDGE_MAP.get(leg.edgeId);
     const fromNode = NAV_NODE_MAP.get(leg.fromNodeId);
     const toNode = NAV_NODE_MAP.get(leg.toNodeId);
@@ -1089,6 +1236,14 @@ export function buildVoyageDossierData(
         const isSelected = selectedSet.has(item.id);
         const isCustom = item.source === 'custom-pin';
         if (!isSelected && !isCustom) continue;
+        if (!isValidGeoCoordinate(item.lat, item.lon)) continue;
+        const rawNights = Object.hasOwn(nightsByStop, item.id)
+          ? nightsByStop[item.id]
+          : undefined;
+        const safeNights =
+          typeof rawNights === 'number' && Number.isFinite(rawNights) && rawNights > 0
+            ? Math.round(rawNights)
+            : 0;
         const marker: DossierIntermediateMarker = {
           id: item.id,
           name: item.name,
@@ -1098,7 +1253,7 @@ export function buildVoyageDossierData(
           isFuelStop: item.isFuelStop,
           isCustomPin: isCustom,
           legIndex: leg.legIndex,
-          nights: nightsByStop[item.id] ?? 0,
+          nights: safeNights,
         };
         legIntermediateStops.push(marker);
         allIntermediateMarkers.push(marker);

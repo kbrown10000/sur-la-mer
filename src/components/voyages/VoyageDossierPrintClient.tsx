@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
   AlertTriangle,
@@ -62,6 +62,8 @@ export interface VoyageDossierPrintClientProps {
   scenarioParam?: string | null;
   draftKey?: string | null;
   needsRemoteScenarioFetch?: boolean;
+  hasExplicitStartParam?: boolean;
+  hasExplicitVesselParam?: boolean;
   initialCustomAnchorages?: PlannerAnchorage[];
 }
 
@@ -94,7 +96,7 @@ function formatIsoDay(iso: string): string {
   return iso.slice(0, 10);
 }
 
-interface RemoteSavedScenarioPayload {
+export interface RemoteSavedScenarioPayload {
   id: string;
   slug: string;
   title: string;
@@ -117,11 +119,41 @@ function convertRemoteScenario(raw: RemoteSavedScenarioPayload): VoyageScenario 
     vesselProfileId: raw.vesselProfileId || 'jeanneau-so-49',
     originNodeId: raw.originNodeId,
     destinationNodeId: raw.destinationNodeId,
-    defaultStartDateIso: raw.startDate.slice(0, 10),
+    defaultStartDateIso:
+      typeof raw.startDate === 'string' ? raw.startDate.slice(0, 10) : '',
     corridorRefs: raw.corridorRefs,
     layovers: raw.layovers ?? [],
     bounds: { lonMin: -125, lonMax: 20, latMin: 5, latMax: 55 },
   };
+}
+
+/**
+ * Pure precedence resolver for remote saved-scenario hydration:
+ * - Adopts the fetched scenario's saved startDate when ?start= was NOT explicitly provided.
+ * - Adopts the fetched scenario's vesselProfileId when ?vessel= was NOT explicitly provided.
+ * - Preserves explicit ?start= and ?vessel= URL overrides.
+ */
+export function resolveRemoteDossierHydration(params: {
+  fetched: RemoteSavedScenarioPayload;
+  currentStartDateIso: string;
+  currentVesselKey: VesselProfileKey;
+  hasExplicitStartParam: boolean;
+  hasExplicitVesselParam: boolean;
+}): {
+  scenario: VoyageScenario;
+  nextStartDateIso: string;
+  nextVesselKey: VesselProfileKey;
+} {
+  const scenario = convertRemoteScenario(params.fetched);
+  const nextStartDateIso =
+    !params.hasExplicitStartParam && scenario.defaultStartDateIso
+      ? scenario.defaultStartDateIso
+      : params.currentStartDateIso;
+  const nextVesselKey =
+    !params.hasExplicitVesselParam && params.fetched.vesselProfileId
+      ? mapVesselIdToQueryParam(params.fetched.vesselProfileId)
+      : params.currentVesselKey;
+  return { scenario, nextStartDateIso, nextVesselKey };
 }
 
 export default function VoyageDossierPrintClient({
@@ -131,6 +163,8 @@ export default function VoyageDossierPrintClient({
   scenarioParam = null,
   draftKey = null,
   needsRemoteScenarioFetch = false,
+  hasExplicitStartParam = false,
+  hasExplicitVesselParam = false,
   initialCustomAnchorages = [],
 }: VoyageDossierPrintClientProps) {
   const [scenario, setScenario] = useState<VoyageScenario>(initialScenario);
@@ -140,6 +174,10 @@ export default function VoyageDossierPrintClient({
     initialCustomAnchorages
   );
   const [draftNotice, setDraftNotice] = useState<string | null>(null);
+  const [draftStatus, setDraftStatus] = useState<
+    'pending' | 'loaded' | 'missing' | 'none'
+  >(draftKey ? 'pending' : 'none');
+  const draftProvidedPinsRef = useRef<boolean>(false);
   const [remoteLoading, setRemoteLoading] = useState<boolean>(
     Boolean(needsRemoteScenarioFetch && scenarioParam)
   );
@@ -149,41 +187,72 @@ export default function VoyageDossierPrintClient({
   const [showCustomsChecklist, setShowCustomsChecklist] = useState<boolean>(true);
   const [showPortDossiers, setShowPortDossiers] = useState<boolean>(true);
 
-  // Hydrate unsaved sessionStorage draft if ?draft= key is present
+  // Unified hydration: resolve sessionStorage draft FIRST; if draft misses or is absent,
+  // fall through to remote saved scenario fetch when needsRemoteScenarioFetch && scenarioParam.
   useEffect(() => {
-    if (!draftKey) return;
-    const loaded = loadVoyageDossierDraft(draftKey);
-    if (loaded) {
-      setScenario(loaded.scenario);
-      if (loaded.startDateIso) {
-        setStartDateIso(loaded.startDateIso.slice(0, 10));
-      }
-      if (loaded.vesselKey) {
-        setVesselKey(loaded.vesselKey);
-      }
-      if (Array.isArray(loaded.customAnchorages)) {
-        setCustomAnchorages(loaded.customAnchorages);
-      }
-      setDraftNotice(
-        'Loaded your customized working draft (custom nights & toggled anchorages). Save the scenario in the Route Modeler for a permanent shareable dossier link.'
-      );
-    } else {
-      setDraftNotice(
-        'This unsaved draft link is only stored in the original browser tab. Displaying the base route from URL parameters — save a crew scenario in the Route Modeler for permanent shareable links.'
-      );
-    }
-  }, [draftKey]);
-
-  // Hydrate saved crew scenario by UUID or slug when not a curated preset/variant
-  useEffect(() => {
-    if (!needsRemoteScenarioFetch || !scenarioParam || draftKey) {
-      setRemoteLoading(false);
-      return;
-    }
     const controller = new AbortController();
+    draftProvidedPinsRef.current = false;
+
+    if (draftKey) {
+      const loaded = loadVoyageDossierDraft(draftKey);
+      if (loaded) {
+        setScenario(loaded.scenario);
+        if (typeof loaded.startDateIso === 'string' && loaded.startDateIso.trim()) {
+          setStartDateIso(loaded.startDateIso.slice(0, 10));
+        }
+        if (loaded.vesselKey) {
+          setVesselKey(loaded.vesselKey);
+        }
+        if (Array.isArray(loaded.customAnchorages)) {
+          setCustomAnchorages(loaded.customAnchorages);
+          draftProvidedPinsRef.current = loaded.customAnchorages.length > 0;
+        }
+        setDraftNotice(
+          'Loaded your customized working draft (custom nights & toggled anchorages). Save the scenario in the Route Modeler for a permanent shareable dossier link.'
+        );
+        setDraftStatus('loaded');
+        setRemoteLoading(false);
+        return () => controller.abort();
+      }
+      setDraftStatus('missing');
+    } else {
+      setDraftStatus('none');
+    }
+
+    const missingDraftFallbackMessage =
+      'This unsaved draft link is only stored in the original browser tab. Displaying the base route from URL parameters — save a crew scenario in the Route Modeler for permanent shareable links.';
+
+    if (!needsRemoteScenarioFetch || !scenarioParam) {
+      if (draftKey) {
+        setDraftNotice(missingDraftFallbackMessage);
+      }
+      setRemoteLoading(false);
+      return () => controller.abort();
+    }
+
     setRemoteLoading(true);
 
+    const applyRemoteScenario = (fetched: RemoteSavedScenarioPayload) => {
+      const hydrated = resolveRemoteDossierHydration({
+        fetched,
+        currentStartDateIso: initialStartDateIso,
+        currentVesselKey: initialVesselKey,
+        hasExplicitStartParam,
+        hasExplicitVesselParam,
+      });
+      setScenario(hydrated.scenario);
+      if (!hasExplicitStartParam && hydrated.scenario.defaultStartDateIso) {
+        setStartDateIso(hydrated.scenario.defaultStartDateIso);
+      }
+      if (!hasExplicitVesselParam && fetched.vesselProfileId) {
+        setVesselKey(mapVesselIdToQueryParam(fetched.vesselProfileId));
+      }
+      // Suppress the unsaved-draft warning if the remote saved scenario resolves cleanly
+      setDraftNotice(null);
+    };
+
     async function fetchSaved() {
+      let resolvedRemote = false;
       try {
         if (UUID_REGEX.test(scenarioParam!)) {
           const res = await fetch(
@@ -193,14 +262,8 @@ export default function VoyageDossierPrintClient({
           if (res.ok) {
             const data = await res.json();
             if (!controller.signal.aborted && data?.scenario) {
-              const converted = convertRemoteScenario(
-                data.scenario as RemoteSavedScenarioPayload
-              );
-              setScenario(converted);
-              setStartDateIso((prev) => prev || converted.defaultStartDateIso);
-              if (data.scenario.vesselProfileId) {
-                setVesselKey(mapVesselIdToQueryParam(data.scenario.vesselProfileId));
-              }
+              applyRemoteScenario(data.scenario as RemoteSavedScenarioPayload);
+              resolvedRemote = true;
               return;
             }
           }
@@ -219,18 +282,17 @@ export default function VoyageDossierPrintClient({
             (s) => s.id === scenarioParam || s.slug === scenarioParam
           );
           if (!controller.signal.aborted && found) {
-            const converted = convertRemoteScenario(found);
-            setScenario(converted);
-            setStartDateIso((prev) => prev || converted.defaultStartDateIso);
-            if (found.vesselProfileId) {
-              setVesselKey(mapVesselIdToQueryParam(found.vesselProfileId));
-            }
+            applyRemoteScenario(found);
+            resolvedRemote = true;
           }
         }
       } catch {
         // Offline / aborted gracefully falls back to initialScenario
       } finally {
         if (!controller.signal.aborted) {
+          if (draftKey && !resolvedRemote) {
+            setDraftNotice(missingDraftFallbackMessage);
+          }
           setRemoteLoading(false);
         }
       }
@@ -238,10 +300,21 @@ export default function VoyageDossierPrintClient({
 
     void fetchSaved();
     return () => controller.abort();
-  }, [needsRemoteScenarioFetch, scenarioParam, draftKey]);
+  }, [
+    draftKey,
+    needsRemoteScenarioFetch,
+    scenarioParam,
+    initialStartDateIso,
+    initialVesselKey,
+    hasExplicitStartParam,
+    hasExplicitVesselParam,
+  ]);
 
   // Fetch custom pinned stops for the active scenario & its corridors
-  const baseVoyageId = scenario.id.replace(/-custom$/, '');
+  const baseVoyageId = (typeof scenario.id === 'string' ? scenario.id : '').replace(
+    /-custom$/,
+    ''
+  );
   const corridorIdsParam = useMemo(
     () =>
       Array.from(new Set(scenario.corridorRefs.map((r) => r.edgeId)))
@@ -251,7 +324,8 @@ export default function VoyageDossierPrintClient({
   );
 
   useEffect(() => {
-    if (draftKey && customAnchorages.length > 0) return;
+    if (draftStatus === 'pending') return;
+    if (draftStatus === 'loaded' && draftProvidedPinsRef.current) return;
     const controller = new AbortController();
     const qs = new URLSearchParams();
     if (baseVoyageId) qs.set('voyageId', baseVoyageId);
@@ -272,7 +346,7 @@ export default function VoyageDossierPrintClient({
       });
 
     return () => controller.abort();
-  }, [baseVoyageId, corridorIdsParam, draftKey, customAnchorages.length]);
+  }, [baseVoyageId, corridorIdsParam, draftStatus]);
 
   const vessel = useMemo(() => getVesselProfileByKey(vesselKey), [vesselKey]);
 
@@ -315,7 +389,11 @@ export default function VoyageDossierPrintClient({
     const params = new URLSearchParams();
     params.set('origin', scenario.originNodeId);
     params.set('dest', scenario.destinationNodeId);
-    if (!scenario.id.endsWith('-custom')) {
+    if (
+      typeof scenario.id === 'string' &&
+      !scenario.id.endsWith('-custom') &&
+      !scenario.id.startsWith('dyn-')
+    ) {
       params.set('scenario', scenario.id);
     }
     params.set('start', startDateIso.slice(0, 10));

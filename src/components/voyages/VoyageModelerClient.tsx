@@ -1514,17 +1514,30 @@ export default function VoyageModelerClient() {
   };
 
   const handleOpenPrintableDossier = useCallback(() => {
-    const isSavedMatch = savedScenarios.some((s) => s.id === activeScenario.id);
-    const hasCustomStopEdits = activeScenario.corridorRefs.some(
-      (r) =>
-        (r.anchorNightsAtDest ?? 0) > 0 ||
-        (r.selectedAnchorageIds?.length ?? 0) > 0 ||
-        Object.keys(r.intermediateNightsByStop ?? {}).length > 0
+    const isCuratedPresetMatch = CURATED_VOYAGE_PRESETS.some(
+      (p) => p.id === activeScenario.id
     );
-    const isUnsavedDraft =
+    const isVariantMatch = Boolean(getVariantScenarioById(activeScenario.id));
+    const savedMatch =
+      savedScenarios.find((s) => s.id === activeScenario.id) ?? null;
+
+    const isSavedModified = savedMatch
+      ? JSON.stringify(activeScenario.corridorRefs) !==
+          JSON.stringify(savedMatch.corridorRefs) ||
+        JSON.stringify(activeScenario.layovers) !==
+          JSON.stringify(savedMatch.layovers)
+      : false;
+
+    const isTransientId =
       activeScenario.id.endsWith('-custom') ||
-      Boolean(customLoadedScenario && !isSavedMatch) ||
-      hasCustomStopEdits;
+      activeScenario.id.startsWith('dyn-') ||
+      activeScenario.id.includes('-layover-');
+
+    const isUnsavedDraft =
+      isTransientId ||
+      viaNodeIds.length > 0 ||
+      isSavedModified ||
+      (!isCuratedPresetMatch && !isVariantMatch && !savedMatch);
 
     const draftKey = isUnsavedDraft
       ? saveVoyageDossierDraft({
@@ -1538,9 +1551,7 @@ export default function VoyageModelerClient() {
       : null;
 
     const dossierUrl = buildVoyageDossierUrl({
-      scenarioIdOrSlug: activeScenario.id.endsWith('-custom')
-        ? undefined
-        : activeScenario.id,
+      scenarioIdOrSlug: isTransientId ? undefined : activeScenario.id,
       origin: activeScenario.originNodeId,
       dest: activeScenario.destinationNodeId,
       startDateIso: startDateIso.slice(0, 10),
@@ -1555,7 +1566,7 @@ export default function VoyageModelerClient() {
   }, [
     savedScenarios,
     activeScenario,
-    customLoadedScenario,
+    viaNodeIds.length,
     startDateIso,
     vesselKey,
     namingMode,

@@ -20,31 +20,64 @@ export interface VoyageRouteSchematicSvgProps {
   className?: string;
 }
 
+function sanitizeSchematicBounds(
+  bounds: DossierSchematicData['bounds']
+): DossierSchematicData['bounds'] {
+  const crossesAntimeridian = Boolean(bounds?.crossesAntimeridian);
+  const defaultLonMin = crossesAntimeridian ? 140 : -125;
+  const defaultLonMax = crossesAntimeridian ? 220 : 20;
+  let lonMin = Number.isFinite(bounds?.lonMin) ? bounds.lonMin : defaultLonMin;
+  let lonMax = Number.isFinite(bounds?.lonMax) ? bounds.lonMax : defaultLonMax;
+  let latMin = Number.isFinite(bounds?.latMin) ? bounds.latMin : 5;
+  let latMax = Number.isFinite(bounds?.latMax) ? bounds.latMax : 55;
+
+  if (crossesAntimeridian) {
+    lonMin = Math.max(0, Math.min(360, lonMin));
+    lonMax = Math.max(0, Math.min(360, lonMax));
+  } else {
+    lonMin = Math.max(-180, Math.min(180, lonMin));
+    lonMax = Math.max(-180, Math.min(180, lonMax));
+  }
+  latMin = Math.max(-85, Math.min(85, latMin));
+  latMax = Math.max(-85, Math.min(85, latMax));
+
+  if (lonMax <= lonMin) {
+    lonMax = Math.min(crossesAntimeridian ? 360 : 180, lonMin + 1);
+    if (lonMax <= lonMin) {
+      lonMin = Math.max(crossesAntimeridian ? 0 : -180, lonMax - 1);
+    }
+  }
+  if (latMax <= latMin) {
+    latMax = Math.min(85, latMin + 1);
+    if (latMax <= latMin) {
+      latMin = Math.max(-85, latMax - 1);
+    }
+  }
+
+  return { lonMin, lonMax, latMin, latMax, crossesAntimeridian };
+}
+
 export function projectSchematicCoordinate(
   lon: number,
   lat: number,
   bounds: DossierSchematicData['bounds']
 ): [number, number] {
+  const safeBounds = sanitizeSchematicBounds(bounds);
   const safeLonRaw = Number.isFinite(lon) ? lon : 0;
   const safeLat = Number.isFinite(lat) ? Math.max(-85, Math.min(85, lat)) : 0;
   const shiftedLon =
-    bounds.crossesAntimeridian && safeLonRaw < 0
+    safeBounds.crossesAntimeridian && safeLonRaw < 0
       ? safeLonRaw + 360
       : safeLonRaw;
 
-  const lonMin = Number.isFinite(bounds.lonMin) ? bounds.lonMin : -125;
-  const lonMax = Number.isFinite(bounds.lonMax) ? bounds.lonMax : 20;
-  const latMin = Number.isFinite(bounds.latMin) ? bounds.latMin : 5;
-  const latMax = Number.isFinite(bounds.latMax) ? bounds.latMax : 55;
-
-  const lonSpan = Math.max(0.5, lonMax - lonMin);
-  const latSpan = Math.max(0.5, latMax - latMin);
+  const lonSpan = Math.max(0.5, safeBounds.lonMax - safeBounds.lonMin);
+  const latSpan = Math.max(0.5, safeBounds.latMax - safeBounds.latMin);
 
   const plotW = SCHEMATIC_VIEWBOX_WIDTH - PAD_LEFT - PAD_RIGHT;
   const plotH = SCHEMATIC_VIEWBOX_HEIGHT - PAD_TOP - PAD_BOTTOM;
 
-  const x = PAD_LEFT + ((shiftedLon - lonMin) / lonSpan) * plotW;
-  const y = PAD_TOP + ((latMax - safeLat) / latSpan) * plotH;
+  const x = PAD_LEFT + ((shiftedLon - safeBounds.lonMin) / lonSpan) * plotW;
+  const y = PAD_TOP + ((safeBounds.latMax - safeLat) / latSpan) * plotH;
 
   return [
     Number(Math.max(0, Math.min(SCHEMATIC_VIEWBOX_WIDTH, x)).toFixed(2)),
@@ -69,7 +102,8 @@ function getTrackStrokeColor(waterType: WaterType, verdict: string): string {
 }
 
 function formatLonTick(lonValue: number): string {
-  const normalized = lonValue > 180 ? lonValue - 360 : lonValue < -180 ? lonValue + 360 : lonValue;
+  if (!Number.isFinite(lonValue)) return '0°';
+  const normalized = ((((lonValue + 180) % 360) + 360) % 360) - 180;
   const rounded = Math.round(normalized);
   if (rounded === 0) return '0°';
   if (Math.abs(rounded) === 180) return '180°';
@@ -77,12 +111,16 @@ function formatLonTick(lonValue: number): string {
 }
 
 function formatLatTick(latValue: number): string {
+  if (!Number.isFinite(latValue)) return '0°';
   const rounded = Math.round(latValue);
   if (rounded === 0) return '0°';
   return rounded > 0 ? `${rounded}°N` : `${Math.abs(rounded)}°S`;
 }
 
 function buildGridTicks(minVal: number, maxVal: number): number[] {
+  if (!Number.isFinite(minVal) || !Number.isFinite(maxVal) || maxVal <= minVal) {
+    return [];
+  }
   const span = Math.max(1, maxVal - minVal);
   const step = span <= 26 ? 5 : span <= 65 ? 10 : 15;
   const first = Math.ceil(minVal / step) * step;
@@ -107,14 +145,18 @@ export default function VoyageRouteSchematicSvg({
   className = '',
 }: VoyageRouteSchematicSvgProps) {
   const { bounds, stops, segments, intermediateMarkers } = schematic;
+  const safeBounds = sanitizeSchematicBounds(bounds);
+  const safeDistanceNM = Number.isFinite(totalDistanceNM)
+    ? Math.max(0, totalDistanceNM)
+    : 0;
 
-  const lonTicks = buildGridTicks(bounds.lonMin, bounds.lonMax);
-  const latTicks = buildGridTicks(bounds.latMin, bounds.latMax);
+  const lonTicks = buildGridTicks(safeBounds.lonMin, safeBounds.lonMax);
+  const latTicks = buildGridTicks(safeBounds.latMin, safeBounds.latMax);
 
   const plotRight = SCHEMATIC_VIEWBOX_WIDTH - PAD_RIGHT;
   const plotBottom = SCHEMATIC_VIEWBOX_HEIGHT - PAD_BOTTOM;
 
-  const ariaLabel = `Vector hydrographic route schematic for ${title}: ${originName} to ${destinationName}, ${totalDistanceNM.toLocaleString('en-US')} nautical miles across ${stops.length} waypoints.`;
+  const ariaLabel = `Vector hydrographic route schematic for ${title}: ${originName} to ${destinationName}, ${safeDistanceNM.toLocaleString('en-US')} nautical miles across ${stops.length} waypoints.`;
 
   return (
     <figure
@@ -159,9 +201,9 @@ export default function VoyageRouteSchematicSvg({
           {/* Longitude Graticule (5° / 10° / 15° steps) */}
           {lonTicks.map((lonTick) => {
             const [x] = projectSchematicCoordinate(
-              bounds.crossesAntimeridian && lonTick > 180 ? lonTick - 360 : lonTick,
-              bounds.latMin,
-              bounds
+              safeBounds.crossesAntimeridian && lonTick > 180 ? lonTick - 360 : lonTick,
+              safeBounds.latMin,
+              safeBounds
             );
             if (x < PAD_LEFT + 2 || x > plotRight - 2) return null;
             return (
@@ -193,7 +235,7 @@ export default function VoyageRouteSchematicSvg({
 
           {/* Latitude Graticule (5° / 10° / 15° steps) */}
           {latTicks.map((latTick) => {
-            const [, y] = projectSchematicCoordinate(bounds.lonMin, latTick, bounds);
+            const [, y] = projectSchematicCoordinate(safeBounds.lonMin, latTick, safeBounds);
             if (y < PAD_TOP + 2 || y > plotBottom - 2) return null;
             return (
               <g key={`lat-${latTick}`}>
@@ -307,7 +349,7 @@ export default function VoyageRouteSchematicSvg({
               .map((line) =>
                 line
                   .map(([lon, lat], ptIdx) => {
-                    const [x, y] = projectSchematicCoordinate(lon, lat, bounds);
+                    const [x, y] = projectSchematicCoordinate(lon, lat, safeBounds);
                     return `${ptIdx === 0 ? 'M' : 'L'}${x},${y}`;
                   })
                   .join(' ')
@@ -342,7 +384,7 @@ export default function VoyageRouteSchematicSvg({
 
           {/* Intermediate & Crew Custom Anchorage Diamond Markers */}
           {intermediateMarkers.map((marker) => {
-            const [cx, cy] = projectSchematicCoordinate(marker.lon, marker.lat, bounds);
+            const [cx, cy] = projectSchematicCoordinate(marker.lon, marker.lat, safeBounds);
             const fill = marker.isCustomPin
               ? '#1B576E'
               : marker.isFuelStop
@@ -364,7 +406,7 @@ export default function VoyageRouteSchematicSvg({
 
           {/* Ordered Numbered Waypoint Callouts */}
           {stops.map((stop, idx) => {
-            const [cx, cy] = projectSchematicCoordinate(stop.lon, stop.lat, bounds);
+            const [cx, cy] = projectSchematicCoordinate(stop.lon, stop.lat, safeBounds);
             const fill = stop.isOrigin
               ? '#1B7A5E'
               : stop.isDestination
@@ -429,7 +471,7 @@ export default function VoyageRouteSchematicSvg({
             fontWeight="800"
             fill="#09384E"
           >
-            {`TRACK SCHEMATIC • ${totalDistanceNM.toLocaleString('en-US')} NM • ${stops.length} WAYPOINTS`}
+            {`TRACK SCHEMATIC • ${safeDistanceNM.toLocaleString('en-US')} NM • ${stops.length} WAYPOINTS`}
           </text>
         </svg>
       </div>

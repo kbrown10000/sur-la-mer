@@ -232,14 +232,25 @@ export default function ScenarioComparatorDrawer({
       onOpenDossier();
       return;
     }
-    const isCustomUnsaved =
-      activeScenario.id.endsWith('-custom') ||
-      activeScenario.corridorRefs.some(
-        (r) =>
-          (r.anchorNightsAtDest ?? 0) > 0 ||
-          (r.selectedAnchorageIds?.length ?? 0) > 0 ||
-          Object.keys(r.intermediateNightsByStop ?? {}).length > 0
+    const isSavedUuid =
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+        activeScenario.id
       );
+    const isKnownStatic = Boolean(resolveKnownVoyageById(activeScenario.id));
+    const isTransientId =
+      activeScenario.id.endsWith('-custom') ||
+      activeScenario.id.startsWith('dyn-') ||
+      activeScenario.id.includes('-layover-');
+    const hasCustomStopEdits = activeScenario.corridorRefs.some(
+      (r) =>
+        (r.anchorNightsAtDest ?? 0) > 0 ||
+        (r.selectedAnchorageIds?.length ?? 0) > 0 ||
+        Object.keys(r.intermediateNightsByStop ?? {}).length > 0
+    );
+    const isCustomUnsaved =
+      isTransientId ||
+      (!isSavedUuid && !isKnownStatic) ||
+      (!isSavedUuid && hasCustomStopEdits);
     const draftKey = isCustomUnsaved
       ? saveVoyageDossierDraft({
           scenario: activeScenario,
@@ -250,9 +261,7 @@ export default function ScenarioComparatorDrawer({
         })
       : null;
     const url = buildVoyageDossierUrl({
-      scenarioIdOrSlug: activeScenario.id.endsWith('-custom')
-        ? undefined
-        : activeScenario.id,
+      scenarioIdOrSlug: isTransientId ? undefined : activeScenario.id,
       origin: activeScenario.originNodeId,
       dest: activeScenario.destinationNodeId,
       startDateIso: activeTimeline.startDateIso.slice(0, 10),

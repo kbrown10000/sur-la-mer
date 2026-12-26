@@ -228,6 +228,11 @@ export default async function VoyageDossierPage({
     mode: modeParam,
   });
 
+  const hasExplicitStartParam = Boolean(
+    startParam && parseSafeStartDate(startParam, '') !== ''
+  );
+  const hasExplicitVesselParam = Boolean(vesselParam);
+
   return (
     <Suspense
       fallback={
@@ -245,6 +250,8 @@ export default async function VoyageDossierPage({
         scenarioParam={scenarioParam}
         draftKey={draftParam}
         needsRemoteScenarioFetch={resolved.needsRemoteScenarioFetch}
+        hasExplicitStartParam={hasExplicitStartParam}
+        hasExplicitVesselParam={hasExplicitVesselParam}
       />
     </Suspense>
   );

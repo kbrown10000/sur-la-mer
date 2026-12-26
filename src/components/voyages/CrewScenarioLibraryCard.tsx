@@ -233,7 +233,7 @@ export default function CrewScenarioLibraryCard({
   };
 
   const handleShareLink = async (item: SavedScenarioLibraryItem) => {
-    const relativeUrl = `/voyages?scenario=${encodeURIComponent(item.slug)}&start=${encodeURIComponent(item.startDate.slice(0, 10))}`;
+    const relativeUrl = `/voyages?scenario=${encodeURIComponent(item.id)}&start=${encodeURIComponent(item.startDate.slice(0, 10))}`;
     const fullUrl =
       typeof window !== 'undefined'
         ? `${window.location.origin}${relativeUrl}`
