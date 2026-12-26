@@ -748,6 +748,7 @@ export default function VoyageModelerClient() {
   }, []);
 
   const handleApplyPersonaPlan = useCallback((plan: PersonaPacingPlan) => {
+    if (plan.selectedPersonas.length === 0) return;
     initialScenarioParamRef.current = null;
     setAwaitingSavedHydration(false);
     setOriginNodeId(FLAGSHIP_VOYAGE_SCENARIO.originNodeId);
@@ -1905,7 +1906,13 @@ export default function VoyageModelerClient() {
               </span>
               <span className="font-mono text-[11px] text-[#53717F] tabular-nums">
                 {selectedPersonas.length > 0
-                  ? `${selectedPersonas.length} active persona${selectedPersonas.length === 1 ? '' : 's'} · ${personaPlan.stormSummary.blockedLegs.length === 0 ? 'All 11 legs clear' : `${personaPlan.stormSummary.blockedLegs.length} blocked`}`
+                  ? `${selectedPersonas.length} active persona${selectedPersonas.length === 1 ? '' : 's'} · ${
+                      personaPlan.stormSummary.blockedLegs.length > 0
+                        ? `${personaPlan.stormSummary.blockedLegs.length} blocked`
+                        : personaPlan.stormSummary.cautionLegs.length > 0
+                          ? `${personaPlan.stormSummary.cautionLegs.length} caution`
+                          : `All ${personaPlan.timeline.legs.length} legs clear`
+                    }`
                   : 'Go Slow / Go Fast Flagship trade-offs (Whales, Festivals, Wellness & Bluewater)'}
               </span>
             </div>

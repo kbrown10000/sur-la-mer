@@ -243,8 +243,7 @@ function buildStormSummary(
 
   let hurricaneClearNote: string;
   if (blockedLegs.length === 0 && cautionLegs.length === 0) {
-    hurricaneClearNote =
-      'All 11 passages clear Eastern Pacific and North Atlantic hurricane gates with zero blocked or caution legs.';
+    hurricaneClearNote = `All ${timeline.legs.length} passages clear Eastern Pacific and North Atlantic hurricane gates with zero blocked or caution legs.`;
   } else if (blockedLegs.length === 0) {
     hurricaneClearNote = `Zero blocked storm gates; ${cautionLegs.length} shoulder-season caution leg${cautionLegs.length === 1 ? '' : 's'} flagged for weather-window routing.`;
   } else {

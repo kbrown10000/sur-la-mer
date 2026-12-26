@@ -191,7 +191,7 @@ export default function PersonaPacingStudio({
           ) : (
             <div className="inline-flex items-center gap-1.5 rounded-lg border border-[#1B7A5E]/35 bg-[#E3F0F0] px-3 py-1.5 font-mono text-[11px] font-bold uppercase tracking-[0.1em] text-[#1B7A5E] tabular-nums">
               <ShieldCheck className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-              <span>ALL 11 LEGS CLEAR</span>
+              <span>ALL {plan.timeline.legs.length} LEGS CLEAR</span>
             </div>
           )}
           <p className="font-mono text-[11px] text-[#53717F] lg:text-right max-w-md leading-snug tabular-nums">
@@ -230,7 +230,7 @@ export default function PersonaPacingStudio({
           {/* 6-Persona Multi-Select Bar */}
           <div className="space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-[#8C6B2C]">
+              <p className="font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-[#8C6B2C] tabular-nums">
                 SELECT 1 OR MORE CREW PERSONAS ({selectedPersonas.length} ACTIVE)
               </p>
               {selectedPersonas.length > 0 && (
@@ -310,7 +310,7 @@ export default function PersonaPacingStudio({
                     {profile.tagline}
                   </p>
                 ))}
-                <p className="font-mono text-[11px] text-[#53717F] pt-1 border-t border-[#D4D7C5]">
+                <p className="font-mono text-[11px] text-[#53717F] pt-1 border-t border-[#D4D7C5] tabular-nums">
                   {stormSummary.hurricaneClearNote}
                 </p>
               </div>
@@ -320,7 +320,7 @@ export default function PersonaPacingStudio({
           {/* Go Slow / Go Fast Strip */}
           <div className="space-y-2.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-[#8C6B2C]">
+              <p className="font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-[#8C6B2C] tabular-nums">
                 GO SLOW / GO FAST PORT PACING ({plan.legPacingDeltas.length} LEGS)
               </p>
               <span className="font-mono text-[10px] text-[#53717F] tabular-nums">
@@ -504,11 +504,17 @@ export default function PersonaPacingStudio({
 
               <button
                 type="button"
-                disabled={isAppliedSelection}
+                disabled={isAppliedSelection || selectedPersonas.length === 0}
                 onClick={() => onApplyPlan(plan)}
-                className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full bg-[#D84F29] hover:bg-[#BD3F1D] disabled:opacity-60 disabled:cursor-not-allowed px-6 py-2.5 font-mono text-xs font-bold uppercase tracking-[0.14em] text-white transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D84F29] focus-visible:ring-offset-2"
+                className={`inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full px-6 py-2.5 font-mono text-xs font-bold uppercase tracking-[0.14em] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 ${
+                  selectedPersonas.length === 0
+                    ? 'border border-[#D4D7C5] bg-[#F2F4E7] text-[#53717F] cursor-not-allowed focus-visible:ring-[#1B576E]'
+                    : 'bg-[#D84F29] hover:bg-[#BD3F1D] disabled:opacity-60 disabled:cursor-not-allowed text-white cursor-pointer focus-visible:ring-[#D84F29]'
+                }`}
               >
-                {isAppliedSelection ? (
+                {selectedPersonas.length === 0 ? (
+                  <span>Select 1+ Persona to Apply</span>
+                ) : isAppliedSelection ? (
                   <>
                     <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
                     <span>Applied to Live Timeline</span>
