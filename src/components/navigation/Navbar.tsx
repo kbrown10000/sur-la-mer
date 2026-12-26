@@ -3,8 +3,9 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useState, useEffect, useRef } from 'react';
-import { Menu, X, ChevronDown, UserCircle2 } from 'lucide-react';
+import { Menu, X, ChevronDown, UserCircle2, Mic } from 'lucide-react';
 import { useCrew } from '@/components/crew/CrewProvider';
+import { dispatchCockpitCompanionEvent } from '@/components/shared/CockpitCompanionDock';
 
 interface NavLinkItem {
   href: string;
@@ -330,6 +331,19 @@ export default function Navbar() {
             type="button"
             onClick={() => {
               setOpenDropdown(null);
+              dispatchCockpitCompanionEvent({ tab: 'voice' });
+            }}
+            aria-label="Open Voice Guide"
+            className="inline-flex items-center gap-1.5 rounded-full border border-[#1B576E]/30 bg-[#E3F0F0] px-3 py-2 text-[13px] font-semibold text-[#09384E] shadow-sm transition-colors hover:bg-[#CBE3E6] whitespace-nowrap"
+          >
+            <Mic className="h-4 w-4 text-[#1B576E]" aria-hidden="true" />
+            <span>Voice</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setOpenDropdown(null);
               openAuthModal({ mode: crew ? 'account' : 'login' });
             }}
             aria-label={crew ? `Open crew account for @${crew.handle}` : 'Crew Sign-In'}
@@ -493,6 +507,17 @@ export default function Navbar() {
               </div>
 
               <div className="pt-1 pb-2 space-y-2.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileMenuOpen(false);
+                    dispatchCockpitCompanionEvent({ tab: 'voice' });
+                  }}
+                  className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-full border border-[#1B576E]/30 bg-[#E3F0F0] px-4 py-2.5 text-center text-sm font-bold text-[#09384E] hover:bg-[#CBE3E6] transition-colors"
+                >
+                  <Mic className="h-4 w-4 text-[#1B576E]" aria-hidden="true" />
+                  <span>Open Voice Guide</span>
+                </button>
                 <button
                   type="button"
                   onClick={() => {

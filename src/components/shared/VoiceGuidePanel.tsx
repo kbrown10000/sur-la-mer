@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Compass,
   Loader2,
@@ -9,6 +9,8 @@ import {
   MicOff,
   PhoneCall,
   PhoneOff,
+  Send,
+  Sparkles,
   Volume2,
 } from 'lucide-react';
 import type { CrewProfile } from '@/types/crew';
@@ -35,11 +37,24 @@ export default function VoiceGuidePanel({
   openAuthModal,
   session,
 }: VoiceGuidePanelProps) {
+  const [typedFollowUp, setTypedFollowUp] = useState('');
   const transcriptEndRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     transcriptEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
   }, [session.transcript]);
+
+  function handleTypedSubmit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const trimmed = typedFollowUp.trim();
+    if (!trimmed) return;
+    setTypedFollowUp('');
+    if (session.status === 'live') {
+      session.sendTextPrompt(trimmed);
+    } else {
+      void session.startSession(trimmed);
+    }
+  }
 
   if (isCrewLoading) {
     return (
@@ -72,7 +87,7 @@ export default function VoiceGuidePanel({
                 Sign in to talk with the S/V Sur La Mer Voice Guide
               </h3>
               <p className="text-xs text-[#CBE3E6] leading-relaxed">
-                Ask anything out loud about the 9,350 NM route, the Jeanneau 49, flying in as a non-sailor, or how to join a leg—and let the guide steer you to any page on the site.
+                Ask anything out loud—check live marine weather, look up who’s signed up, calculate passage provisioning, sound the sunset conch, or steer straight to any port dossier.
               </p>
             </div>
           </div>
@@ -93,7 +108,7 @@ export default function VoiceGuidePanel({
         </div>
 
         <p className="text-[11px] text-[#53717F] leading-relaxed px-1">
-          Need a crew account? Click above and switch to <strong className="text-[#09384E]">Create Crew Account</strong> with your voyage invite code.
+          Need a crew account? Click above and switch to <strong className="text-[#09384E]">Join Crew</strong> with your voyage invite code.
         </p>
       </div>
     );
@@ -105,12 +120,12 @@ export default function VoiceGuidePanel({
   return (
     <div className="space-y-3.5">
       {/* Live Pelagic Instrument Console */}
-      <div className="rounded-xl border border-[#1B576E] bg-[#09384E] p-4 text-[#FAFBF4] space-y-3.5">
+      <div className="rounded-xl border border-[#1B576E] bg-[#09384E] p-4 text-[#FAFBF4] space-y-3">
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0">
             <p className="font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-[#C39F58]">
               {session.status === 'live'
-                ? 'LIVE BRIDGE AUDIO'
+                ? 'LIVE BRIDGE CO-PILOT'
                 : session.status === 'connecting'
                   ? 'ESTABLISHING LINK…'
                   : `READY FOR @${crew.handle.toUpperCase()}`}
@@ -150,8 +165,8 @@ export default function VoiceGuidePanel({
                     ? 'Guide is speaking — interrupt anytime'
                     : session.isMuted
                       ? 'Microphone muted'
-                      : 'Listening — ask anything about the voyage'
-                  : 'Tap Start Voice Tour to speak live with your onboard guide.'}
+                      : 'Listening — ask for weather, roster, routes, or conch'
+                  : 'Ask about weather, crew roster, ports, provisioning, or music.'}
             </span>
           </div>
 
@@ -180,6 +195,14 @@ export default function VoiceGuidePanel({
             })}
           </div>
         </div>
+
+        {/* Most recent live tool action */}
+        {session.lastAction && session.status === 'live' && (
+          <div className="flex items-center gap-1.5 rounded-lg border border-[#C39F58]/40 bg-[#05202E] px-2.5 py-1.5 font-mono text-[10px] font-bold uppercase tracking-[0.12em] text-[#C39F58]">
+            <Sparkles className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            <span className="truncate">{session.lastAction}</span>
+          </div>
+        )}
 
         {/* Primary Controls */}
         <div className="flex items-center gap-2">
@@ -248,7 +271,7 @@ export default function VoiceGuidePanel({
       {session.transcript.length > 0 && (
         <div className="space-y-1.5">
           <p className="font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-[#8C6B2C]">
-            LIVE TRANSCRIPT
+            LIVE TRANSCRIPT &amp; ACTIONS
           </p>
           <div className="max-h-44 overflow-y-auto overscroll-contain rounded-xl border border-[#D4D7C5] bg-[#F2F4E7] p-3 space-y-2">
             {session.transcript.map((entry) => (
@@ -256,18 +279,25 @@ export default function VoiceGuidePanel({
                 key={entry.id}
                 className={
                   entry.role === 'system'
-                    ? 'font-mono text-[10px] font-bold uppercase tracking-[0.12em] text-[#1B576E]'
+                    ? 'flex items-center gap-1.5 font-mono text-[10px] font-bold uppercase tracking-[0.12em] text-[#1B576E]'
                     : entry.role === 'user'
                       ? 'rounded-lg bg-[#E3F0F0] px-2.5 py-1.5 text-xs text-[#09384E]'
                       : 'rounded-lg border border-[#D4D7C5] bg-[#FAFBF4] px-2.5 py-1.5 text-xs text-[#2D4E5E]'
                 }
               >
-                {entry.role !== 'system' && (
-                  <span className="mr-1.5 font-mono text-[10px] font-bold uppercase tracking-[0.1em] text-[#8C6B2C]">
-                    {entry.role === 'user' ? 'YOU:' : 'GUIDE:'}
-                  </span>
+                {entry.role === 'system' ? (
+                  <>
+                    <Sparkles className="h-3 w-3 shrink-0 text-[#8C6B2C]" aria-hidden="true" />
+                    <span>{entry.text}</span>
+                  </>
+                ) : (
+                  <>
+                    <span className="mr-1.5 font-mono text-[10px] font-bold uppercase tracking-[0.1em] text-[#8C6B2C]">
+                      {entry.role === 'user' ? 'YOU:' : 'GUIDE:'}
+                    </span>
+                    <span>{entry.text}</span>
+                  </>
                 )}
-                <span>{entry.text}</span>
               </div>
             ))}
             <div ref={transcriptEndRef} />
@@ -275,12 +305,41 @@ export default function VoiceGuidePanel({
         </div>
       )}
 
-      {/* Quick Starter Prompts */}
+      {/* Optional Typed Follow-up (works even when live or starts a session) */}
+      <form onSubmit={handleTypedSubmit} className="flex items-center gap-2">
+        <label htmlFor="voice-guide-text-prompt" className="sr-only">
+          Type a question for the Voice Guide
+        </label>
+        <input
+          id="voice-guide-text-prompt"
+          type="text"
+          autoComplete="off"
+          value={typedFollowUp}
+          onChange={(e) => setTypedFollowUp(e.target.value)}
+          disabled={session.status === 'connecting'}
+          placeholder={
+            session.status === 'live'
+              ? 'Or type a command (e.g., “Weather in Cabo”)…'
+              : 'Type or tap a topic below to start…'
+          }
+          className="min-w-0 flex-1 rounded-xl border border-[#D4D7C5] bg-[#FAFBF4] px-3 py-2 text-xs text-[#09384E] placeholder:text-[#53717F] focus-visible:border-[#1B576E] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E]/30 disabled:opacity-50"
+        />
+        <button
+          type="submit"
+          disabled={session.status === 'connecting' || !typedFollowUp.trim()}
+          aria-label="Send message to Voice Guide"
+          className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#09384E] text-[#FAFBF4] transition-colors hover:bg-[#1B576E] disabled:opacity-40"
+        >
+          <Send className="h-3.5 w-3.5" aria-hidden="true" />
+        </button>
+      </form>
+
+      {/* Quick Starter Actions */}
       <div className="space-y-1.5">
         <p className="font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-[#8C6B2C]">
-          ASK ABOUT OR JUMP TO
+          LIVE ACTIONS &amp; TOURS
         </p>
-        <div className="grid grid-cols-1 gap-1.5">
+        <div className="grid grid-cols-2 gap-1.5">
           {VOICE_GUIDE_QUICK_TOPICS.map((topic) => (
             <button
               key={topic.label}
@@ -293,12 +352,9 @@ export default function VoiceGuidePanel({
                   void session.startSession(topic.prompt);
                 }
               }}
-              className="flex items-center justify-between gap-2 rounded-xl border border-[#D4D7C5] bg-[#FAFBF4] px-3 py-2 text-left text-xs font-medium text-[#09384E] transition-colors hover:bg-[#E3F0F0] disabled:opacity-50"
+              className="flex flex-col items-start justify-between gap-1 rounded-xl border border-[#D4D7C5] bg-[#FAFBF4] px-2.5 py-2 text-left text-[11px] font-semibold leading-snug text-[#09384E] transition-colors hover:bg-[#E3F0F0] disabled:opacity-50"
             >
               <span>{topic.label}</span>
-              <span className="font-mono text-[10px] font-bold uppercase tracking-[0.1em] text-[#1B576E]">
-                {session.status === 'live' ? 'Ask' : 'Talk'}
-              </span>
             </button>
           ))}
         </div>

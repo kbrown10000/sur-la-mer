@@ -78,6 +78,12 @@ export default function CockpitCompanionDock() {
   const voiceSession = useVoiceGuideSession({
     crew,
     onSessionStarted: () => setIsPlaying(false),
+    onPlayRadioTrack: (trackId) => {
+      const idx = BUFFETT_VOYAGE_TRACKS.findIndex((t) => t.id === trackId);
+      setTrackIndex(idx >= 0 ? idx : 0);
+      setIsPlaying(true);
+    },
+    onStopRadio: () => setIsPlaying(false),
     onStatusAnnouncement: setStatusMessage,
   });
   const isVoiceLive = voiceSession.status === 'live' || voiceSession.status === 'connecting';

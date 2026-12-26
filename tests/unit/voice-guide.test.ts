@@ -17,6 +17,11 @@ import {
   parseGeminiLiveMessage,
   pcm16ToBase64,
 } from '@/lib/gemini-live-audio';
+import {
+  executeVoiceGuideTool,
+  resolveBuffettTrack,
+  resolvePortSlug,
+} from '@/lib/voice-guide-tools';
 import { CANONICAL_PORTS } from '@/data/ports';
 
 function extractSessionCookie(res: Response): string {
@@ -228,6 +233,142 @@ describe('S/V Sur La Mer Voice Guide', () => {
       expect(complex.toolCalls).toEqual([
         { id: 'fc-1', name: 'navigate_to_page', args: { path: '/yacht', reason: 'Inspect cabins' } },
       ]);
+    });
+  });
+
+  describe('Voice Guide Live Tool Executors', () => {
+    it('resolves fuzzy port names and Buffett tracks accurately', () => {
+      expect(resolvePortSlug('Amalfi')).toBe('amalfi-italy');
+      expect(resolvePortSlug('Cabo')).toBe('cabo-san-lucas');
+      expect(resolvePortSlug('azores')).toBe('horta-azores');
+      expect(resolvePortSlug('not-a-real-place')).toBeNull();
+
+      expect(resolveBuffettTrack('margaritaville').id).toBe('margaritaville');
+      expect(resolveBuffettTrack('pirate').title.toLowerCase()).toContain('pirate');
+    });
+
+    it('executes port details, provisioning math, RSVP deep link, current page, and cockpit audio tools', async () => {
+      const navigated: string[] = [];
+      const playedTracks: string[] = [];
+      let stoppedRadio = false;
+      let soundedConch = false;
+
+      const ctx = {
+        currentPath: '/yacht',
+        navigate: (p: string) => navigated.push(p),
+        soundConch: () => {
+          soundedConch = true;
+          return true;
+        },
+        playRadioTrack: (id: string) => playedTracks.push(id),
+        stopRadio: () => {
+          stoppedRadio = true;
+        },
+      };
+
+      const portRes = await executeVoiceGuideTool(
+        'get_port_details',
+        { port_slug: 'Amalfi' },
+        ctx
+      );
+      expect(portRes.ok).toBe(true);
+      expect(portRes.data?.slug).toBe('amalfi-italy');
+      expect(Array.isArray(portRes.data?.anchorages)).toBe(true);
+
+      const provRes = await executeVoiceGuideTool(
+        'calculate_provisioning',
+        { crew_count: 6, passage_days: 14 },
+        ctx
+      );
+      expect(provRes.ok).toBe(true);
+      expect(provRes.data?.crewCount).toBe(6);
+      expect(provRes.data?.totalDaysWithReserve).toBe(21);
+
+      const joinRes = await executeVoiceGuideTool(
+        'open_join_rsvp',
+        { port_slug: 'Exuma' },
+        ctx
+      );
+      expect(joinRes.ok).toBe(true);
+      expect(navigated).toContain('/join?port=exuma-cays');
+
+      const pageRes = await executeVoiceGuideTool('get_current_page_context', {}, ctx);
+      expect(pageRes.ok).toBe(true);
+      expect(pageRes.data?.currentPath).toBe('/yacht');
+
+      const conchRes = await executeVoiceGuideTool(
+        'control_cockpit_audio',
+        { action: 'sound_conch' },
+        ctx
+      );
+      expect(conchRes.ok).toBe(true);
+      expect(soundedConch).toBe(true);
+
+      const playRes = await executeVoiceGuideTool(
+        'control_cockpit_audio',
+        { action: 'play_radio', track_query: 'Margaritaville' },
+        ctx
+      );
+      expect(playRes.ok).toBe(true);
+      expect(playedTracks).toContain('margaritaville');
+
+      const stopRes = await executeVoiceGuideTool(
+        'control_cockpit_audio',
+        { action: 'stop_radio' },
+        ctx
+      );
+      expect(stopRes.ok).toBe(true);
+      expect(stoppedRadio).toBe(true);
+    });
+
+    it('fetches live marine weather and filtered voyage roster via injected fetch', async () => {
+      const mockFetch = vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input);
+        if (url.includes('/api/marine-weather')) {
+          return new Response(
+            JSON.stringify({ windSpeedKts: 14, waveHeightFt: 3.2, status: 'live' }),
+            { status: 200, headers: { 'Content-Type': 'application/json' } }
+          );
+        }
+        if (url.includes('/api/roster')) {
+          return new Response(
+            JSON.stringify({
+              entries: [
+                { displayName: 'Kevin Brown', preferredPorts: ['amalfi-italy'], participationType: 'sail_leg' },
+                { displayName: 'Sharla', preferredPorts: ['cabo-san-lucas'], participationType: 'port_visit' },
+              ],
+            }),
+            { status: 200, headers: { 'Content-Type': 'application/json' } }
+          );
+        }
+        return new Response('{}', { status: 404 });
+      }) as unknown as typeof fetch;
+
+      const ctx = {
+        currentPath: '/',
+        navigate: () => {},
+        soundConch: () => true,
+        playRadioTrack: () => {},
+        stopRadio: () => {},
+        fetchImpl: mockFetch,
+      };
+
+      const weatherRes = await executeVoiceGuideTool(
+        'get_live_marine_weather',
+        { port_slug: 'Cabo' },
+        ctx
+      );
+      expect(weatherRes.ok).toBe(true);
+      expect(weatherRes.data?.windSpeedKts).toBe(14);
+
+      const rosterRes = await executeVoiceGuideTool(
+        'get_voyage_roster',
+        { port_slug: 'Amalfi' },
+        ctx
+      );
+      expect(rosterRes.ok).toBe(true);
+      expect(rosterRes.data?.totalRosterCount).toBe(2);
+      expect(rosterRes.data?.matchedCount).toBe(1);
     });
   });
 });

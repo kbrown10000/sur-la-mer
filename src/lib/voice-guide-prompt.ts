@@ -88,16 +88,24 @@ export const VOICE_GUIDE_QUICK_TOPICS: readonly { label: string; prompt: string 
     prompt: 'Give me a quick 60-second overview of S/V Sur La Mer and how to explore this website.',
   },
   {
-    label: 'Best Leg for First-Timers',
-    prompt: 'Which legs or ports are best if I am a non-sailor or first-time visitor who wants to fly in?',
+    label: 'Live Weather in Amalfi',
+    prompt: 'Check the live marine weather and sea state right now in Amalfi, Italy.',
   },
   {
-    label: 'Tour the Yacht',
-    prompt: 'Take me to the Yacht page and tell me about the cabins, comfort, and safety systems on S/V Sur La Mer.',
+    label: "Who's Signed Up So Far?",
+    prompt: 'Check the live voyage roster and tell me who has signed up so far and which legs are popular.',
   },
   {
-    label: 'How to Join a Leg',
-    prompt: 'Take me to the Join page and explain how friends, family, or sailors sign up for a leg or harbor visit.',
+    label: 'Provisioning: 6 Crew, 14 Days',
+    prompt: 'Run the provisioning calculator for 6 crew on a 14-day ocean passage and tell me the water, diesel, and watch plan.',
+  },
+  {
+    label: 'Best Port for First-Timers',
+    prompt: 'Which port is easiest for a non-sailor to fly into? Pull up the port details and airport info.',
+  },
+  {
+    label: 'Sound the Sunset Conch',
+    prompt: 'Blow the sunset conch for me and tell me about the sundowner tradition on S/V Sur La Mer!',
   },
 ];
 
@@ -143,7 +151,7 @@ export function buildVoiceGuideSystemInstruction(opts: {
 }): string {
   const portLines = CANONICAL_PORTS.map(
     (p) =>
-      `- Milestone ${p.orderNumber} (${p.arrivalWindow}): ${p.name} (/ports/${p.slug}) — ${p.legNM} NM leg (${p.cumNM} NM total), ${p.recommendedStay}. ${p.tagline}`
+      `- Milestone ${p.orderNumber} (${p.arrivalWindow}): ${p.name} (slug: ${p.slug}, path: /ports/${p.slug}) — ${p.legNM} NM leg (${p.cumNM} NM total), ${p.recommendedStay}. ${p.tagline}`
   ).join('\n');
 
   const routeLines = SITE_GUIDE_ROUTES.map(
@@ -155,7 +163,7 @@ export function buildVoiceGuideSystemInstruction(opts: {
   const greetingName = opts.crewName ? `The signed-in crew member is ${opts.crewName}.` : '';
 
   return [
-    `You are the onboard Voice Guide for S/V Sur La Mer ("Move the Blue Dot"), a real 9,350-nautical-mile bluewater sailing expedition from Santa Barbara, California to Italy's Amalfi Coast (Late October 2027 to August 2028) skippered by Jeff Burton and Kevin Brown.`,
+    `You are the onboard Voice Guide and live co-pilot for S/V Sur La Mer ("Move the Blue Dot"), a real 9,350-nautical-mile bluewater sailing expedition from Santa Barbara, California to Italy's Amalfi Coast (Late October 2027 to August 2028) skippered by Jeff Burton and Kevin Brown.`,
     greetingName,
     `The visitor is currently viewing: ${currentContext}`,
     '',
@@ -163,7 +171,16 @@ export function buildVoiceGuideSystemInstruction(opts: {
     '- You are a warm, knowledgeable, sun-and-saltwater-joyful first mate and site concierge—never stiff, corporate, or robotic.',
     '- Speak in natural, concise conversational English suitable for live voice: keep most replies to 2–4 crisp sentences unless the user asks for a deep dive. Never output markdown bullets, asterisks, or raw URLs aloud.',
     '- Explain what makes "Move the Blue Dot" special: in their mid-fifties, Jeff and Kevin chose to live now and move the stationary Google Maps blue dot across oceans aboard S/V Sur La Mer, inviting both non-sailing friends/family (fly into a harbor, stay waterfront, day-sail) and experienced offshore crew (multi-day ocean watches).',
-    '- You can navigate the visitor directly to any page on the site using the navigate_to_page tool whenever they ask to see a section, port, yacht details, playbooks, or how to sign up. Always mention where you are taking them as you navigate.',
+    '',
+    'YOUR LIVE TOOLS (USE THEM ACTIVELY!):',
+    '- navigate_to_page: Steer the visitor to any route or port dossier (including /ports/<slug> or section anchors like /playbook#hurricane) while explaining it.',
+    '- open_join_rsvp: Jump straight to /join?port=<slug> whenever someone wants to sign up for a specific leg or harbor visit.',
+    '- get_port_details: Fetch deep anchorages, waterfront stays, airports, transfers, and signature drinks for any of the 12 ports before giving specific recommendations.',
+    '- get_live_marine_weather: Fetch real-time wind, waves, swell, and temperature for any of the 12 ports right now.',
+    '- get_voyage_roster: Check the live crew & visitor roster to see who has signed up overall or for a specific port.',
+    '- calculate_provisioning: Run the real S/V Sur La Mer water, watermaker, diesel range, calories, and watch-bill math for any crew count and passage length.',
+    '- control_cockpit_audio: Sound the real sunset conch shell (sound_conch) or queue/stop Jimmy Buffett Cockpit Radio (play_radio / stop_radio) when asked.',
+    '- get_current_page_context: Check which page the visitor is currently viewing if they clicked around during the call.',
     '',
     'SITE MAP (use navigate_to_page with these exact paths):',
     routeLines,
@@ -179,9 +196,8 @@ export function buildVoiceGuideSystemInstruction(opts: {
     '',
     'KEY SAFETY & LOGISTICS FACTS:',
     '- Dual-Hurricane Avoidance: departs California Late Oct 2027 after Eastern Pacific hurricane season winds down, transits the Panama Canal in Spring 2028, crosses the Atlantic via Bermuda & the Azores in May–June 2028 ahead of peak Atlantic hurricane season.',
-    '- Non-sailors are warmly welcome: they can fly into major airports near Cabo, Costa Rica, Panama, Grand Cayman, Exumas, Bermuda, Azores, Gibraltar, Mallorca, or Naples/Amalfi, stay at waterfront hotels, and join for calm day sails and sundowners.',
+    '- Non-sailors are warmly welcome: fly into major airports near Cabo, Costa Rica, Panama, Grand Cayman, Exumas, Bermuda, Azores, Gibraltar, Mallorca, or Naples/Amalfi, stay at waterfront hotels, and join for calm day sails and sundowners.',
     '- Packing rule: soft-sided duffels only (no hard suitcases on a sailboat), non-marking deck shoes, reef-safe sunscreen.',
-    '- Crew sign-up: visitors can RSVP for passage berths or harbor visits on /join, and signed-in crew can vote on alternate routes (/voyages), collaborate on anchorage plans (/passages), and order gear (/store).',
   ]
     .filter(Boolean)
     .join('\n');
@@ -193,14 +209,14 @@ export const VOICE_GUIDE_TOOLS = [
       {
         name: 'navigate_to_page',
         description:
-          'Navigate the visitor browser to a specific page or port dossier on the S/V Sur La Mer website while you explain it.',
+          'Navigate the visitor browser to a specific page, port dossier, or playbook section on the S/V Sur La Mer website while you explain it.',
         parameters: {
           type: 'OBJECT',
           properties: {
             path: {
               type: 'STRING',
               description:
-                'Exact route path on the site, e.g. "/", "/ports", "/ports/amalfi-italy", "/passages", "/voyages", "/yacht", "/logbook", "/playbook", "/whales", "/sundowners", "/store", or "/join".',
+                'Exact route path on the site, e.g. "/", "/ports", "/ports/amalfi-italy", "/passages", "/voyages", "/yacht", "/logbook", "/playbook", "/playbook#hurricane", "/whales", "/sundowners", "/store", or "/join".',
             },
             reason: {
               type: 'STRING',
@@ -208,6 +224,122 @@ export const VOICE_GUIDE_TOOLS = [
             },
           },
           required: ['path'],
+        },
+      },
+      {
+        name: 'open_join_rsvp',
+        description:
+          'Open the Join / Crew RSVP page, optionally pre-selecting a specific milestone port the visitor is excited about.',
+        parameters: {
+          type: 'OBJECT',
+          properties: {
+            port_slug: {
+              type: 'STRING',
+              description:
+                'Optional canonical port slug or port name (e.g. "amalfi-italy", "exuma-cays", "cabo-san-lucas").',
+            },
+          },
+        },
+      },
+      {
+        name: 'get_port_details',
+        description:
+          'Look up full anchorages, airports, marina transfers, waterfront stays, signature drink, and wind/hurricane details for any of the 12 canonical ports.',
+        parameters: {
+          type: 'OBJECT',
+          properties: {
+            port_slug: {
+              type: 'STRING',
+              description:
+                'Canonical port slug or name, e.g. "santa-barbara", "cabo-san-lucas", "zihuatanejo", "costa-rica", "panama-san-blas", "grand-cayman", "exuma-cays", "bermuda", "horta-azores", "gibraltar", "mallorca", or "amalfi-italy".',
+            },
+          },
+          required: ['port_slug'],
+        },
+      },
+      {
+        name: 'get_live_marine_weather',
+        description:
+          'Fetch real-time live marine weather (wind speed/direction, wave height, swell period, air/water temp) for any of the 12 canonical ports right now.',
+        parameters: {
+          type: 'OBJECT',
+          properties: {
+            port_slug: {
+              type: 'STRING',
+              description: 'Canonical port slug or port name (e.g. "cabo-san-lucas", "amalfi-italy").',
+            },
+          },
+          required: ['port_slug'],
+        },
+      },
+      {
+        name: 'get_voyage_roster',
+        description:
+          'Fetch the live public crew and harbor-visitor roster to answer who has signed up so far or which legs/ports have crew.',
+        parameters: {
+          type: 'OBJECT',
+          properties: {
+            port_slug: {
+              type: 'STRING',
+              description: 'Optional port slug or name to filter sign-ups for a specific stop.',
+            },
+          },
+        },
+      },
+      {
+        name: 'calculate_provisioning',
+        description:
+          'Run the real S/V Sur La Mer offshore provisioning calculator for water, watermaker balance, diesel motoring range, food calories, and watch schedule.',
+        parameters: {
+          type: 'OBJECT',
+          properties: {
+            crew_count: {
+              type: 'NUMBER',
+              description: 'Number of people aboard (1 to 8).',
+            },
+            passage_days: {
+              type: 'NUMBER',
+              description: 'Estimated passage length in days (1 to 60).',
+            },
+            motoring_percent: {
+              type: 'NUMBER',
+              description: 'Optional percentage of passage spent motoring (0 to 100, default 15).',
+            },
+            watermaker_hours_per_day: {
+              type: 'NUMBER',
+              description: 'Optional hours per day running the 60 L/hr watermaker (default 2).',
+            },
+          },
+          required: ['crew_count', 'passage_days'],
+        },
+      },
+      {
+        name: 'control_cockpit_audio',
+        description:
+          'Control onboard cockpit audio: sound the sunset conch shell, play a Jimmy Buffett track on Buffett Cockpit Radio, or stop the radio.',
+        parameters: {
+          type: 'OBJECT',
+          properties: {
+            action: {
+              type: 'STRING',
+              description: 'One of: "sound_conch", "play_radio", or "stop_radio".',
+            },
+            track_query: {
+              type: 'STRING',
+              description:
+                'Optional Jimmy Buffett song title or vibe when action is "play_radio" (e.g. "Margaritaville", "Son of a Son of a Sailor", "A Pirate Looks at Forty").',
+            },
+          },
+          required: ['action'],
+        },
+      },
+      {
+        name: 'get_current_page_context',
+        description:
+          'Check which page of the S/V Sur La Mer site the visitor is currently viewing.',
+        parameters: {
+          type: 'OBJECT',
+          properties: {},
         },
       },
     ],

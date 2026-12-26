@@ -16,8 +16,9 @@ import {
   VOICE_GUIDE_VOICE,
   VOICE_GUIDE_WS_BASE,
   buildVoiceGuideSystemInstruction,
-  isAllowedGuidePath,
 } from '@/lib/voice-guide-prompt';
+import { executeVoiceGuideTool } from '@/lib/voice-guide-tools';
+import { playSunsetConch } from '@/lib/conch-audio';
 
 export type VoiceSessionStatus = 'idle' | 'connecting' | 'live' | 'error';
 
@@ -30,6 +31,8 @@ export interface VoiceTranscriptEntry {
 export interface UseVoiceGuideSessionOptions {
   crew: CrewProfile | null;
   onSessionStarted?: () => void;
+  onPlayRadioTrack?: (trackId: string) => void;
+  onStopRadio?: () => void;
   onStatusAnnouncement?: (msg: string) => void;
 }
 
@@ -41,6 +44,7 @@ export interface UseVoiceGuideSessionResult {
   micLevel: number;
   guideLevel: number;
   elapsedSeconds: number;
+  lastAction: string | null;
   transcript: VoiceTranscriptEntry[];
   startSession: (initialPrompt?: string) => Promise<void>;
   stopSession: () => void;
@@ -51,6 +55,8 @@ export interface UseVoiceGuideSessionResult {
 export function useVoiceGuideSession({
   crew,
   onSessionStarted,
+  onPlayRadioTrack,
+  onStopRadio,
   onStatusAnnouncement,
 }: UseVoiceGuideSessionOptions): UseVoiceGuideSessionResult {
   const router = useRouter();
@@ -63,6 +69,7 @@ export function useVoiceGuideSession({
   const [micLevel, setMicLevel] = useState(0);
   const [guideLevel, setGuideLevel] = useState(0);
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
+  const [lastAction, setLastAction] = useState<string | null>(null);
   const [transcript, setTranscript] = useState<VoiceTranscriptEntry[]>([]);
 
   const wsRef = useRef<WebSocket | null>(null);
@@ -352,41 +359,35 @@ export function useVoiceGuideSession({
           }
 
           if (msg.toolCalls.length > 0 && ws.readyState === WebSocket.OPEN) {
-            const functionResponses = msg.toolCalls.map((call) => {
-              if (call.name === 'navigate_to_page') {
-                const targetPath =
-                  typeof call.args.path === 'string' ? call.args.path.trim() : '';
-                if (isAllowedGuidePath(targetPath)) {
-                  router.push(targetPath);
-                  appendTranscript(
-                    'system',
-                    `Opened ${targetPath}`,
-                    false
-                  );
-                  return {
-                    id: call.id,
-                    name: call.name,
-                    response: { ok: true, navigatedTo: targetPath },
-                  };
-                }
+            const functionResponses = await Promise.all(
+              msg.toolCalls.map(async (call) => {
+                const result = await executeVoiceGuideTool(call.name, call.args, {
+                  currentPath: pathnameRef.current,
+                  navigate: (path) => router.push(path),
+                  soundConch: () => playSunsetConch(),
+                  playRadioTrack: (trackId) => onPlayRadioTrack?.(trackId),
+                  stopRadio: () => onStopRadio?.(),
+                });
+                setLastAction(result.summary);
+                appendTranscript('system', result.summary, false);
+                onStatusAnnouncement?.(result.summary);
                 return {
                   id: call.id,
                   name: call.name,
-                  response: { ok: false, error: 'Unsupported route path.' },
+                  response: result.ok
+                    ? { ok: true, ...(result.data ?? {}) }
+                    : { ok: false, error: result.error ?? 'Tool failed.' },
                 };
-              }
-              return {
-                id: call.id,
-                name: call.name,
-                response: { ok: false, error: `Unknown tool ${call.name}` },
-              };
-            });
-
-            ws.send(
-              JSON.stringify({
-                toolResponse: { functionResponses },
               })
             );
+
+            if (ws.readyState === WebSocket.OPEN) {
+              ws.send(
+                JSON.stringify({
+                  toolResponse: { functionResponses },
+                })
+              );
+            }
           }
         };
 
@@ -402,6 +403,7 @@ export function useVoiceGuideSession({
           if (!intentionalCloseRef.current && setupCompleteRef.current) {
             cleanupResources();
             setStatus('idle');
+            setLastAction(null);
             onStatusAnnouncement?.('Voice Guide session ended.');
           }
         };
@@ -419,8 +421,10 @@ export function useVoiceGuideSession({
       appendTranscript,
       cleanupResources,
       crew,
+      onPlayRadioTrack,
       onSessionStarted,
       onStatusAnnouncement,
+      onStopRadio,
       router,
       sendTextPrompt,
       status,
@@ -444,6 +448,7 @@ export function useVoiceGuideSession({
     micLevel,
     guideLevel,
     elapsedSeconds,
+    lastAction,
     transcript,
     startSession,
     stopSession,
