@@ -50,10 +50,10 @@ const LEGACY_DERIVED_EDGE_IDS = new Set([
   'gibraltar-to-azores-westbound',
 ]);
 
-describe('Seeded Maritime Graph Integrity (34 Nodes / 46 Edges)', () => {
-  it('seeds exactly 34 connected NavNodes with zero orphans and valid basinIds', () => {
-    expect(NAV_NODES).toHaveLength(34);
-    expect(NAV_NODE_MAP.size).toBe(34);
+describe('Seeded Maritime Graph Integrity (50 Nodes / 70 Edges)', () => {
+  it('seeds exactly 50 connected NavNodes with zero orphans and valid basinIds', () => {
+    expect(NAV_NODES).toHaveLength(50);
+    expect(NAV_NODE_MAP.size).toBe(50);
 
     const degree = new Map<string, number>();
     for (const node of NAV_NODES) {
@@ -104,11 +104,11 @@ describe('Seeded Maritime Graph Integrity (34 Nodes / 46 Edges)', () => {
     expect(toronto.berthingNotes).toMatch(/Port Credit/i);
   });
 
-  it('seeds exactly 46 CorridorEdges (11 flagship + 35 network) with valid endpoints, 12-month climatology, and verified polyline lengths', () => {
+  it('seeds exactly 70 CorridorEdges (11 flagship + 59 network) with valid endpoints, 12-month climatology, and verified polyline lengths', () => {
     expect(FLAGSHIP_CORRIDOR_EDGES).toHaveLength(11);
-    expect(NETWORK_CORRIDOR_EDGES).toHaveLength(35);
-    expect(CORRIDOR_EDGES).toHaveLength(46);
-    expect(CORRIDOR_EDGE_MAP.size).toBe(46);
+    expect(NETWORK_CORRIDOR_EDGES).toHaveLength(59);
+    expect(CORRIDOR_EDGES).toHaveLength(70);
+    expect(CORRIDOR_EDGE_MAP.size).toBe(70);
 
     for (const edge of CORRIDOR_EDGES) {
       const fromNode = NAV_NODE_MAP.get(edge.fromNodeId)!;
@@ -191,15 +191,19 @@ describe('Seeded Maritime Graph Integrity (34 Nodes / 46 Edges)', () => {
   });
 });
 
-describe('5 Curated Voyage Presets, Live Timelines & Pathfinder Integration', () => {
-  it('exports exactly 5 canonical presets with exact corridor distance sums and zero Welland Canal usage on Toronto routes', () => {
-    expect(CURATED_VOYAGE_PRESETS).toHaveLength(5);
+describe('9 Curated Voyage Presets, Live Timelines & Pathfinder Integration', () => {
+  it('exports exactly 9 canonical presets with exact corridor distance sums, shortTitle/regionGroup, and zero Welland Canal usage on Toronto routes', () => {
+    expect(CURATED_VOYAGE_PRESETS).toHaveLength(9);
     expect(CURATED_VOYAGE_PRESETS.map((p) => p.id)).toEqual([
       'sb-to-amalfi-2027',
       'sb-to-lake-america-seaway',
       'fl-to-toronto-seaway',
       'fl-to-toronto-erie',
       'gibraltar-to-toronto-trades',
+      'sb-to-south-pacific',
+      'gibraltar-to-greece-croatia',
+      'caribbean-island-hop',
+      'maine-to-greenland',
     ]);
 
     const expectedDistances: Record<string, number> = {
@@ -208,9 +212,16 @@ describe('5 Curated Voyage Presets, Live Timelines & Pathfinder Integration', ()
       'fl-to-toronto-seaway': 2620,
       'fl-to-toronto-erie': 1468,
       'gibraltar-to-toronto-trades': 6600,
+      'sb-to-south-pacific': 7060,
+      'gibraltar-to-greece-croatia': 1820,
+      'caribbean-island-hop': 940,
+      'maine-to-greenland': 1880,
     };
 
     for (const preset of CURATED_VOYAGE_PRESETS) {
+      expect(preset.shortTitle && preset.shortTitle.length > 0).toBe(true);
+      expect(preset.regionGroup).toBeDefined();
+
       const sum = preset.corridorRefs.reduce((acc, ref) => {
         const edge = CORRIDOR_EDGE_MAP.get(ref.edgeId);
         expect(edge, `Missing edge '${ref.edgeId}' in '${preset.id}'`).toBeDefined();
@@ -236,7 +247,7 @@ describe('5 Curated Voyage Presets, Live Timelines & Pathfinder Integration', ()
     expect(SAILOR_PASSAGES).toHaveLength(11);
   });
 
-  it('evaluates all 5 curated presets cleanly via computeVoyageTimeline for S/V Sur La Mer', () => {
+  it('evaluates all 9 curated presets cleanly via computeVoyageTimeline for S/V Sur La Mer', () => {
     const flagshipTimeline = computeVoyageTimeline(
       FLAGSHIP_VOYAGE_SCENARIO,
       CORRIDOR_EDGE_MAP,
@@ -299,9 +310,30 @@ describe('5 Curated Voyage Presets, Live Timelines & Pathfinder Integration', ()
     expect(c1Timeline.spansCalendarYears).toEqual([2027, 2028]);
     expect(c1Timeline.layovers).toHaveLength(1);
     expect(c1Timeline.layovers[0].nodeId).toBe('st-martin');
+
+    // Verify all 4 Phase 4B global presets compile with mast-up PASS verdicts
+    for (const [presetId, expectedNM] of [
+      ['sb-to-south-pacific', 7060],
+      ['gibraltar-to-greece-croatia', 1820],
+      ['caribbean-island-hop', 940],
+      ['maine-to-greenland', 1880],
+    ] as const) {
+      const scenario = getVoyageById(presetId)!;
+      expect(scenario).toBeDefined();
+      const tl = computeVoyageTimeline(
+        scenario,
+        CORRIDOR_EDGE_MAP,
+        NAV_NODE_MAP,
+        SUR_LA_MER_ENVELOPE,
+        scenario.defaultStartDateIso
+      );
+      expect(tl.totalDistanceNM).toBe(expectedNM);
+      expect(tl.overallVerdict).toBe('PASS');
+      expect(tl.mastUnstepRequired).toBe(false);
+    }
   });
 
-  it('finds Pareto-distinct mast-up & mast-down corridors on the live 34-node / 46-edge graph for Voyages A, B, and C', () => {
+  it('finds Pareto-distinct mast-up & mast-down corridors on the live 50-node / 70-edge graph for Voyages A, B, and C', () => {
     const graph = getRouteGraph();
 
     // Voyage B: Miami -> Toronto (compare-all surfaces Seaway Mast-Up + Erie/Oswego Mast-Down and rejects ICW & Chambly)

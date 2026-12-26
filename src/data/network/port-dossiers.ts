@@ -1719,6 +1719,1209 @@ export const NETWORK_PORT_DOSSIERS: readonly NetworkPortDossier[] = [
       layoverSuitability: 'Strong Dec–Apr staging & winter base before the 160 NM hop to Miami.',
     },
   },
+
+  // ── CENTRAL & SOUTH PACIFIC (4) ──────────────────────────────────────────────
+  {
+    nodeId: 'honolulu-hawaii',
+    regionLabel: 'Central Pacific · Oahu, Hawaii',
+    tagline: 'Iconic Transpac landfall and South Pacific staging hub beneath Diamond Head',
+    overview:
+      'Honolulu anchors the Central Pacific leg of any bluewater westbound campaign. After 2,220 NM of trade-wind sailing from Santa Barbara, Oahu provides U.S.-grade marine rigging, diesel servicing, haul-out yards at Keehi Lagoon, and nonstop international crew flights before dropping south across the ITCZ to French Polynesia.',
+    approachBrief: {
+      chartRef: 'NOAA Chart #19367 (Honolulu / Ala Wai) · Coast Pilot 10',
+      vhfWorking: 'VHF 16 / 12 (Honolulu Harbor Traffic) · 68 (Ala Wai / Ko Olina)',
+      tidalOrWaterNote:
+        'Modest 2.0–2.5 ft mixed tide. Watch powerful south summer groundswells breaking across the Ala Wai channel reefs on approach.',
+      approachHazards: [
+        'Shallow coral surf breaks flanking both sides of the narrow Ala Wai entrance channel — enter strictly in daylight during large south swells.',
+        'Dense commercial ship traffic and container tugs approaching Honolulu Main Harbor and Sand Island.',
+        'Strong trade-wind acceleration (25–30+ kts) through the Molokai Channel (Kaiwi Channel) prior to rounding Diamond Head.',
+      ],
+    },
+    marinas: [
+      {
+        name: 'Waikiki Yacht Club / Ala Wai Small Boat Harbor',
+        maxDraftFt: 12,
+        maxLoaFt: 75,
+        vhfChannel: 'VHF 68',
+        fuelDock: true,
+        haulOutOrCrane: 'Haul-out at nearby Keehi Marine Center (70-ton travelift)',
+        winterStorage: 'Year-round wet slips (reserve reciprocal guest slips early)',
+        skipperTip:
+          'Classic Transpac finish docks right beside Waikiki; request reciprocal yacht club guest berth 30+ days ahead.',
+      },
+      {
+        name: 'Ko Olina Marina (West Oahu)',
+        maxDraftFt: 14,
+        maxLoaFt: 180,
+        vhfChannel: 'VHF 68',
+        fuelDock: true,
+        haulOutOrCrane: 'Coordination with Keehi Lagoon & Kalaeloa yards',
+        winterStorage: 'Deep-draft protected basin year-round',
+        skipperTip:
+          'Calmest leeward deep-draft slips on Oahu for a 49-footer needing quiet shore power and staging before the Marquesas run.',
+      },
+    ],
+    anchorages: [
+      {
+        name: 'Keehi Lagoon Designated Anchorage',
+        lat: 21.318,
+        lon: -157.898,
+        depthFt: 18,
+        holding: 'Mud / sand',
+        shelter: 'Good from trade swell',
+        note: 'State DLNR permit required; close to marine yards and West Marine.',
+      },
+      {
+        name: 'Kaneohe Bay (Windward Oahu)',
+        lat: 21.445,
+        lon: -157.795,
+        depthFt: 25,
+        holding: 'Sand / mud (clear coral heads)',
+        shelter: 'Excellent inside barrier reef',
+        note: 'Stunning Koolau mountain backdrop; enter North Channel in high sun with bow lookout.',
+      },
+    ],
+    airport: {
+      iataCode: 'HNL',
+      airportName: 'Daniel K. Inouye International Airport',
+      transferMinutes: '15–20 min taxi to Ala Wai · 25 min to Ko Olina',
+      crewSwapNote: 'Major transpacific hub with daily nonstops to California, Canada, Tahiti, and Fiji.',
+    },
+    provisioningAndShoreside: {
+      groceries: 'Costco Iwilei, Foodland Farms Ala Moana, and Down to Earth organic provisioning.',
+      chandlery: 'West Marine Keehi, POP Fishing & Marine, and full sail lofts / Yanmar dealers.',
+      sundownerSpot: 'Waikiki Yacht Club lanai or Hawaii Yacht Club deck facing the sunset channel.',
+      layoverSuitability: 'Premier year-round U.S. Pacific refit, restocking, and crew-rotation hub.',
+    },
+  },
+  {
+    nodeId: 'nuku-hiva-marquesas',
+    regionLabel: 'South Pacific · Marquesas Islands, French Polynesia',
+    tagline: 'Emerald volcanic caldera landfall at the finish of the Pacific Puddle Jump',
+    overview:
+      'Taiohae Bay on Nuku Hiva is one of sailing\'s unforgettable landfalls: sheer basalt spires plunging into a deep amphitheater where trade winds whistle down lush valleys. As the administrative center of the Marquesas, it is the primary Gendarmerie and Douanes clearance port after crossing the ITCZ from Hawaii or Mexico.',
+    approachBrief: {
+      chartRef: 'SHOM #6617 / #7633 (Baie de Taiohae)',
+      vhfWorking: 'VHF 16 / 67 (Cruisers Net) · 12 (Supply Ship Aranui)',
+      tidalOrWaterNote:
+        '3–4 ft semi-diurnal tide. Persistent southerly swell rolls into Taiohae — deploy a stern anchor or flopper-stopper for restful nights.',
+      approachHazards: [
+        'Sentinel islets (Mataua and Motumano) guarding the bay mouth with strong nocturnal katabatic williwaws down the valley.',
+        'Steep breaking surf on the western black-sand beach and concrete dinghy quay — tie bow-and-stern dinghy lines off the pier.',
+        'Weekly Aranui V cargo/passenger ship swinging wide in the eastern anchorage; stay strictly clear of the commercial pier arc.',
+      ],
+    },
+    marinas: [
+      {
+        name: 'Taiohae Town Quay & Mooring Zone (Anchorage Port)',
+        maxDraftFt: 22,
+        maxLoaFt: 120,
+        vhfChannel: 'VHF 16',
+        fuelDock: true,
+        haulOutOrCrane: 'No yacht travelift (nearest full haul-out is Papeete, Tahiti)',
+        winterStorage: 'Transient anchorage only — exit before Nov cyclone season',
+        skipperTip:
+          'Fuel dock dispenses duty-free diesel with stamped customs clearance; bring jerry cans or side-tie calmly at dawn slack.',
+      },
+      {
+        name: 'Atuona / Tahauku Bay (Hiva Oa Nearby Service Harbor)',
+        maxDraftFt: 16,
+        maxLoaFt: 80,
+        vhfChannel: 'VHF 16',
+        fuelDock: true,
+        haulOutOrCrane: 'Limited small-vessel haul-out & local marine welding',
+        winterStorage: 'Seasonal anchorage; not a cyclone haul-out hub',
+        skipperTip:
+          'Useful 75 NM southern Marquesas alternate with diesel dock, boatyard spares, and fresh fruit market.',
+      },
+    ],
+    anchorages: [
+      {
+        name: 'Taiohae Bay East (Off Yacht Services)',
+        lat: -8.914,
+        lon: -140.096,
+        depthFt: 32,
+        holding: 'Stiff dark mud & sand',
+        shelter: 'Good from NE–SE trades; open to south swell',
+        note: 'Walk straight to Gendarmerie for customs/immigration and Kevin\'s Yacht Services for Starlink/fuel paperwork.',
+      },
+      {
+        name: 'Daniel\'s Bay (Hakatea — Baie de Hakaui)',
+        lat: -8.938,
+        lon: -140.172,
+        depthFt: 28,
+        holding: 'Sand / mud',
+        shelter: 'Excellent 360-degree caldera protection',
+        note: 'Quiet 5 NM west of Taiohae with trail to Vaipo Waterfall; zero swell once tucked inside the headlands.',
+      },
+    ],
+    airport: {
+      iataCode: 'NHV',
+      airportName: 'Nuku Hiva Airport (Nuku A Taha)',
+      transferMinutes: '60–75 min scenic 4x4 ridge transfer from Taiohae',
+      crewSwapNote: 'Air Tahiti ATR flights connect to Papeete (PPT) 4–6 times weekly; book bags early.',
+    },
+    provisioningAndShoreside: {
+      groceries: 'Magasin Kamake & local fruit stalls along the waterfront (pamplemousse, limes, fresh tuna).',
+      chandlery: 'Limited basic spares at Taiohae; ship specialty Jeanneau parts to Papeete via DHL.',
+      sundownerSpot: 'Nuku Hiva Pearl Lodge cliff terrace or waterside snack bars along Taiohae promenade.',
+      layoverSuitability: 'Unforgettable 1–3 week stopover (May–Oct); move to Tahiti or Fiji for major haul-outs.',
+    },
+  },
+  {
+    nodeId: 'tahiti-papeete',
+    regionLabel: 'South Pacific · Society Islands, French Polynesia',
+    tagline: 'Full-service Polynesian yachting capital framing Moorea across the Sea of the Moon',
+    overview:
+      'Papeete and nearby Marina Taina serve as the maritime nerve center of French Polynesia. After threading the dramatic atoll passes of the Tuamotus, Tahiti offers French supermarkets, international chandleries, certified sail lofts, major haul-out yards, and easy widebody flights to Los Angeles, San Francisco, and Auckland.',
+    approachBrief: {
+      chartRef: 'SHOM #7637 (Port de Papeete & Passe de Taapuna)',
+      vhfWorking: 'VHF 16 / 12 (Papeete Port Control) · 09 (Marina Taina)',
+      tidalOrWaterNote:
+        'Minimal 1.0–1.5 ft solar tide (high water always near noon and midnight). Strong outflow can run 3–5 kts through Passe de Taapuna after big surf.',
+      approachHazards: [
+        'Mandatory VHF 12 clearance from Papeete Port Control before entering Passe de Papeete — frequent high-speed Moorea ferries.',
+        'Faa\'a International Airport runway sits directly beside the lagoon channel between Papeete and Marina Taina; observe mast-height red lights.',
+        'Breaking reef edges outside Passe de Taapuna during large SW groundswells.',
+      ],
+    },
+    marinas: [
+      {
+        name: 'Marina Taina (Punaauia)',
+        maxDraftFt: 16,
+        maxLoaFt: 180,
+        vhfChannel: 'VHF 09',
+        fuelDock: true,
+        haulOutOrCrane: 'Adjacent Technimarine boatyard (haul-out, rigging, Volvo/Yanmar)',
+        winterStorage: 'Year-round wet slips & secured mooring field',
+        skipperTip:
+          'Best cruiser hub on Tahiti — Carrefour supermarket 5 minutes on foot, duty-free diesel dock, and sunsets over Moorea.',
+      },
+      {
+        name: 'Marina de Papeete (Downtown Quay)',
+        maxDraftFt: 15,
+        maxLoaFt: 190,
+        vhfChannel: 'VHF 12',
+        fuelDock: true,
+        haulOutOrCrane: 'Papeete commercial shipyard & Nautisport nearby',
+        winterStorage: 'Protected urban slips year-round',
+        skipperTip:
+          'Steps from Marché de Papeete, customs offices, and roulotte food trucks; reserve med-moor berths ahead during high season.',
+      },
+    ],
+    anchorages: [
+      {
+        name: 'Marina Taina Outer Lagoon Anchorage',
+        lat: -17.584,
+        lon: -149.619,
+        depthFt: 35,
+        holding: 'Sand / coral patches (float chain)',
+        shelter: 'Excellent behind barrier reef',
+        note: 'Officially designated cruiser mooring/anchoring zone facing Moorea; easy dinghy dock access.',
+      },
+      {
+        name: 'Cook\'s Bay (Paopao), Moorea',
+        lat: -17.495,
+        lon: -149.821,
+        depthFt: 38,
+        holding: 'Sand / mud',
+        shelter: 'Good inside deep volcanic fjord',
+        note: 'Only 12 NM across the channel from Marina Taina — cathedral-like volcanic peaks and clear snorkeling.',
+      },
+    ],
+    airport: {
+      iataCode: 'PPT',
+      airportName: 'Faa\'a International Airport',
+      transferMinutes: '10–15 min taxi to Marina Taina or downtown Papeete',
+      crewSwapNote: 'Direct flights to LAX, SFO, SEA, HNL, and AKL make Tahiti the easiest South Pacific crew swap.',
+    },
+    provisioningAndShoreside: {
+      groceries: 'Carrefour Punaauia (massive French hypermarket) and Marché Municipal de Papeete.',
+      chandlery: 'Nautisport, Sin Tung Hing Marine, and Papeete rigging & electronics technicians.',
+      sundownerSpot: 'Les 3 Brasseurs on Papeete waterfront or Pink Coconut overlooking Marina Taina.',
+      layoverSuitability: 'Top South Pacific staging & off-season refit base (note cyclone watch Nov–Apr).',
+    },
+  },
+  {
+    nodeId: 'denarau-fiji',
+    regionLabel: 'South Pacific · Viti Levu, Fiji (±180° Antimeridian)',
+    tagline: 'Premier western South Pacific gateway, customs port, and cyclone-pit yacht base',
+    overview:
+      'Port Denarau and nearby Vuda Marina on Viti Levu anchor the western terminus of the South Pacific trade-wind run after crossing the 180-degree antimeridian from Tahiti and Tonga. With full FRCS/Biosecurity clearance, cyclone-pit haul-out protection, and immediate access to the Mamanuca and Yasawa reefs, Fiji is the launchpad for both island cruising and November passages to New Zealand.',
+    approachBrief: {
+      chartRef: 'Fiji Hydrographic / Admiralty BA 1670 (Nadi Bay & Lautoka)',
+      vhfWorking: 'VHF 16 / 14 (Port Denarau Marina) · 16 (Vuda Marina)',
+      tidalOrWaterNote:
+        '4–5 ft tide range. Enter the buoyed Port Denarau dredge channel at mid-to-rising tide for comfortable margin under a 7\'1" keel.',
+      approachHazards: [
+        'Shallow coral bommies and uncharted heads throughout Nadi Bay and Malolo Barrier Reef — navigate strictly in high overhead sun (09:00–15:00).',
+        'Mandatory Navula Passage or Malolo Passage outer-reef entry with strong ebb tide rips against SW swell.',
+        'Strict Biosecurity Authority of Fiji (BAF) inspection on fresh produce, honey, dairy, and hull cleanliness upon clearing Q-flag.',
+      ],
+    },
+    marinas: [
+      {
+        name: 'Port Denarau Marina',
+        maxDraftFt: 13,
+        maxLoaFt: 280,
+        vhfChannel: 'VHF 14',
+        fuelDock: true,
+        haulOutOrCrane: 'Coordination with Vuda Marina & Ba boatyards',
+        winterStorage: 'Protected cyclone-rated wet slips (pre-book well ahead)',
+        skipperTip:
+          'Official FRCS Customs, Immigration, Health, and BAF clearance dock right on the marina promenade; book Form C2-C 48h prior.',
+      },
+      {
+        name: 'Vuda Marina (Vuda Point)',
+        maxDraftFt: 11,
+        maxLoaFt: 95,
+        vhfChannel: 'VHF 16',
+        fuelDock: true,
+        haulOutOrCrane: '63-ton travelift & legendary cyclone-pit keel trenches',
+        winterStorage: 'Premier South Pacific Nov–Apr cyclone-pit dry storage',
+        skipperTip:
+          'World-famous circular basin 8 NM north of Denarau; book cyclone-pit haul-out slots months in advance if leaving the yacht over austral summer.',
+      },
+    ],
+    anchorages: [
+      {
+        name: 'Musket Cove (Malolo Lailai Island)',
+        lat: -17.772,
+        lon: 177.185,
+        depthFt: 22,
+        holding: 'Sand / moorings',
+        shelter: 'Excellent inside barrier reef',
+        note: '12 NM west of Denarau — iconic cruising yacht club, calm blue lagoon, and mooring buoys.',
+      },
+      {
+        name: 'Nadi Bay Quarantine Anchorage (Off Denarau)',
+        lat: -17.763,
+        lon: 177.368,
+        depthFt: 26,
+        holding: 'Mud',
+        shelter: 'Fair in SE trades',
+        note: 'Standard waiting anchorage while awaiting morning clearance window into Port Denarau Marina.',
+      },
+    ],
+    airport: {
+      iataCode: 'NAN',
+      airportName: 'Nadi International Airport',
+      transferMinutes: '20 min taxi to Port Denarau · 25 min to Vuda Marina',
+      crewSwapNote: 'Direct Fiji Airways / Air New Zealand flights to LAX, SFO, YVR, SYD, and AKL.',
+    },
+    provisioningAndShoreside: {
+      groceries: 'Yacht Shop Denarau, NewWorld IGA, and vibrant Nadi Municipal Produce Market.',
+      chandlery: 'Baobab Marine, Yacht Partners Fiji, and certified Yanmar/rigging workshops at Denarau & Vuda.',
+      sundownerSpot: 'Boatshed Restaurant at Vuda Marina or Cardo\'s deck overlooking Denarau slips.',
+      layoverSuitability: 'Best Nov–Apr cyclone storage option in the tropical South Pacific (via Vuda cyclone pits).',
+    },
+  },
+
+  // ── EASTERN MEDITERRANEAN & ADRIATIC (4) ─────────────────────────────────────
+  {
+    nodeId: 'syracuse-sicily',
+    regionLabel: 'Eastern Mediterranean · Sicily, Italy',
+    tagline: 'Ancient Greek limestone harbor at the crossroads of the Ionian Sea',
+    overview:
+      'Syracuse\'s vast natural Porto Grande curls beside the baroque island citadel of Ortigia, making it the premier staging harbor between the Tyrrhenian Sea, Strait of Messina, Malta, Greece, and Croatia. Deep water, generous provisioning, and swift highway links to Catania International Airport make Ortigia an ideal Eastern Med crew-change stop.',
+    approachBrief: {
+      chartRef: 'Istituto Idrografico #267 / Admiralty BA 966 (Porto di Siracusa)',
+      vhfWorking: 'VHF 16 / 14 (Siracusa Port Control) · 74 (Marina Yachting)',
+      tidalOrWaterNote:
+        'Micro-tidal (<1 ft). Watch SE Scirocco swells rolling through the wide harbor entrance between Castello Maniace and Punta Castelluccio.',
+      approachHazards: [
+        'Shallow rocky ledges (Secca Galera) off Punta Castelluccio on the southern entrance headland — keep mid-channel on the leading line.',
+        'Uncharted mooring lines and fouled bottom debris near the old commercial piers inside Porto Grande.',
+        'Strong afternoon thermal sea breezes (15–22 kts) funneling across the anchorage when med-mooring stern-to.',
+      ],
+    },
+    marinas: [
+      {
+        name: 'Marina Yachting Siracusa (Ortigia)',
+        maxDraftFt: 20,
+        maxLoaFt: 165,
+        vhfChannel: 'VHF 74',
+        fuelDock: true,
+        haulOutOrCrane: 'Local travelift & marine engineering at Porto Grande yards',
+        winterStorage: 'Protected winter liveaboard slips available Oct–Apr',
+        skipperTip:
+          'Floating pontoons with helpful marineros right beneath Ortigia\'s historic walls; walk 5 minutes to the morning market.',
+      },
+      {
+        name: 'Porto Turistico Marina di Ragusa (Nearby Winter Hub)',
+        maxDraftFt: 14,
+        maxLoaFt: 180,
+        vhfChannel: 'VHF 74',
+        fuelDock: true,
+        haulOutOrCrane: '160-ton travelift & major liveaboard refit community',
+        winterStorage: 'Top Southern Sicily winter-over marina (55 NM SW)',
+        skipperTip:
+          'Outstanding winter layover backup just around Capo Passero with active cruising community and heated workshops.',
+      },
+    ],
+    anchorages: [
+      {
+        name: 'Porto Grande North Basin (Off Ortigia)',
+        lat: 37.067,
+        lon: 15.284,
+        depthFt: 20,
+        holding: 'Thick mud / weed patches',
+        shelter: 'Good except strong SE Scirocco',
+        note: 'Classic free anchorage with sweeping views of Ortigia; verify anchor set firmly in mud beneath seagrass.',
+      },
+      {
+        name: 'Baia di Santa Panagia / Brucoli Alternate',
+        lat: 37.283,
+        lon: 15.188,
+        depthFt: 22,
+        holding: 'Sand / mud',
+        shelter: 'Excellent in N–W winds',
+        note: 'Scenic limestone cleft 14 NM north of Syracuse for a calm night before tackling Messina Strait.',
+      },
+    ],
+    airport: {
+      iataCode: 'CTA',
+      airportName: 'Catania–Fontanarossa International Airport',
+      transferMinutes: '50 min highway transfer or direct Interbus from Ortigia',
+      crewSwapNote: 'Major Mediterranean hub with frequent flights across Italy, UK, Germany, and France.',
+    },
+    provisioningAndShoreside: {
+      groceries: 'Mercato di Ortigia (legendary morning fish, cheeses, and Sicilian produce) plus Deco supermarkets.',
+      chandlery: 'Nautica Siracusa & local diesel/rigging engineers along Via Marina.',
+      sundownerSpot: 'Passeggio Adorno ramparts overlooking Porto Grande at golden hour.',
+      layoverSuitability: 'Excellent shoulder-season staging and winter liveaboard base in mild Sicilian climate.',
+    },
+  },
+  {
+    nodeId: 'corfu-ionian',
+    regionLabel: 'Eastern Mediterranean · Ionian Islands, Greece',
+    tagline: 'Emerald Greek Port of Entry bridging the Ionian archipelago and the Adriatic',
+    overview:
+      'Corfu sits at the northern gate of the Greek Ionian Sea, offering gentle afternoon NW Maestral breezes, Venetian fortresses, and D-Marin Gouvia—one of the Mediterranean\'s largest full-service yachting hubs. Clear Greek e-TEPAI and Schengen formalities here before branching north to Croatia or south to the Cyclades.',
+    approachBrief: {
+      chartRef: 'Hellenic Hydrographic #212 / Admiralty BA 206 (Corfu Channel)',
+      vhfWorking: 'VHF 16 / 69 (Gouvia Marina) · 12 (Kerkyra Port Police)',
+      tidalOrWaterNote:
+        'Micro-tidal (~1 ft). Corfu North Channel narrows to ~1.5 NM against the Albanian coast; keep strictly west of the maritime border when transiting.',
+      approachHazards: [
+        'Dense ferry and cruise ship traffic departing Kerkyra New Port across the southern approach to Gouvia Bay.',
+        'Shallow shoal off Kontokali Point marking the entrance to Gouvia Bay — round the green/red channel buoys cleanly.',
+        'Busy summer charter fleets anchoring tightly around Paxos, Lakka, and Kassiopi.',
+      ],
+    },
+    marinas: [
+      {
+        name: 'D-Marin Gouvia Marina',
+        maxDraftFt: 18,
+        maxLoaFt: 260,
+        vhfChannel: 'VHF 69',
+        fuelDock: true,
+        haulOutOrCrane: '65-ton travelift, full sail lofts, riggers & GRP workshops',
+        winterStorage: '1,200+ wet berths and 500+ hardstand winter spaces',
+        skipperTip:
+          'Complete one-stop Greek refit base; pay e-TEPAI online via AADE prior to arrival and keep stamped paperwork ready for Port Police.',
+      },
+      {
+        name: 'Mandraki Harbour (Old Fortress, Corfu Town)',
+        maxDraftFt: 13,
+        maxLoaFt: 110,
+        vhfChannel: 'VHF 69',
+        fuelDock: false,
+        haulOutOrCrane: 'None — use Gouvia Marina 4 NM north',
+        winterStorage: 'Summer transient berths (Corfu Sailing Club)',
+        skipperTip:
+          'Dramatic stern-to berthing directly below the Venetian Old Fortress ramparts; reserve days ahead in summer.',
+      },
+    ],
+    anchorages: [
+      {
+        name: 'Gouvia Bay (Outside Marina Entrance)',
+        lat: 39.651,
+        lon: 19.862,
+        depthFt: 20,
+        holding: 'Thick mud (outstanding)',
+        shelter: 'Excellent all-around protection',
+        note: 'Calm staging anchorage while awaiting a slip or checking weather for the Strait of Otranto.',
+      },
+      {
+        name: 'Garitsa Bay (South of Old Fortress)',
+        lat: 39.619,
+        lon: 19.927,
+        depthFt: 18,
+        holding: 'Mud / sand',
+        shelter: 'Good in W–NW; exposed to E–SE',
+        note: 'Walk straight into Corfu Old Town\'s Liston arcade; watch ferry wash on the eastern edge.',
+      },
+    ],
+    airport: {
+      iataCode: 'CFU',
+      airportName: 'Corfu International Airport (Ioannis Kapodistrias)',
+      transferMinutes: '15–20 min taxi to Gouvia Marina · 10 min to Old Town',
+      crewSwapNote: 'Abundant seasonal nonstops across Europe plus daily Aegean Airlines flights to Athens.',
+    },
+    provisioningAndShoreside: {
+      groceries: 'AB Vassilopoulos, Sklavenitis hypermarket (delivery to Gouvia pontoons), and Corfu Town market.',
+      chandlery: 'Extensive chandleries, sailmakers, and Yanmar/Raymarine dealers directly inside Gouvia Marina.',
+      sundownerSpot: 'Corfu Sailing Club terrace inside the Old Fortress moat.',
+      layoverSuitability: 'Premier Ionian year-round wintering, hardstand storage, and spring relaunch hub.',
+    },
+  },
+  {
+    nodeId: 'split-croatia',
+    regionLabel: 'Adriatic Sea · Central Dalmatia, Croatia',
+    tagline: 'Diocletian\'s stone waterfront unlocking over a thousand Dalmatian islands',
+    overview:
+      'Split sits at the heart of Croatia\'s Dalmatian archipelago—sheltered behind Brac, Hvar, Solta, and Vis—making it the premier Adriatic Port of Entry and sailing hub. Since Croatia joined Schengen and the Eurozone, eNautika vignette filing and cruising from Italy or Greece have become streamlined while winter marinas offer bulletproof shelter from katabatic Bora blasts.',
+    approachBrief: {
+      chartRef: 'HHI Chart #100-21 / Admiralty BA 269 (Split & Kastela Bay)',
+      vhfWorking: 'VHF 16 / 17 (ACI Marina Split) · 10 (Split Harbour Master)',
+      tidalOrWaterNote:
+        'Micro-tidal (~1.5 ft) with strong barometric surge during SE Jugo lows. Watch katabatic NE Bora gusts spilling down over the Mosor ridge.',
+      approachHazards: [
+        'Intense summer Jadrolinija car-ferry and high-speed catamaran traffic entering Split City Port — keep clear of the main ferry basin when rounding Sustjepan Point into ACI Marina.',
+        'Sudden NE Bora gusts accelerating out of the Klis mountain pass across Kastela Bay.',
+        'Mandatory eNautika navigation safety vignette and tourist sojourn tax receipt required before cruising outer islands.',
+      ],
+    },
+    marinas: [
+      {
+        name: 'ACI Marina Split',
+        maxDraftFt: 20,
+        maxLoaFt: 260,
+        vhfChannel: 'VHF 17',
+        fuelDock: true,
+        haulOutOrCrane: '35-ton travelift & full rigging/engine workshops',
+        winterStorage: 'Year-round deep-draft berths behind heavy stone breakwater',
+        skipperTip:
+          'Steps from Diocletian\'s Palace and Riva promenade; watch heavy Saturday charter turnaround congestion in July–August.',
+      },
+      {
+        name: 'Marina Kaštela (Kaštel Gomilica)',
+        maxDraftFt: 22,
+        maxLoaFt: 300,
+        vhfChannel: 'VHF 17',
+        fuelDock: false,
+        haulOutOrCrane: '60-ton & 160-ton travelifts, full shipyard refit bay',
+        winterStorage: 'Extensive modern wet berths & hardstand storage',
+        skipperTip:
+          '15 minutes from Split Airport with wider fairways and quieter berthing than downtown Split during peak summer.',
+      },
+    ],
+    anchorages: [
+      {
+        name: 'Bobovisca Bay (Brač Island — 10 NM South)',
+        lat: 43.356,
+        lon: 16.462,
+        depthFt: 26,
+        holding: 'Sand / mud (concession buoys available)',
+        shelter: 'Excellent in all winds except rare WNW',
+        note: 'Tranquil pine-ringed limestone cove an easy 90-minute sail across Splitska Vrata.',
+      },
+      {
+        name: 'Palmizana / Vinogradišće Bay (Pakleni Islands, Hvar)',
+        lat: 43.157,
+        lon: 16.391,
+        depthFt: 24,
+        holding: 'Sand / mooring buoys',
+        shelter: 'Good from N–E; open to strong SW',
+        note: 'Iconic turquoise Dalmatian anchorage 22 NM south of Split with water taxis into Hvar Town.',
+      },
+    ],
+    airport: {
+      iataCode: 'SPU',
+      airportName: 'Split Airport (Resnik)',
+      transferMinutes: '30 min taxi to ACI Marina Split · 15 min to Marina Kaštela',
+      crewSwapNote: 'Direct flights to London, Frankfurt, Paris, Rome, and Amsterdam all summer.',
+    },
+    provisioningAndShoreside: {
+      groceries: 'Split Green Market (Pazar), Fish Market (Peškarija), and Tommy / Konzum supermarkets.',
+      chandlery: 'Marina Stores Split, Lalizas, and authorized Jeanneau / Yanmar Adriatic dealers at Kaštela.',
+      sundownerSpot: 'Marjan Hill lookout or Riva waterfront overlooking the Split Channel.',
+      layoverSuitability: 'Outstanding year-round Adriatic wintering and refit headquarters.',
+    },
+  },
+  {
+    nodeId: 'athens-cyclades',
+    regionLabel: 'Eastern Mediterranean · Saronic Gulf & Cyclades, Greece',
+    tagline: 'Aegean super-hub launching into the Cyclades, Saronic Islands, and Corinth Canal',
+    overview:
+      'Athens\' southern Riviera marinas—Alimos, Flisvos, and Olympic Marine at Lavrion—form the undisputed technical capital of Aegean yachting. Every major European sailmaker, rigger, electronics dealer, and marine engineer operates within minutes of the piers, while the Saronic Islands provide sheltered shakedown coves before tackling summer Meltemi winds in the Cyclades.',
+    approachBrief: {
+      chartRef: 'Hellenic Hydrographic #412 / Admiralty BA 1657 (Saronikos Kolpos)',
+      vhfWorking: 'VHF 16 / 71 (Alimos Marina) · 09 (Flisvos Marina) · 12 (Piraeus Traffic)',
+      tidalOrWaterNote:
+        'Micro-tidal (<1 ft). Summer Meltemi N–NE winds often blow 20–30 kts in the Cyclades while staying a manageable 12–18 kts inside the lee of the Saronic Gulf.',
+      approachHazards: [
+        'Heavy Piraeus Traffic Separation Scheme (TSS) and high-speed island ferries crossing the outer Saronic approaches.',
+        'Shallow rocky reef off Agios Kosmas just south of Alimos breakwater — stay outside the cardinal marks.',
+        'Intense Friday evening / Saturday morning charter fleet traffic in Alimos Marina.',
+      ],
+    },
+    marinas: [
+      {
+        name: 'Flisvos Marina (Palaio Faliro)',
+        maxDraftFt: 20,
+        maxLoaFt: 350,
+        vhfChannel: 'VHF 09',
+        fuelDock: true,
+        haulOutOrCrane: 'Haul-out coordination with Olympic Marine & Elefsina yards',
+        winterStorage: 'High-security year-round concrete slips',
+        skipperTip:
+          'Quieter, cleaner, and far less chaotic than Alimos for private bluewater yachts; direct tram access to central Athens.',
+      },
+      {
+        name: 'Alimos Marina (Kalamaki)',
+        maxDraftFt: 16,
+        maxLoaFt: 130,
+        vhfChannel: 'VHF 71',
+        fuelDock: true,
+        haulOutOrCrane: 'Full onsite technicians, sail lofts & marine rigging hub',
+        winterStorage: '1,100+ berths with extensive technical service network',
+        skipperTip:
+          'Unmatched access to spare parts, stainless fabricators, and Jeanneau dealers; book Pier 1–4 well ahead.',
+      },
+      {
+        name: 'Olympic Marine (Lavrion — Cape Sounion)',
+        maxDraftFt: 18,
+        maxLoaFt: 140,
+        vhfChannel: 'VHF 09',
+        fuelDock: true,
+        haulOutOrCrane: '200-ton & 65-ton travelifts, premier dry-storage yard',
+        winterStorage: 'Top Aegean winter dry-storage & refit facility (28 NM SE)',
+        skipperTip:
+          'Shaves 25 NM off the jump to Kea and the Cyclades and sits 30 minutes from Athens International Airport.',
+      },
+    ],
+    anchorages: [
+      {
+        name: 'Cape Sounion Bay (Temple of Poseidon)',
+        lat: 37.651,
+        lon: 24.021,
+        depthFt: 24,
+        holding: 'Sand / weed (set carefully)',
+        shelter: 'Good in N–NE Meltemi (gusty)',
+        note: 'Anchor directly beneath the marble columns of the Temple of Poseidon before jumping east to Kea.',
+      },
+      {
+        name: 'Perdika / Moni Island (Aegina — 16 NM SW)',
+        lat: 37.694,
+        lon: 23.437,
+        depthFt: 26,
+        holding: 'Sand',
+        shelter: 'Good from N–NW',
+        note: 'Crystal-clear pine-rimmed cove in the calm Saronic Gulf, ideal for first-night swim off Athens.',
+      },
+    ],
+    airport: {
+      iataCode: 'ATH',
+      airportName: 'Athens International Airport (Eleftherios Venizelos)',
+      transferMinutes: '35–45 min taxi to Flisvos/Alimos · 30 min to Lavrion',
+      crewSwapNote: 'Direct year-round flights to North America (NYC, Toronto, Montreal) and every European hub.',
+    },
+    provisioningAndShoreside: {
+      groceries: 'Sklavenitis & AB Vassilopoulos delivery straight to the passarelle; Athens Central Market.',
+      chandlery: 'Lalizas, Eval, Nautilos, and every major European rigging/electronics distributor.',
+      sundownerSpot: 'Flisvos promenade cafes or Cape Sounion cockpit anchor watch at twilight.',
+      layoverSuitability: 'Gold-standard Eastern Med year-round refit, wintering, and crew-change capital.',
+    },
+  },
+
+  // ── FULL CARIBBEAN (4) ───────────────────────────────────────────────────────
+  {
+    nodeId: 'tortola-bvi',
+    regionLabel: 'Caribbean · British Virgin Islands',
+    tagline: 'Line-of-sight turquoise cruising playground along Sir Francis Drake Channel',
+    overview:
+      'Tortola anchors the British Virgin Islands, where steady ENE trades, flat protected passages inside Sir Francis Drake Channel, and dozens of protected mooring fields create the benchmark winter Caribbean cruising ground. Nanny Cay and Road Town deliver full haul-out capability, SailClear HM Customs entry, and direct jumping-off access east to St. Martin or northwest to the Bahamas.',
+    approachBrief: {
+      chartRef: 'Admiralty BA 2019 / NOAA #25641 (Virgin Islands)',
+      vhfWorking: 'VHF 16 / 68 (Nanny Cay & Village Cay) · 16 (BVI VISAR)',
+      tidalOrWaterNote:
+        'Minimal 1.0–1.5 ft tide. Expect crisp 1.5–2.5 kt tidal currents setting through the narrows at The Dogs, Flanagan Passage, and Soper\'s Hole.',
+      approachHazards: [
+        'Coral heads and submerged boulders flanking The Baths (Virgin Gorda) and Anegada Horseshoe Reef — eyeball navigation in bright sun only.',
+        'High-speed passenger ferries running between Road Town, St. Thomas, and Virgin Gorda.',
+        'Mandatory BVI National Parks Trust permit for daytime white mooring balls at Norman Island caves and The Indians.',
+      ],
+    },
+    marinas: [
+      {
+        name: 'Nanny Cay Resort & Marina',
+        maxDraftFt: 11,
+        maxLoaFt: 140,
+        vhfChannel: 'VHF 68',
+        fuelDock: true,
+        haulOutOrCrane: '70-ton & 50-ton travelifts, full hurricane-cradle boatyard',
+        winterStorage: 'Full hurricane-season dry-storage yard & protected inner slips',
+        skipperTip:
+          'Top bluewater repair, rigging, and provisioning base on Tortola; easy dinghy hop or taxi into Road Town customs.',
+      },
+      {
+        name: 'Village Cay Marina / Road Town',
+        maxDraftFt: 12,
+        maxLoaFt: 200,
+        vhfChannel: 'VHF 16',
+        fuelDock: true,
+        haulOutOrCrane: 'Use Nanny Cay 3 NM west',
+        winterStorage: 'Protected downtown slips',
+        skipperTip:
+          'Steps from Road Town Customs & Immigration ferry terminal and RiteWay supermarket provisioning.',
+      },
+    ],
+    anchorages: [
+      {
+        name: 'The Bight, Norman Island',
+        lat: 18.318,
+        lon: -64.619,
+        depthFt: 22,
+        holding: 'Sand / BoatyBall moorings',
+        shelter: 'Excellent in prevailing ENE trades',
+        note: 'Classic first-night BVI stop directly across the channel from Tortola; lively Willie T and calm inner cove.',
+      },
+      {
+        name: 'North Sound (Virgin Gorda — Bitter End / Saba Rock)',
+        lat: 18.497,
+        lon: -64.364,
+        depthFt: 18,
+        holding: 'Sand / moorings',
+        shelter: 'Bombproof inside barrier reef',
+        note: 'Perfect departure staging lagoon before sailing east across the Anegada Passage to St. Martin.',
+      },
+    ],
+    airport: {
+      iataCode: 'EIS',
+      airportName: 'Terrance B. Lettsome International Airport (Beef Island)',
+      transferMinutes: '20 min taxi to Road Town · 30 min to Nanny Cay (alt: STT + ferry)',
+      crewSwapNote: 'Direct flights to Miami (MIA) and San Juan (SJU); St. Thomas (STT) adds abundant US flights via 45-min ferry.',
+    },
+    provisioningAndShoreside: {
+      groceries: 'RiteWay Food Markets (Road Town & Nanny Cay) with dockside online delivery.',
+      chandlery: 'Budget Marine Nanny Cay, Island Marine Outfitters, and Doyle / Quantum sail lofts.',
+      sundownerSpot: 'Peg Legs Beach Bar at Nanny Cay or Soggy Dollar Bar over on Jost Van Dyke.',
+      layoverSuitability: 'Prime Nov–May cruising base; haul out in hurricane cradles or sail south to Grenada/Curaçao by July.',
+    },
+  },
+  {
+    nodeId: 'bequia-grenadines',
+    regionLabel: 'Caribbean · St. Vincent and the Grenadines',
+    tagline: 'Old-school boatbuilding harbor opening onto Mustique and the Tobago Cays',
+    overview:
+      'Admiralty Bay on Bequia is the beloved soul of the Grenadines: a broad, palm-fringed amphitheater lined with wooden model-boat shops, waterfront bars, and deep sand holding. Clear SVG SailClear customs at Port Elizabeth, top up water and fuel by boat-boy barge, and drop south through Mustique, Canouan, and the turquoise horseshoe reef of the Tobago Cays.',
+    approachBrief: {
+      chartRef: 'Admiralty BA 799 / Imray B32 (Bequia — Admiralty Bay)',
+      vhfWorking: 'VHF 16 / 68 (Bequia Cruisers Net & Boat Services)',
+      tidalOrWaterNote:
+        '1.5–2.0 ft tide. Strong 1.5–2.5 kt west-setting current funnels through Bequia Channel between St. Vincent and Bequia.',
+      approachHazards: [
+        'Belmont Shoal reef projecting off the eastern shore inside Admiralty Bay — stay well clear of the shallow inner ledge.',
+        'Frequent inter-island car ferries swinging sharply toward the Port Elizabeth town pier.',
+        'Gusty 20–25 kt katabatic trade-wind bullets sweeping down the hills of Port Elizabeth; verify scope and snubber.',
+      ],
+    },
+    marinas: [
+      {
+        name: 'Admiralty Bay Mooring & Fuel Barge Basin (Port Elizabeth)',
+        maxDraftFt: 25,
+        maxLoaFt: 180,
+        vhfChannel: 'VHF 68',
+        fuelDock: true,
+        haulOutOrCrane: 'Minor boatyard & sail repair ashore; major haul-out in Grenada',
+        winterStorage: 'Transient anchorage & inspected moorings only',
+        skipperTip:
+          'No fixed yacht marina slips — anchor cleanly off Princess Margaret Beach or pick up a verified mooring ball and hail fuel/water barges on VHF 68.',
+      },
+      {
+        name: 'Blue Lagoon Hotel & Marina (St. Vincent — 9 NM North)',
+        maxDraftFt: 12,
+        maxLoaFt: 130,
+        vhfChannel: 'VHF 68',
+        fuelDock: true,
+        haulOutOrCrane: 'Basic dockside service & rigging support',
+        winterStorage: 'Protected lagoon slips behind reef cut',
+        skipperTip:
+          'Closest stern-to marina slips if needing shore power, laundry, or mainland SVG provisioning.',
+      },
+    ],
+    anchorages: [
+      {
+        name: 'Princess Margaret Beach (Admiralty Bay South)',
+        lat: 13.005,
+        lon: -61.242,
+        depthFt: 20,
+        holding: 'Clean white sand',
+        shelter: 'Excellent in ENE–ESE trades',
+        note: 'Clear water, calm dinghy beach landing, and scenic Belmont Walkway straight into Port Elizabeth.',
+      },
+      {
+        name: 'Tobago Cays Marine Park (26 NM South)',
+        lat: 12.633,
+        lon: -61.356,
+        depthFt: 14,
+        holding: 'White sand behind Horseshoe Reef',
+        shelter: 'Good from ocean swell; breezy trades',
+        note: 'Crown jewel of the Grenadines — green sea turtles, Horseshoe Reef snorkeling, and starry beach barbecues.',
+      },
+    ],
+    airport: {
+      iataCode: 'SVD',
+      airportName: 'Argyle International Airport, St. Vincent (alt: BQU Bequia)',
+      transferMinutes: '60 min Bequia Express ferry to Kingstown + 25 min taxi (15 min to BQU)',
+      crewSwapNote: 'Direct flights from Miami, Toronto, and Barbados into SVD; small charter hops directly into BQU.',
+    },
+    provisioningAndShoreside: {
+      groceries: 'Doris Fresh Food (cruiser favorite), Knights Trading, and the open-air vegetable market.',
+      chandlery: 'Bequia Marina / local rigging & sail lofts; major spares in Grenada (70 NM south).',
+      sundownerSpot: 'Fig Tree, Jack\'s Beach Bar on Princess Margaret Beach, or Frangipani waterfront veranda.',
+      layoverSuitability: 'Unforgettable Dec–May cruising anchor stop; move 70 NM south to Grenada for hurricane season.',
+    },
+  },
+  {
+    nodeId: 'grenada',
+    regionLabel: 'Caribbean · Southern Windward Islands (Below 12.5°N)',
+    tagline: 'Spice Isle hurricane-hole capital with world-class yards and deep sheltered bays',
+    overview:
+      'Sitting at 12°N near the southern edge of the Atlantic hurricane belt, Grenada has become the Eastern Caribbean\'s premier summer haul-out, refit, and cruiser-community sanctuary. From Camper & Nicholsons Port Louis Marina in St. George\'s to the deep fjord-like south-coast bays of Prickly Bay and Clarkes Court, Grenada offers deep-water shelter, skilled tradespeople, and clean downwind launches to Curaçao.',
+    approachBrief: {
+      chartRef: 'Admiralty BA 2821 / Imray B35 (Grenada)',
+      vhfWorking: 'VHF 16 / 14 (Port Louis Marina) · 66 (Grenada Cruisers Net 07:30)',
+      tidalOrWaterNote:
+        '1.5–2.0 ft tide. Watch strong 1.5–2.5 kt west-setting current off Point Salines when rounding from St. George\'s to the south-coast bays.',
+      approachHazards: [
+        'Kick \'em Jenny submarine volcano 5 NM north of Grenada — strictly obey the active maritime exclusion radius (1.5–5 km depending on alert level).',
+        'Unlit coral reefs guarding the narrow south-coast bay entrances (Prickly Bay, Mt. Hartman, Clarkes Court) — enter strictly in daylight.',
+        'Shallow bar off Long Point Shoal and busy cruise ship turning basin outside St. George\'s.',
+      ],
+    },
+    marinas: [
+      {
+        name: 'Camper & Nicholsons Port Louis Marina (St. George\'s)',
+        maxDraftFt: 18,
+        maxLoaFt: 295,
+        vhfChannel: 'VHF 14',
+        fuelDock: true,
+        haulOutOrCrane: 'Adjacent Grenada Marine & Spice Island Marine yards',
+        winterStorage: 'Full-service protected slips year-round',
+        skipperTip:
+          'Onsite customs & immigration clearance office, crystal-clear pool, and easy walk to historic St. George\'s Carenage.',
+      },
+      {
+        name: 'Clarkes Court Boatyard & Marina (South Coast)',
+        maxDraftFt: 14,
+        maxLoaFt: 120,
+        vhfChannel: 'VHF 68',
+        fuelDock: true,
+        haulOutOrCrane: '242-ton travelift — largest yacht hoist in the Southern Caribbean',
+        winterStorage: 'Premier hurricane-season tie-down hardstand storage',
+        skipperTip:
+          'Deeply protected mangrove bay favored by bluewater insurers for Jun–Nov hurricane storage and major refits.',
+      },
+    ],
+    anchorages: [
+      {
+        name: 'Prickly Bay (Lance aux Épines)',
+        lat: 12.002,
+        lon: -61.758,
+        depthFt: 20,
+        holding: 'Sand / mud',
+        shelter: 'Good from E–NE trades; mild south roll',
+        note: 'Heart of Grenada\'s cruiser social scene with onsite customs office, Budget Marine, and lively dinghy dock.',
+      },
+      {
+        name: 'Mount Hartman Bay (Hog Island)',
+        lat: 12.006,
+        lon: -61.737,
+        depthFt: 18,
+        holding: 'Thick mud',
+        shelter: 'Outstanding hurricane-hole shelter',
+        note: 'Protected lagoon tucked behind Hog Island reefs; enter via buoyed Secret Harbour channel in bright sun.',
+      },
+    ],
+    airport: {
+      iataCode: 'GND',
+      airportName: 'Maurice Bishop International Airport',
+      transferMinutes: '10 min taxi to Prickly Bay · 15 min to Port Louis Marina',
+      crewSwapNote: 'Direct flights to Miami, New York (JFK), Toronto, and London (LGW/LHR).',
+    },
+    provisioningAndShoreside: {
+      groceries: 'IGA Real Value, Food Fair (True Blue), and St. George\'s Spice Market.',
+      chandlery: 'Budget Marine (Spice Island & St. David\'s), Turbulence Sail Loft, and Island Water World.',
+      sundownerSpot: 'Prickly Bay Marina tiki bar, Roger\'s Barefoot Beach Bar on Hog Island, or Victory Bar at Port Louis.',
+      layoverSuitability: 'Gold-standard Southern Caribbean Jun–Nov hurricane-season layover and refit hub.',
+    },
+  },
+  {
+    nodeId: 'curacao-abc',
+    regionLabel: 'Caribbean · ABC Islands, Curaçao (Below Hurricane Belt)',
+    tagline: 'Dutch-Caribbean refit fortress and protected lagoon outside the hurricane zone',
+    overview:
+      'Curaçao sits securely below the primary Atlantic hurricane belt at 12°N, making Spanish Water Lagoon and Willemstad\'s industrial boatyards a magnet for bluewater crews year-round. Strong trade winds deliver exhilarating 430 NM downwind runs from Grenada, while Curaçao closes the Grand Caribbean Loop with clean 650 NM passages to Panama and 860 NM runs to Grand Cayman.',
+    approachBrief: {
+      chartRef: 'Netherlands Hydrographic #2212 / Imray E2 (Curaçao)',
+      vhfWorking: 'VHF 16 / 12 (Fort Nassau Port Control) · 67 (Spanish Water)',
+      tidalOrWaterNote:
+        'Minimal 1 ft tide. Strong 1–2 kt west-setting current runs right outside the narrow entrance to Spanish Water and St. Anna Bay.',
+      approachHazards: [
+        'Mandatory VHF 12 check-in with Fort Nassau Port Control before entering St. Anna Bay (Willemstad) — wait for Queen Emma pontoon bridge swing clearances and cruise ships.',
+        'Narrow, S-curved reef entrance into Spanish Water Lagoon — keep dead center on the range markers in daylight.',
+        'Sustained 20–28 kt ENE trades blow across Spanish Water anchorage; set anchor with generous scope in sand/mud.',
+      ],
+    },
+    marinas: [
+      {
+        name: 'Curaçao Marine (Willemstad / Parera)',
+        maxDraftFt: 16,
+        maxLoaFt: 110,
+        vhfChannel: 'VHF 68',
+        fuelDock: true,
+        haulOutOrCrane: '60-ton travelift, full European refit yard & cyclone-free storage',
+        winterStorage: 'Premier below-belt hurricane-season dry storage & liveaboard yard',
+        skipperTip:
+          'Top-rated Dutch-run refit boatyard inside St. Anna Bay; hail Fort Nassau on VHF 12 for Queen Emma bridge opening.',
+      },
+      {
+        name: 'Seru Boca Marina (Santa Barbara / Spanish Water)',
+        maxDraftFt: 14,
+        maxLoaFt: 150,
+        vhfChannel: 'VHF 67',
+        fuelDock: true,
+        haulOutOrCrane: 'Use Curaçao Marine inside Willemstad (8 NM west)',
+        winterStorage: 'Protected resort slips inside Spanish Water Lagoon',
+        skipperTip:
+          'Quiet resort slips tucked inside Spanish Water with fuel, security, and flat water.',
+      },
+    ],
+    anchorages: [
+      {
+        name: 'Spanish Water Lagoon (Anchorage Area A–D)',
+        lat: 12.076,
+        lon: -68.854,
+        depthFt: 20,
+        holding: 'Sand / mud (patchy weed)',
+        shelter: 'Bombproof 360-degree protection',
+        note: 'Obtain official anchoring permit at Port Authority in Willemstad; dinghy to Fisherman\'s Wharf for groceries and buses.',
+      },
+      {
+        name: 'Klein Curaçao (Day/Calm-Weather Stop — 15 NM SE)',
+        lat: 11.988,
+        lon: -68.647,
+        depthFt: 25,
+        holding: 'White sand',
+        shelter: 'Good lee in steady trades',
+        note: 'Uninhabited coral islet with iconic pink lighthouse and crystalline turquoise water on the approach from Bonaire.',
+      },
+    ],
+    airport: {
+      iataCode: 'CUR',
+      airportName: 'Curaçao International Airport (Hato)',
+      transferMinutes: '25–30 min taxi to Willemstad or Spanish Water',
+      crewSwapNote: 'Direct flights to Miami, Charlotte, New York, Toronto, and Amsterdam (KLM daily widebody).',
+    },
+    provisioningAndShoreside: {
+      groceries: 'Albert Heijn Zeelandia, Van den Tweel, and Mangusa Hypermarket (European & US stock).',
+      chandlery: 'Budget Marine Curaçao, Island Water World, and industrial hydraulic/electrical shops in Willemstad.',
+      sundownerSpot: 'Handelskade pastel waterfront in Punda or Zanzibar Beach overlooking Jan Thiel.',
+      layoverSuitability: 'Unbeatable year-round hurricane-free dry-storage and refit base.',
+    },
+  },
+
+  // ── HIGH-LATITUDE NORTH ATLANTIC: MAINE -> NEWFOUNDLAND -> GREENLAND (4) ─────
+  {
+    nodeId: 'bar-harbor-maine',
+    regionLabel: 'U.S. East Coast · Downeast Maine',
+    tagline: 'Granite-walled spruce fjords launching across the Gulf of Maine to Nova Scotia',
+    overview:
+      'Mount Desert Island—home to Acadia National Park, Bar Harbor, Northeast Harbor, and Southwest Harbor—is the quintessential staging ground of Downeast Maine. After threading Long Island Sound and the Cape Cod Canal, S/V Sur La Mer can inspect heavy-weather gear at renowned Maine boatyards before stepping east across the mouth of the Bay of Fundy toward Halifax.',
+    approachBrief: {
+      chartRef: 'NOAA Chart #13318 / #13321 (Frenchman Bay & Mount Desert)',
+      vhfWorking: 'VHF 16 / 09 (Harbormasters & Marinas)',
+      tidalOrWaterNote:
+        '10–12 ft tidal range! Allow generous scope at anchor and never leave dock lines taut on fixed pilings.',
+      approachHazards: [
+        'Dense forests of lobster-pot buoys across every contour shallower than 30 fathoms — maintain sharp bow lookout and sharp shaft line-cutter.',
+        'Sudden thick summer advection fog rolling in over cold 10–12°C Gulf of Maine water.',
+        'Steep granite ledges (Egg Rock, Porcupine Islands) and busy summer cruise tenders in Bar Harbor.',
+      ],
+    },
+    marinas: [
+      {
+        name: 'Northeast Harbor Town Marina',
+        maxDraftFt: 14,
+        maxLoaFt: 160,
+        vhfChannel: 'VHF 09',
+        fuelDock: true,
+        haulOutOrCrane: 'Clifton Dock & full Hinckley / Dysart yards across Somes Sound',
+        winterStorage: 'Seasonal summer slips (May–Oct); indoor storage at Southwest Harbor',
+        skipperTip:
+          'Far better protected than Bar Harbor roadstead; reserve town guest slips or moorings via Dockwa right at opening.',
+      },
+      {
+        name: 'Dysart\'s Great Harbor Marina (Southwest Harbor)',
+        maxDraftFt: 16,
+        maxLoaFt: 180,
+        vhfChannel: 'VHF 09',
+        fuelDock: true,
+        haulOutOrCrane: 'Full Hinckley & Morris Yachts refit yards nearby',
+        winterStorage: 'Heated indoor winter storage at adjacent yards',
+        skipperTip:
+          'Deep-water working harbor with top-tier Downeast marine mechanics, electronics techs, and provisioning.',
+      },
+    ],
+    anchorages: [
+      {
+        name: 'Somes Sound (Valley Cove / Somesville)',
+        lat: 44.331,
+        lon: -68.316,
+        depthFt: 30,
+        holding: 'Mud',
+        shelter: 'Bombproof glacial fjord shelter',
+        note: 'The only true fjord on the U.S. East Coast — sheer Acadia granite cliffs rising straight out of deep calm water.',
+      },
+      {
+        name: 'Bar Harbor Inner Mooring Field (Behind Bar Island)',
+        lat: 44.392,
+        lon: -68.204,
+        depthFt: 18,
+        holding: 'Mud / rented moorings',
+        shelter: 'Fair (exposed to NE–E swell)',
+        note: 'Walk straight ashore into Bar Harbor; note the Bar Island land bridge exposes completely at low tide.',
+      },
+    ],
+    airport: {
+      iataCode: 'BHB',
+      airportName: 'Hancock County–Bar Harbor Airport (alt: BGR Bangor 50m)',
+      transferMinutes: '20 min taxi from BHB · 60 min from BGR Bangor',
+      crewSwapNote: 'Regional flights from Boston (BOS) into BHB; major national flights via Bangor (BGR) or Portland (PWM).',
+    },
+    provisioningAndShoreside: {
+      groceries: 'Hannaford Supermarket (Bar Harbor) and Sawyer\'s Market (Southwest Harbor) plus live lobster pounds.',
+      chandlery: 'Hamilton Marine (Rockland / Searsport) and Southwest Harbor Boatyard supply stores.',
+      sundownerSpot: 'Beal\'s Lobster Pier in Southwest Harbor or Asticou Inn overlooking Northeast Harbor.',
+      layoverSuitability: 'Prime Jun–Sep summer cruising & northbound launch hub; haul indoors before November.',
+    },
+  },
+  {
+    nodeId: 'st-johns-newfoundland',
+    regionLabel: 'North Atlantic · Avalon Peninsula, Newfoundland',
+    tagline: 'Dramatic cliff-lined Narrows fortress and final Canadian jump-off to Greenland',
+    overview:
+      'Slipping through the towering 500-foot red sandstone cliffs of The Narrows beneath Signal Hill brings S/V Sur La Mer into one of the most storied, landlocked harbors on Earth. St. John\'s is the natural staging base after crossing the Scotian Shelf—offering CBSA clearance, heavy-weather marine trades, diesel top-off, and live DMI/CIS ice-chart briefings before committing 845 NM across the Labrador Sea to Greenland.',
+    approachBrief: {
+      chartRef: 'CHS #4846 (St. John\'s Harbour) · Sailing Directions ATL 102',
+      vhfWorking: 'VHF 16 / 11 (St. John\'s VTS — mandatory check-in)',
+      tidalOrWaterNote:
+        '3.5–4.5 ft tide. Maintain mandatory VHF 11 traffic clearance with St. John\'s VTS before entering The Narrows — offshore oil supply vessels pass frequently.',
+      approachHazards: [
+        'Chain Rock and Pancake Shoal guarding the narrow entrance throat — stay dead on the illuminated Fort Amherst leading lights.',
+        'Thick spring and early-summer Grand Banks advection fog and drifting icebergs along Iceberg Alley through mid-June.',
+        'Steep breaking seas outside The Narrows whenever strong E–NE swells oppose harbor outflow.',
+      ],
+    },
+    marinas: [
+      {
+        name: 'St. John\'s Port Authority — Pier 7 / Southside Berth',
+        maxDraftFt: 28,
+        maxLoaFt: 300,
+        vhfChannel: 'VHF 11',
+        fuelDock: true,
+        haulOutOrCrane: 'Commercial crane & diesel mechanics along Southside Road',
+        winterStorage: 'Summer transient berthing (Jun–Sep)',
+        skipperTip:
+          'Arrange visiting-yacht berth ahead with St. John\'s Port Authority; bring extra fender boards for high commercial steel-sheet walls.',
+      },
+      {
+        name: 'Royal Newfoundland Yacht Club (Long Pond, Conception Bay)',
+        maxDraftFt: 11,
+        maxLoaFt: 70,
+        vhfChannel: 'VHF 68',
+        fuelDock: true,
+        haulOutOrCrane: 'Travelift & active local bluewater club support',
+        winterStorage: 'Full dry-land winter haul-out (20 km west of downtown)',
+        skipperTip:
+          'Welcoming reciprocal yacht club with floating docks, showers, and quiet shelter away from downtown commercial shipping.',
+      },
+    ],
+    anchorages: [
+      {
+        name: 'Bay Bulls (20 NM South of St. John\'s)',
+        lat: 47.311,
+        lon: -52.809,
+        depthFt: 28,
+        holding: 'Mud / sand',
+        shelter: 'Good from W–N; open to SE swell',
+        note: 'Classic waiting bay before The Narrows with humpback whales, puffin colonies, and clear coastal views.',
+      },
+      {
+        name: 'Holyrood Marina / Conception Bay Head',
+        lat: 47.392,
+        lon: -53.133,
+        depthFt: 22,
+        holding: 'Mud',
+        shelter: 'Good in S–W winds',
+        note: 'Deep sheltered fjord-like arm west of Cape St. Francis when rounding north toward Labrador.',
+      },
+    ],
+    airport: {
+      iataCode: 'YYT',
+      airportName: "St. John's International Airport",
+      transferMinutes: '15 min taxi straight to downtown Harbour waterfront',
+      crewSwapNote: 'Direct flights to Toronto, Halifax, Montreal, Ottawa, and seasonal London/Dublin links.',
+    },
+    provisioningAndShoreside: {
+      groceries: 'Sobeys, Dominion, and Costco St. John\'s for full high-latitude passage provisioning.',
+      chandlery: 'Mercer\'s Marine, E.C. Boone, and commercial offshore survival/safety gear outfitters.',
+      sundownerSpot: 'George Street pubs or YellowBelly Brewery steps from the harbor wall.',
+      layoverSuitability: 'Prime Jul–Aug Arctic staging hub; exit south before late-September North Atlantic gales.',
+    },
+  },
+  {
+    nodeId: 'qaqortoq-greenland',
+    regionLabel: 'Subarctic North Atlantic · South Greenland',
+    tagline: 'Colorful granite fjord port of entry beyond Cape Farewell\'s Storisen ice',
+    overview:
+      'Qaqortoq—the largest town in South Greenland—greets vessels emerging from the 845 NM Labrador Sea crossing with pastel Nordic timber houses clinging to glaciated hills. As an official Greenland Police and Joint Arctic Command Port of Entry, it provides calm pontoon berthing, clean fuel, supermarket resupply, and protected inner-fjord leads heading north toward Nuuk.',
+    approachBrief: {
+      chartRef: 'Danish Geodata Agency (GST) #1132 / #1145 (Qaqortoq Approaches)',
+      vhfWorking: 'VHF 16 / 12 (Qaqortoq Port) · GREENPOS mandatory reporting',
+      tidalOrWaterNote:
+        '8–10 ft spring tide range. Monitor DMI Greenland satellite ice charts daily — multi-year Storisen pack ice rounds Cape Farewell into Julianehaab Bight until late June/early July.',
+      approachHazards: [
+        'Storisen pack ice and dense brash/growlers drifting across Julianehaab Bight — enter strictly on fresh DMI Sentinel-1 radar ice imagery.',
+        'Sudden fierce katabatic Foehn winds (Piteraq-style gusts 40–55 kts) pouring off the Greenland ice cap down steep fjords.',
+        'Uncharted pinnacle rocks outside surveyed fjord centerlines — stick strictly to Danish GST recommended tracks.',
+      ],
+    },
+    marinas: [
+      {
+        name: 'Qaqortoq Inner Harbour Yacht Pontoons',
+        maxDraftFt: 16,
+        maxLoaFt: 85,
+        vhfChannel: 'VHF 16',
+        fuelDock: true,
+        haulOutOrCrane: 'Local shipyard crane & commercial welding/diesel support',
+        winterStorage: 'Ice-bound winter harbor — summer visits Jul–Sep only',
+        skipperTip:
+          'Clear in immediately with Greenland Police (Politiit) and file daily GREENPOS reports; raft cleanly alongside visiting expedition yachts.',
+      },
+      {
+        name: 'Narsaq / Narsarsuaq Inner Fjord Quay (25–55 NM NE)',
+        maxDraftFt: 18,
+        maxLoaFt: 100,
+        vhfChannel: 'VHF 16',
+        fuelDock: true,
+        haulOutOrCrane: 'Basic harbor crane only',
+        winterStorage: 'Summer transit stop only',
+        skipperTip:
+          'Deep inland fjord anchorage near Norse Brattahlid ruins and UAK airport — watch dense glacial brash ice near the glacier tongue.',
+      },
+    ],
+    anchorages: [
+      {
+        name: 'Hvalsey Fjord (Norse Church Ruins — 10 NM NE)',
+        lat: 60.827,
+        lon: -45.785,
+        depthFt: 28,
+        holding: 'Mud / clay',
+        shelter: 'Good from sea swell; watch katabatic gusts',
+        note: 'Anchor below the best-preserved 14th-century Norse stone church ruins in Greenland.',
+      },
+      {
+        name: 'Uunartoq Island Hot Springs Cove (24 NM SE)',
+        lat: 60.514,
+        lon: -45.327,
+        depthFt: 26,
+        holding: 'Sand / kelp (check carefully)',
+        shelter: 'Fair in settled summer weather',
+        note: 'Natural geothermal 38°C outdoor pools overlooking drifting icebergs in the fjord.',
+      },
+    ],
+    airport: {
+      iataCode: 'UAK',
+      airportName: 'Narsarsuaq Airport (South Greenland Hub)',
+      transferMinutes: '90 min coastal Disko Line ferry or 20 min Air Greenland helicopter from Qaqortoq',
+      crewSwapNote: 'Connects via Air Greenland to Nuuk (GOH) and seasonal Reykjavik / Copenhagen flights.',
+    },
+    provisioningAndShoreside: {
+      groceries: 'Pisiffik and Brugseni supermarkets well stocked with Danish staples, fresh fish, and dry goods.',
+      chandlery: 'Stark / Polar Oil harbor hardware & diesel; carry full spare parts kit from Newfoundland.',
+      sundownerSpot: 'Hotel Qaqortoq terrace overlooking the colorful harbor and drifting fjord bergs.',
+      layoverSuitability: 'Peak summer expedition port (Jul–early Sep); depart south before October freeze-up.',
+    },
+  },
+  {
+    nodeId: 'nuuk-greenland',
+    regionLabel: 'Subarctic North Atlantic · West Greenland (64°N)',
+    tagline: 'Arctic capital framing the colossal granite fjord labyrinth of Nuup Kangerlua',
+    overview:
+      'Nuuk crowns the 1,880 NM Maine-to-Greenland summer voyage at 64°10\'N. Backed by the Sermitsiaq mountain peak and one of the largest fjord systems on the planet, Greenland\'s capital pairs modern Nordic dining, international jet flights (GOH), Joint Arctic Command SAR coordination, and full shipyard/fuel services with ice-free summer cruising right up to the edge of the inland ice sheet.',
+    approachBrief: {
+      chartRef: 'Danish Geodata Agency (GST) #1311 / #1320 (Nuuk & Godthaabsfjord)',
+      vhfWorking: 'VHF 16 / 12 (Nuuk Port Control) · GREENPOS / Aasiaat Radio',
+      tidalOrWaterNote:
+        '12–15 ft spring tide range! Strong 2–4 kt tidal streams run through the outer skerries into Nuup Kangerlua.',
+      approachHazards: [
+        'Low, dark granite skerries (Kokøerne / Outer Islands) lining the Davis Strait approach — maintain strict radar/chart discipline in fog.',
+        'Calved icebergs and submerged growlers drifting out of Godthaabsfjord (Nuup Kangerlua) across the shipping channel.',
+        'Large tidal drop inside Colonial Harbour — use floating pontoons at Qinngorput or tend long springs carefully on fixed walls.',
+      ],
+    },
+    marinas: [
+      {
+        name: 'Nuuk Colonial Harbour & Atlantic Pier Yacht Basin',
+        maxDraftFt: 20,
+        maxLoaFt: 150,
+        vhfChannel: 'VHF 12',
+        fuelDock: true,
+        haulOutOrCrane: 'Nuuk Shipyard (commercial slipway, welding, marine hydraulics)',
+        winterStorage: 'Summer berthing Jul–Sep (winter ice-prone)',
+        skipperTip:
+          'Check in with Nuuk Port Control on VHF 12 and confirm GREENPOS closure; walkable to cafes, museum, and chandlery.',
+      },
+      {
+        name: 'Qinngorput Small Boat & Yacht Pontoon Basin',
+        maxDraftFt: 14,
+        maxLoaFt: 75,
+        vhfChannel: 'VHF 16',
+        fuelDock: true,
+        haulOutOrCrane: 'Coordinate with Nuuk Shipyard in main harbor',
+        winterStorage: 'Summer floating pontoons (Jul–Sep)',
+        skipperTip:
+          'Modern floating docks sheltered from container-port surge with easy tidal adjustment for 14-ft swings.',
+      },
+    ],
+    anchorages: [
+      {
+        name: 'Qoornoq Abandoned Settlement (Nuup Kangerlua — 26 NM NE)',
+        lat: 64.534,
+        lon: -51.095,
+        depthFt: 30,
+        holding: 'Mud / sand',
+        shelter: 'Excellent inside sheltered island bight',
+        note: 'Deep inside Nuuk\'s towering fjord network with humpback whales, Arctic char streams, and midnight twilight.',
+      },
+      {
+        name: 'Kapisillit Fjord Head (45 NM NE of Nuuk)',
+        lat: 64.436,
+        lon: -50.273,
+        depthFt: 26,
+        holding: 'Silt / mud',
+        shelter: 'Excellent inner-fjord shelter',
+        note: 'Warmer continental summer microclimate near the Icefjord viewpoint; keep ice watch on anchor.',
+      },
+    ],
+    airport: {
+      iataCode: 'GOH',
+      airportName: 'Nuuk International Airport (Expanded Jet Runway)',
+      transferMinutes: '10–15 min taxi to Colonial Harbour',
+      crewSwapNote: 'Direct international jet flights to Copenhagen (CPH), Reykjavik (KEF), and seasonal North America links.',
+    },
+    provisioningAndShoreside: {
+      groceries: 'Pisiffik Nuuk Center, Brugseni, and Kalaaliaraq local fish & Arctic market.',
+      chandlery: 'Stark Marine, Polar Oil, and full Nordic commercial marine electronics/diesel services.',
+      sundownerSpot: 'Godthaab Bryghus craft brewery or Katuaq cultural waterfront under subarctic golden twilight.',
+      layoverSuitability: 'Prime Jul–Aug expedition terminus and crew-change hub; depart south by early September.',
+    },
+  },
 ];
 
 export const NETWORK_PORT_DOSSIER_MAP: ReadonlyMap<string, NetworkPortDossier> =

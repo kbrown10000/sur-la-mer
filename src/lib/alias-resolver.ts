@@ -96,6 +96,11 @@ const BASIN_PRIMARY_NODE_ID: ReadonlyMap<string, string> = new Map([
   ['caribbean', 'st-martin'],
   ['upper-great-lakes', 'chicago-monroe'],
   ['mediterranean', 'amalfi-italy'],
+  ['central-pacific', 'honolulu-hawaii'],
+  ['south-pacific', 'tahiti-papeete'],
+  ['eastern-mediterranean', 'athens-cyclades'],
+  ['adriatic', 'split-croatia'],
+  ['subarctic-atlantic', 'nuuk-greenland'],
 ]);
 
 export interface DestinationResolutionResult {

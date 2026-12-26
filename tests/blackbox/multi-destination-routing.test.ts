@@ -209,8 +209,8 @@ describe('Black-Box: Multi-Destination Route Modeling (Voyages A, B, C & Flagshi
     expect(search.candidates[0].totalLayoverDays).toBeGreaterThan(0);
   });
 
-  it('Flagship parity (sb-to-amalfi-2027) and Multi-Leg GPX 1.1 + Float Plan across all 5 curated presets', () => {
-    expect(CURATED_VOYAGE_PRESETS).toHaveLength(5);
+  it('Flagship parity (sb-to-amalfi-2027) and Multi-Leg GPX 1.1 + Float Plan across all 9 curated presets', () => {
+    expect(CURATED_VOYAGE_PRESETS).toHaveLength(9);
     expect(FLAGSHIP_VOYAGE_SCENARIO.corridorRefs).toHaveLength(11);
 
     const flagshipTimeline = computeVoyageTimeline(

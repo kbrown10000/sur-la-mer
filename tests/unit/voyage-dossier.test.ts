@@ -110,8 +110,8 @@ describe('Voyage Printable Passage Dossier Compiler & Vector Schematic', () => {
     ).toBe(true);
   });
 
-  it('normalizes all 34 network ports cleanly (both 12 flagship ports and 22 network ports)', () => {
-    expect(NAV_NODES.length).toBe(34);
+  it('normalizes all 50 network ports cleanly (both 12 flagship ports and 38 network ports)', () => {
+    expect(NAV_NODES.length).toBe(50);
     for (const node of NAV_NODES) {
       const entry = normalizePrintablePortDossier(node.id);
       expect(entry, `Normalized dossier missing for ${node.id}`).not.toBeNull();
@@ -382,8 +382,8 @@ describe('Voyage Printable Passage Dossier Compiler & Vector Schematic', () => {
     );
   });
 
-  it('emits zero Unicode emojis (including Regional Indicator flags) across all 34 port dossiers and all 5 curated presets', () => {
-    expect(NAV_NODES.length).toBe(34);
+  it('emits zero Unicode emojis (including Regional Indicator flags) across all 50 port dossiers and all 9 curated presets', () => {
+    expect(NAV_NODES.length).toBe(50);
     for (const node of NAV_NODES) {
       const entry = normalizePrintablePortDossier(node.id);
       expect(entry).not.toBeNull();
@@ -398,7 +398,7 @@ describe('Voyage Printable Passage Dossier Compiler & Vector Schematic', () => {
     expect(amalfi?.regionLabel).not.toContain('🇮🇹');
     expect(amalfi?.regionLabel).toContain('Campania, Italy');
 
-    expect(CURATED_VOYAGE_PRESETS.length).toBe(5);
+    expect(CURATED_VOYAGE_PRESETS.length).toBe(9);
     for (const preset of CURATED_VOYAGE_PRESETS) {
       const tl = computeVoyageTimeline(
         preset,

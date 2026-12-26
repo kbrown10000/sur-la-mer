@@ -273,13 +273,13 @@ describe('Multi-Voyage SQL Migration, Scenarios API & Cross-Voyage Isolation', (
 
     const scenarioId = createdJson.scenario.id as string;
 
-    // GET list without filters returns all 5 curatedPresets + saved scenario
+    // GET list without filters returns all 9 curatedPresets + saved scenario
     const listAllRes = await scenariosGET(
       makeJsonReq('http://localhost:3000/api/voyages/scenarios', 'GET')
     );
     expect(listAllRes.status).toBe(200);
     const listAll = await listAllRes.json();
-    expect(listAll.curatedPresets).toHaveLength(5);
+    expect(listAll.curatedPresets).toHaveLength(9);
     expect(listAll.scenarios).toHaveLength(1);
     expect(JSON.stringify(listAll)).not.toContain('SECRET-PHONE-555-0199');
 

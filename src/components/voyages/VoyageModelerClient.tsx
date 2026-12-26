@@ -133,6 +133,17 @@ const QUICK_DESTINATION_SUGGESTIONS = [
   'Halifax',
   'Miami',
   'Santa Barbara',
+  'Hawaii',
+  'Tahiti',
+  'Fiji',
+  'Greece',
+  'Croatia',
+  'BVI',
+  'Grenada',
+  'Curaçao',
+  'Maine',
+  'Newfoundland',
+  'Greenland',
 ];
 
 const VIA_WAYPOINT_CHIPS = [

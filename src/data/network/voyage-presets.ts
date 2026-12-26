@@ -14,6 +14,8 @@ export const VOYAGE_A2_SCENARIO: VoyageScenario = {
   id: 'sb-to-lake-america-seaway',
   slug: 'sb-to-lake-america-seaway',
   title: 'Santa Barbara → Toronto (Lake Ontario / NOAA: Lake America via Seaway)',
+  shortTitle: 'Pacific → Lake Ontario (Seaway)',
+  regionGroup: 'americas-lakes',
   tagline:
     '7,082 NM mast-up single-season route: Pacific trunk → Panama Canal → Gulf/Florida spring staging → Gulf Stream → Halifax → St. Lawrence Seaway (7 MLO locks) → Toronto.',
   isFlagship: false,
@@ -65,6 +67,8 @@ export const VOYAGE_B1_SCENARIO: VoyageScenario = {
   id: 'fl-to-toronto-seaway',
   slug: 'fl-to-toronto-seaway',
   title: 'Florida (Miami) → Toronto via St. Lawrence Seaway (Mast-Up)',
+  shortTitle: 'Gulf Stream & Seaway Express',
+  regionGroup: 'americas-lakes',
   tagline:
     '2,620 NM sole mast-up, deep-draft route from Florida into Lake Ontario / Lake America: Gulf Stream to Halifax, Gulf of St. Lawrence, and 7 MLO Seaway locks (no Welland Canal).',
   isFlagship: false,
@@ -95,6 +99,8 @@ export const VOYAGE_B2_SCENARIO: VoyageScenario = {
   id: 'fl-to-toronto-erie',
   slug: 'fl-to-toronto-erie',
   title: 'Florida (Miami) → Toronto via Hudson & Erie–Oswego Canals (Mast-Down)',
+  shortTitle: 'Hudson & Erie Canal Shortcut',
+  regionGroup: 'americas-lakes',
   tagline:
     '1,468 NM conditional mast-down shortcut: Offshore Atlantic to NYC (skipping blocked ICW), Hudson River to Catskill (unstep 64\'6" spar), 30 free NYS locks to Oswego, and Lake Ontario.',
   isFlagship: false,
@@ -122,6 +128,8 @@ export const VOYAGE_C1_SCENARIO: VoyageScenario = {
   id: 'gibraltar-to-toronto-trades',
   slug: 'gibraltar-to-toronto-trades',
   title: 'Gibraltar → Toronto via Trade-Wind Southern Arc & Caribbean Winter Layover',
+  shortTitle: 'Trade-Wind Return: Gibraltar to Toronto',
+  regionGroup: 'atlantic-caribbean',
   tagline:
     '6,600 NM mast-up multi-season voyage spanning two calendar years: Canaries NE Trades → St. Lucia → St. Martin winter layover (resuming late May) → Bermuda → Halifax → St. Lawrence Seaway → Toronto.',
   isFlagship: false,
@@ -168,8 +176,127 @@ export const VOYAGE_C1_SCENARIO: VoyageScenario = {
   },
 };
 
+export const VOYAGE_PACIFIC_SCENARIO: VoyageScenario = {
+  id: 'sb-to-south-pacific',
+  slug: 'sb-to-south-pacific',
+  title: 'Santa Barbara → Hawaii → Marquesas → Tahiti → Fiji (South Pacific)',
+  shortTitle: 'Santa Barbara → South Pacific & Fiji',
+  regionGroup: 'pacific',
+  tagline:
+    '7,060 NM mast-up bluewater Pacific crossing: Transpac NE trades to Honolulu, across the ITCZ to Nuku Hiva, Tuamotu atoll passes to Tahiti, and across the ±180° dateline to Port Denarau, Fiji before cyclone season.',
+  isFlagship: false,
+  isCuratedPreset: true,
+  vesselProfileId: 'jeanneau-so-49',
+  originNodeId: 'santa-barbara',
+  destinationNodeId: 'denarau-fiji',
+  defaultStartDateIso: '2028-04-20',
+  corridorRefs: [
+    { edgeId: 'sb-to-hawaii', direction: 'forward', anchorNightsAtDest: 12 },
+    { edgeId: 'hawaii-to-marquesas', direction: 'forward', anchorNightsAtDest: 10 },
+    { edgeId: 'marquesas-to-tahiti', direction: 'forward', anchorNightsAtDest: 12 },
+    { edgeId: 'tahiti-to-fiji', direction: 'forward', anchorNightsAtDest: 0 },
+  ],
+  layovers: [],
+  bounds: {
+    lonMin: 173.0,
+    lonMax: 245.0,
+    latMin: -23.0,
+    latMax: 38.0,
+  },
+};
+
+export const VOYAGE_EASTERN_MED_SCENARIO: VoyageScenario = {
+  id: 'gibraltar-to-greece-croatia',
+  slug: 'gibraltar-to-greece-croatia',
+  title: 'Gibraltar → Mallorca → Amalfi → Sicily → Corfu → Split (Eastern Med & Adriatic)',
+  shortTitle: 'Gibraltar → Sicily, Greece & Croatia',
+  regionGroup: 'mediterranean',
+  tagline:
+    '1,820 NM mast-up sunlit Mediterranean & Adriatic grand tour: Balearics, Tyrrhenian cliffs, Strait of Messina tidal gate, Syracuse, Ionian Greece (Corfu), and the Dalmatian islands to Split (Athens/Cyclades 1-click reachable).',
+  isFlagship: false,
+  isCuratedPreset: true,
+  vesselProfileId: 'jeanneau-so-49',
+  originNodeId: 'gibraltar',
+  destinationNodeId: 'split-croatia',
+  defaultStartDateIso: '2028-05-15',
+  corridorRefs: [
+    { edgeId: 'gibraltar-to-mallorca', direction: 'forward', anchorNightsAtDest: 4 },
+    { edgeId: 'mallorca-to-amalfi', direction: 'forward', anchorNightsAtDest: 4 },
+    { edgeId: 'amalfi-to-sicily', direction: 'forward', anchorNightsAtDest: 3 },
+    { edgeId: 'syracuse-to-corfu', direction: 'forward', anchorNightsAtDest: 4 },
+    { edgeId: 'corfu-to-split', direction: 'forward', anchorNightsAtDest: 0 },
+  ],
+  layovers: [],
+  bounds: {
+    lonMin: -6.5,
+    lonMax: 25.0,
+    latMin: 35.0,
+    latMax: 44.8,
+  },
+};
+
+export const VOYAGE_CARIBBEAN_ARC_SCENARIO: VoyageScenario = {
+  id: 'caribbean-island-hop',
+  slug: 'caribbean-island-hop',
+  title: 'BVI → St. Martin → Antigua → St. Lucia → Grenadines → Grenada → Curaçao (ABCs)',
+  shortTitle: 'BVI → Grenadines & Curaçao Arc',
+  regionGroup: 'caribbean',
+  tagline:
+    '940 NM mast-up winter trade-wind island-hopping arc down the Leewards and Windwards into the below-hurricane-belt refuges of Grenada and Curaçao.',
+  isFlagship: false,
+  isCuratedPreset: true,
+  vesselProfileId: 'jeanneau-so-49',
+  originNodeId: 'tortola-bvi',
+  destinationNodeId: 'curacao-abc',
+  defaultStartDateIso: '2028-01-15',
+  corridorRefs: [
+    { edgeId: 'st-martin-to-bvi', direction: 'reverse', anchorNightsAtDest: 3 },
+    { edgeId: 'antigua-to-st-martin', direction: 'reverse', anchorNightsAtDest: 4 },
+    { edgeId: 'st-lucia-to-antigua', direction: 'reverse', anchorNightsAtDest: 3 },
+    { edgeId: 'st-lucia-to-grenadines', direction: 'forward', anchorNightsAtDest: 4 },
+    { edgeId: 'grenadines-to-grenada', direction: 'forward', anchorNightsAtDest: 3 },
+    { edgeId: 'grenada-to-curacao', direction: 'forward', anchorNightsAtDest: 0 },
+  ],
+  layovers: [],
+  bounds: {
+    lonMin: -70.5,
+    lonMax: -59.8,
+    latMin: 11.0,
+    latMax: 19.6,
+  },
+};
+
+export const VOYAGE_GREENLAND_SCENARIO: VoyageScenario = {
+  id: 'maine-to-greenland',
+  slug: 'maine-to-greenland',
+  title: "Bar Harbor, Maine → Halifax → St. John's → Qaqortoq → Nuuk (Greenland)",
+  shortTitle: 'Maine → Newfoundland & Greenland',
+  regionGroup: 'north-atlantic',
+  tagline:
+    '1,880 NM high-latitude summer expedition: Downeast Maine granite coves, Nova Scotia, Newfoundland\'s Iceberg Alley, Labrador Sea crossing, and Greenland\'s West Coast fjords to Nuuk.',
+  isFlagship: false,
+  isCuratedPreset: true,
+  vesselProfileId: 'jeanneau-so-49',
+  originNodeId: 'bar-harbor-maine',
+  destinationNodeId: 'nuuk-greenland',
+  defaultStartDateIso: '2028-06-28',
+  corridorRefs: [
+    { edgeId: 'maine-to-halifax', direction: 'forward', anchorNightsAtDest: 3 },
+    { edgeId: 'halifax-to-st-johns', direction: 'forward', anchorNightsAtDest: 3 },
+    { edgeId: 'st-johns-to-qaqortoq', direction: 'forward', anchorNightsAtDest: 4 },
+    { edgeId: 'qaqortoq-to-nuuk', direction: 'forward', anchorNightsAtDest: 0 },
+  ],
+  layovers: [],
+  bounds: {
+    lonMin: -70.0,
+    lonMax: -44.0,
+    latMin: 42.5,
+    latMax: 65.5,
+  },
+};
+
 /**
- * Exactly 5 canonical curated voyage presets powering /voyages and legacy API validation.
+ * 9 canonical curated voyage presets powering /voyages and global cruising-ground discovery.
  */
 export const CURATED_VOYAGE_PRESETS: VoyageScenario[] = [
   FLAGSHIP_VOYAGE_SCENARIO,
@@ -177,6 +304,10 @@ export const CURATED_VOYAGE_PRESETS: VoyageScenario[] = [
   VOYAGE_B1_SCENARIO,
   VOYAGE_B2_SCENARIO,
   VOYAGE_C1_SCENARIO,
+  VOYAGE_PACIFIC_SCENARIO,
+  VOYAGE_EASTERN_MED_SCENARIO,
+  VOYAGE_CARIBBEAN_ARC_SCENARIO,
+  VOYAGE_GREENLAND_SCENARIO,
 ];
 
 export interface VoyageVariantSummary {
@@ -191,7 +322,7 @@ export interface VoyageVariantSummary {
 
 /**
  * Read-only reference metadata for secondary corridor variants (A1/A3/A4, C2/C3)
- * modeled directly by the 46-edge graph while keeping CURATED_VOYAGE_PRESETS at exactly 5 presets.
+ * modeled directly by the 70-edge graph alongside the 9 curated presets.
  */
 export const VOYAGE_VARIANT_SUMMARIES: readonly VoyageVariantSummary[] = [
   {
