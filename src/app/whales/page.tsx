@@ -2,6 +2,7 @@ import React, { Suspense } from 'react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import WhaleAtlasClient from '@/components/whales/WhaleAtlasClient';
+import WhaleMigrationPacingBand from '@/components/whales/WhaleMigrationPacingBand';
 import { buildSocialMetadata } from '@/lib/social-metadata';
 import {
   Compass,
@@ -44,7 +45,7 @@ function WhaleAtlasSkeleton() {
 /**
  * Whales of the Voyage Atlas Page.
  * Server component delivering the sunlit hero, Suspense-wrapped interactive atlas,
- * ethical seamanship guidelines, and closing pelagic CTA band.
+ * migration pacing guide, ethical seamanship guidelines, and closing pelagic CTA band.
  * Follows DESIGN.md: Sunlit Hydrographic Chartroom aesthetic with zero raw Unicode emojis.
  */
 export default function WhalesPage() {
@@ -66,9 +67,10 @@ export default function WhalesPage() {
           <p className="font-sans text-base sm:text-lg text-[#2D4E5E] leading-relaxed mb-6">
             Along <em>S/V Sur La Mer</em>&apos;s passage from Santa Barbara through the Panama Canal to the Amalfi Coast
             (Late October 2027 – August 2028), the yacht transits some of the most prolific cetacean habitats
-            on Earth. From autumn feeding aggregations in the Channel Islands and tropical calving bays in Costa Rica
-            to the 3,000-meter abyssal trenches of the Azores Whale Triangle and Gibraltar&apos;s resident pilot whales,
-            this atlas charts the exact seasonal reality of our crossing.
+            on Earth. From Eastern Pacific gray whales migrating past Santa Barbara and Magdalena Bay and
+            humpbacks in Costa Rica&apos;s tropical calving bays to deep-diving sperm whales in the Azores
+            Whale Triangle and Gibraltar&apos;s resident pilot whales, this atlas charts the exact seasonal
+            reality of our crossing.
           </p>
 
           {/* Quick Telemetry Indicators */}
@@ -99,7 +101,10 @@ export default function WhalesPage() {
         <WhaleAtlasClient />
       </Suspense>
 
-      {/* 3. Responsible Whale Seamanship & Watchstanding Band */}
+      {/* 3. Migration Biology & Route Pacing Educational Band */}
+      <WhaleMigrationPacingBand />
+
+      {/* 4. Responsible Whale Seamanship & Watchstanding Band */}
       <section className="py-16 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto border-t border-[#D4D7C5]">
         <div className="max-w-4xl mx-auto mb-10 text-center">
           <p className="font-mono text-xs uppercase tracking-widest text-[#8C6B2C] mb-2 font-bold">

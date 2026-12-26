@@ -19,7 +19,11 @@ import {
   ROUTE_TRACK,
 } from '@/data/route-track';
 import { projectMercator } from '@/lib/voyage-math';
-import { getZoneTierForSpecies, getZonesForSpecies } from '@/lib/whales-geojson';
+import {
+  getZonesForSpecies,
+  getLeadSpeciesColorForZone,
+  computeSpeciesZonesBounds,
+} from '@/lib/whales-geojson';
 import { Plus, Minus, RotateCcw } from 'lucide-react';
 
 export interface WhaleFlatChartCanvasProps {
@@ -68,7 +72,7 @@ export default function WhaleFlatChartCanvas({
     );
   }, [selectedSpecies]);
 
-  // Center canvas on selected theater or zone
+  // Center canvas on selected zone, theater, or species
   useEffect(() => {
     if (!containerRef.current) return;
     const { clientWidth: W, clientHeight: H } = containerRef.current;
@@ -101,10 +105,34 @@ export default function WhaleFlatChartCanvas({
       }
     }
 
+    if (selectedSpecies !== 'all' && W > 0 && H > 0) {
+      const bounds = computeSpeciesZonesBounds(selectedSpecies);
+      if (bounds) {
+        const [[minLon, minLat], [maxLon, maxLat]] = bounds;
+        const midLon = (minLon + maxLon) / 2;
+        const midLat = (minLat + maxLat) / 2;
+        const [mx, my] = projectMercator(midLon, midLat, W, H);
+        const [x1, y1] = projectMercator(minLon, maxLat, W, H);
+        const [x2, y2] = projectMercator(maxLon, minLat, W, H);
+        const spanX = Math.max(1, Math.abs(x2 - x1));
+        const spanY = Math.max(1, Math.abs(y2 - y1));
+        const targetZoom = Math.max(
+          1,
+          Math.min(2.8, Math.min((W * 0.72) / spanX, (H * 0.72) / spanY))
+        );
+        setZoom(targetZoom);
+        setPan({
+          x: W / 2 - mx * targetZoom,
+          y: H / 2 - my * targetZoom,
+        });
+        return;
+      }
+    }
+
     // Default global view
     setZoom(1);
     setPan({ x: 0, y: 0 });
-  }, [selectedTheaterId, selectedZoneId]);
+  }, [selectedSpecies, selectedTheaterId, selectedZoneId]);
 
   // Main rendering routine
   useEffect(() => {
@@ -246,12 +274,8 @@ export default function WhaleFlatChartCanvas({
       if (selectedSpecies !== 'all') {
         const sp = WHALE_SPECIES.find((s) => s.id === selectedSpecies);
         if (sp) zoneColor = sp.color;
-      } else if (zone.speciesPresence.length > 0) {
-        const peakPres = zone.speciesPresence.find((p) => p.tier === 'peak');
-        const sp = WHALE_SPECIES.find(
-          (s) => s.id === (peakPres ? peakPres.speciesId : zone.speciesPresence[0].speciesId)
-        );
-        if (sp) zoneColor = sp.color;
+      } else {
+        zoneColor = getLeadSpeciesColorForZone(zone);
       }
 
       ctx.beginPath();

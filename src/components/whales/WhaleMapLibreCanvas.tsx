@@ -20,6 +20,8 @@ import {
   TERRAIN_SOURCE_ID,
 } from '@/lib/maplibre-style';
 import {
+  FULL_VOYAGE_WHALE_BOUNDS,
+  computeSpeciesZonesBounds,
   buildWhaleZonesGeoJSON,
   buildWhaleZoneCentroidsGeoJSON,
   buildMigrationCorridorsGeoJSON,
@@ -76,6 +78,9 @@ export default function WhaleMapLibreCanvas({
   const onWebGLErrorRef = useRef(onWebGLError);
   onWebGLErrorRef.current = onWebGLError;
 
+  const selectedSpeciesRef = useRef(selectedSpecies);
+  selectedSpeciesRef.current = selectedSpecies;
+
   // Initialize MapLibre GL map
   useEffect(() => {
     const container = containerRef.current;
@@ -123,22 +128,36 @@ export default function WhaleMapLibreCanvas({
     map.on('load', () => {
       isLoadedRef.current = true;
 
+      const currentSpecies = selectedSpeciesRef.current;
+
       // 1. Whale Habitats Polygon Fill & Stroke Source
       map.addSource(SOURCES.zones, {
         type: 'geojson',
-        data: buildWhaleZonesGeoJSON(WHALE_ZONES, selectedSpecies),
+        data: buildWhaleZonesGeoJSON(WHALE_ZONES, currentSpecies),
       });
 
       // 2. Migration Corridors LineStrings Source
       map.addSource(SOURCES.corridors, {
         type: 'geojson',
-        data: buildMigrationCorridorsGeoJSON(WHALE_MIGRATION_CORRIDORS, selectedSpecies),
+        data: buildMigrationCorridorsGeoJSON(WHALE_MIGRATION_CORRIDORS, currentSpecies),
       });
 
       // 3. Zone Centroids Points Source
       map.addSource(SOURCES.centroids, {
         type: 'geojson',
-        data: buildWhaleZoneCentroidsGeoJSON(WHALE_ZONES, selectedSpecies),
+        data: buildWhaleZoneCentroidsGeoJSON(WHALE_ZONES, currentSpecies),
+      });
+
+      // Fit full voyage bounds (or active species bounds) immediately without clipping California/Baja
+      const initialBounds =
+        currentSpecies !== 'all'
+          ? computeSpeciesZonesBounds(currentSpecies) ?? FULL_VOYAGE_WHALE_BOUNDS
+          : FULL_VOYAGE_WHALE_BOUNDS;
+      map.fitBounds(initialBounds, {
+        padding: isCompact ? 24 : { top: 48, bottom: 48, left: 36, right: 36 },
+        pitch: 0,
+        bearing: 0,
+        duration: 0,
       });
 
       // Add Corridors Line Layer
@@ -304,7 +323,7 @@ export default function WhaleMapLibreCanvas({
     }
   }, [selectedZoneId]);
 
-  // Camera animation when theater or zone changes
+  // Camera animation when species, theater, or zone changes
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !isLoadedRef.current) return;
@@ -355,29 +374,40 @@ export default function WhaleMapLibreCanvas({
       }
     }
 
-    // Default global overview
-    const isCompact = typeof window !== 'undefined' && window.innerWidth < 640;
-    map.flyTo({
-      center: [-55, 28],
-      zoom: isCompact ? 1.8 : 2.2,
+    if (selectedSpecies !== 'all') {
+      const bounds = computeSpeciesZonesBounds(selectedSpecies);
+      if (bounds) {
+        map.fitBounds(bounds, {
+          padding: 70,
+          pitch: 40,
+          maxZoom: 6.5,
+          duration: 1500,
+          essential: true,
+        });
+        return;
+      }
+    }
+
+    // Default full-voyage overview
+    map.fitBounds(FULL_VOYAGE_WHALE_BOUNDS, {
+      padding: 40,
       pitch: 0,
       bearing: 0,
-      duration: 1800,
+      duration: 1500,
       essential: true,
     });
-  }, [selectedTheaterId, selectedZoneId]);
+  }, [selectedSpecies, selectedTheaterId, selectedZoneId]);
 
   // Floating map controls
   const handleZoomIn = () => mapRef.current?.zoomIn();
   const handleZoomOut = () => mapRef.current?.zoomOut();
   const handleReset = () => {
     const isCompact = typeof window !== 'undefined' && window.innerWidth < 640;
-    mapRef.current?.flyTo({
-      center: [-55, 28],
-      zoom: isCompact ? 1.8 : 2.2,
+    mapRef.current?.fitBounds(FULL_VOYAGE_WHALE_BOUNDS, {
+      padding: isCompact ? 24 : { top: 48, bottom: 48, left: 36, right: 36 },
       pitch: 0,
       bearing: 0,
-      duration: 1800,
+      duration: 1500,
       essential: true,
     });
     onClearZoneRef.current?.();
