@@ -8,6 +8,10 @@ import PortCard from '@/components/ports/PortCard';
 import PortComparisonTable from '@/components/ports/PortComparisonTable';
 import AirportsAndMarinasGuide from '@/components/ports/AirportsAndMarinasGuide';
 import HorizontalScrollRail from '@/components/shared/HorizontalScrollRail';
+import {
+  ActiveSelectionBar,
+  type ActiveSelectionChip,
+} from '@/components/shared/ActiveSelectionBar';
 import { OceanBasin } from '@/types/hubs';
 import {
   LayoutGrid,
@@ -18,10 +22,23 @@ import {
   ArrowRight,
   UserPlus,
   Route,
-  X,
 } from 'lucide-react';
 
 type DirectoryViewMode = 'grid' | 'table' | 'hubs';
+
+const REGION_LABELS: Record<'all' | OceanBasin, string> = {
+  all: 'All Basins',
+  pacific: 'Pacific Coast',
+  caribbean: 'Caribbean & Bahamas',
+  atlantic: 'Atlantic Crossing',
+  mediterranean: 'Mediterranean',
+};
+
+const VIEW_MODE_LABELS: Record<DirectoryViewMode, string> = {
+  grid: 'Editorial Cards',
+  table: 'Admiralty Ledger',
+  hubs: 'Airports & Marinas',
+};
 
 function parseViewMode(value: string | null): DirectoryViewMode {
   const normalized = value?.trim().toLowerCase();
@@ -82,7 +99,51 @@ function PortsDirectoryContent() {
     });
   }, [selectedRegion, searchQuery]);
 
-  const hasActiveFilters = selectedRegion !== 'all' || searchQuery.trim().length > 0;
+  const trimmedSearch = searchQuery.trim();
+  const hasActiveFilters = selectedRegion !== 'all' || trimmedSearch.length > 0;
+
+  const handleClearFilters = () => {
+    setSelectedRegion('all');
+    setSearchQuery('');
+  };
+
+  const activeSelectionTitle =
+    viewMode === 'hubs' && trimmedSearch.length > 0
+      ? `${REGION_LABELS[selectedRegion]} (Hubs Directory)`
+      : `${REGION_LABELS[selectedRegion]} (${filteredPorts.length} ${
+          filteredPorts.length === 1 ? 'Port' : 'Ports'
+        })`;
+
+  const activeSelectionChips = useMemo<ActiveSelectionChip[]>(() => {
+    const chips: ActiveSelectionChip[] = [
+      {
+        label: 'View',
+        value: VIEW_MODE_LABELS[viewMode],
+        tone: 'pelagic',
+      },
+    ];
+    if (trimmedSearch.length > 0) {
+      chips.push({
+        label: 'Search',
+        value: trimmedSearch,
+        tone: 'brass',
+      });
+    }
+    chips.push(
+      viewMode === 'hubs' && trimmedSearch.length > 0
+        ? {
+            label: 'Scope',
+            value: 'IATA, Marinas & Hotels',
+            tone: 'reef',
+          }
+        : {
+            label: 'Matching',
+            value: `${filteredPorts.length} of ${CANONICAL_PORTS.length}`,
+            tone: 'reef',
+          }
+    );
+    return chips;
+  }, [viewMode, trimmedSearch, filteredPorts.length]);
 
   return (
     <div className="min-h-screen chart-grid-bg text-[#09384E] py-5 sm:py-6 px-4 sm:px-6 lg:px-8">
@@ -283,19 +344,6 @@ function PortsDirectoryContent() {
             </div>
 
             <div className="flex items-center justify-between sm:justify-end gap-3">
-              {hasActiveFilters && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSelectedRegion('all');
-                    setSearchQuery('');
-                  }}
-                  className="inline-flex items-center gap-1 rounded-lg border border-[#D4D7C5] bg-[#F2F4E7] px-2.5 py-1 font-mono text-[11px] font-bold text-[#09384E] hover:border-[#09384E] hover:bg-[#E3F0F0] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D84F29] focus-visible:ring-offset-1"
-                >
-                  <X className="w-3 h-3" aria-hidden="true" />
-                  <span>Reset Filters</span>
-                </button>
-              )}
               <p className="font-mono text-[11px] text-[#53717F] hidden sm:block tabular-nums">
                 {viewMode === 'hubs'
                   ? 'Shareable logistics link: /ports?view=hubs'
@@ -306,6 +354,17 @@ function PortsDirectoryContent() {
             </div>
           </div>
         </div>
+
+        {/* Active Selection Context Strip */}
+        <ActiveSelectionBar
+          kicker="ACTIVE"
+          title={activeSelectionTitle}
+          chips={activeSelectionChips}
+          onReset={hasActiveFilters ? handleClearFilters : undefined}
+          resetLabel="Clear Filters"
+          maxWidthClass={viewMode === 'grid' ? 'max-w-7xl' : 'max-w-[1440px]'}
+          className="rounded-xl border border-[#D4D7C5] shadow-sm"
+        />
 
         {/* Content */}
         {viewMode === 'grid' ? (
@@ -320,10 +379,7 @@ function PortsDirectoryContent() {
           <AirportsAndMarinasGuide
             selectedBasin={selectedRegion}
             searchQuery={searchQuery}
-            onClearFilters={() => {
-              setSelectedRegion('all');
-              setSearchQuery('');
-            }}
+            onClearFilters={handleClearFilters}
           />
         )}
 

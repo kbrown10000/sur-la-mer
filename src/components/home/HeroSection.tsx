@@ -153,7 +153,7 @@ export default function HeroSection({
         {/* LEFT COLUMN: Human Hook + Focused Milestone Selector Card */}
         <div className="relative z-10 lg:col-span-5 space-y-3.5 lg:py-2">
           <div className="space-y-2">
-            <p className="font-mono text-[11px] font-bold uppercase tracking-[0.16em] text-[#8C6B2C]">
+            <p className="font-mono text-[11px] font-bold uppercase tracking-[0.16em] text-[#6E521F]">
               OCT 2027 &ndash; AUG 2028 &bull; 12 MILESTONES &bull; 110 ANCHORAGES
             </p>
             <h1 className="font-serif font-bold text-[32px] sm:text-[42px] xl:text-[48px] leading-[1.02] tracking-[-0.01em] text-[#09384E]">

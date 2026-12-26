@@ -231,7 +231,7 @@ export default function FamilyVisitorGuide({ port }: FamilyVisitorGuideProps) {
                   key={photo.imageUrl + idx}
                   type="button"
                   onClick={() => openLightbox(idx)}
-                  className={`group relative overflow-hidden rounded-xl border border-[#D4D7C5] bg-[#E3F0F0] text-left focus:outline-none focus:ring-2 focus:ring-[#D84F29] ${
+                  className={`group relative overflow-hidden rounded-xl border border-[#D4D7C5] bg-[#E3F0F0] text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D84F29] ${
                     isHeroTile ? 'sm:col-span-2 lg:col-span-2 lg:row-span-2 min-h-[260px] lg:min-h-[360px]' : 'aspect-[16/10]'
                   }`}
                 >

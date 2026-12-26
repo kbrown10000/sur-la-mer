@@ -77,7 +77,7 @@ function ProductCard({
         <button
           type="button"
           onClick={() => onInspect(product)}
-          className="block h-full w-full text-left focus:outline-none focus:ring-2 focus:ring-inset focus:ring-[#D84F29]"
+          className="block h-full w-full text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#D84F29]"
           aria-label={`Inspect ${product.name}`}
         >
           <img

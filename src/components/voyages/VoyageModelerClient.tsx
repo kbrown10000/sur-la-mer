@@ -8,20 +8,32 @@ import {
   BookmarkCheck,
   BookmarkPlus,
   BookOpen,
+  Check,
   ChevronDown,
   ChevronUp,
   CloudSun,
+  Compass,
+  Download,
   Fuel,
   Gauge,
   Globe,
   MapPin,
+  Navigation,
   Printer,
+  Ship,
   SlidersHorizontal,
+  Sparkles,
   Users,
+  Vote,
   Wind,
   X,
 } from 'lucide-react';
 import { useCrew } from '@/components/crew/CrewProvider';
+import {
+  ActiveSelectionBar,
+  type ActiveSelectionChip,
+} from '@/components/shared/ActiveSelectionBar';
+import HorizontalScrollRail from '@/components/shared/HorizontalScrollRail';
 import AlternateRouteBallot from '@/components/voyages/AlternateRouteBallot';
 import CorridorLegInspector from '@/components/voyages/CorridorLegInspector';
 import CorridorPlaybookPanel from '@/components/voyages/CorridorPlaybookPanel';
@@ -32,9 +44,12 @@ import MultiSeasonTimeline from '@/components/voyages/MultiSeasonTimeline';
 import OriginDestSearchBar from '@/components/voyages/OriginDestSearchBar';
 import PersonaPacingStudio from '@/components/voyages/PersonaPacingStudio';
 import RoutePortDossiersPanel from '@/components/voyages/RoutePortDossiersPanel';
-import ScenarioComparatorDrawer from '@/components/voyages/ScenarioComparatorDrawer';
+import ScenarioComparatorDrawer, {
+  buildScenarioForGpxExport,
+} from '@/components/voyages/ScenarioComparatorDrawer';
 import StopCustomizerPanel from '@/components/voyages/StopCustomizerPanel';
 import VesselCompatibilityRibbon, {
+  getVerdictBadgeClasses,
   getVesselProfileByKey,
   type VesselProfileKey,
 } from '@/components/voyages/VesselCompatibilityRibbon';
@@ -71,6 +86,10 @@ import {
 } from '@/lib/alias-resolver';
 import { findNavigableRoutes } from '@/lib/corridor-router';
 import { computeVoyageTimeline } from '@/lib/layover-engine';
+import {
+  generateMultiLegVoyageGpx,
+  getVoyageGpxFilename,
+} from '@/lib/nautical-gpx';
 import {
   buildPersonaPacingPlan,
   parsePersonaParam,
@@ -537,16 +556,22 @@ export default function VoyageModelerClient() {
   const [selectedLegIndex, setSelectedLegIndex] = useState<number | null>(null);
   const [deepDiveTab, setDeepDiveTab] = useState<DeepDiveTabKey>('ports');
 
-  // Persona Pacing Studio state
+  // Pure UI workspace mode & chartroom inspector rail tab state
+  const [workspaceMode, setWorkspaceMode] = useState<'studio' | 'ballot'>(() =>
+    searchParams.get('view') === 'ballot' ? 'ballot' : 'studio'
+  );
+  const [inspectorTab, setInspectorTab] = useState<
+    'telemetry' | 'legs' | 'persona' | 'vessel'
+  >(() => (initialPersonas.length > 0 ? 'persona' : 'telemetry'));
+
+  // Persona Pacing Studio state (collapsed by default unless ?persona= is provided)
   const [selectedPersonas, setSelectedPersonas] =
     useState<VoyagePersonaId[]>(initialPersonas);
   const [appliedPersonaKey, setAppliedPersonaKey] = useState<string | null>(
     initialPersonaPlan ? initialPersonas.join(',') : null
   );
   const [personaStudioOpen, setPersonaStudioOpen] = useState<boolean>(
-    initialPersonas.length > 0 ||
-      (initialOriginId === FLAGSHIP_VOYAGE_SCENARIO.originNodeId &&
-        initialDestId === FLAGSHIP_VOYAGE_SCENARIO.destinationNodeId)
+    initialPersonas.length > 0
   );
 
   const optModeRef = useRef<RouteOptimizationMode>(optMode);
@@ -892,6 +917,19 @@ export default function VoyageModelerClient() {
     }
     return null;
   }, [lastDestResolution, destinationNodeId, destBasin]);
+
+  // Sync #route-ballot hash deep links into Crew Ballot mode before URL replaceState runs
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const syncWorkspaceFromHash = () => {
+      if (window.location.hash === '#route-ballot') {
+        setWorkspaceMode('ballot');
+      }
+    };
+    syncWorkspaceFromHash();
+    window.addEventListener('hashchange', syncWorkspaceFromHash);
+    return () => window.removeEventListener('hashchange', syncWorkspaceFromHash);
+  }, []);
 
   // Bidirectional URL query-param sync (held while hydrating an initial saved ?scenario= share link)
   const [shareUrl, setShareUrl] = useState<string>('');
@@ -1351,9 +1389,6 @@ export default function VoyageModelerClient() {
     setStartDateIso(preset.defaultStartDateIso);
     setSelectedLegIndex(null);
     setSearchNotice(null);
-    if (preset.id === FLAGSHIP_VOYAGE_ID) {
-      setPersonaStudioOpen(true);
-    }
     if (preset.destinationNodeId === 'toronto') {
       setLastDestResolution(
         resolveDestinationQuery('Lake America', NAV_NODES, BASIN_REGISTRY)
@@ -1934,36 +1969,180 @@ export default function VoyageModelerClient() {
     [crew, openAuthModal, activeScenario.id, loadSavedScenarios, loadRouteVotes, voterKey]
   );
 
+  const handleQuickGpxExport = useCallback(() => {
+    const syncedScenario = buildScenarioForGpxExport(
+      activeScenario,
+      activeTimeline
+    );
+    const xml = generateMultiLegVoyageGpx(
+      syncedScenario,
+      CORRIDOR_EDGE_MAP,
+      NAV_NODE_MAP,
+      vessel,
+      undefined,
+      customAnchorages
+    );
+    const filename = getVoyageGpxFilename(syncedScenario);
+    const blob = new Blob([xml], {
+      type: 'application/gpx+xml;charset=utf-8',
+    });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    window.setTimeout(() => URL.revokeObjectURL(url), 1500);
+  }, [activeScenario, activeTimeline, vessel, customAnchorages]);
+
+  const handleInspectOnMap = useCallback(() => {
+    setWorkspaceMode('studio');
+    if (typeof window !== 'undefined') {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  }, []);
+
+  const handleSelectLegFromWorkspace = useCallback(
+    (legIndex: number | null) => {
+      setSelectedLegIndex(legIndex);
+      if (legIndex !== null) {
+        setInspectorTab('legs');
+      }
+    },
+    []
+  );
+
+  const activeSelectionChips: ActiveSelectionChip[] = useMemo(() => {
+    const verdictBadge = getVerdictBadgeClasses(activeTimeline.overallVerdict);
+    const verdictTone: ActiveSelectionChip['tone'] =
+      activeTimeline.overallVerdict === 'PASS'
+        ? 'reef'
+        : activeTimeline.overallVerdict === 'BLOCKED'
+          ? 'coral'
+          : 'brass';
+    return [
+      {
+        label: 'Distance',
+        value: `${activeTimeline.totalDistanceNM.toLocaleString()} NM`,
+        tone: 'default',
+      },
+      {
+        label: 'Sea',
+        value: `${activeTimeline.totalUnderwayDays}d`,
+        tone: 'default',
+      },
+      {
+        label: 'Verdict',
+        value:
+          activeTimeline.overallVerdict === 'CONDITIONAL_MAST_DOWN'
+            ? 'MAST UNSTEP'
+            : verdictBadge.label,
+        tone: verdictTone,
+      },
+      {
+        label: 'Basin',
+        value: formattedDestBasinName,
+        tone: 'pelagic',
+      },
+    ];
+  }, [
+    activeTimeline.overallVerdict,
+    activeTimeline.totalDistanceNM,
+    activeTimeline.totalUnderwayDays,
+    formattedDestBasinName,
+  ]);
+
   return (
-    <div className="min-h-screen bg-[#F2F4E7] text-[#09384E] pb-20">
-      {/* Sunlit Hydrographic Chartroom Header */}
-      <section className="relative overflow-hidden border-b border-[#D4D7C5] bg-[#FAFBF4] chart-grid-bg py-10 lg:py-14">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
-          <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6">
-            <div className="max-w-3xl min-w-0">
-              <p className="font-mono text-[11px] font-bold uppercase tracking-[0.2em] text-[#8C6B2C] mb-2">
-                MULTI-DESTINATION MARITIME ROUTE MODELER &amp; SCENARIO COMPARATOR
+    <div className="min-h-screen bg-[#F2F4E7] text-[#09384E] pb-16">
+      {/* Band 1 — Slim Sunlit Hydrographic Chartroom Header */}
+      <section className="relative overflow-hidden border-b border-[#D4D7C5] bg-[#FAFBF4] chart-grid-bg py-3.5">
+        <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-6 xl:px-8 relative z-10">
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+            <div className="min-w-0 flex-1">
+              <p className="font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-[#6E521F]">
+                MULTI-DESTINATION ROUTE STUDIO
               </p>
-              <h1 className="font-display text-5xl sm:text-6xl lg:text-7xl tracking-[0.04em] text-[#09384E] leading-[0.95] uppercase">
-                VOYAGE ROUTE STUDIO
-              </h1>
-              <p className="text-base sm:text-lg text-[#1B576E] font-semibold mt-2">
-                Model Any Port Pair Across {NAV_NODES.length} Maritime Nodes &amp; {CORRIDOR_EDGES.length} Water-Following Corridors &mdash; Locks, Bridge Clearances, Multi-Season Layovers &amp; 2026 Tolls
-              </p>
-              <p className="text-sm text-[#2D4E5E] mt-2 leading-relaxed">
-                Evaluate <em>S/V Sur La Mer</em> (49&apos;1&quot; &times; 7&apos;1&quot; Draft &times; 67&apos;0&quot; Op. Air Draft) from Santa Barbara to {formattedLakeName}, Florida to Toronto, Gibraltar westbound across the Atlantic trades, or the flagship 9,350 NM crossing to Amalfi.
+              <div className="mt-0.5 flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                <h1 className="font-display text-3xl sm:text-4xl tracking-[0.04em] text-[#09384E] leading-[0.95] uppercase">
+                  VOYAGE ROUTE STUDIO
+                </h1>
+                <span className="font-mono text-[11px] font-semibold text-[#53717F] tabular-nums">
+                  {NAV_NODES.length} ports &bull; {CORRIDOR_EDGES.length} corridors
+                </span>
+              </div>
+              <p className="mt-1 text-xs sm:text-sm text-[#2D4E5E] leading-snug truncate sm:whitespace-normal">
+                Model <em>S/V Sur La Mer</em> from Santa Barbara to {formattedLakeName}, Florida to Toronto, Gibraltar westbound, or the 9,350 NM Amalfi flagship.
               </p>
             </div>
 
-            {/* Naming Jurisdiction Mode Toggle (Dual / International / U.S. Federal) */}
-            <div className="flex flex-col items-start lg:items-end gap-2 shrink-0">
-              <span className="font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-[#8C6B2C]">
-                Basin Nomenclature Mode
-              </span>
+            {/* Right Controls: 2-Mode Workspace Switcher + Always-Mounted Naming Jurisdiction Toggle */}
+            <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+              <div
+                role="tablist"
+                aria-label="Voyage workspace mode"
+                className="inline-flex items-center rounded-xl border border-[#D4D7C5] bg-[#F2F4E7] p-1"
+              >
+                <button
+                  id="voyage-workspace-tab-studio"
+                  type="button"
+                  role="tab"
+                  aria-selected={workspaceMode === 'studio'}
+                  aria-controls="voyage-workspace-panel-studio"
+                  onClick={() => setWorkspaceMode('studio')}
+                  className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-lg px-3 py-1.5 font-mono text-[11px] font-bold uppercase tracking-[0.08em] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D84F29] focus-visible:ring-offset-1 ${
+                    workspaceMode === 'studio'
+                      ? 'bg-[#09384E] text-[#FAFBF4] shadow-sm'
+                      : 'text-[#2D4E5E] hover:bg-[#E3F0F0] hover:text-[#09384E]'
+                  }`}
+                >
+                  <Compass
+                    className={`h-3.5 w-3.5 shrink-0 ${
+                      workspaceMode === 'studio' ? 'text-[#C39F58]' : 'text-[#1B576E]'
+                    }`}
+                    aria-hidden="true"
+                  />
+                  <span>Route Studio &amp; Map</span>
+                </button>
+                <button
+                  id="voyage-workspace-tab-ballot"
+                  type="button"
+                  role="tab"
+                  aria-selected={workspaceMode === 'ballot'}
+                  aria-controls="voyage-workspace-panel-ballot"
+                  onClick={() => setWorkspaceMode('ballot')}
+                  className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-lg px-3 py-1.5 font-mono text-[11px] font-bold uppercase tracking-[0.08em] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D84F29] focus-visible:ring-offset-1 ${
+                    workspaceMode === 'ballot'
+                      ? 'bg-[#09384E] text-[#FAFBF4] shadow-sm'
+                      : 'text-[#2D4E5E] hover:bg-[#E3F0F0] hover:text-[#09384E]'
+                  }`}
+                >
+                  <Vote
+                    className={`h-3.5 w-3.5 shrink-0 ${
+                      workspaceMode === 'ballot' ? 'text-[#C39F58]' : 'text-[#1B576E]'
+                    }`}
+                    aria-hidden="true"
+                  />
+                  <span>Crew Ballot &amp; Compare</span>
+                  {totalUniqueBackers > 0 && (
+                    <span
+                      className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold tabular-nums ${
+                        workspaceMode === 'ballot'
+                          ? 'bg-[#FAFBF4]/20 text-[#FAFBF4]'
+                          : 'bg-[#09384E]/10 text-[#09384E]'
+                      }`}
+                    >
+                      {totalUniqueBackers}
+                    </span>
+                  )}
+                </button>
+              </div>
+
               <div
                 role="group"
                 aria-label="Basin naming jurisdiction toggle"
-                className="inline-flex items-center rounded-full border border-[#B08B4B] bg-[#F2F4E7] p-1"
+                title={`Active basin labels: ${formattedLakeName} • ${formattedGulfName}`}
+                className="inline-flex items-center rounded-full border border-[#B08B4B] bg-[#F2F4E7] p-0.5"
               >
                 {(
                   [
@@ -1977,661 +2156,832 @@ export default function VoyageModelerClient() {
                     type="button"
                     onClick={() => setNamingMode(item.id)}
                     aria-pressed={namingMode === item.id}
-                    className={`rounded-full px-3.5 py-1.5 font-mono text-[11px] font-bold uppercase tracking-[0.08em] transition-colors cursor-pointer ${
+                    className={`inline-flex min-h-[34px] items-center rounded-full px-3 py-1 font-mono text-[10px] font-bold uppercase tracking-[0.08em] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E] focus-visible:ring-offset-1 ${
                       namingMode === item.id
-                        ? 'bg-[#09384E] text-[#FAFBF4]'
-                        : 'text-[#2D4E5E] hover:bg-[#E3F0F0]'
+                        ? 'bg-[#09384E] text-[#FAFBF4] shadow-sm'
+                        : 'text-[#2D4E5E] hover:bg-[#E3F0F0] hover:text-[#09384E]'
                     }`}
                   >
                     {item.label}
                   </button>
                 ))}
               </div>
-              <p className="font-mono text-[11px] text-[#53717F]">
-                Active basin labels: <strong className="text-[#09384E]">{formattedLakeName}</strong> &bull;{' '}
-                <strong className="text-[#09384E]">{formattedGulfName}</strong>
-              </p>
             </div>
           </div>
-
-          <div className="brass-latitude-ruler my-7" />
-
-          {/* Live Alternate Route Ballot & Curated / Crew-Pitched Presets */}
-          <AlternateRouteBallot
-            curatedPresets={curatedPresetSummaries}
-            savedScenarios={savedScenarios}
-            activeScenarioId={activeScenario.id}
-            namingMode={namingMode}
-            tallies={tallies}
-            myVotes={myVotes}
-            totalUniqueBackers={totalUniqueBackers}
-            totalTopPicks={totalTopPicks}
-            busyVoyageId={busyVoyageId}
-            voteFeedback={voteFeedback}
-            signedInDisplayName={crew?.displayName ?? null}
-            onSelectPreset={handleSelectPreset}
-            onSelectSavedScenario={handleLoadSavedScenario}
-            onVote={handleVoteRoute}
-            onRemoveVote={handleRemoveVote}
-            onCopyRouteLink={handleCopyRouteBallotLink}
-          />
-
-          <div className="brass-latitude-ruler my-7" />
-
-          {/* Origin -> Destination Search Form + Via Waypoints + Optimization Mode Controls */}
-          <form
-            id="route-builder"
-            onSubmit={handleSearchSubmit}
-            className="scroll-mt-24 rounded-2xl border border-[#D4D7C5] bg-[#FAFBF4] p-4 sm:p-5"
-          >
-            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-              <p className="font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-[#8C6B2C] tabular-nums">
-                CUSTOM ALTERNATE ROUTE BUILDER &bull; {NAV_NODES.length} PORTS &amp; {CORRIDOR_EDGES.length} CORRIDORS
-              </p>
-              <span className="font-mono text-[10px] text-[#53717F]">
-                Model any origin, destination &amp; optional via stops
-              </span>
-            </div>
-
-            <OriginDestSearchBar
-              nodes={NAV_NODES}
-              quickSuggestions={QUICK_DESTINATION_SUGGESTIONS}
-              originInput={originInput}
-              destInput={destInput}
-              onOriginChange={setOriginInput}
-              onDestChange={setDestInput}
-              onSwapEndpoints={handleSwapEndpoints}
-            />
-
-            {/* Optional Must-Stop Via Waypoints (0–2) */}
-            <div className="mt-4 pt-3.5 border-t border-[#D4D7C5] flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center gap-1 font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-[#53717F] mr-1">
-                <MapPin className="h-3.5 w-3.5 text-[#8C6B2C]" aria-hidden="true" />
-                <span>Must-Stop Via (0&ndash;2):</span>
-              </span>
-              {VIA_WAYPOINT_CHIPS.map((chip) => {
-                const disabledEndpoint =
-                  chip.id === originNodeId || chip.id === destinationNodeId;
-                const active = viaNodeIds.includes(chip.id);
-                return (
-                  <button
-                    key={chip.id}
-                    type="button"
-                    disabled={disabledEndpoint}
-                    aria-pressed={active}
-                    onClick={() => handleToggleViaNode(chip.id)}
-                    className={`rounded-full border px-3 py-1 font-mono text-[11px] font-bold transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E] ${
-                      active
-                        ? 'border-[#1B7A5E] bg-[#1B7A5E] text-white'
-                        : 'border-[#D4D7C5] bg-[#F2F4E7] text-[#2D4E5E] hover:bg-[#E3F0F0]'
-                    }`}
-                  >
-                    {chip.label}
-                  </button>
-                );
-              })}
-              {viaNodeIds.length > 0 && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setViaNodeIds([]);
-                    setSelectedLegIndex(null);
-                  }}
-                  className="inline-flex items-center gap-1 rounded-full border border-[#D4D7C5] bg-[#FAFBF4] px-2.5 py-1 font-mono text-[10px] font-bold text-[#D84F29] hover:bg-[#D84F29]/10 transition-colors cursor-pointer"
-                >
-                  <X className="h-3 w-3" aria-hidden="true" />
-                  <span>Clear Via</span>
-                </button>
-              )}
-            </div>
-
-            {/* Route Optimization Mode Row + Crew Save Trigger */}
-            <div className="mt-3.5 pt-3.5 border-t border-[#D4D7C5] flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-              <div className="flex flex-wrap items-center gap-1.5">
-                <span className="font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-[#53717F] mr-1">
-                  Optimization:
-                </span>
-                {OPTIMIZATION_MODES.map((m) => (
-                  <button
-                    key={m.id}
-                    type="button"
-                    onClick={() => handleChangeOptMode(m.id)}
-                    title={m.shortDesc}
-                    aria-pressed={optMode === m.id}
-                    className={`inline-flex min-h-[44px] sm:min-h-[34px] items-center rounded-full border px-3 py-1 font-mono text-[11px] font-bold uppercase tracking-[0.06em] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E] ${
-                      optMode === m.id
-                        ? 'border-[#09384E] bg-[#09384E] text-[#FAFBF4]'
-                        : 'border-[#D4D7C5] bg-[#F2F4E7] text-[#2D4E5E] hover:bg-[#E3F0F0]'
-                    }`}
-                  >
-                    {m.label}
-                  </button>
-                ))}
-              </div>
-
-              <div className="flex flex-wrap items-center gap-2">
-                <button
-                  type="button"
-                  onClick={handleOpenPrintableDossier}
-                  className="inline-flex min-h-[44px] sm:min-h-[40px] items-center gap-1.5 rounded-full border border-[#09384E] bg-[#09384E] hover:bg-[#1B576E] px-3.5 py-1.5 font-mono text-[11px] font-bold uppercase tracking-[0.08em] text-[#FAFBF4] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E]"
-                >
-                  <Printer className="h-3.5 w-3.5 text-[#C39F58]" aria-hidden="true" />
-                  <span>Print / Export Dossier</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={handleOpenSavePanel}
-                  className="inline-flex min-h-[44px] sm:min-h-[40px] items-center gap-1.5 rounded-full border border-[#B08B4B] bg-[#F2F4E7] hover:bg-[#E3F0F0] px-3.5 py-1.5 font-mono text-[11px] font-bold uppercase tracking-[0.08em] text-[#09384E] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E]"
-                >
-                  <BookmarkPlus className="h-3.5 w-3.5 text-[#8C6B2C]" aria-hidden="true" />
-                  <span>{crew ? 'Pitch & Save Alternate Route' : 'Sign In to Pitch Route'}</span>
-                </button>
-                <Link
-                  href={`/join?voyage=${encodeURIComponent(activeScenario.id)}`}
-                  className="inline-flex min-h-[44px] sm:min-h-[40px] items-center gap-1.5 rounded-full border border-[#D4D7C5] bg-[#FAFBF4] hover:bg-[#E3F0F0] px-3.5 py-1.5 font-mono text-[11px] font-bold uppercase tracking-[0.08em] text-[#1B576E] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E]"
-                >
-                  <span>Claim Legs on This Route</span>
-                </Link>
-              </div>
-            </div>
-
-            {searchNotice && (
-              <div
-                role="alert"
-                className="mt-3 rounded-xl border border-[#D84F29]/40 bg-[#D84F29]/10 px-3.5 py-2 text-xs font-semibold text-[#D84F29]"
-              >
-                {searchNotice}
-              </div>
-            )}
-
-            {/* Dual-Jurisdiction Basin Authority Resolution Callout */}
-            {(destBasin?.id === 'lake-ontario' ||
-              destBasin?.id === 'gulf-of-mexico' ||
-              activeAuthorityNote) && (
-              <div className="mt-3 rounded-xl border border-[#C39F58]/70 bg-[#F2F4E7] px-4 py-3 text-xs text-[#2D4E5E]">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="font-bold text-[#09384E] flex items-center gap-1.5">
-                    <Globe className="h-3.5 w-3.5 text-[#8C6B2C]" aria-hidden="true" />
-                    <span>
-                      Resolved Basin: {formattedDestBasinName} ({originNode?.shortName} &rarr; {destNode?.name})
-                    </span>
-                  </span>
-                  <span className="font-mono text-[10px] font-bold uppercase tracking-[0.12em] text-[#8C6B2C]">
-                    Canonical ID: {destBasin?.id ?? destinationNodeId}
-                  </span>
-                </div>
-                {activeAuthorityNote && (
-                  <p className="mt-1 text-[11px] text-[#53717F] leading-relaxed">
-                    {activeAuthorityNote}
-                  </p>
-                )}
-              </div>
-            )}
-          </form>
-
-          {/* Optional Crew Pitch & Save Alternate Route Drawer */}
-          {savePanelOpen && crew && (
-            <form
-              onSubmit={handleSaveScenarioSubmit}
-              className="mt-4 rounded-2xl border border-[#B08B4B] bg-[#FAFBF4] p-4 sm:p-5"
-            >
-              <div className="flex items-center justify-between gap-2 mb-3">
-                <h3 className="font-mono text-xs font-bold uppercase tracking-[0.14em] text-[#09384E] flex items-center gap-1.5">
-                  <BookmarkCheck className="h-4 w-4 text-[#1B7A5E]" aria-hidden="true" />
-                  <span>Pitch &amp; Save Alternate Route as @{crew.handle}</span>
-                </h3>
-                <button
-                  type="button"
-                  onClick={() => setSavePanelOpen(false)}
-                  className="font-mono text-[11px] text-[#53717F] hover:text-[#09384E] cursor-pointer"
-                >
-                  Close
-                </button>
-              </div>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                <div>
-                  <label
-                    htmlFor="save-scenario-title"
-                    className="block font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-[#53717F] mb-1"
-                  >
-                    Route Title
-                  </label>
-                  <input
-                    id="save-scenario-title"
-                    type="text"
-                    required
-                    maxLength={100}
-                    value={saveTitle}
-                    onChange={(e) => setSaveTitle(e.target.value)}
-                    placeholder="e.g., Fall 2027 Gibraltar to Antigua to Toronto"
-                    className="w-full rounded-xl border border-[#D4D7C5] bg-[#F2F4E7] px-3 py-2 text-sm text-[#09384E] focus:border-[#1B576E] focus:bg-[#FAFBF4] focus:outline-none focus:ring-2 focus:ring-[#1B576E]/25"
-                  />
-                </div>
-                <div>
-                  <label
-                    htmlFor="save-scenario-desc"
-                    className="block font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-[#53717F] mb-1"
-                  >
-                    Route Pitch (Why should crew pick this?)
-                  </label>
-                  <input
-                    id="save-scenario-desc"
-                    type="text"
-                    maxLength={400}
-                    value={saveDescription}
-                    onChange={(e) => setSaveDescription(e.target.value)}
-                    placeholder="e.g., Warm Caribbean winter + June Halifax arrival"
-                    className="w-full rounded-xl border border-[#D4D7C5] bg-[#F2F4E7] px-3 py-2 text-sm text-[#09384E] focus:border-[#1B576E] focus:bg-[#FAFBF4] focus:outline-none focus:ring-2 focus:ring-[#1B576E]/25"
-                  />
-                </div>
-              </div>
-              <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
-                {crew.isSkipper ? (
-                  <label className="inline-flex items-center gap-2 text-xs font-semibold text-[#09384E] cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={saveIsOfficial}
-                      onChange={(e) => setSaveIsOfficial(e.target.checked)}
-                      className="rounded border-[#D4D7C5]"
-                    />
-                    <span>Pin as Official Skipper Scenario</span>
-                  </label>
-                ) : (
-                  <span className="font-mono text-[11px] text-[#53717F]">
-                    Published directly to the live crew ballot ({activeScenario.corridorRefs.length} corridors, {activeScenario.layovers.length} layovers)
-                  </span>
-                )}
-                <button
-                  type="submit"
-                  disabled={saveStatus.kind === 'saving'}
-                  className="rounded-full bg-[#D84F29] hover:bg-[#BD3F1D] disabled:opacity-60 px-5 py-2 font-mono text-xs font-bold uppercase tracking-[0.12em] text-white cursor-pointer"
-                >
-                  {saveStatus.kind === 'saving' ? 'Publishing…' : 'Publish to Ballot'}
-                </button>
-              </div>
-              {saveStatus.message && (
-                <p
-                  role={saveStatus.kind === 'error' ? 'alert' : 'status'}
-                  aria-live="polite"
-                  className={`mt-2 text-xs font-semibold ${
-                    saveStatus.kind === 'error' ? 'text-[#D84F29]' : 'text-[#1B7A5E]'
-                  }`}
-                >
-                  {saveStatus.message}
-                </p>
-              )}
-            </form>
-          )}
         </div>
       </section>
 
-      {/* Main Chartroom Content Stack */}
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-8 space-y-6">
-        {/* 1. Vessel Compatibility Ribbon */}
-        <VesselCompatibilityRibbon
-          vesselKey={vesselKey}
-          onSelectVesselKey={setVesselKey}
-          vessel={vessel}
-          activeScenario={activeScenario}
-          timeline={activeTimeline}
-          rejectedCorridors={searchResult.rejectedCorridors}
-        />
-
-        {/* 1b. Persona Pacing Studio (Go Slow / Go Fast Trade-Offs) */}
-        <div id="persona-pacing-studio" className="scroll-mt-24 space-y-2">
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#D4D7C5] bg-[#FAFBF4] px-4 py-2.5">
-            <div className="flex flex-wrap items-center gap-2 min-w-0">
-              <span className="font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-[#8C6B2C]">
-                PERSONA PACING STUDIO
-              </span>
-              <span className="font-mono text-[11px] text-[#53717F] tabular-nums">
-                {selectedPersonas.length > 0
-                  ? `${selectedPersonas.length} active persona${selectedPersonas.length === 1 ? '' : 's'} · ${
-                      personaPlan.stormSummary.blockedLegs.length > 0
-                        ? `${personaPlan.stormSummary.blockedLegs.length} blocked`
-                        : personaPlan.stormSummary.cautionLegs.length > 0
-                          ? `${personaPlan.stormSummary.cautionLegs.length} caution`
-                          : `All ${personaPlan.timeline.legs.length} legs clear`
-                    }`
-                  : 'Go Slow / Go Fast Flagship trade-offs (Whales, Festivals, Wellness & Bluewater)'}
-              </span>
-            </div>
+      {/* Band 2 — Sticky Active Selection Context Strip with 1-Click GPX / Dossier / Save Actions */}
+      <ActiveSelectionBar
+        sticky
+        kicker="ACTIVE ROUTE"
+        title={activeScenario.shortTitle ?? activeScenario.title}
+        chips={activeSelectionChips}
+        maxWidthClass="max-w-[1440px]"
+        actions={
+          <>
             <button
               type="button"
-              aria-expanded={personaStudioOpen}
-              aria-controls="persona-pacing-studio-body"
-              onClick={() => setPersonaStudioOpen((prev) => !prev)}
-              className="inline-flex min-h-[36px] shrink-0 items-center gap-1.5 rounded-full border border-[#D4D7C5] bg-[#F2F4E7] hover:bg-[#E3F0F0] px-3.5 py-1 font-mono text-[10px] font-bold uppercase tracking-[0.12em] text-[#09384E] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E] focus-visible:ring-offset-2"
+              onClick={handleQuickGpxExport}
+              title="Download Multi-Leg GPX 1.1"
+              className="inline-flex min-h-[32px] items-center gap-1.5 rounded-full bg-[#D84F29] hover:bg-[#BD3F1D] px-3 py-1 font-mono text-[11px] font-bold uppercase tracking-[0.1em] text-white transition-colors shadow-sm cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D84F29] focus-visible:ring-offset-1"
             >
-              <span>{personaStudioOpen ? 'Hide Studio' : 'Open Studio'}</span>
-              {personaStudioOpen ? (
-                <ChevronUp className="h-3.5 w-3.5 text-[#1B576E]" aria-hidden="true" />
-              ) : (
-                <ChevronDown className="h-3.5 w-3.5 text-[#1B576E]" aria-hidden="true" />
-              )}
+              <Download className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span>GPX</span>
             </button>
-          </div>
+            <button
+              type="button"
+              onClick={handleOpenPrintableDossier}
+              title="Open Printable Float Plan Dossier"
+              className="inline-flex min-h-[32px] items-center gap-1.5 rounded-full border border-[#09384E] bg-[#09384E] hover:bg-[#1B576E] px-3 py-1 font-mono text-[11px] font-bold uppercase tracking-[0.08em] text-[#FAFBF4] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E] focus-visible:ring-offset-1"
+            >
+              <Printer className="h-3.5 w-3.5 text-[#C39F58] shrink-0" aria-hidden="true" />
+              <span>Dossier</span>
+            </button>
+            <button
+              type="button"
+              onClick={handleOpenSavePanel}
+              title={crew ? 'Pitch & Save Alternate Route' : 'Sign In to Pitch Route'}
+              className="inline-flex min-h-[32px] items-center gap-1.5 rounded-full border border-[#B08B4B] bg-[#FAFBF4] hover:bg-[#E3F0F0] px-3 py-1 font-mono text-[11px] font-bold uppercase tracking-[0.08em] text-[#09384E] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E] focus-visible:ring-offset-1"
+            >
+              <BookmarkPlus className="h-3.5 w-3.5 text-[#8C6B2C] shrink-0" aria-hidden="true" />
+              <span>Save / Pitch</span>
+            </button>
+          </>
+        }
+      />
 
-          {personaStudioOpen && (
-            <div id="persona-pacing-studio-body">
-              <PersonaPacingStudio
-                selectedPersonas={selectedPersonas}
-                plan={personaPlan}
-                isFlagshipActive={isFlagshipActive}
-                isApplied={isPersonaApplied}
-                onTogglePersona={handleTogglePersona}
-                onResetPersonas={handleResetPersonas}
-                onApplyPlan={handleApplyPersonaPlan}
-                onSwitchToFlagship={() => handleSelectPreset(FLAGSHIP_VOYAGE_SCENARIO)}
-              />
+      {/* Main Chartroom Workspace Container */}
+      <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-6 xl:px-8 mt-4 space-y-4">
+        {/* Optional Crew Pitch & Save Alternate Route Drawer (accessible from both workspace modes) */}
+        {savePanelOpen && crew && (
+          <form
+            onSubmit={handleSaveScenarioSubmit}
+            className="rounded-2xl border border-[#B08B4B] bg-[#FAFBF4] p-4 sm:p-5"
+          >
+            <div className="flex items-center justify-between gap-2 mb-3">
+              <h2 className="font-mono text-xs font-bold uppercase tracking-[0.14em] text-[#09384E] flex items-center gap-1.5">
+                <BookmarkCheck className="h-4 w-4 text-[#1B7A5E]" aria-hidden="true" />
+                <span>Pitch &amp; Save Alternate Route as @{crew.handle}</span>
+              </h2>
+              <button
+                type="button"
+                onClick={() => setSavePanelOpen(false)}
+                className="rounded-lg px-2 py-1 font-mono text-[11px] text-[#53717F] hover:bg-[#E3F0F0] hover:text-[#09384E] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E]"
+              >
+                Close
+              </button>
             </div>
-          )}
-        </div>
-
-        {/* 2. Interactive Map + Live Destination Weather Sidebar */}
-        <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
-          <div className="xl:col-span-9 min-w-0">
-            <VoyageCorridorMap
-              activeScenario={activeScenario}
-              comparedCandidates={comparedCandidates}
-              vessel={vessel}
-              selectedLegIndex={selectedLegIndex}
-              onSelectLeg={setSelectedLegIndex}
-              startDateIso={startDateIso}
-              timeline={activeTimeline}
-              onApplyStartMonth={handleChangeStartDate}
-              customAnchorages={customAnchorages}
-              selectedIntermediateStops={selectedIntermediateStops}
-              pinDropMode={pinDropMode}
-              onMapClickPin={(lat, lon) => setPickedCoords({ lat, lon })}
-              liveWeatherSamplePoints={liveWeatherWindow?.samplePoints}
-            />
-          </div>
-
-          {/* Live Destination Weather & Saved Scenarios Rail */}
-          <aside className="xl:col-span-3 min-w-0 space-y-5">
-            {/* Live Weather Card */}
-            <div className="rounded-2xl border border-[#D4D7C5] bg-[#FAFBF4] p-5">
-              <div className="flex items-start justify-between gap-2 pb-3 border-b border-[#D4D7C5]">
-                <div className="min-w-0">
-                  <p className="font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-[#8C6B2C]">
-                    DESTINATION TELEMETRY
-                  </p>
-                  <h3 className="mt-1 font-display text-xl tracking-[0.04em] text-[#09384E] uppercase leading-none flex items-center gap-1.5">
-                    <CloudSun className="h-4 w-4 text-[#1B576E]" aria-hidden="true" />
-                    <span>{destNode?.shortName ?? destinationNodeId}</span>
-                  </h3>
-                </div>
-                <span className="shrink-0 rounded-md border border-[#1B576E]/30 bg-[#E3F0F0] px-2 py-0.5 font-mono text-[10px] font-bold uppercase text-[#1B576E]">
-                  {getMarineModeLabel(weather?.marineMode)}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              <div>
+                <label
+                  htmlFor="save-scenario-title"
+                  className="block font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-[#53717F] mb-1"
+                >
+                  Route Title
+                </label>
+                <input
+                  id="save-scenario-title"
+                  type="text"
+                  required
+                  maxLength={100}
+                  value={saveTitle}
+                  onChange={(e) => setSaveTitle(e.target.value)}
+                  placeholder="e.g., Fall 2027 Gibraltar to Antigua to Toronto"
+                  className="w-full rounded-xl border border-[#D4D7C5] bg-[#F2F4E7] px-3 py-2 text-sm text-[#09384E] focus:border-[#1B576E] focus:bg-[#FAFBF4] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E]/35"
+                />
+              </div>
+              <div>
+                <label
+                  htmlFor="save-scenario-desc"
+                  className="block font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-[#53717F] mb-1"
+                >
+                  Route Pitch (Why should crew pick this?)
+                </label>
+                <input
+                  id="save-scenario-desc"
+                  type="text"
+                  maxLength={400}
+                  value={saveDescription}
+                  onChange={(e) => setSaveDescription(e.target.value)}
+                  placeholder="e.g., Warm Caribbean winter + June Halifax arrival"
+                  className="w-full rounded-xl border border-[#D4D7C5] bg-[#F2F4E7] px-3 py-2 text-sm text-[#09384E] focus:border-[#1B576E] focus:bg-[#FAFBF4] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E]/35"
+                />
+              </div>
+            </div>
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
+              {crew.isSkipper ? (
+                <label className="inline-flex items-center gap-2 text-xs font-semibold text-[#09384E] cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={saveIsOfficial}
+                    onChange={(e) => setSaveIsOfficial(e.target.checked)}
+                    className="rounded border-[#D4D7C5]"
+                  />
+                  <span>Pin as Official Skipper Scenario</span>
+                </label>
+              ) : (
+                <span className="font-mono text-[11px] text-[#53717F]">
+                  Published directly to the live crew ballot ({activeScenario.corridorRefs.length} corridors, {activeScenario.layovers.length} layovers)
                 </span>
+              )}
+              <button
+                type="submit"
+                disabled={saveStatus.kind === 'saving'}
+                className="rounded-full bg-[#D84F29] hover:bg-[#BD3F1D] disabled:opacity-60 px-5 py-2 font-mono text-xs font-bold uppercase tracking-[0.12em] text-white cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D84F29] focus-visible:ring-offset-2"
+              >
+                {saveStatus.kind === 'saving' ? 'Publishing…' : 'Publish to Ballot'}
+              </button>
+            </div>
+            {saveStatus.message && (
+              <p
+                role={saveStatus.kind === 'error' ? 'alert' : 'status'}
+                aria-live="polite"
+                className={`mt-2 text-xs font-semibold ${
+                  saveStatus.kind === 'error' ? 'text-[#D84F29]' : 'text-[#1B7A5E]'
+                }`}
+              >
+                {saveStatus.message}
+              </p>
+            )}
+          </form>
+        )}
+
+        {/* TAB 1 — Route Studio & Map (Default Split-Pane Chartroom) */}
+        {workspaceMode === 'studio' && (
+          <div
+            id="voyage-workspace-panel-studio"
+            role="tabpanel"
+            aria-labelledby="voyage-workspace-tab-studio"
+            className="space-y-4"
+          >
+            {/* Compact Route Studio Toolbar */}
+            <form
+              id="route-builder"
+              onSubmit={handleSearchSubmit}
+              className="scroll-mt-[calc(var(--nav-height)+56px)] rounded-2xl border border-[#D4D7C5] bg-[#FAFBF4] p-3 space-y-2.5"
+            >
+              {/* Row 1: Origin -> Destination Search Bar */}
+              <OriginDestSearchBar
+                nodes={NAV_NODES}
+                quickSuggestions={QUICK_DESTINATION_SUGGESTIONS}
+                originInput={originInput}
+                destInput={destInput}
+                onOriginChange={setOriginInput}
+                onDestChange={setDestInput}
+                onSwapEndpoints={handleSwapEndpoints}
+              />
+
+              {/* Row 2: Curated Preset Quick-Switch Pills in a Single-Row HorizontalScrollRail */}
+              <div className="pt-2 border-t border-[#D4D7C5]/80">
+                <div className="mb-1.5 flex items-center justify-between gap-2">
+                  <span className="font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-[#6E521F]">
+                    Curated Expedition Presets
+                  </span>
+                  <span className="font-mono text-[10px] text-[#53717F] tabular-nums">
+                    {curatedPresetSummaries.length} routes ready to plot
+                  </span>
+                </div>
+                <HorizontalScrollRail
+                  label="curated voyage presets"
+                  activeKey={activePresetId ?? undefined}
+                  itemCount={curatedPresetSummaries.length}
+                >
+                  {curatedPresetSummaries.map(({ preset, timeline }) => {
+                    const isActive =
+                      activeScenario.id === preset.id || activePresetId === preset.id;
+                    return (
+                      <button
+                        key={preset.id}
+                        type="button"
+                        aria-pressed={isActive}
+                        data-rail-active={isActive ? 'true' : undefined}
+                        onClick={() => handleSelectPreset(preset)}
+                        className={`inline-flex shrink-0 min-h-[34px] items-center gap-1.5 rounded-full border px-3 py-1 font-mono text-[11px] whitespace-nowrap transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E] focus-visible:ring-offset-1 ${
+                          isActive
+                            ? 'border-[#09384E] bg-[#09384E] text-[#FAFBF4] font-bold shadow-sm'
+                            : 'border-[#D4D7C5] bg-[#FAFBF4] text-[#2D4E5E] font-semibold hover:border-[#1B576E] hover:bg-[#E3F0F0] hover:text-[#09384E]'
+                        }`}
+                      >
+                        {isActive && (
+                          <Check
+                            className="h-3.5 w-3.5 text-[#C39F58] shrink-0"
+                            aria-hidden="true"
+                          />
+                        )}
+                        <span>{preset.shortTitle ?? preset.title}</span>
+                        <span
+                          className={`text-[10px] tabular-nums ${
+                            isActive ? 'text-[#E5CC8F]' : 'text-[#53717F]'
+                          }`}
+                        >
+                          {timeline.totalDistanceNM.toLocaleString()} NM
+                        </span>
+                      </button>
+                    );
+                  })}
+                </HorizontalScrollRail>
               </div>
 
-              {weatherLoading && !weather ? (
-                <p className="mt-3 font-mono text-xs text-[#53717F]">
-                  Sampling weather station…
-                </p>
-              ) : weather ? (
-                <div className="mt-3.5 space-y-2.5 text-xs">
-                  <div className="grid grid-cols-2 gap-2.5">
-                    <div className="rounded-xl border border-[#D4D7C5] bg-[#F2F4E7]/70 p-2.5">
-                      <div className="font-mono text-[10px] uppercase text-[#53717F] flex items-center gap-1">
-                        <Wind className="h-3 w-3 text-[#1B576E]" aria-hidden="true" />
-                        <span>Wind</span>
-                      </div>
-                      <div className="mt-1 font-mono text-sm font-bold text-[#09384E] tabular-nums">
-                        {weather.current.windSpeedKts !== null
-                          ? `${weather.current.windSpeedKts} kt ${weather.current.windDirectionCompass ?? ''}`
-                          : '—'}
-                      </div>
-                      <div className="font-mono text-[10px] text-[#53717F] tabular-nums">
-                        Gusts {weather.current.windGustsKts !== null ? `${weather.current.windGustsKts} kt` : '—'}
-                      </div>
-                    </div>
-
-                    <div className="rounded-xl border border-[#D4D7C5] bg-[#F2F4E7]/70 p-2.5">
-                      <div className="font-mono text-[10px] uppercase text-[#53717F] flex items-center gap-1">
-                        <Gauge className="h-3 w-3 text-[#8C6B2C]" aria-hidden="true" />
-                        <span>Barometer</span>
-                      </div>
-                      <div className="mt-1 font-mono text-sm font-bold text-[#09384E] tabular-nums">
-                        {weather.current.pressureHpa !== null
-                          ? `${Math.round(weather.current.pressureHpa)} hPa`
-                          : '—'}
-                      </div>
-                      <div className="font-mono text-[10px] text-[#53717F]">
-                        {weather.current.pressureTrend ?? 'Steady'}
-                      </div>
-                    </div>
-                  </div>
-
-                  {weather.marineMode === 'inland-wind-only' ? (
-                    <p className="text-[11px] text-[#2D4E5E] leading-relaxed">
-                      Inland freshwater basin — ocean swell telemetry bypassed cleanly; wind &amp; pressure live via Open-Meteo.
-                    </p>
-                  ) : weather.current.waveHeightFt !== null ? (
-                    <p className="font-mono text-[11px] text-[#2D4E5E] tabular-nums">
-                      Seas: <strong>{weather.current.waveHeightFt} ft</strong>
-                      {weather.buoyStationId ? ` (Station ${weather.buoyStationId})` : ''}
-                    </p>
-                  ) : null}
-
-                  <p className="font-mono text-[10px] text-[#53717F] tabular-nums">
-                    Target: {weather.pointLabel} ({weather.status})
-                  </p>
+              {/* Row 3: Compact Via Waypoints + Optimization Mode + Claim Legs */}
+              <div className="pt-2 border-t border-[#D4D7C5]/80 flex flex-col xl:flex-row xl:items-center justify-between gap-2.5">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="inline-flex items-center gap-1 font-mono text-[10px] font-bold uppercase tracking-[0.12em] text-[#53717F] mr-0.5">
+                    <MapPin className="h-3 w-3 text-[#8C6B2C]" aria-hidden="true" />
+                    <span>Via (0&ndash;2):</span>
+                  </span>
+                  {VIA_WAYPOINT_CHIPS.map((chip) => {
+                    const disabledEndpoint =
+                      chip.id === originNodeId || chip.id === destinationNodeId;
+                    const active = viaNodeIds.includes(chip.id);
+                    return (
+                      <button
+                        key={chip.id}
+                        type="button"
+                        disabled={disabledEndpoint}
+                        aria-pressed={active}
+                        onClick={() => handleToggleViaNode(chip.id)}
+                        className={`rounded-full border px-2.5 py-0.5 font-mono text-[10px] font-bold transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E] ${
+                          active
+                            ? 'border-[#1B7A5E] bg-[#1B7A5E] text-white'
+                            : 'border-[#D4D7C5] bg-[#F2F4E7] text-[#2D4E5E] hover:bg-[#E3F0F0]'
+                        }`}
+                      >
+                        {chip.label}
+                      </button>
+                    );
+                  })}
+                  {viaNodeIds.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setViaNodeIds([]);
+                        setSelectedLegIndex(null);
+                      }}
+                      className="inline-flex items-center gap-1 rounded-full border border-[#D4D7C5] bg-[#FAFBF4] px-2 py-0.5 font-mono text-[10px] font-bold text-[#D84F29] hover:bg-[#D84F29]/10 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D84F29]"
+                    >
+                      <X className="h-3 w-3" aria-hidden="true" />
+                      <span>Clear</span>
+                    </button>
+                  )}
                 </div>
-              ) : (
-                <p className="mt-3 text-xs text-[#53717F]">
-                  Live telemetry unavailable offline; climatology wind &amp; seasonal gates remain fully active.
-                </p>
-              )}
-            </div>
 
-            {/* Upgraded Saved Crew Scenarios Library Card (Load, Share, Dossier, Duplicate, Inline Edit, 2-step Delete) */}
-            <CrewScenarioLibraryCard
-              savedScenarios={savedScenarios}
-              activeScenarioId={activeScenario.id}
-              currentCrew={
-                crew
-                  ? {
-                      id: crew.id,
-                      handle: crew.handle,
-                      isSkipper: crew.isSkipper,
-                    }
-                  : null
-              }
-              onLoadScenario={handleLoadSavedScenario}
-              onEditScenario={handleEditSavedScenario}
-              onDuplicateScenario={handleDuplicateSavedScenario}
-              onDeleteScenario={handleDeleteSavedScenario}
-            />
-          </aside>
-        </div>
-
-        {/* 3. Multi-Season Timeline & 4-Gate Seasonal Controls */}
-        <MultiSeasonTimeline
-          scenario={activeScenario}
-          timeline={activeTimeline}
-          vessel={vessel}
-          startDateIso={startDateIso}
-          onChangeStartDate={handleChangeStartDate}
-          selectedLegIndex={selectedLegIndex}
-          onSelectLeg={setSelectedLegIndex}
-          onSelectLayoverHub={handleSwitchLayoverHub}
-          activeLayoverHubId={activeScenario.layovers[0]?.nodeId}
-          onAdjustLayoverResume={handleAdjustLayoverResume}
-          onOpenStopCustomizer={handleOpenStopCustomizer}
-        />
-
-        {/* 4. Corridor Leg Inspector (Polars, 12-Month Climatology & Pilotage Brief) */}
-        <CorridorLegInspector
-          scenario={activeScenario}
-          timeline={activeTimeline}
-          vessel={vessel}
-          selectedLegIndex={selectedLegIndex}
-          onSelectLeg={setSelectedLegIndex}
-          onWeatherWindowLoaded={setLiveWeatherWindow}
-        />
-
-        {/* 5. Route Deep-Dive Command Deck (Dossiers, Stop Customizer, Playbooks, Provisioning & Crew Sign-Ups) */}
-        <section
-          id="route-deep-dive-deck"
-          aria-label="Route Deep-Dive Command Deck"
-          className="scroll-mt-24 rounded-2xl border border-[#D4D7C5] bg-[#FAFBF4] p-5 sm:p-6 space-y-5"
-        >
-          <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 pb-4 border-b border-[#D4D7C5]">
-            <div>
-              <p className="font-mono text-[11px] font-bold uppercase tracking-[0.18em] text-[#8C6B2C]">
-                FLAGSHIP-CALIBER EXPEDITION DOSSIER
-              </p>
-              <h2 className="mt-1 font-display text-2xl sm:text-3xl tracking-[0.04em] text-[#09384E] uppercase leading-none">
-                ROUTE DEEP-DIVE COMMAND DECK
-              </h2>
-            </div>
-
-            <div
-              role="tablist"
-              aria-label="Route deep-dive sections"
-              className="flex flex-wrap items-center gap-1.5"
-            >
-              {(
-                [
-                  { id: 'ports', label: 'Port & Marina Dossiers', Icon: Anchor },
-                  { id: 'customizer', label: 'Stop Customizer', Icon: SlidersHorizontal },
-                  { id: 'playbooks', label: 'Corridor Playbooks', Icon: BookOpen },
-                  { id: 'provisioning', label: 'Provisioning & Watch Bill', Icon: Fuel },
-                  { id: 'crew', label: 'Crew Leg Sign-Up', Icon: Users },
-                ] as const
-              ).map(({ id, label, Icon }) => {
-                const isActive = deepDiveTab === id;
-                return (
-                  <button
-                    key={id}
-                    id={`deep-dive-tab-${id}`}
-                    type="button"
-                    role="tab"
-                    aria-selected={isActive}
-                    aria-controls={`deep-dive-panel-${id}`}
-                    onClick={() => setDeepDiveTab(id)}
-                    className={`inline-flex min-h-[44px] sm:min-h-[40px] items-center gap-1.5 rounded-full border px-4 py-1.5 font-mono text-[11px] font-bold uppercase tracking-[0.08em] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E] cursor-pointer ${
-                      isActive
-                        ? 'border-[#09384E] bg-[#09384E] text-[#FAFBF4]'
-                        : 'border-[#D4D7C5] bg-[#F2F4E7] text-[#2D4E5E] hover:bg-[#E3F0F0]'
-                    }`}
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="font-mono text-[10px] font-bold uppercase tracking-[0.12em] text-[#53717F] mr-0.5">
+                    Mode:
+                  </span>
+                  {OPTIMIZATION_MODES.map((m) => (
+                    <button
+                      key={m.id}
+                      type="button"
+                      onClick={() => handleChangeOptMode(m.id)}
+                      title={m.shortDesc}
+                      aria-pressed={optMode === m.id}
+                      className={`inline-flex min-h-[30px] items-center rounded-full border px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase tracking-[0.06em] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E] ${
+                        optMode === m.id
+                          ? 'border-[#09384E] bg-[#09384E] text-[#FAFBF4] shadow-sm'
+                          : 'border-[#D4D7C5] bg-[#F2F4E7] text-[#2D4E5E] hover:bg-[#E3F0F0]'
+                      }`}
+                    >
+                      {m.label}
+                    </button>
+                  ))}
+                  <Link
+                    href={`/join?voyage=${encodeURIComponent(activeScenario.id)}`}
+                    className="inline-flex min-h-[30px] items-center gap-1 rounded-full border border-[#D4D7C5] bg-[#FAFBF4] hover:bg-[#E3F0F0] px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase tracking-[0.06em] text-[#1B576E] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E]"
                   >
-                    <Icon
-                      className={`h-3.5 w-3.5 ${isActive ? 'text-[#C39F58]' : 'text-[#1B576E]'}`}
-                      aria-hidden="true"
+                    <Anchor className="h-3 w-3 text-[#8C6B2C]" aria-hidden="true" />
+                    <span>Claim Legs</span>
+                  </Link>
+                </div>
+              </div>
+
+              {searchNotice && (
+                <div
+                  role="alert"
+                  className="rounded-xl border border-[#D84F29]/40 bg-[#D84F29]/10 px-3.5 py-2 text-xs font-semibold text-[#D84F29]"
+                >
+                  {searchNotice}
+                </div>
+              )}
+
+              {/* Dual-Jurisdiction Basin Authority Resolution Callout */}
+              {(destBasin?.id === 'lake-ontario' ||
+                destBasin?.id === 'gulf-of-mexico' ||
+                activeAuthorityNote ||
+                lastDestResolution?.authorityNote) && (
+                <div className="rounded-xl border border-[#C39F58]/70 bg-[#F2F4E7] px-3.5 py-2.5 text-xs text-[#2D4E5E]">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-bold text-[#09384E] flex items-center gap-1.5">
+                      <Globe className="h-3.5 w-3.5 text-[#8C6B2C] shrink-0" aria-hidden="true" />
+                      <span>
+                        Resolved Basin: {formattedDestBasinName} ({originNode?.shortName} &rarr; {destNode?.name})
+                      </span>
+                    </span>
+                    <span className="font-mono text-[10px] font-bold uppercase tracking-[0.12em] text-[#6E521F]">
+                      Canonical ID: {destBasin?.id ?? destinationNodeId}
+                    </span>
+                  </div>
+                  {(activeAuthorityNote ?? lastDestResolution?.authorityNote) && (
+                    <p className="mt-1 text-[11px] text-[#53717F] leading-relaxed">
+                      {activeAuthorityNote ?? lastDestResolution?.authorityNote}
+                    </p>
+                  )}
+                </div>
+              )}
+            </form>
+
+            {/* Viewport-Fitted Split-Pane: Interactive Map (lg:col-span-8) + 4-Tab Inspector Rail (lg:col-span-4) */}
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+              <div className="lg:col-span-8 min-w-0">
+                <VoyageCorridorMap
+                  activeScenario={activeScenario}
+                  comparedCandidates={comparedCandidates}
+                  vessel={vessel}
+                  selectedLegIndex={selectedLegIndex}
+                  onSelectLeg={handleSelectLegFromWorkspace}
+                  startDateIso={startDateIso}
+                  timeline={activeTimeline}
+                  onApplyStartMonth={handleChangeStartDate}
+                  customAnchorages={customAnchorages}
+                  selectedIntermediateStops={selectedIntermediateStops}
+                  pinDropMode={pinDropMode}
+                  onMapClickPin={(lat, lon) => setPickedCoords({ lat, lon })}
+                  liveWeatherSamplePoints={liveWeatherWindow?.samplePoints}
+                />
+              </div>
+
+              {/* Tabbed Chartroom Inspector Rail */}
+              <aside
+                aria-label="Chartroom inspector rail"
+                className="lg:col-span-4 min-w-0 rounded-2xl border border-[#D4D7C5] bg-[#FAFBF4] overflow-hidden flex flex-col lg:max-h-[clamp(520px,calc(100dvh-195px),660px)]"
+              >
+                <div
+                  role="tablist"
+                  aria-label="Chartroom inspector panels"
+                  className="grid grid-cols-4 border-b border-[#D4D7C5] bg-[#F2F4E7] shrink-0"
+                >
+                  {(
+                    [
+                      { id: 'telemetry', label: 'Telemetry', Icon: CloudSun },
+                      { id: 'legs', label: 'Leg Details', Icon: Navigation },
+                      { id: 'persona', label: 'Persona', Icon: Sparkles },
+                      { id: 'vessel', label: 'Vessel Fit', Icon: Ship },
+                    ] as const
+                  ).map(({ id, label, Icon }) => {
+                    const isActive = inspectorTab === id;
+                    return (
+                      <button
+                        key={id}
+                        id={`inspector-tab-${id}`}
+                        type="button"
+                        role="tab"
+                        aria-selected={isActive}
+                        aria-controls={`inspector-panel-${id}`}
+                        onClick={() => {
+                          setInspectorTab(id);
+                          if (id === 'persona') {
+                            setPersonaStudioOpen(true);
+                          }
+                        }}
+                        className={`flex flex-col items-center justify-center gap-0.5 px-1.5 py-2.5 font-mono text-[10px] font-bold uppercase tracking-[0.06em] transition-colors cursor-pointer border-r last:border-r-0 border-[#D4D7C5]/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#D84F29] ${
+                          isActive
+                            ? 'bg-[#09384E] text-[#FAFBF4]'
+                            : 'text-[#2D4E5E] hover:bg-[#E3F0F0] hover:text-[#09384E]'
+                        }`}
+                      >
+                        <div className="flex items-center gap-1">
+                          <Icon
+                            className={`h-3.5 w-3.5 shrink-0 ${
+                              isActive ? 'text-[#C39F58]' : 'text-[#1B576E]'
+                            }`}
+                            aria-hidden="true"
+                          />
+                          {id === 'legs' && selectedLegIndex !== null && (
+                            <span
+                              className={`rounded px-1 py-px text-[9px] font-bold tabular-nums ${
+                                isActive
+                                  ? 'bg-[#C39F58] text-[#09384E]'
+                                  : 'bg-[#09384E] text-[#FAFBF4]'
+                              }`}
+                            >
+                              L{selectedLegIndex + 1}
+                            </span>
+                          )}
+                          {id === 'persona' && selectedPersonas.length > 0 && (
+                            <span
+                              className={`rounded px-1 py-px text-[9px] font-bold tabular-nums ${
+                                isActive
+                                  ? 'bg-[#C39F58] text-[#09384E]'
+                                  : 'bg-[#09384E] text-[#FAFBF4]'
+                              }`}
+                            >
+                              {selectedPersonas.length}
+                            </span>
+                          )}
+                        </div>
+                        <span className="truncate max-w-full">{label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {/* Scrollable Tabpanel Body */}
+                <div
+                  id={`inspector-panel-${inspectorTab}`}
+                  role="tabpanel"
+                  aria-labelledby={`inspector-tab-${inspectorTab}`}
+                  className="flex-1 min-h-0 overflow-y-auto overflow-x-auto overscroll-contain p-3.5"
+                >
+                  {inspectorTab === 'telemetry' && (
+                    <div className="space-y-4">
+                      {/* Live Destination Weather Card */}
+                      <div className="rounded-xl border border-[#D4D7C5] bg-[#FAFBF4] p-3.5">
+                        <div className="flex items-start justify-between gap-2 pb-2.5 border-b border-[#D4D7C5]">
+                          <div className="min-w-0">
+                            <p className="font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-[#8C6B2C]">
+                              DESTINATION TELEMETRY
+                            </p>
+                            <h3 className="mt-1 font-display text-xl tracking-[0.04em] text-[#09384E] uppercase leading-none flex items-center gap-1.5">
+                              <CloudSun className="h-4 w-4 text-[#1B576E]" aria-hidden="true" />
+                              <span className="truncate">{destNode?.shortName ?? destinationNodeId}</span>
+                            </h3>
+                          </div>
+                          <span className="shrink-0 rounded-md border border-[#1B576E]/30 bg-[#E3F0F0] px-2 py-0.5 font-mono text-[10px] font-bold uppercase text-[#1B576E]">
+                            {getMarineModeLabel(weather?.marineMode)}
+                          </span>
+                        </div>
+
+                        {weatherLoading && !weather ? (
+                          <p className="mt-3 font-mono text-xs text-[#53717F]">
+                            Sampling weather station…
+                          </p>
+                        ) : weather ? (
+                          <div className="mt-3 space-y-2.5 text-xs">
+                            <div className="grid grid-cols-2 gap-2">
+                              <div className="rounded-xl border border-[#D4D7C5] bg-[#F2F4E7]/70 p-2.5">
+                                <div className="font-mono text-[10px] uppercase text-[#53717F] flex items-center gap-1">
+                                  <Wind className="h-3 w-3 text-[#1B576E]" aria-hidden="true" />
+                                  <span>Wind</span>
+                                </div>
+                                <div className="mt-1 font-mono text-sm font-bold text-[#09384E] tabular-nums">
+                                  {weather.current.windSpeedKts !== null
+                                    ? `${weather.current.windSpeedKts} kt ${weather.current.windDirectionCompass ?? ''}`
+                                    : '—'}
+                                </div>
+                                <div className="font-mono text-[10px] text-[#53717F] tabular-nums">
+                                  Gusts {weather.current.windGustsKts !== null ? `${weather.current.windGustsKts} kt` : '—'}
+                                </div>
+                              </div>
+
+                              <div className="rounded-xl border border-[#D4D7C5] bg-[#F2F4E7]/70 p-2.5">
+                                <div className="font-mono text-[10px] uppercase text-[#53717F] flex items-center gap-1">
+                                  <Gauge className="h-3 w-3 text-[#8C6B2C]" aria-hidden="true" />
+                                  <span>Barometer</span>
+                                </div>
+                                <div className="mt-1 font-mono text-sm font-bold text-[#09384E] tabular-nums">
+                                  {weather.current.pressureHpa !== null
+                                    ? `${Math.round(weather.current.pressureHpa)} hPa`
+                                    : '—'}
+                                </div>
+                                <div className="font-mono text-[10px] text-[#53717F]">
+                                  {weather.current.pressureTrend ?? 'Steady'}
+                                </div>
+                              </div>
+                            </div>
+
+                            {weather.marineMode === 'inland-wind-only' ? (
+                              <p className="text-[11px] text-[#2D4E5E] leading-relaxed">
+                                Inland freshwater basin — ocean swell telemetry bypassed cleanly; wind &amp; pressure live via Open-Meteo.
+                              </p>
+                            ) : weather.current.waveHeightFt !== null ? (
+                              <p className="font-mono text-[11px] text-[#2D4E5E] tabular-nums">
+                                Seas: <strong>{weather.current.waveHeightFt} ft</strong>
+                                {weather.buoyStationId ? ` (Station ${weather.buoyStationId})` : ''}
+                              </p>
+                            ) : null}
+
+                            <p className="font-mono text-[10px] text-[#53717F] tabular-nums">
+                              Target: {weather.pointLabel} ({weather.status})
+                            </p>
+                          </div>
+                        ) : (
+                          <p className="mt-3 text-xs text-[#53717F]">
+                            Live telemetry unavailable offline; climatology wind &amp; seasonal gates remain fully active.
+                          </p>
+                        )}
+                      </div>
+
+                      {/* Saved Crew Scenarios Library Card */}
+                      <CrewScenarioLibraryCard
+                        savedScenarios={savedScenarios}
+                        activeScenarioId={activeScenario.id}
+                        currentCrew={
+                          crew
+                            ? {
+                                id: crew.id,
+                                handle: crew.handle,
+                                isSkipper: crew.isSkipper,
+                              }
+                            : null
+                        }
+                        onLoadScenario={handleLoadSavedScenario}
+                        onEditScenario={handleEditSavedScenario}
+                        onDuplicateScenario={handleDuplicateSavedScenario}
+                        onDeleteScenario={handleDeleteSavedScenario}
+                      />
+                    </div>
+                  )}
+
+                  {inspectorTab === 'legs' && (
+                    <CorridorLegInspector
+                      scenario={activeScenario}
+                      timeline={activeTimeline}
+                      vessel={vessel}
+                      selectedLegIndex={selectedLegIndex}
+                      onSelectLeg={setSelectedLegIndex}
+                      onWeatherWindowLoaded={setLiveWeatherWindow}
                     />
-                    <span>{label}</span>
-                  </button>
-                );
-              })}
+                  )}
+
+                  {inspectorTab === 'persona' && (
+                    <div id="persona-pacing-studio" className="space-y-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#D4D7C5] bg-[#F2F4E7]/70 px-3 py-2">
+                        <div className="min-w-0">
+                          <span className="block font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-[#6E521F]">
+                            PERSONA PACING STUDIO
+                          </span>
+                          <span className="block font-mono text-[10px] text-[#53717F] tabular-nums">
+                            {selectedPersonas.length > 0
+                              ? `${selectedPersonas.length} active · ${
+                                  personaPlan.stormSummary.blockedLegs.length > 0
+                                    ? `${personaPlan.stormSummary.blockedLegs.length} blocked`
+                                    : personaPlan.stormSummary.cautionLegs.length > 0
+                                      ? `${personaPlan.stormSummary.cautionLegs.length} caution`
+                                      : `All ${personaPlan.timeline.legs.length} legs clear`
+                                }`
+                              : 'Go Slow / Go Fast Flagship trade-offs'}
+                          </span>
+                        </div>
+                        <button
+                          type="button"
+                          aria-expanded={personaStudioOpen}
+                          aria-controls="persona-pacing-studio-body"
+                          onClick={() => setPersonaStudioOpen((prev) => !prev)}
+                          className="inline-flex min-h-[32px] shrink-0 items-center gap-1 rounded-full border border-[#D4D7C5] bg-[#FAFBF4] hover:bg-[#E3F0F0] px-2.5 py-1 font-mono text-[10px] font-bold uppercase tracking-[0.08em] text-[#09384E] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E]"
+                        >
+                          <span>{personaStudioOpen ? 'Hide' : 'Open'}</span>
+                          {personaStudioOpen ? (
+                            <ChevronUp className="h-3.5 w-3.5 text-[#1B576E]" aria-hidden="true" />
+                          ) : (
+                            <ChevronDown className="h-3.5 w-3.5 text-[#1B576E]" aria-hidden="true" />
+                          )}
+                        </button>
+                      </div>
+
+                      {personaStudioOpen && (
+                        <div id="persona-pacing-studio-body">
+                          <PersonaPacingStudio
+                            selectedPersonas={selectedPersonas}
+                            plan={personaPlan}
+                            isFlagshipActive={isFlagshipActive}
+                            isApplied={isPersonaApplied}
+                            onTogglePersona={handleTogglePersona}
+                            onResetPersonas={handleResetPersonas}
+                            onApplyPlan={handleApplyPersonaPlan}
+                            onSwitchToFlagship={() => handleSelectPreset(FLAGSHIP_VOYAGE_SCENARIO)}
+                          />
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {inspectorTab === 'vessel' && (
+                    <VesselCompatibilityRibbon
+                      vesselKey={vesselKey}
+                      onSelectVesselKey={setVesselKey}
+                      vessel={vessel}
+                      activeScenario={activeScenario}
+                      timeline={activeTimeline}
+                      rejectedCorridors={searchResult.rejectedCorridors}
+                    />
+                  )}
+                </div>
+              </aside>
             </div>
-          </div>
 
-          <div
-            id={`deep-dive-panel-${deepDiveTab}`}
-            role="tabpanel"
-            aria-labelledby={`deep-dive-tab-${deepDiveTab}`}
-          >
-            {deepDiveTab === 'ports' && (
-              <RoutePortDossiersPanel scenario={activeScenario} vessel={vessel} />
-            )}
-            {deepDiveTab === 'customizer' && (
-              <StopCustomizerPanel
-                scenario={activeScenario}
-                timeline={activeTimeline}
-                vessel={vessel}
-                customAnchorages={customAnchorages}
-                onUpdateCorridorRef={handleUpdateCorridorRef}
-                onResetAllNights={handleResetAllNights}
-                onCustomAnchorageCreated={(pin) =>
-                  setCustomAnchorages((prev) =>
-                    prev.some((p) => p.id === pin.id) ? prev : [...prev, pin]
-                  )
-                }
-                onCustomAnchorageDeleted={(pinId) =>
-                  setCustomAnchorages((prev) =>
-                    prev.filter((p) => p.id !== pinId)
-                  )
-                }
-                pinDropMode={pinDropMode}
-                onTogglePinDropMode={setPinDropMode}
-                pickedCoords={pickedCoords}
-                onClearPickedCoords={() => setPickedCoords(null)}
-                selectedLegIndex={selectedLegIndex}
-                onSelectLeg={setSelectedLegIndex}
-              />
-            )}
-            {deepDiveTab === 'playbooks' && (
-              <CorridorPlaybookPanel scenario={activeScenario} />
-            )}
-            {deepDiveTab === 'provisioning' && (
-              <VoyageProvisioningPanel
-                scenario={activeScenario}
-                timeline={activeTimeline}
-                vessel={vessel}
-              />
-            )}
-            {deepDiveTab === 'crew' && (
-              <VoyageCrewInterestPanel
-                scenario={activeScenario}
-                timeline={activeTimeline}
-                isSavedScenario={savedScenarios.some(
-                  (s) => s.id === activeScenario.id
+            {/* Below Split-Pane (Full Width): Multi-Season Timeline */}
+            <MultiSeasonTimeline
+              scenario={activeScenario}
+              timeline={activeTimeline}
+              vessel={vessel}
+              startDateIso={startDateIso}
+              onChangeStartDate={handleChangeStartDate}
+              selectedLegIndex={selectedLegIndex}
+              onSelectLeg={handleSelectLegFromWorkspace}
+              onSelectLayoverHub={handleSwitchLayoverHub}
+              activeLayoverHubId={activeScenario.layovers[0]?.nodeId}
+              onAdjustLayoverResume={handleAdjustLayoverResume}
+              onOpenStopCustomizer={handleOpenStopCustomizer}
+            />
+
+            {/* Route Deep-Dive Command Deck (All 5 Dossier Panels Intact) */}
+            <section
+              id="route-deep-dive-deck"
+              aria-label="Route Deep-Dive Command Deck"
+              className="scroll-mt-[calc(var(--nav-height)+56px)] rounded-2xl border border-[#D4D7C5] bg-[#FAFBF4] p-5 sm:p-6 space-y-5"
+            >
+              <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 pb-4 border-b border-[#D4D7C5]">
+                <div>
+                  <p className="font-mono text-[11px] font-bold uppercase tracking-[0.18em] text-[#8C6B2C]">
+                    FLAGSHIP-CALIBER EXPEDITION DOSSIER
+                  </p>
+                  <h2 className="mt-1 font-display text-2xl sm:text-3xl tracking-[0.04em] text-[#09384E] uppercase leading-none">
+                    ROUTE DEEP-DIVE COMMAND DECK
+                  </h2>
+                </div>
+
+                <div
+                  role="tablist"
+                  aria-label="Route deep-dive sections"
+                  className="flex flex-wrap items-center gap-1.5"
+                >
+                  {(
+                    [
+                      { id: 'ports', label: 'Port & Marina Dossiers', Icon: Anchor },
+                      { id: 'customizer', label: 'Stop Customizer', Icon: SlidersHorizontal },
+                      { id: 'playbooks', label: 'Corridor Playbooks', Icon: BookOpen },
+                      { id: 'provisioning', label: 'Provisioning & Watch Bill', Icon: Fuel },
+                      { id: 'crew', label: 'Crew Leg Sign-Up', Icon: Users },
+                    ] as const
+                  ).map(({ id, label, Icon }) => {
+                    const isActive = deepDiveTab === id;
+                    return (
+                      <button
+                        key={id}
+                        id={`deep-dive-tab-${id}`}
+                        type="button"
+                        role="tab"
+                        aria-selected={isActive}
+                        aria-controls={`deep-dive-panel-${id}`}
+                        onClick={() => setDeepDiveTab(id)}
+                        className={`inline-flex min-h-[44px] sm:min-h-[40px] items-center gap-1.5 rounded-full border px-4 py-1.5 font-mono text-[11px] font-bold uppercase tracking-[0.08em] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E] cursor-pointer ${
+                          isActive
+                            ? 'border-[#09384E] bg-[#09384E] text-[#FAFBF4] shadow-sm'
+                            : 'border-[#D4D7C5] bg-[#F2F4E7] text-[#2D4E5E] hover:bg-[#E3F0F0]'
+                        }`}
+                      >
+                        <Icon
+                          className={`h-3.5 w-3.5 ${isActive ? 'text-[#C39F58]' : 'text-[#1B576E]'}`}
+                          aria-hidden="true"
+                        />
+                        <span>{label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div
+                id={`deep-dive-panel-${deepDiveTab}`}
+                role="tabpanel"
+                aria-labelledby={`deep-dive-tab-${deepDiveTab}`}
+              >
+                {deepDiveTab === 'ports' && (
+                  <RoutePortDossiersPanel scenario={activeScenario} vessel={vessel} />
                 )}
-                onRequestSaveScenario={() => {
-                  handleOpenSavePanel();
-                  if (typeof window !== 'undefined') {
-                    window.scrollTo({ top: 0, behavior: 'smooth' });
-                  }
-                }}
-              />
-            )}
+                {deepDiveTab === 'customizer' && (
+                  <StopCustomizerPanel
+                    scenario={activeScenario}
+                    timeline={activeTimeline}
+                    vessel={vessel}
+                    customAnchorages={customAnchorages}
+                    onUpdateCorridorRef={handleUpdateCorridorRef}
+                    onResetAllNights={handleResetAllNights}
+                    onCustomAnchorageCreated={(pin) =>
+                      setCustomAnchorages((prev) =>
+                        prev.some((p) => p.id === pin.id) ? prev : [...prev, pin]
+                      )
+                    }
+                    onCustomAnchorageDeleted={(pinId) =>
+                      setCustomAnchorages((prev) =>
+                        prev.filter((p) => p.id !== pinId)
+                      )
+                    }
+                    pinDropMode={pinDropMode}
+                    onTogglePinDropMode={setPinDropMode}
+                    pickedCoords={pickedCoords}
+                    onClearPickedCoords={() => setPickedCoords(null)}
+                    selectedLegIndex={selectedLegIndex}
+                    onSelectLeg={setSelectedLegIndex}
+                  />
+                )}
+                {deepDiveTab === 'playbooks' && (
+                  <CorridorPlaybookPanel scenario={activeScenario} />
+                )}
+                {deepDiveTab === 'provisioning' && (
+                  <VoyageProvisioningPanel
+                    scenario={activeScenario}
+                    timeline={activeTimeline}
+                    vessel={vessel}
+                  />
+                )}
+                {deepDiveTab === 'crew' && (
+                  <VoyageCrewInterestPanel
+                    scenario={activeScenario}
+                    timeline={activeTimeline}
+                    isSavedScenario={savedScenarios.some(
+                      (s) => s.id === activeScenario.id
+                    )}
+                    onRequestSaveScenario={() => {
+                      handleOpenSavePanel();
+                      if (typeof window !== 'undefined') {
+                        window.scrollTo({ top: 0, behavior: 'smooth' });
+                      }
+                    }}
+                  />
+                )}
+              </div>
+            </section>
           </div>
-        </section>
+        )}
 
-        {/* 6. Side-by-Side Scenario Comparator, Tolls Ledger, Clearances & GPX Export */}
-        <ScenarioComparatorDrawer
-          activeScenario={activeScenario}
-          activeTimeline={activeTimeline}
-          activeLedger={activeLedger}
-          comparedCandidates={comparedCandidates}
-          selectedCandidateId={activeScenario.id}
-          onSelectCandidate={(cand) => {
-            setSelectedCandidateId(cand.id);
-            setActivePresetId(
-              CURATED_VOYAGE_PRESETS.some((p) => p.id === cand.id) ? cand.id : null
-            );
-            setActiveVariantCode(
-              cand.id.startsWith('variant-a1')
-                ? 'A1'
-                : cand.id.startsWith('variant-a3')
-                  ? 'A3'
-                  : cand.id.startsWith('variant-a4')
-                    ? 'A4'
-                    : cand.id.startsWith('variant-b3')
-                      ? 'B3_CHICAGO'
-                      : cand.id.startsWith('variant-c2')
-                        ? 'C2'
-                        : cand.id.startsWith('variant-c3')
-                          ? 'C3'
-                          : null
-            );
-            setSelectedLegIndex(null);
-          }}
-          vessel={vessel}
-          shareUrl={shareUrl}
-          onLoadVariant={handleLoadVariant}
-          activeVariantCode={activeVariantCode}
-          tallies={tallies}
-          myVotes={myVotes}
-          onVote={(voyageId, tier) => handleVoteRoute(voyageId, tier)}
-          onRemoveVote={handleRemoveVote}
-          customAnchorages={customAnchorages}
-          onOpenDossier={handleOpenPrintableDossier}
-        />
+        {/* TAB 2 — Crew Ballot & Side-by-Side Scenario Comparator */}
+        {workspaceMode === 'ballot' && (
+          <div
+            id="voyage-workspace-panel-ballot"
+            role="tabpanel"
+            aria-labelledby="voyage-workspace-tab-ballot"
+            className="space-y-6"
+          >
+            <section
+              id="route-ballot"
+              aria-label="Live Crew Expedition Ballot"
+              className="scroll-mt-[calc(var(--nav-height)+56px)]"
+            >
+              <AlternateRouteBallot
+                curatedPresets={curatedPresetSummaries}
+                savedScenarios={savedScenarios}
+                activeScenarioId={activeScenario.id}
+                namingMode={namingMode}
+                tallies={tallies}
+                myVotes={myVotes}
+                totalUniqueBackers={totalUniqueBackers}
+                totalTopPicks={totalTopPicks}
+                busyVoyageId={busyVoyageId}
+                voteFeedback={voteFeedback}
+                signedInDisplayName={crew?.displayName ?? null}
+                onSelectPreset={handleSelectPreset}
+                onSelectSavedScenario={handleLoadSavedScenario}
+                onVote={handleVoteRoute}
+                onRemoveVote={handleRemoveVote}
+                onCopyRouteLink={handleCopyRouteBallotLink}
+                onInspectOnMap={handleInspectOnMap}
+              />
+            </section>
+
+            <ScenarioComparatorDrawer
+              activeScenario={activeScenario}
+              activeTimeline={activeTimeline}
+              activeLedger={activeLedger}
+              comparedCandidates={comparedCandidates}
+              selectedCandidateId={activeScenario.id}
+              onSelectCandidate={(cand) => {
+                setSelectedCandidateId(cand.id);
+                setActivePresetId(
+                  CURATED_VOYAGE_PRESETS.some((p) => p.id === cand.id) ? cand.id : null
+                );
+                setActiveVariantCode(
+                  cand.id.startsWith('variant-a1')
+                    ? 'A1'
+                    : cand.id.startsWith('variant-a3')
+                      ? 'A3'
+                      : cand.id.startsWith('variant-a4')
+                        ? 'A4'
+                        : cand.id.startsWith('variant-b3')
+                          ? 'B3_CHICAGO'
+                          : cand.id.startsWith('variant-c2')
+                            ? 'C2'
+                            : cand.id.startsWith('variant-c3')
+                              ? 'C3'
+                              : null
+                );
+                setSelectedLegIndex(null);
+              }}
+              vessel={vessel}
+              shareUrl={shareUrl}
+              onLoadVariant={handleLoadVariant}
+              activeVariantCode={activeVariantCode}
+              tallies={tallies}
+              myVotes={myVotes}
+              onVote={(voyageId, tier) => handleVoteRoute(voyageId, tier)}
+              onRemoveVote={handleRemoveVote}
+              customAnchorages={customAnchorages}
+              onOpenDossier={handleOpenPrintableDossier}
+              onInspectOnMap={handleInspectOnMap}
+            />
+          </div>
+        )}
       </div>
     </div>
   );
