@@ -8,6 +8,7 @@ import {
 } from '@/data/sundowners';
 import type { CanonicalPortSlug } from '@/types/ports';
 import { Compass, Radio, Copy, Check, MessageCircle, Anchor } from 'lucide-react';
+import ChartSelect from '@/components/shared/ChartSelect';
 
 export default function BoatCardStudio() {
   const [guestName, setGuestName] = useState('');
@@ -152,7 +153,7 @@ export default function BoatCardStudio() {
                   onChange={(e) => setGuestName(e.target.value)}
                   placeholder="e.g. Capt. Elena"
                   maxLength={48}
-                  className="w-full rounded-xl border border-[#D4D7C5] bg-[#F2F4E7] px-3.5 py-2.5 text-sm text-[#09384E] placeholder:text-[#53717F]/70 focus:border-[#1B576E] focus:bg-[#FAFBF4] focus:outline-none"
+                  className="w-full rounded-xl border border-[#D4D7C5] bg-[#F2F4E7] px-3.5 py-2.5 text-sm text-[#09384E] placeholder:text-[#53717F]/70 focus:border-[#1B576E] focus:bg-[#FAFBF4] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E]/35"
                 />
               </label>
 
@@ -166,7 +167,7 @@ export default function BoatCardStudio() {
                   onChange={(e) => setHomePort(e.target.value)}
                   placeholder="e.g. Austin, TX"
                   maxLength={48}
-                  className="w-full rounded-xl border border-[#D4D7C5] bg-[#F2F4E7] px-3.5 py-2.5 text-sm text-[#09384E] placeholder:text-[#53717F]/70 focus:border-[#1B576E] focus:bg-[#FAFBF4] focus:outline-none"
+                  className="w-full rounded-xl border border-[#D4D7C5] bg-[#F2F4E7] px-3.5 py-2.5 text-sm text-[#09384E] placeholder:text-[#53717F]/70 focus:border-[#1B576E] focus:bg-[#FAFBF4] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E]/35"
                 />
               </label>
 
@@ -174,17 +175,17 @@ export default function BoatCardStudio() {
                 <span className="font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-[#53717F]">
                   Dream Sundowner Milestone
                 </span>
-                <select
+                <ChartSelect
+                  id="boatcard-milestone"
                   value={milestoneSlug}
                   onChange={(e) => setMilestoneSlug(e.target.value as CanonicalPortSlug)}
-                  className="w-full rounded-xl border border-[#D4D7C5] bg-[#F2F4E7] px-3.5 py-2.5 text-sm text-[#09384E] focus:border-[#1B576E] focus:bg-[#FAFBF4] focus:outline-none"
                 >
                   {CANONICAL_PORTS.map((port) => (
                     <option key={port.slug} value={port.slug}>
                       Milestone {port.orderNumber} — {port.name} ({port.arrivalWindow})
                     </option>
                   ))}
-                </select>
+                </ChartSelect>
               </label>
 
               <label className="space-y-1.5 block">
@@ -197,7 +198,7 @@ export default function BoatCardStudio() {
                   onChange={(e) => setFavoritePour(e.target.value)}
                   placeholder="e.g. Dark 'n' Stormy or Lime Spritz"
                   maxLength={56}
-                  className="w-full rounded-xl border border-[#D4D7C5] bg-[#F2F4E7] px-3.5 py-2.5 text-sm text-[#09384E] placeholder:text-[#53717F]/70 focus:border-[#1B576E] focus:bg-[#FAFBF4] focus:outline-none"
+                  className="w-full rounded-xl border border-[#D4D7C5] bg-[#F2F4E7] px-3.5 py-2.5 text-sm text-[#09384E] placeholder:text-[#53717F]/70 focus:border-[#1B576E] focus:bg-[#FAFBF4] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E]/35"
                 />
               </label>
 
@@ -211,7 +212,7 @@ export default function BoatCardStudio() {
                   onChange={(e) => setNibble(e.target.value)}
                   placeholder="e.g. Mango ceviche & chips"
                   maxLength={56}
-                  className="w-full rounded-xl border border-[#D4D7C5] bg-[#F2F4E7] px-3.5 py-2.5 text-sm text-[#09384E] placeholder:text-[#53717F]/70 focus:border-[#1B576E] focus:bg-[#FAFBF4] focus:outline-none"
+                  className="w-full rounded-xl border border-[#D4D7C5] bg-[#F2F4E7] px-3.5 py-2.5 text-sm text-[#09384E] placeholder:text-[#53717F]/70 focus:border-[#1B576E] focus:bg-[#FAFBF4] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E]/35"
                 />
               </label>
             </div>

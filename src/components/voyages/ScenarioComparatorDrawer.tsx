@@ -44,6 +44,7 @@ import {
   getVerdictBadgeClasses,
   VerdictIcon,
 } from '@/components/voyages/VesselCompatibilityRibbon';
+import type { VoyageBudgetSummary } from '@/types/budget';
 import type { PlannerAnchorage } from '@/types/planner';
 import type {
   RankedRouteCandidate,
@@ -58,6 +59,7 @@ export interface ScenarioComparatorDrawerProps {
   activeScenario: VoyageScenario;
   activeTimeline: VoyageTimelineResult;
   activeLedger: VoyageRegulatoryLedger;
+  activeBudgetSummary?: VoyageBudgetSummary;
   comparedCandidates: RankedRouteCandidate[];
   selectedCandidateId: string;
   onSelectCandidate: (candidate: RankedRouteCandidate) => void;
@@ -71,6 +73,7 @@ export interface ScenarioComparatorDrawerProps {
   onRemoveVote?: (voyageId: string) => Promise<void>;
   customAnchorages?: PlannerAnchorage[];
   onOpenDossier?: () => void;
+  onInspectOnMap?: () => void;
 }
 
 function computePeakHazardRiskPct(timeline: VoyageTimelineResult): number {
@@ -125,6 +128,7 @@ export default function ScenarioComparatorDrawer({
   activeScenario,
   activeTimeline,
   activeLedger,
+  activeBudgetSummary,
   comparedCandidates,
   selectedCandidateId,
   onSelectCandidate,
@@ -138,6 +142,7 @@ export default function ScenarioComparatorDrawer({
   onRemoveVote,
   customAnchorages,
   onOpenDossier,
+  onInspectOnMap,
 }: ScenarioComparatorDrawerProps) {
   const [copyStatus, setCopyStatus] = useState<'idle' | 'copied' | 'error'>('idle');
 
@@ -222,7 +227,8 @@ export default function ScenarioComparatorDrawer({
       vessel,
       activeTimeline,
       activeLedger,
-      customAnchorages
+      customAnchorages,
+      activeBudgetSummary
     );
     const gpxName = getVoyageGpxFilename(activeScenario);
     const txtName = gpxName.replace(/\.gpx$/i, '-float-plan.txt');
@@ -274,7 +280,7 @@ export default function ScenarioComparatorDrawer({
     >
       {/* Export & Action Bar */}
       <div className="rounded-2xl border border-[#1B576E] bg-[#09384E] p-5 sm:p-6 text-[#FAFBF4]">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div className="flex flex-col 2xl:flex-row 2xl:items-center justify-between gap-4">
           <div className="min-w-0">
             <p className="font-mono text-[11px] font-bold uppercase tracking-[0.18em] text-[#C39F58]">
               CHARTPLOTTER EXPORT &amp; FLOAT PLAN DOSSIER
@@ -291,7 +297,17 @@ export default function ScenarioComparatorDrawer({
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+          <div className="flex flex-wrap items-center gap-2.5 min-w-0">
+            {onInspectOnMap && (
+              <button
+                type="button"
+                onClick={onInspectOnMap}
+                className="inline-flex min-h-[44px] items-center gap-2 rounded-full border border-[#FAFBF4] bg-[#FAFBF4] hover:bg-[#E3F0F0] px-4 py-2.5 font-mono text-xs font-bold uppercase tracking-[0.1em] text-[#09384E] transition-colors shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C39F58] cursor-pointer"
+              >
+                <span>Inspect on Map</span>
+                <ArrowRight className="h-3.5 w-3.5 text-[#D84F29]" aria-hidden="true" />
+              </button>
+            )}
             <button
               type="button"
               onClick={handleDownloadGpx}
@@ -390,6 +406,9 @@ export default function ScenarioComparatorDrawer({
                 <th className="py-2 pr-3">Rig / Mast</th>
                 <th className="py-2 pr-3 text-right">Peak Risk</th>
                 <th className="py-2 text-right">Verdict</th>
+                {onInspectOnMap && (
+                  <th className="py-2 pl-3 text-right">Chart</th>
+                )}
               </tr>
             </thead>
             <tbody className="divide-y divide-[#D4D7C5]/70 text-xs">
@@ -397,15 +416,16 @@ export default function ScenarioComparatorDrawer({
                 const isSelected = cand.id === selectedCandidateId;
                 const badge = getVerdictBadgeClasses(cand.overallVerdict);
                 const peakRisk = computePeakHazardRiskPct(cand.timeline);
+                const selectedCellBorder = isSelected ? 'border-y border-[#09384E]' : '';
                 return (
                   <tr
                     key={cand.id}
                     onClick={() => onSelectCandidate(cand)}
                     className={`cursor-pointer transition-colors ${
-                      isSelected ? 'bg-[#E3F0F0]' : 'hover:bg-[#F2F4E7]/80'
+                      isSelected ? 'bg-[#CBE3E6]/65' : 'hover:bg-[#F2F4E7]/80'
                     }`}
                   >
-                    <td className="py-3 pr-3">
+                    <td className={`py-3 pr-3 ${selectedCellBorder}`}>
                       <button
                         type="button"
                         onClick={(e) => {
@@ -413,7 +433,7 @@ export default function ScenarioComparatorDrawer({
                           onSelectCandidate(cand);
                         }}
                         aria-pressed={isSelected}
-                        className="inline-flex items-center gap-2 text-left rounded-md px-1 -mx-1 py-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E] cursor-pointer"
+                        className="inline-flex items-center gap-2 text-left rounded-md px-1 -mx-1 py-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E] cursor-pointer"
                       >
                         <span
                           className={`h-2.5 w-2.5 rounded-full shrink-0 ${
@@ -422,6 +442,11 @@ export default function ScenarioComparatorDrawer({
                           aria-hidden="true"
                         />
                         <span className="font-bold text-[#09384E]">{cand.label}</span>
+                        {isSelected && (
+                          <span className="ml-1.5 inline-flex items-center rounded-full bg-[#09384E] px-2 py-0.5 font-mono text-[9px] font-bold uppercase tracking-wider text-[#FAFBF4]">
+                            Active
+                          </span>
+                        )}
                       </button>
                       {cand.paretoTags.length > 0 && (
                         <div className="mt-1 flex flex-wrap gap-1.5 pl-4">
@@ -436,29 +461,29 @@ export default function ScenarioComparatorDrawer({
                         </div>
                       )}
                     </td>
-                    <td className="py-3 pr-3 text-right font-mono font-bold text-[#09384E] tabular-nums whitespace-nowrap">
+                    <td className={`py-3 pr-3 text-right font-mono font-bold text-[#09384E] tabular-nums whitespace-nowrap ${selectedCellBorder}`}>
                       {cand.totalDistanceNM.toLocaleString()} NM
                     </td>
-                    <td className="py-3 pr-3 text-right font-mono text-[#2D4E5E] tabular-nums whitespace-nowrap">
+                    <td className={`py-3 pr-3 text-right font-mono text-[#2D4E5E] tabular-nums whitespace-nowrap ${selectedCellBorder}`}>
                       {cand.totalUnderwayDays}d
                     </td>
-                    <td className="py-3 pr-3 text-right font-mono text-[#2D4E5E] tabular-nums whitespace-nowrap">
+                    <td className={`py-3 pr-3 text-right font-mono text-[#2D4E5E] tabular-nums whitespace-nowrap ${selectedCellBorder}`}>
                       {cand.totalLayoverDays > 0 ? `${cand.totalLayoverDays}d` : '—'}
                     </td>
-                    <td className="py-3 pr-3 text-right font-mono font-bold text-[#09384E] tabular-nums">
+                    <td className={`py-3 pr-3 text-right font-mono font-bold text-[#09384E] tabular-nums ${selectedCellBorder}`}>
                       {cand.totalLocks}
                     </td>
-                    <td className="py-3 pr-3 font-mono text-[11px] whitespace-nowrap">
+                    <td className={`py-3 pr-3 font-mono text-[11px] whitespace-nowrap ${selectedCellBorder}`}>
                       {cand.mastUnstepRequired ? (
                         <span className="font-bold text-[#B45309]">Unstep Required</span>
                       ) : (
                         <span className="font-bold text-[#1B7A5E]">Mast-Up</span>
                       )}
                     </td>
-                    <td className="py-3 pr-3 text-right font-mono text-[#2D4E5E] tabular-nums whitespace-nowrap">
+                    <td className={`py-3 pr-3 text-right font-mono text-[#2D4E5E] tabular-nums whitespace-nowrap ${selectedCellBorder}`}>
                       {peakRisk}%
                     </td>
-                    <td className="py-3 text-right whitespace-nowrap">
+                    <td className={`py-3 text-right whitespace-nowrap ${selectedCellBorder}`}>
                       <span
                         className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase tracking-[0.06em] ${badge.bg} ${badge.text} ${badge.border}`}
                       >
@@ -466,6 +491,22 @@ export default function ScenarioComparatorDrawer({
                         <span>{badge.label}</span>
                       </span>
                     </td>
+                    {onInspectOnMap && (
+                      <td className={`py-3 pl-3 text-right whitespace-nowrap ${selectedCellBorder}`}>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onSelectCandidate(cand);
+                            onInspectOnMap();
+                          }}
+                          className="inline-flex min-h-[32px] items-center gap-1 rounded-full border border-[#09384E] bg-[#09384E] px-2.5 py-1 font-mono text-[10px] font-bold uppercase tracking-[0.06em] text-[#FAFBF4] hover:bg-[#1B576E] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D84F29] focus-visible:ring-offset-1"
+                        >
+                          <span>Inspect on Map</span>
+                          <ArrowRight className="h-3 w-3 text-[#C39F58]" aria-hidden="true" />
+                        </button>
+                      </td>
+                    )}
                   </tr>
                 );
               })}
@@ -496,7 +537,7 @@ export default function ScenarioComparatorDrawer({
                     key={variant.code}
                     className={`flex flex-col justify-between gap-3 rounded-xl border p-3.5 transition-colors ${
                       isActiveVariant
-                        ? 'border-[#09384E] bg-[#E3F0F0]'
+                        ? 'border-[#09384E] bg-[#E3F0F0]/55 ring-1 ring-[#09384E] shadow-sm'
                         : 'border-[#D4D7C5] bg-[#F2F4E7]/70'
                     }`}
                   >
@@ -505,13 +546,20 @@ export default function ScenarioComparatorDrawer({
                         <span className="font-mono text-xs font-bold text-[#09384E] tabular-nums">
                           {displayCode} &bull; {variant.distanceNM.toLocaleString()} NM
                         </span>
-                        <span
-                          className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 font-mono text-[9px] font-bold uppercase ${vBadge.bg} ${vBadge.text} ${vBadge.border}`}
-                        >
-                          {variant.expectedVerdict === 'CONDITIONAL_MAST_DOWN'
-                            ? 'MAST DOWN'
-                            : variant.expectedVerdict}
-                        </span>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          {isActiveVariant && (
+                            <span className="inline-flex items-center rounded-full bg-[#09384E] px-2 py-0.5 font-mono text-[9px] font-bold uppercase tracking-wider text-[#FAFBF4]">
+                              Active
+                            </span>
+                          )}
+                          <span
+                            className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 font-mono text-[9px] font-bold uppercase ${vBadge.bg} ${vBadge.text} ${vBadge.border}`}
+                          >
+                            {variant.expectedVerdict === 'CONDITIONAL_MAST_DOWN'
+                              ? 'MAST DOWN'
+                              : variant.expectedVerdict}
+                          </span>
+                        </div>
                       </div>
                       <p className="mt-1 text-xs font-bold text-[#09384E] leading-snug">
                         {variant.title}
@@ -526,7 +574,10 @@ export default function ScenarioComparatorDrawer({
                         <button
                           type="button"
                           aria-pressed={isActiveVariant}
-                          onClick={() => onLoadVariant(variant.code)}
+                          onClick={() => {
+                            onLoadVariant(variant.code);
+                            onInspectOnMap?.();
+                          }}
                           className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-full border px-3 py-1.5 font-mono text-[10px] font-bold uppercase tracking-[0.06em] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E] ${
                             isActiveVariant
                               ? 'border-[#09384E] bg-[#09384E] text-[#FAFBF4]'

@@ -344,14 +344,15 @@ export default function LegCrewStrip({
           <button
             type="button"
             disabled={saving}
+            aria-pressed={isMaybe}
             onClick={() => void submitRegistration('maybe')}
             className={`min-h-[40px] px-4 py-2 rounded-full font-bold text-xs uppercase tracking-[0.12em] transition-colors inline-flex items-center gap-1.5 cursor-pointer border disabled:opacity-60 ${
               isMaybe
-                ? 'bg-[#C39F58]/20 text-[#09384E] border-[#8C6B2C]'
+                ? 'bg-[#8C6B2C] text-[#FAFBF4] border-[#8C6B2C] shadow-sm'
                 : 'bg-[#F2F4E7] hover:bg-[#E3F0F0] text-[#09384E] border-[#D4D7C5]'
             }`}
           >
-            {isMaybe && <Check className="w-3.5 h-3.5 text-[#8C6B2C]" />}
+            {isMaybe && <Check className="w-3.5 h-3.5 text-[#FAFBF4]" />}
             <span>Maybe</span>
           </button>
 
@@ -656,7 +657,7 @@ export default function LegCrewStrip({
                 value={note}
                 onChange={(e) => setNote(e.target.value)}
                 placeholder="e.g. Bringing spear gear & night-watch espresso!"
-                className="w-full rounded-lg border border-[#D4D7C5] bg-[#FAFBF4] px-3 py-2 text-xs text-[#09384E] placeholder:text-[#53717F]/70 focus:outline-none focus:border-[#1B576E]"
+                className="w-full rounded-lg border border-[#D4D7C5] bg-[#FAFBF4] px-3 py-2 text-xs text-[#09384E] placeholder:text-[#53717F]/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E]/35 focus:border-[#1B576E]"
               />
             </label>
 
@@ -672,7 +673,7 @@ export default function LegCrewStrip({
                 value={privateNote}
                 onChange={(e) => setPrivateNote(e.target.value)}
                 placeholder="Best way to reach you, flight flexibility, etc."
-                className="w-full rounded-lg border border-[#C8B484] bg-[#FAFBF4] px-3 py-2 text-xs text-[#09384E] placeholder:text-[#53717F]/70 focus:outline-none focus:border-[#8C6B2C]"
+                className="w-full rounded-lg border border-[#C8B484] bg-[#FAFBF4] px-3 py-2 text-xs text-[#09384E] placeholder:text-[#53717F]/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8C6B2C]/40 focus:border-[#8C6B2C]"
               />
             </label>
           </div>

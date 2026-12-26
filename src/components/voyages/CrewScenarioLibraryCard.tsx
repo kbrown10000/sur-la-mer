@@ -307,7 +307,7 @@ export default function CrewScenarioLibraryCard({
                 key={s.id}
                 className={`rounded-xl border p-3 transition-colors min-w-0 ${
                   isActive
-                    ? 'border-[#09384E] bg-[#E3F0F0]/75'
+                    ? 'border-[#09384E] bg-[#E3F0F0]/65 ring-1 ring-[#09384E] shadow-sm'
                     : 'border-[#D4D7C5] bg-[#F2F4E7]/70'
                 }`}
               >
@@ -422,8 +422,16 @@ export default function CrewScenarioLibraryCard({
                       aria-pressed={isActive}
                       className="w-full text-left rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E] cursor-pointer"
                     >
-                      <div className="font-bold text-xs text-[#09384E] leading-snug break-words">
-                        {s.title}
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="font-bold text-xs text-[#09384E] leading-snug break-words min-w-0">
+                          {s.title}
+                        </div>
+                        {isActive && (
+                          <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[#09384E] px-2 py-0.5 font-mono text-[9px] font-bold uppercase tracking-wider text-[#FAFBF4]">
+                            <Check className="h-2.5 w-2.5 text-[#C39F58]" aria-hidden="true" />
+                            <span>Loaded</span>
+                          </span>
+                        )}
                       </div>
                       <div className="mt-0.5 font-mono text-[10px] text-[#53717F] tabular-nums">
                         @{s.authorHandle} &bull; {s.startDate.slice(0, 10)}

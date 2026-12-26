@@ -14,6 +14,8 @@ export type LegParticipationRole = 'sail_crew' | 'meet_at_anchor' | 'both';
 
 export interface LegRegistrationRecord {
   id: string;
+  voyageId?: string;
+  corridorId?: string | null;
   crewId: string;
   handle: string;
   displayName: string;

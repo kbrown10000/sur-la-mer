@@ -781,7 +781,7 @@ export default function StopCustomizerPanel({
                             handleNightsChange(leg.legIndex, parsed);
                           }
                         }}
-                        className="w-14 min-h-[44px] sm:min-h-[36px] rounded-lg border border-[#D4D7C5] bg-[#FAFBF4] text-center font-mono text-xs font-bold text-[#09384E] tabular-nums focus:border-[#1B576E] focus:outline-none focus:ring-2 focus:ring-[#1B576E]/30"
+                        className="w-14 min-h-[44px] sm:min-h-[36px] rounded-lg border border-[#D4D7C5] bg-[#FAFBF4] text-center font-mono text-xs font-bold text-[#09384E] tabular-nums focus:border-[#1B576E] focus-visible:outline-none focus:ring-2 focus:ring-[#1B576E]/30"
                       />
                     </label>
 
@@ -900,7 +900,7 @@ export default function StopCustomizerPanel({
                             value={pinName}
                             onChange={(e) => setPinName(e.target.value)}
                             placeholder="e.g., Baddeck Bay Anchorage"
-                            className="w-full min-h-[44px] sm:min-h-[38px] rounded-xl border border-[#D4D7C5] bg-[#F2F4E7] px-3 py-2 text-xs font-semibold text-[#09384E] focus:border-[#1B576E] focus:bg-[#FAFBF4] focus:outline-none focus:ring-2 focus:ring-[#1B576E]/25"
+                            className="w-full min-h-[44px] sm:min-h-[38px] rounded-xl border border-[#D4D7C5] bg-[#F2F4E7] px-3 py-2 text-xs font-semibold text-[#09384E] focus:border-[#1B576E] focus:bg-[#FAFBF4] focus-visible:outline-none focus:ring-2 focus:ring-[#1B576E]/25"
                           />
                         </div>
 
@@ -918,7 +918,7 @@ export default function StopCustomizerPanel({
                             required
                             value={pinLat}
                             onChange={(e) => setPinLat(e.target.value)}
-                            className="w-full min-h-[44px] sm:min-h-[38px] rounded-xl border border-[#D4D7C5] bg-[#F2F4E7] px-3 py-2 font-mono text-xs font-bold text-[#09384E] tabular-nums focus:border-[#1B576E] focus:bg-[#FAFBF4] focus:outline-none focus:ring-2 focus:ring-[#1B576E]/25"
+                            className="w-full min-h-[44px] sm:min-h-[38px] rounded-xl border border-[#D4D7C5] bg-[#F2F4E7] px-3 py-2 font-mono text-xs font-bold text-[#09384E] tabular-nums focus:border-[#1B576E] focus:bg-[#FAFBF4] focus-visible:outline-none focus:ring-2 focus:ring-[#1B576E]/25"
                           />
                         </div>
 
@@ -936,7 +936,7 @@ export default function StopCustomizerPanel({
                             required
                             value={pinLon}
                             onChange={(e) => setPinLon(e.target.value)}
-                            className="w-full min-h-[44px] sm:min-h-[38px] rounded-xl border border-[#D4D7C5] bg-[#F2F4E7] px-3 py-2 font-mono text-xs font-bold text-[#09384E] tabular-nums focus:border-[#1B576E] focus:bg-[#FAFBF4] focus:outline-none focus:ring-2 focus:ring-[#1B576E]/25"
+                            className="w-full min-h-[44px] sm:min-h-[38px] rounded-xl border border-[#D4D7C5] bg-[#F2F4E7] px-3 py-2 font-mono text-xs font-bold text-[#09384E] tabular-nums focus:border-[#1B576E] focus:bg-[#FAFBF4] focus-visible:outline-none focus:ring-2 focus:ring-[#1B576E]/25"
                           />
                         </div>
 
@@ -956,7 +956,7 @@ export default function StopCustomizerPanel({
                             value={pinDepthFt}
                             onChange={(e) => setPinDepthFt(e.target.value)}
                             placeholder="24"
-                            className="w-full min-h-[44px] sm:min-h-[38px] rounded-xl border border-[#D4D7C5] bg-[#F2F4E7] px-3 py-2 font-mono text-xs font-bold text-[#09384E] tabular-nums focus:border-[#1B576E] focus:bg-[#FAFBF4] focus:outline-none focus:ring-2 focus:ring-[#1B576E]/25"
+                            className="w-full min-h-[44px] sm:min-h-[38px] rounded-xl border border-[#D4D7C5] bg-[#F2F4E7] px-3 py-2 font-mono text-xs font-bold text-[#09384E] tabular-nums focus:border-[#1B576E] focus:bg-[#FAFBF4] focus-visible:outline-none focus:ring-2 focus:ring-[#1B576E]/25"
                           />
                         </div>
 
@@ -974,7 +974,7 @@ export default function StopCustomizerPanel({
                             value={pinShelter}
                             onChange={(e) => setPinShelter(e.target.value)}
                             placeholder="All-around mud holding"
-                            className="w-full min-h-[44px] sm:min-h-[38px] rounded-xl border border-[#D4D7C5] bg-[#F2F4E7] px-3 py-2 text-xs text-[#09384E] focus:border-[#1B576E] focus:bg-[#FAFBF4] focus:outline-none focus:ring-2 focus:ring-[#1B576E]/25"
+                            className="w-full min-h-[44px] sm:min-h-[38px] rounded-xl border border-[#D4D7C5] bg-[#F2F4E7] px-3 py-2 text-xs text-[#09384E] focus:border-[#1B576E] focus:bg-[#FAFBF4] focus-visible:outline-none focus:ring-2 focus:ring-[#1B576E]/25"
                           />
                         </div>
 
@@ -992,7 +992,7 @@ export default function StopCustomizerPanel({
                             value={pinNote}
                             onChange={(e) => setPinNote(e.target.value)}
                             placeholder="Quiet overnight staging before morning flood tide"
-                            className="w-full min-h-[44px] sm:min-h-[38px] rounded-xl border border-[#D4D7C5] bg-[#F2F4E7] px-3 py-2 text-xs text-[#09384E] focus:border-[#1B576E] focus:bg-[#FAFBF4] focus:outline-none focus:ring-2 focus:ring-[#1B576E]/25"
+                            className="w-full min-h-[44px] sm:min-h-[38px] rounded-xl border border-[#D4D7C5] bg-[#F2F4E7] px-3 py-2 text-xs text-[#09384E] focus:border-[#1B576E] focus:bg-[#FAFBF4] focus-visible:outline-none focus:ring-2 focus:ring-[#1B576E]/25"
                           />
                         </div>
                       </div>

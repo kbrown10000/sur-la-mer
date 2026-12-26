@@ -13,6 +13,7 @@ import {
 import { buildPlannedRouteGeoJSON } from '@/lib/globe-geojson';
 import {
   Anchor,
+  Check,
   Mountain,
   Eye,
   RotateCcw,
@@ -168,7 +169,7 @@ export default function PortCoveExplorer({
       port.anchorages.forEach((anch, idx) => {
         const btn = document.createElement('button');
         btn.type = 'button';
-        btn.className = 'group relative flex items-center gap-1.5 focus:outline-none';
+        btn.className = 'group relative flex items-center gap-1.5 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C39F58]';
         btn.style.cursor = 'pointer';
         btn.setAttribute('aria-label', `Inspect ${anch.name} on 3D satellite map`);
 
@@ -289,7 +290,7 @@ export default function PortCoveExplorer({
       {/* Top Brushed-Chartroom Explorer Header & Cove Selector */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 border-b border-[#D4D7C5] bg-[#09384E] px-4 py-3 text-[#FAFBF4]">
         <div className="flex items-center gap-2 min-w-0">
-          <Globe className="h-4 w-4 text-[#79F0FA] shrink-0" />
+          <Globe className="h-4 w-4 text-[#E5CC8F] shrink-0" />
           <span className="font-mono text-[11px] font-bold uppercase tracking-[0.12em] text-[#E5CC8F] truncate">
             3D Satellite Cove &amp; Terrain Reconnaissance
           </span>
@@ -302,6 +303,7 @@ export default function PortCoveExplorer({
               <button
                 key={anch.name}
                 type="button"
+                aria-pressed={active}
                 onClick={() => onSelectAnchorage(idx)}
                 className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-bold transition-colors ${
                   active
@@ -330,7 +332,7 @@ export default function PortCoveExplorer({
         {!isLoaded && (
           <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center bg-[#E3F0F0]/75">
             <div className="flex items-center gap-2 rounded-full border border-[#B08B4B] bg-[#09384E] px-4 py-2 font-mono text-xs text-[#FAFBF4] shadow">
-              <Globe className="h-4 w-4 animate-spin text-[#79F0FA]" />
+              <Globe className="h-4 w-4 animate-spin text-[#E5CC8F]" />
               <span>Loading 3D Satellite Coves&hellip;</span>
             </div>
           </div>
@@ -343,12 +345,13 @@ export default function PortCoveExplorer({
             onClick={() => setTerrainEnabled((v) => !v)}
             className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 font-mono text-[10px] font-bold uppercase tracking-wider backdrop-blur-sm transition-colors ${
               terrainEnabled
-                ? 'border-[#E5CC8F] bg-[#09384E]/90 text-[#E5CC8F]'
-                : 'border-[#C39F58]/50 bg-[#09384E]/65 text-[#CBE3E6]'
+                ? 'border-[#E5CC8F] bg-[#C39F58] text-[#09384E] font-bold shadow-sm'
+                : 'border-[#367684] bg-[#09384E]/80 text-[#CBE3E6] hover:border-[#C39F58] hover:text-[#FAFBF4]'
             }`}
             aria-pressed={terrainEnabled}
           >
-            <Mountain className="h-3 w-3" />
+            {terrainEnabled && <Check className="h-3 w-3" aria-hidden="true" />}
+            <Mountain className="h-3 w-3" aria-hidden="true" />
             <span>3D Terrain</span>
           </button>
           <button
@@ -356,7 +359,7 @@ export default function PortCoveExplorer({
             onClick={handleTogglePitch}
             className="inline-flex items-center gap-1 rounded-full border border-[#C39F58]/70 bg-[#09384E]/90 px-2.5 py-1 font-mono text-[10px] font-bold uppercase tracking-wider text-[#FAFBF4] backdrop-blur-sm hover:bg-[#09384E]"
           >
-            <Eye className="h-3 w-3 text-[#79F0FA]" />
+            <Eye className="h-3 w-3 text-[#E5CC8F]" />
             <span>{isTilted ? 'Top-Down' : '3D Tilt'}</span>
           </button>
           <button
@@ -378,7 +381,7 @@ export default function PortCoveExplorer({
                 <Anchor className="h-3 w-3 text-[#D84F29]" />
                 {activeAnchorage.name}
               </span>
-              <span className="font-mono text-[10px] text-[#79F0FA] tabular-nums">
+              <span className="font-mono text-[10px] text-[#E5CC8F] tabular-nums">
                 {activeAnchorage.depthFt} ft
               </span>
               <span className="inline-flex items-center gap-1 font-mono text-[10px] text-[#CBE3E6]">

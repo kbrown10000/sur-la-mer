@@ -11,6 +11,7 @@ import {
   Sun,
 } from 'lucide-react';
 import { useCrew } from '@/components/crew/CrewProvider';
+import ChartSelect from '@/components/shared/ChartSelect';
 import { CANONICAL_PORTS } from '@/data/ports';
 import {
   APPAREL_SIZES,
@@ -541,14 +542,18 @@ export default function CustomTeeStudio({
                         type="button"
                         onClick={() => setColorwayId(cw.id)}
                         aria-pressed={active}
-                        className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors ${
+                        className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs transition-colors ${
                           active
-                            ? 'border-[#09384E] bg-[#E3F0F0] text-[#09384E]'
-                            : 'border-[#D4D7C5] bg-[#F2F4E7] text-[#2D4E5E] hover:bg-[#E3F0F0]'
+                            ? 'border-[#09384E] bg-[#09384E] text-[#FAFBF4] font-bold shadow-sm'
+                            : 'border-[#D4D7C5] bg-[#F2F4E7] text-[#2D4E5E] font-semibold hover:bg-[#E3F0F0]'
                         }`}
                       >
                         <span
-                          className="h-3.5 w-3.5 rounded-full border border-[#8C6B2C]/60"
+                          className={`h-3.5 w-3.5 rounded-full border ${
+                            active
+                              ? 'border-[#FAFBF4]/80 ring-1 ring-[#FAFBF4]/75'
+                              : 'border-[#8C6B2C]/60'
+                          }`}
                           style={{ backgroundColor: cw.hex }}
                         />
                         <span>{cw.name.split(' ')[1] || cw.name}</span>
@@ -597,7 +602,7 @@ export default function CustomTeeStudio({
                   onChange={(e) => setCrewHandle(e.target.value)}
                   maxLength={28}
                   placeholder="e.g. Capt. Elena or @kevin"
-                  className="w-full rounded-xl border border-[#D4D7C5] bg-[#F2F4E7] px-3.5 py-2.5 text-sm text-[#09384E] placeholder:text-[#53717F]/70 focus:border-[#1B576E] focus:bg-[#FAFBF4] focus:outline-none"
+                  className="w-full rounded-xl border border-[#D4D7C5] bg-[#F2F4E7] px-3.5 py-2.5 text-sm text-[#09384E] placeholder:text-[#53717F]/70 focus:border-[#1B576E] focus:bg-[#FAFBF4] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E]/35"
                 />
               </label>
 
@@ -605,19 +610,19 @@ export default function CustomTeeStudio({
                 <span className="font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-[#53717F]">
                   5. Your Milestone Port Stamp
                 </span>
-                <select
+                <ChartSelect
+                  id="custom-tee-milestone"
                   value={milestoneSlug}
                   onChange={(e) =>
                     setMilestoneSlug(e.target.value as CanonicalPortSlug)
                   }
-                  className="w-full rounded-xl border border-[#D4D7C5] bg-[#F2F4E7] px-3.5 py-2.5 text-sm text-[#09384E] focus:border-[#1B576E] focus:bg-[#FAFBF4] focus:outline-none"
                 >
                   {CANONICAL_PORTS.map((port) => (
                     <option key={port.slug} value={port.slug}>
                       {port.orderNumber} &middot; {port.shortName}
                     </option>
                   ))}
-                </select>
+                </ChartSelect>
               </label>
             </div>
 
@@ -637,7 +642,7 @@ export default function CustomTeeStudio({
                 onChange={(e) => setCustomLine(e.target.value)}
                 maxLength={36}
                 placeholder="LIVE YOUR BEST LIFE NOW"
-                className="w-full rounded-xl border border-[#D4D7C5] bg-[#F2F4E7] px-3.5 py-2.5 text-sm text-[#09384E] placeholder:text-[#53717F]/70 focus:border-[#1B576E] focus:bg-[#FAFBF4] focus:outline-none"
+                className="w-full rounded-xl border border-[#D4D7C5] bg-[#F2F4E7] px-3.5 py-2.5 text-sm text-[#09384E] placeholder:text-[#53717F]/70 focus:border-[#1B576E] focus:bg-[#FAFBF4] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E]/35"
               />
             </label>
           </div>

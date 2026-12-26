@@ -161,7 +161,7 @@ export default function FlagshipDropHero({
                 <button
                   type="button"
                   onClick={() => onQuickInspect(strawHat)}
-                  className="group relative h-24 w-28 shrink-0 overflow-hidden rounded-xl border border-[#D4D7C5] bg-[#FAFBF4] focus:outline-none focus:ring-2 focus:ring-[#D84F29]"
+                  className="group relative h-24 w-28 shrink-0 overflow-hidden rounded-xl border border-[#D4D7C5] bg-[#FAFBF4] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D84F29]"
                   aria-label={`Inspect ${strawHat.name}`}
                 >
                   <img
@@ -404,13 +404,13 @@ export default function FlagshipDropHero({
                       aria-pressed={isFlagshipVoted}
                       className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-2 font-mono text-xs font-bold tabular-nums transition-colors ${
                         isFlagshipVoted
-                          ? 'border-[#D84F29] bg-[#D84F29]/10 text-[#BD3F1D]'
+                          ? 'border-[#D84F29] bg-[#D84F29] text-[#FAFBF4] shadow-sm'
                           : 'border-[#D4D7C5] bg-[#F2F4E7] text-[#09384E] hover:bg-[#E3F0F0]'
                       }`}
                     >
                       <Heart
                         className={`h-3.5 w-3.5 ${
-                          isFlagshipVoted ? 'fill-[#D84F29] text-[#D84F29]' : 'text-[#8C6B2C]'
+                          isFlagshipVoted ? 'fill-current' : 'text-[#8C6B2C]'
                         }`}
                       />
                       <span>{flagshipVotes} Votes</span>

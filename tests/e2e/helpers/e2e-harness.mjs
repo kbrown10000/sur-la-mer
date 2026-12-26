@@ -34,6 +34,10 @@ export async function resetAllFallbackStores() {
   if (typeof plannerStore.resetFallbackPlannerStore === 'function') {
     plannerStore.resetFallbackPlannerStore();
   }
+  const legHostsStore = await loadModule('@/lib/leg-hosts-store');
+  if (typeof legHostsStore.resetFallbackLegHostsForTests === 'function') {
+    legHostsStore.resetFallbackLegHostsForTests();
+  }
   globalThis.__surLaMerRosterStore = [];
   globalThis.__surLaMerLogbookStore = [];
   if (globalThis.__surLaMerRateLimits instanceof Map) {

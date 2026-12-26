@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   CheckCircle2,
   Compass,
@@ -18,29 +18,80 @@ import {
 } from '@/data/network/corridor-playbooks';
 import type { VoyageScenario } from '@/types/routing';
 
+export interface PlaybookFocusRequest {
+  id: CorridorPlaybook['id'];
+  seq: number;
+}
+
 export interface CorridorPlaybookPanelProps {
   scenario: VoyageScenario;
   playbooks?: readonly CorridorPlaybook[];
+  /** Persisted playbook choice across Deep-Dive tab switches (cleared on route change) */
+  initialPlaybookId?: CorridorPlaybook['id'] | null;
+  /** Monotonic voice/programmatic focus request; advancing seq re-focuses even the same id */
+  requestedPlaybook?: PlaybookFocusRequest | null;
+  onActivePlaybookChange?: (id: CorridorPlaybook['id']) => void;
+  /** Invoked strictly on explicit manual button click */
+  onManualPlaybookSelect?: (id: CorridorPlaybook['id']) => void;
 }
 
 export default function CorridorPlaybookPanel({
   scenario,
   playbooks,
+  initialPlaybookId,
+  requestedPlaybook,
+  onActivePlaybookChange,
+  onManualPlaybookSelect,
 }: CorridorPlaybookPanelProps) {
   const playbookList =
     playbooks && playbooks.length > 0 ? playbooks : CORRIDOR_PLAYBOOKS;
   const suggestedId = pickDefaultCorridorPlaybookId(scenario);
-  const [activeId, setActiveId] = useState<CorridorPlaybook['id']>(suggestedId);
+  const routeIdentityKey = useMemo(
+    () =>
+      `${scenario.id.replace(/-custom$/, '')}:${scenario.originNodeId}->${scenario.destinationNodeId}:${scenario.corridorRefs.map((r) => `${r.edgeId}:${r.direction}`).join(',')}`,
+    [scenario]
+  );
 
+  const [activeId, setActiveId] = useState<CorridorPlaybook['id']>(
+    () => requestedPlaybook?.id ?? initialPlaybookId ?? suggestedId
+  );
+
+  const lastAppliedSeqRef = useRef<number | null>(
+    requestedPlaybook ? requestedPlaybook.seq : null
+  );
+  const prevRouteKeyRef = useRef<string>(routeIdentityKey);
+
+  // Deterministically apply every new voice/programmatic focus request
   useEffect(() => {
-    setActiveId(suggestedId);
-  }, [suggestedId, scenario.id]);
+    if (
+      requestedPlaybook &&
+      requestedPlaybook.seq !== lastAppliedSeqRef.current
+    ) {
+      lastAppliedSeqRef.current = requestedPlaybook.seq;
+      setActiveId(requestedPlaybook.id);
+    }
+  }, [requestedPlaybook]);
+
+  // Reset to active-route default ONLY when the route itself changes
+  // (never when requestedPlaybook clears to null after a manual click)
+  useEffect(() => {
+    if (prevRouteKeyRef.current !== routeIdentityKey) {
+      prevRouteKeyRef.current = routeIdentityKey;
+      if (!requestedPlaybook) {
+        setActiveId(suggestedId);
+      }
+    }
+  }, [routeIdentityKey, suggestedId, requestedPlaybook]);
 
   const playbook =
     playbookList.find((pb) => pb.id === activeId) ??
     playbookList[0] ??
     CORRIDOR_PLAYBOOK_MAP.get(activeId) ??
     CORRIDOR_PLAYBOOKS[0];
+
+  useEffect(() => {
+    onActivePlaybookChange?.(playbook.id);
+  }, [playbook.id, onActivePlaybookChange]);
 
   const maxAbsLift = Math.max(
     1,
@@ -58,7 +109,11 @@ export default function CorridorPlaybookPanel({
         type="button"
         aria-pressed={isSelected}
         data-rail-active={isSelected ? 'true' : undefined}
-        onClick={() => setActiveId(pb.id)}
+        onClick={() => {
+          setActiveId(pb.id);
+          onManualPlaybookSelect?.(pb.id);
+          onActivePlaybookChange?.(pb.id);
+        }}
         className={`text-left min-h-[44px] rounded-xl border p-3.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E] cursor-pointer ${
           useScalableRail ? 'shrink-0 w-[240px] sm:w-[260px]' : 'w-full'
         } ${

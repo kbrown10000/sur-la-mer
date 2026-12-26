@@ -163,7 +163,7 @@ export default function GinPennantSignal() {
           </div>
 
           <div className="rounded-xl border border-[#1B576E] bg-[#0B435D]/70 p-4 space-y-1.5">
-            <div className="flex items-center gap-2 font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-[#7BE4C4]">
+            <div className="flex items-center gap-2 font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-[#E5CC8F]">
               <Radio className="h-3.5 w-3.5" />
               <span>SAMPLE MORNING VHF NET BROADCAST</span>
             </div>

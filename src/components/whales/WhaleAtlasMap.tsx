@@ -8,7 +8,7 @@ import {
 } from '@/types/whales';
 import WhaleFlatChartCanvas from './WhaleFlatChartCanvas';
 import { hasWebGL2Support } from '@/lib/maplibre-style';
-import { Globe, Map, Sparkles } from 'lucide-react';
+import { Globe, Map } from 'lucide-react';
 
 // Dynamic import with SSR disabled to prevent window is not defined during static build
 const DynamicWhaleMapLibreCanvas = dynamic(
@@ -16,10 +16,10 @@ const DynamicWhaleMapLibreCanvas = dynamic(
   {
     ssr: false,
     loading: () => (
-      <div className="w-full h-full min-h-[480px] lg:min-h-[580px] bg-[#062535] flex items-center justify-center font-mono text-xs text-[#FAFBF4]">
+      <div className="w-full h-full min-h-[420px] bg-[#062535] flex items-center justify-center font-mono text-xs text-[#FAFBF4]">
         <div className="flex items-center gap-2">
           <span className="w-2.5 h-2.5 rounded-full bg-[#1B7A5E] animate-pulse" />
-          <span>Mounting Satellite Bathymetry &amp; 3D Terrain...</span>
+          <span>Mounting Satellite Bathymetry &amp; 3D Terrain&hellip;</span>
         </div>
       </div>
     ),
@@ -88,14 +88,19 @@ export default function WhaleAtlasMap({
         </div>
 
         {/* Mode Switcher Pill */}
-        <div className="inline-flex items-center p-1 rounded-full bg-[#E3F0F0] border border-[#D4D7C5]">
+        <div
+          role="group"
+          aria-label="Whale atlas display mode"
+          className="inline-flex items-center p-1 rounded-full bg-[#E3F0F0] border border-[#D4D7C5]"
+        >
           <button
             type="button"
+            aria-pressed={isSatelliteActive}
             onClick={() => onChangeMapMode('satellite')}
             disabled={!hasWebGL}
-            className={`flex items-center gap-1.5 px-3 py-1 rounded-full font-mono text-xs font-bold uppercase tracking-wider transition-all ${
+            className={`flex items-center gap-1.5 px-3 py-1 rounded-full font-mono text-xs font-bold uppercase tracking-wider transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D84F29] focus-visible:ring-offset-1 ${
               isSatelliteActive
-                ? 'bg-[#09384E] text-[#FAFBF4] shadow-xs'
+                ? 'bg-[#09384E] text-[#FAFBF4] shadow-sm'
                 : hasWebGL
                 ? 'text-[#2D4E5E] hover:text-[#09384E]'
                 : 'text-[#D4D7C5] cursor-not-allowed opacity-50'
@@ -108,10 +113,11 @@ export default function WhaleAtlasMap({
 
           <button
             type="button"
+            aria-pressed={!isSatelliteActive}
             onClick={() => onChangeMapMode('chart')}
-            className={`flex items-center gap-1.5 px-3 py-1 rounded-full font-mono text-xs font-bold uppercase tracking-wider transition-all ${
+            className={`flex items-center gap-1.5 px-3 py-1 rounded-full font-mono text-xs font-bold uppercase tracking-wider transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D84F29] focus-visible:ring-offset-1 ${
               !isSatelliteActive
-                ? 'bg-[#09384E] text-[#FAFBF4] shadow-xs'
+                ? 'bg-[#09384E] text-[#FAFBF4] shadow-sm'
                 : 'text-[#2D4E5E] hover:text-[#09384E]'
             }`}
             title="Sunlit Hydrographic Flat Chart"
@@ -122,8 +128,8 @@ export default function WhaleAtlasMap({
         </div>
       </div>
 
-      {/* Map Canvas Canvas Area */}
-      <div className="relative w-full h-[520px] sm:h-[580px] lg:h-[640px]">
+      {/* Map Canvas Area */}
+      <div className="relative w-full h-[420px] sm:h-[460px] lg:h-[clamp(420px,calc(100dvh-210px),560px)]">
         {isSatelliteActive ? (
           <DynamicWhaleMapLibreCanvas
             selectedSpecies={selectedSpecies}

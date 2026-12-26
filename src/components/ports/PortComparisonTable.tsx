@@ -5,6 +5,8 @@ import Link from 'next/link';
 import { CanonicalPort } from '@/types/ports';
 import PassportStampSVG from './PassportStampSVG';
 import {
+  ArrowUp,
+  ArrowDown,
   ArrowUpDown,
   Search,
   Calendar,
@@ -15,12 +17,16 @@ import {
 
 interface PortComparisonTableProps {
   ports: CanonicalPort[];
+  hideFilters?: boolean;
 }
 
 type SortField = 'order' | 'name' | 'legNM' | 'cumNM' | 'funIndex';
 type SortDirection = 'asc' | 'desc';
 
-export default function PortComparisonTable({ ports }: PortComparisonTableProps) {
+export default function PortComparisonTable({
+  ports,
+  hideFilters = false,
+}: PortComparisonTableProps) {
   const [selectedRegion, setSelectedRegion] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [sortField, setSortField] = useState<SortField>('order');
@@ -84,76 +90,175 @@ export default function PortComparisonTable({ ports }: PortComparisonTableProps)
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-1 md:pb-0 no-scrollbar">
-          {[
-            { id: 'all', label: 'All 12 Milestones' },
-            { id: 'pacific', label: 'Pacific Coast (4)' },
-            { id: 'caribbean', label: 'Caribbean & Bahamas (3)' },
-            { id: 'atlantic', label: 'Atlantic Crossing (2)' },
-            { id: 'mediterranean', label: 'Mediterranean (3)' },
-          ].map((tab) => (
-            <button
-              key={tab.id}
-              type="button"
-              onClick={() => setSelectedRegion(tab.id)}
-              className={`px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-colors ${
-                selectedRegion === tab.id
-                  ? 'bg-[#09384E] text-[#FAFBF4]'
-                  : 'bg-[#FAFBF4] text-[#2D4E5E] hover:text-[#09384E] border border-[#D4D7C5]'
-              }`}
-            >
-              {tab.label}
-            </button>
-          ))}
-        </div>
+      {!hideFilters && (
+        <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
+          <div className="flex items-center gap-1.5 overflow-x-auto pb-1 md:pb-0 no-scrollbar">
+            {[
+              { id: 'all', label: 'All 12 Milestones' },
+              { id: 'pacific', label: 'Pacific Coast (4)' },
+              { id: 'caribbean', label: 'Caribbean & Bahamas (3)' },
+              { id: 'atlantic', label: 'Atlantic Crossing (2)' },
+              { id: 'mediterranean', label: 'Mediterranean (3)' },
+            ].map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setSelectedRegion(tab.id)}
+                aria-pressed={selectedRegion === tab.id}
+                className={`px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-colors ${
+                  selectedRegion === tab.id
+                    ? 'bg-[#09384E] text-[#FAFBF4]'
+                    : 'bg-[#FAFBF4] text-[#2D4E5E] hover:text-[#09384E] border border-[#D4D7C5]'
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
 
-        <div className="relative min-w-[240px]">
-          <Search className="w-4 h-4 text-[#53717F] absolute left-3 top-1/2 -translate-y-1/2" />
-          <input
-            type="text"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Filter ledger by port, wind, airport..."
-            className="w-full bg-[#FAFBF4] border border-[#D4D7C5] rounded-full pl-9 pr-3 py-2 text-xs text-[#09384E] placeholder:text-[#53717F] focus:outline-none focus:border-[#C39F58]"
-          />
+          <div className="relative min-w-[240px]">
+            <Search className="w-4 h-4 text-[#53717F] absolute left-3 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Filter ledger by port, wind, airport..."
+              className="w-full bg-[#FAFBF4] border border-[#D4D7C5] rounded-full pl-9 pr-3 py-2 text-xs text-[#09384E] placeholder:text-[#53717F] focus-visible:outline-none focus:border-[#C39F58] focus-visible:ring-2 focus-visible:ring-[#1B576E]/35"
+            />
+          </div>
         </div>
-      </div>
+      )}
 
       <div className="rounded-2xl border border-[#D4D7C5] bg-[#FAFBF4] overflow-hidden shadow-sm">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
             <thead className="bg-[#09384E] text-[#FAFBF4] uppercase font-mono text-[11px]">
               <tr>
-                <th onClick={() => handleSort('order')} className="py-3.5 px-4 cursor-pointer whitespace-nowrap">
-                  <div className="flex items-center gap-1">
+                <th
+                  scope="col"
+                  aria-sort={
+                    sortField === 'order'
+                      ? sortDirection === 'asc'
+                        ? 'ascending'
+                        : 'descending'
+                      : 'none'
+                  }
+                  className="py-3.5 px-4 whitespace-nowrap"
+                >
+                  <button
+                    type="button"
+                    onClick={() => handleSort('order')}
+                    className={`inline-flex items-center gap-1.5 rounded px-1 -mx-1 hover:text-[#E5CC8F] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C39F58] ${
+                      sortField === 'order' ? 'text-[#E5CC8F]' : ''
+                    }`}
+                  >
                     <span># Milestone</span>
-                    <ArrowUpDown className="w-3 h-3 text-[#C39F58]" />
-                  </div>
+                    {sortField === 'order' ? (
+                      sortDirection === 'asc' ? (
+                        <ArrowUp className="w-3.5 h-3.5 text-[#E5CC8F]" aria-hidden="true" />
+                      ) : (
+                        <ArrowDown className="w-3.5 h-3.5 text-[#E5CC8F]" aria-hidden="true" />
+                      )
+                    ) : (
+                      <ArrowUpDown className="w-3 h-3 text-[#A5CED4]/60" aria-hidden="true" />
+                    )}
+                  </button>
                 </th>
-                <th className="py-3.5 px-4 whitespace-nowrap">Region</th>
-                <th className="py-3.5 px-4 whitespace-nowrap">Arrival Window</th>
-                <th onClick={() => handleSort('legNM')} className="py-3.5 px-4 cursor-pointer whitespace-nowrap">
-                  <div className="flex items-center gap-1">
+                <th scope="col" className="py-3.5 px-4 whitespace-nowrap">Region</th>
+                <th scope="col" className="py-3.5 px-4 whitespace-nowrap">Arrival Window</th>
+                <th
+                  scope="col"
+                  aria-sort={
+                    sortField === 'legNM'
+                      ? sortDirection === 'asc'
+                        ? 'ascending'
+                        : 'descending'
+                      : 'none'
+                  }
+                  className="py-3.5 px-4 whitespace-nowrap"
+                >
+                  <button
+                    type="button"
+                    onClick={() => handleSort('legNM')}
+                    className={`inline-flex items-center gap-1.5 rounded px-1 -mx-1 hover:text-[#E5CC8F] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C39F58] ${
+                      sortField === 'legNM' ? 'text-[#E5CC8F]' : ''
+                    }`}
+                  >
                     <span>Leg NM</span>
-                    <ArrowUpDown className="w-3 h-3 text-[#C39F58]" />
-                  </div>
+                    {sortField === 'legNM' ? (
+                      sortDirection === 'asc' ? (
+                        <ArrowUp className="w-3.5 h-3.5 text-[#E5CC8F]" aria-hidden="true" />
+                      ) : (
+                        <ArrowDown className="w-3.5 h-3.5 text-[#E5CC8F]" aria-hidden="true" />
+                      )
+                    ) : (
+                      <ArrowUpDown className="w-3 h-3 text-[#A5CED4]/60" aria-hidden="true" />
+                    )}
+                  </button>
                 </th>
-                <th onClick={() => handleSort('cumNM')} className="py-3.5 px-4 cursor-pointer whitespace-nowrap">
-                  <div className="flex items-center gap-1">
+                <th
+                  scope="col"
+                  aria-sort={
+                    sortField === 'cumNM'
+                      ? sortDirection === 'asc'
+                        ? 'ascending'
+                        : 'descending'
+                      : 'none'
+                  }
+                  className="py-3.5 px-4 whitespace-nowrap"
+                >
+                  <button
+                    type="button"
+                    onClick={() => handleSort('cumNM')}
+                    className={`inline-flex items-center gap-1.5 rounded px-1 -mx-1 hover:text-[#E5CC8F] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C39F58] ${
+                      sortField === 'cumNM' ? 'text-[#E5CC8F]' : ''
+                    }`}
+                  >
                     <span>Cum NM</span>
-                    <ArrowUpDown className="w-3 h-3 text-[#C39F58]" />
-                  </div>
+                    {sortField === 'cumNM' ? (
+                      sortDirection === 'asc' ? (
+                        <ArrowUp className="w-3.5 h-3.5 text-[#E5CC8F]" aria-hidden="true" />
+                      ) : (
+                        <ArrowDown className="w-3.5 h-3.5 text-[#E5CC8F]" aria-hidden="true" />
+                      )
+                    ) : (
+                      <ArrowUpDown className="w-3 h-3 text-[#A5CED4]/60" aria-hidden="true" />
+                    )}
+                  </button>
                 </th>
-                <th className="py-3.5 px-4 whitespace-nowrap">Prevailing Wind</th>
-                <th onClick={() => handleSort('funIndex')} className="py-3.5 px-4 cursor-pointer whitespace-nowrap">
-                  <div className="flex items-center gap-1">
+                <th scope="col" className="py-3.5 px-4 whitespace-nowrap">Prevailing Wind</th>
+                <th
+                  scope="col"
+                  aria-sort={
+                    sortField === 'funIndex'
+                      ? sortDirection === 'asc'
+                        ? 'ascending'
+                        : 'descending'
+                      : 'none'
+                  }
+                  className="py-3.5 px-4 whitespace-nowrap"
+                >
+                  <button
+                    type="button"
+                    onClick={() => handleSort('funIndex')}
+                    className={`inline-flex items-center gap-1.5 rounded px-1 -mx-1 hover:text-[#E5CC8F] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C39F58] ${
+                      sortField === 'funIndex' ? 'text-[#E5CC8F]' : ''
+                    }`}
+                  >
                     <span>Fun</span>
-                    <ArrowUpDown className="w-3 h-3 text-[#C39F58]" />
-                  </div>
+                    {sortField === 'funIndex' ? (
+                      sortDirection === 'asc' ? (
+                        <ArrowUp className="w-3.5 h-3.5 text-[#E5CC8F]" aria-hidden="true" />
+                      ) : (
+                        <ArrowDown className="w-3.5 h-3.5 text-[#E5CC8F]" aria-hidden="true" />
+                      )
+                    ) : (
+                      <ArrowUpDown className="w-3 h-3 text-[#A5CED4]/60" aria-hidden="true" />
+                    )}
+                  </button>
                 </th>
-                <th className="py-3.5 px-4 whitespace-nowrap">Fly-In Airport</th>
-                <th className="py-3.5 px-4 text-right whitespace-nowrap">Dossier</th>
+                <th scope="col" className="py-3.5 px-4 whitespace-nowrap">Fly-In Airport</th>
+                <th scope="col" className="py-3.5 px-4 text-right whitespace-nowrap">Dossier</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#E5E7D8]">
@@ -217,7 +322,7 @@ export default function PortComparisonTable({ ports }: PortComparisonTableProps)
             </tbody>
           </table>
         </div>
-        {sortedPorts.length === 0 && (
+        {!hideFilters && sortedPorts.length === 0 && (
           <div className="p-8 text-center text-[#53717F]">
             No milestones found matching &ldquo;{searchQuery}&rdquo;.
           </div>

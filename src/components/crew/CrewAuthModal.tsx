@@ -25,6 +25,7 @@ import type {
   CrewMembersResponse,
   CrewProfile,
 } from '@/types/crew';
+import ChartSelect from '@/components/shared/ChartSelect';
 
 export type AuthModalTab = 'login' | 'signup' | 'account' | 'skipper';
 
@@ -479,7 +480,7 @@ export default function CrewAuthModal({
                     value={loginHandle}
                     onChange={(e) => setLoginHandle(e.target.value)}
                     placeholder="sarah"
-                    className="w-full rounded-xl border border-[#D4D7C5] bg-[#F2F4E7] pl-8 pr-4 py-2.5 text-sm font-medium text-[#09384E] placeholder:text-[#78929E] focus:border-[#09384E] focus:bg-[#FAFBF4] focus:outline-none"
+                    className="w-full rounded-xl border border-[#D4D7C5] bg-[#F2F4E7] pl-8 pr-4 py-2.5 text-sm font-medium text-[#09384E] placeholder:text-[#78929E] focus:border-[#09384E] focus:bg-[#FAFBF4] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E]/35"
                   />
                 </div>
               </div>
@@ -500,7 +501,7 @@ export default function CrewAuthModal({
                     value={loginPassword}
                     onChange={(e) => setLoginPassword(e.target.value)}
                     placeholder="Your crew password"
-                    className="w-full rounded-xl border border-[#D4D7C5] bg-[#F2F4E7] pl-4 pr-11 py-2.5 text-sm font-medium text-[#09384E] placeholder:text-[#78929E] focus:border-[#09384E] focus:bg-[#FAFBF4] focus:outline-none"
+                    className="w-full rounded-xl border border-[#D4D7C5] bg-[#F2F4E7] pl-4 pr-11 py-2.5 text-sm font-medium text-[#09384E] placeholder:text-[#78929E] focus:border-[#09384E] focus:bg-[#FAFBF4] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E]/35"
                   />
                   <button
                     type="button"
@@ -564,7 +565,7 @@ export default function CrewAuthModal({
                     value={signupDisplayName}
                     onChange={(e) => setSignupDisplayName(e.target.value)}
                     placeholder="Sarah Mitchell"
-                    className="w-full rounded-xl border border-[#D4D7C5] bg-[#F2F4E7] px-3.5 py-2.5 text-sm font-medium text-[#09384E] placeholder:text-[#78929E] focus:border-[#09384E] focus:bg-[#FAFBF4] focus:outline-none"
+                    className="w-full rounded-xl border border-[#D4D7C5] bg-[#F2F4E7] px-3.5 py-2.5 text-sm font-medium text-[#09384E] placeholder:text-[#78929E] focus:border-[#09384E] focus:bg-[#FAFBF4] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E]/35"
                   />
                   {fieldErrors.displayName?.[0] && (
                     <p className="mt-1 text-[11px] text-[#9B2F12]">{fieldErrors.displayName[0]}</p>
@@ -592,7 +593,7 @@ export default function CrewAuthModal({
                       value={signupHandle}
                       onChange={(e) => setSignupHandle(e.target.value)}
                       placeholder="sarah"
-                      className="w-full rounded-xl border border-[#D4D7C5] bg-[#F2F4E7] pl-7 pr-3 py-2.5 text-sm font-medium text-[#09384E] placeholder:text-[#78929E] focus:border-[#09384E] focus:bg-[#FAFBF4] focus:outline-none"
+                      className="w-full rounded-xl border border-[#D4D7C5] bg-[#F2F4E7] pl-7 pr-3 py-2.5 text-sm font-medium text-[#09384E] placeholder:text-[#78929E] focus:border-[#09384E] focus:bg-[#FAFBF4] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E]/35"
                     />
                   </div>
                   {normalizedPreviewHandle && (
@@ -624,7 +625,7 @@ export default function CrewAuthModal({
                     value={signupPassword}
                     onChange={(e) => setSignupPassword(e.target.value)}
                     placeholder="Choose a simple crew password"
-                    className="w-full rounded-xl border border-[#D4D7C5] bg-[#F2F4E7] pl-3.5 pr-11 py-2.5 text-sm font-medium text-[#09384E] placeholder:text-[#78929E] focus:border-[#09384E] focus:bg-[#FAFBF4] focus:outline-none"
+                    className="w-full rounded-xl border border-[#D4D7C5] bg-[#F2F4E7] pl-3.5 pr-11 py-2.5 text-sm font-medium text-[#09384E] placeholder:text-[#78929E] focus:border-[#09384E] focus:bg-[#FAFBF4] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E]/35"
                   />
                   <button
                     type="button"
@@ -654,7 +655,7 @@ export default function CrewAuthModal({
                   value={inviteCode}
                   onChange={(e) => setInviteCode(e.target.value)}
                   placeholder="Ask Kevin or Jeff for the boat invite code"
-                  className="w-full rounded-xl border border-[#C8B484] bg-[#F2F4E7] px-3.5 py-2.5 font-mono text-sm font-semibold text-[#09384E] placeholder:font-sans placeholder:font-normal placeholder:text-[#78929E] focus:border-[#09384E] focus:bg-[#FAFBF4] focus:outline-none"
+                  className="w-full rounded-xl border border-[#C8B484] bg-[#F2F4E7] px-3.5 py-2.5 font-mono text-sm font-semibold text-[#09384E] placeholder:font-sans placeholder:font-normal placeholder:text-[#78929E] focus:border-[#09384E] focus:bg-[#FAFBF4] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E]/35"
                 />
                 <p className="mt-1 text-[11px] text-[#53717F]">
                   Friends-and-family boat code shared by the skippers. Keeps random internet bots out of our voyage charts.
@@ -838,12 +839,11 @@ export default function CrewAuthModal({
                     Crew Member Handle ({members.length} registered)
                   </label>
                   {members.length > 0 ? (
-                    <select
+                    <ChartSelect
                       id="skipper-reset-member"
                       value={resetTargetHandle}
                       onChange={(e) => setResetTargetHandle(e.target.value)}
                       required
-                      className="w-full rounded-xl border border-[#D4D7C5] bg-[#F2F4E7] px-3.5 py-2.5 text-sm font-semibold text-[#09384E] focus:border-[#09384E] focus:bg-[#FAFBF4] focus:outline-none"
                     >
                       {members.map((member) => (
                         <option key={member.id} value={member.handle}>
@@ -851,7 +851,7 @@ export default function CrewAuthModal({
                           {member.isSkipper ? ' — Skipper' : ''}
                         </option>
                       ))}
-                    </select>
+                    </ChartSelect>
                   ) : (
                     <input
                       id="skipper-reset-member"
@@ -860,7 +860,7 @@ export default function CrewAuthModal({
                       value={resetTargetHandle}
                       onChange={(e) => setResetTargetHandle(e.target.value)}
                       placeholder={loadingMembers ? 'Loading crew handles...' : 'Enter crew handle (e.g. sarah)'}
-                      className="w-full rounded-xl border border-[#D4D7C5] bg-[#F2F4E7] px-3.5 py-2.5 text-sm font-medium text-[#09384E] placeholder:text-[#78929E] focus:border-[#09384E] focus:bg-[#FAFBF4] focus:outline-none"
+                      className="w-full rounded-xl border border-[#D4D7C5] bg-[#F2F4E7] px-3.5 py-2.5 text-sm font-medium text-[#09384E] placeholder:text-[#78929E] focus:border-[#09384E] focus:bg-[#FAFBF4] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E]/35"
                     />
                   )}
                 </div>
@@ -883,7 +883,7 @@ export default function CrewAuthModal({
                       value={resetNewPassword}
                       onChange={(e) => setResetNewPassword(e.target.value)}
                       placeholder="e.g. tradewinds27"
-                      className="w-full rounded-xl border border-[#D4D7C5] bg-[#F2F4E7] pl-3.5 pr-11 py-2.5 text-sm font-medium text-[#09384E] placeholder:text-[#78929E] focus:border-[#09384E] focus:bg-[#FAFBF4] focus:outline-none"
+                      className="w-full rounded-xl border border-[#D4D7C5] bg-[#F2F4E7] pl-3.5 pr-11 py-2.5 text-sm font-medium text-[#09384E] placeholder:text-[#78929E] focus:border-[#09384E] focus:bg-[#FAFBF4] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E]/35"
                     />
                     <button
                       type="button"

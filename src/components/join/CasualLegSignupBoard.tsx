@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
   AlertCircle,
@@ -29,7 +29,9 @@ import {
   Users,
 } from 'lucide-react';
 import { useCrew } from '@/components/crew/CrewProvider';
-import HostedLegModal from '@/components/join/HostedLegModal';
+import HostedLegModal, {
+  type HostedLegOption,
+} from '@/components/join/HostedLegModal';
 import HostedLegsSpotlight from '@/components/join/HostedLegsSpotlight';
 import {
   SEEDED_LEG_HOSTS,
@@ -91,6 +93,9 @@ const ROLE_OPTIONS: { value: LegParticipationRole; label: string; short: string 
   { value: 'meet_at_anchor', label: 'Meet at Anchor', short: 'At Anchor' },
   { value: 'both', label: 'Both / Flexible', short: 'Both' },
 ];
+
+const UUID_REGEX =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const SECTOR_TABS: { id: 'all' | OceanSector; label: string }[] = [
   { id: 'all', label: 'All 11 Legs' },
@@ -174,9 +179,8 @@ export default function CasualLegSignupBoard({
     return clean && clean.length > 0 ? clean : FLAGSHIP_VOYAGE_ID;
   });
   const [savedScenarios, setSavedScenarios] = useState<SavedScenarioSummary[]>([]);
+  const [savedScenariosLoaded, setSavedScenariosLoaded] = useState(false);
   const [routeTallies, setRouteTallies] = useState<Record<string, VoyageRouteTally>>({});
-
-  const isFlagshipActive = activeVoyageId === FLAGSHIP_VOYAGE_ID;
 
   const activeScenario: VoyageScenario = useMemo(() => {
     const known = resolveKnownVoyageById(activeVoyageId);
@@ -188,6 +192,17 @@ export default function CasualLegSignupBoard({
     return CURATED_VOYAGE_PRESETS[0];
   }, [activeVoyageId, savedScenarios]);
 
+  const isPendingSavedUuid = useMemo(
+    () =>
+      !savedScenariosLoaded &&
+      UUID_REGEX.test(activeVoyageId) &&
+      !savedScenarios.some((s) => s.id === activeVoyageId),
+    [savedScenariosLoaded, activeVoyageId, savedScenarios]
+  );
+
+  const isFlagshipActive =
+    !isPendingSavedUuid && activeScenario.id === FLAGSHIP_VOYAGE_ID;
+
   const effectiveVoyageId = useMemo(() => {
     const known = resolveKnownVoyageById(activeVoyageId);
     if (known) return known.id;
@@ -195,8 +210,9 @@ export default function CasualLegSignupBoard({
       (s) => s.id === activeVoyageId || s.slug === activeVoyageId
     );
     if (saved) return saved.id;
-    return activeVoyageId;
-  }, [activeVoyageId, savedScenarios]);
+    if (isPendingSavedUuid) return activeVoyageId;
+    return activeScenario.id;
+  }, [activeVoyageId, savedScenarios, isPendingSavedUuid, activeScenario.id]);
 
   const adaptedAlternateData = useMemo(() => {
     if (isFlagshipActive) return null;
@@ -204,7 +220,10 @@ export default function CasualLegSignupBoard({
     return adaptVoyageToJoinableLegs(activeScenario);
   }, [isFlagshipActive, activeScenario]);
 
-  const alternateLegs: JoinableVoyageLeg[] = adaptedAlternateData?.legs ?? [];
+  const alternateLegs: JoinableVoyageLeg[] = useMemo(
+    () => adaptedAlternateData?.legs ?? [],
+    [adaptedAlternateData]
+  );
 
   useEffect(() => {
     const story = getAlternateRouteStory(activeScenario);
@@ -249,17 +268,24 @@ export default function CasualLegSignupBoard({
     return options;
   }, [activeVoyageId, savedScenarios]);
 
-  const highlightedLegNumber = useMemo(
-    () =>
-      isFlagshipActive
-        ? resolveHighlightedLegNumber(initialPortSlug, initialLegParam)
-        : null,
-    [isFlagshipActive, initialPortSlug, initialLegParam]
-  );
+  const highlightedLegNumber = useMemo(() => {
+    if (isFlagshipActive) {
+      return resolveHighlightedLegNumber(initialPortSlug, initialLegParam);
+    }
+    if (initialLegParam && /^\d+$/.test(initialLegParam)) {
+      const n = Number(initialLegParam);
+      if (n >= 1 && n <= Math.max(1, alternateLegs.length)) {
+        return n;
+      }
+    }
+    return null;
+  }, [isFlagshipActive, initialPortSlug, initialLegParam, alternateLegs.length]);
 
   const [registrations, setRegistrations] = useState<LegRegistrationRecord[]>([]);
   const [loadingRegs, setLoadingRegs] = useState(true);
-  const [legHosts, setLegHosts] = useState<LegHostRecord[]>(SEEDED_LEG_HOSTS);
+  const [legHosts, setLegHosts] = useState<LegHostRecord[]>(() =>
+    isFlagshipActive ? SEEDED_LEG_HOSTS : []
+  );
   const [hostModalOpen, setHostModalOpen] = useState(false);
   const [hostModalLeg, setHostModalLeg] = useState<number>(1);
   const [copiedHostLeg, setCopiedHostLeg] = useState<number | null>(null);
@@ -297,45 +323,117 @@ export default function CasualLegSignupBoard({
       if (votesData?.success && votesData.tallies) {
         setRouteTallies(votesData.tallies);
       }
+      setSavedScenariosLoaded(true);
     });
     return () => controller.abort();
   }, []);
 
-  const loadRegistrations = useCallback(async () => {
-    try {
-      setLoadingRegs(true);
-      const res = await fetch(
-        `/api/legs/registrations?voyageId=${encodeURIComponent(effectiveVoyageId)}`,
-        { cache: 'no-store' }
-      );
-      if (!res.ok) return;
-      const data = (await res.json()) as LegRegistrationsResponse;
-      if (data.success && Array.isArray(data.registrations)) {
-        setRegistrations(data.registrations);
-      }
-    } catch {
-      // Keep current registrations on transient error
-    } finally {
-      setLoadingRegs(false);
-    }
-  }, [effectiveVoyageId]);
+  const activeVoyageIdRef = useRef(effectiveVoyageId);
+  const sessionEpochRef = useRef(0);
+  if (activeVoyageIdRef.current !== effectiveVoyageId) {
+    activeVoyageIdRef.current = effectiveVoyageId;
+    sessionEpochRef.current += 1;
+  }
+  const regsRequestIdRef = useRef(0);
+  const hostsRequestIdRef = useRef(0);
 
-  const loadLegHosts = useCallback(async () => {
-    try {
-      const res = await fetch('/api/legs/hosts', { cache: 'no-store' });
-      if (!res.ok) return;
-      const data = (await res.json()) as LegHostsResponse;
-      if (data.success && Array.isArray(data.hosts)) {
-        setLegHosts(data.hosts);
+  const loadRegistrations = useCallback(
+    async (signal?: AbortSignal) => {
+      const targetVoyageId = effectiveVoyageId;
+      const requestEpoch = sessionEpochRef.current;
+      const requestId = ++regsRequestIdRef.current;
+      try {
+        setLoadingRegs(true);
+        const res = await fetch(
+          `/api/legs/registrations?voyageId=${encodeURIComponent(targetVoyageId)}`,
+          { cache: 'no-store', signal }
+        );
+        if (
+          !res.ok ||
+          signal?.aborted ||
+          activeVoyageIdRef.current !== targetVoyageId ||
+          sessionEpochRef.current !== requestEpoch ||
+          regsRequestIdRef.current !== requestId
+        ) {
+          return;
+        }
+        const data = (await res.json()) as LegRegistrationsResponse;
+        if (
+          !signal?.aborted &&
+          activeVoyageIdRef.current === targetVoyageId &&
+          sessionEpochRef.current === requestEpoch &&
+          regsRequestIdRef.current === requestId &&
+          data.success &&
+          Array.isArray(data.registrations)
+        ) {
+          setRegistrations(data.registrations);
+        }
+      } catch {
+        // Keep current registrations on transient error or abort
+      } finally {
+        if (
+          !signal?.aborted &&
+          activeVoyageIdRef.current === targetVoyageId &&
+          sessionEpochRef.current === requestEpoch &&
+          regsRequestIdRef.current === requestId
+        ) {
+          setLoadingRegs(false);
+        }
       }
-    } catch {
-      // Keep seeded leg hosts on transient error
-    }
-  }, []);
+    },
+    [effectiveVoyageId]
+  );
+
+  const loadLegHosts = useCallback(
+    async (signal?: AbortSignal) => {
+      const targetVoyageId = effectiveVoyageId;
+      const requestEpoch = sessionEpochRef.current;
+      const requestId = ++hostsRequestIdRef.current;
+      try {
+        const res = await fetch(
+          `/api/legs/hosts?voyageId=${encodeURIComponent(targetVoyageId)}`,
+          { cache: 'no-store', signal }
+        );
+        if (
+          !res.ok ||
+          signal?.aborted ||
+          activeVoyageIdRef.current !== targetVoyageId ||
+          sessionEpochRef.current !== requestEpoch ||
+          hostsRequestIdRef.current !== requestId
+        ) {
+          return;
+        }
+        const data = (await res.json()) as LegHostsResponse;
+        if (
+          !signal?.aborted &&
+          activeVoyageIdRef.current === targetVoyageId &&
+          sessionEpochRef.current === requestEpoch &&
+          hostsRequestIdRef.current === requestId &&
+          data.success &&
+          Array.isArray(data.hosts)
+        ) {
+          setLegHosts(data.hosts);
+        }
+      } catch {
+        // Keep current leg hosts on transient error or abort
+      }
+    },
+    [effectiveVoyageId]
+  );
 
   useEffect(() => {
-    void loadRegistrations();
-    void loadLegHosts();
+    setRegistrations([]);
+    setLegHosts(isFlagshipActive ? SEEDED_LEG_HOSTS : []);
+    setBusyLeg(null);
+    setConfirmingKey(null);
+    setSavingPrivateNote(false);
+  }, [effectiveVoyageId, isFlagshipActive]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    void loadRegistrations(controller.signal);
+    void loadLegHosts(controller.signal);
+    return () => controller.abort();
   }, [loadRegistrations, loadLegHosts, crew?.id]);
 
   const hostsByLeg = useMemo(() => {
@@ -346,18 +444,45 @@ export default function CasualLegSignupBoard({
     return map;
   }, [legHosts]);
 
+  const activeVoyageShortTitle = useMemo(
+    () => getAlternateRouteStory(activeScenario).shortTitle,
+    [activeScenario]
+  );
+
+  const activeHostedLegOptions: HostedLegOption[] = useMemo(() => {
+    if (isFlagshipActive) {
+      return SAILOR_PASSAGES.map((p) => ({
+        legNumber: p.legNumber,
+        shortTitle: p.shortTitle,
+        windowLabel: p.plannedWindowLabel,
+        corridorId: null,
+      }));
+    }
+    return alternateLegs.map((leg) => ({
+      legNumber: leg.legNumber,
+      shortTitle: leg.shortTitle,
+      windowLabel: `${leg.departDateLabel} – ${leg.arriveDateLabel}`,
+      corridorId: leg.corridorId,
+    }));
+  }, [isFlagshipActive, alternateLegs]);
+
+  const activeLegLabelsByNumber = useMemo(() => {
+    const map = new Map<number, string>();
+    for (const opt of activeHostedLegOptions) {
+      map.set(opt.legNumber, `${opt.shortTitle} · ${opt.windowLabel}`);
+    }
+    return map;
+  }, [activeHostedLegOptions]);
+
   const handleOpenHostModal = (targetLeg: number) => {
     setHostModalLeg(targetLeg);
     setHostModalOpen(true);
   };
 
   const handleJumpToLeg = (targetLeg: number) => {
-    if (!isFlagshipActive) {
-      setActiveVoyageId(FLAGSHIP_VOYAGE_ID);
-      setDraftsByLeg({});
-      setFeedback(null);
+    if (isFlagshipActive) {
+      setSectorFilter('all');
     }
-    setSectorFilter('all');
     setExpandedLeg(targetLeg);
     setTimeout(() => {
       const el = document.getElementById(`leg-card-${targetLeg}`);
@@ -367,9 +492,13 @@ export default function CasualLegSignupBoard({
     }, 80);
   };
 
-  const handleCopyHostedLegInvite = async (host: LegHostRecord) => {
+  const handleCopyHostedLegInvite = async (host: LegHostRecord, legLabel?: string) => {
     const origin = typeof window !== 'undefined' ? window.location.origin : undefined;
-    const text = buildHostedLegShareMessage(host, origin);
+    const text = buildHostedLegShareMessage(
+      host,
+      origin,
+      legLabel ?? activeLegLabelsByNumber.get(host.legNumber)
+    );
     try {
       await navigator.clipboard.writeText(text);
       setCopiedHostLeg(host.legNumber);
@@ -474,6 +603,8 @@ export default function CasualLegSignupBoard({
       const effectiveCrew = actingCrew ?? crew;
       if (!effectiveCrew) return;
 
+      const targetVoyageId = effectiveVoyageId;
+      const requestEpoch = sessionEpochRef.current;
       const draft = overrideDraft ?? getDraftForLeg(legNumber);
 
       setBusyLeg(legNumber);
@@ -484,7 +615,7 @@ export default function CasualLegSignupBoard({
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            voyageId: effectiveVoyageId,
+            voyageId: targetVoyageId,
             ...(corridorId ? { corridorId } : {}),
             legNumber,
             status: targetStatus,
@@ -497,6 +628,12 @@ export default function CasualLegSignupBoard({
           }),
         });
         const data = (await res.json()) as LegRegistrationsResponse;
+        if (
+          activeVoyageIdRef.current !== targetVoyageId ||
+          sessionEpochRef.current !== requestEpoch
+        ) {
+          return;
+        }
         if (!res.ok || !data.success || !data.registration) {
           setFeedback({
             type: 'error',
@@ -530,12 +667,22 @@ export default function CasualLegSignupBoard({
         void refreshCrew();
         onRegistrationsUpdated?.();
       } catch {
-        setFeedback({
-          type: 'error',
-          text: 'Network error saving your leg signup. Please try again.',
-        });
+        if (
+          activeVoyageIdRef.current === targetVoyageId &&
+          sessionEpochRef.current === requestEpoch
+        ) {
+          setFeedback({
+            type: 'error',
+            text: 'Network error saving your leg signup. Please try again.',
+          });
+        }
       } finally {
-        setBusyLeg(null);
+        if (
+          activeVoyageIdRef.current === targetVoyageId &&
+          sessionEpochRef.current === requestEpoch
+        ) {
+          setBusyLeg((prev) => (prev === legNumber ? null : prev));
+        }
       }
     },
     [crew, effectiveVoyageId, getDraftForLeg, refreshCrew, onRegistrationsUpdated]
@@ -612,16 +759,24 @@ export default function CasualLegSignupBoard({
 
   const handleClearLeg = async (legNumber: number) => {
     if (!crew) return;
+    const targetVoyageId = effectiveVoyageId;
+    const requestEpoch = sessionEpochRef.current;
     setBusyLeg(legNumber);
     setFeedback(null);
     try {
       const res = await fetch(
-        `/api/legs/registrations?voyageId=${encodeURIComponent(effectiveVoyageId)}&leg=${legNumber}`,
+        `/api/legs/registrations?voyageId=${encodeURIComponent(targetVoyageId)}&leg=${legNumber}`,
         {
           method: 'DELETE',
         }
       );
       const data = (await res.json()) as { success?: boolean; message?: string };
+      if (
+        activeVoyageIdRef.current !== targetVoyageId ||
+        sessionEpochRef.current !== requestEpoch
+      ) {
+        return;
+      }
       if (!res.ok || !data.success) {
         setFeedback({
           type: 'error',
@@ -632,26 +787,36 @@ export default function CasualLegSignupBoard({
       setRegistrations((prev) =>
         prev.filter((r) => !(r.crewId === crew.id && r.legNumber === legNumber))
       );
-      if (expandedLeg === legNumber) {
-        setExpandedLeg(null);
-      }
+      setExpandedLeg((prev) => (prev === legNumber ? null : prev));
       setFeedback({
         type: 'success',
         text: `Cleared your signup for Leg ${legNumber}.`,
       });
       onRegistrationsUpdated?.();
     } catch {
-      setFeedback({
-        type: 'error',
-        text: 'Network error clearing leg signup. Please try again.',
-      });
+      if (
+        activeVoyageIdRef.current === targetVoyageId &&
+        sessionEpochRef.current === requestEpoch
+      ) {
+        setFeedback({
+          type: 'error',
+          text: 'Network error clearing leg signup. Please try again.',
+        });
+      }
     } finally {
-      setBusyLeg(null);
+      if (
+        activeVoyageIdRef.current === targetVoyageId &&
+        sessionEpochRef.current === requestEpoch
+      ) {
+        setBusyLeg((prev) => (prev === legNumber ? null : prev));
+      }
     }
   };
 
   const handleSkipperToggleConfirm = async (reg: LegRegistrationRecord) => {
     if (!crew?.isSkipper) return;
+    const targetVoyageId = effectiveVoyageId;
+    const requestEpoch = sessionEpochRef.current;
     const key = `${reg.crewId}:${reg.legNumber}`;
     const nextStatus: 'confirmed' | 'in' =
       reg.status === 'confirmed' ? 'in' : 'confirmed';
@@ -663,13 +828,19 @@ export default function CasualLegSignupBoard({
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          voyageId: effectiveVoyageId,
+          voyageId: targetVoyageId,
           crewId: reg.crewId,
           legNumber: reg.legNumber,
           status: nextStatus,
         }),
       });
       const data = (await res.json()) as LegRegistrationsResponse;
+      if (
+        activeVoyageIdRef.current !== targetVoyageId ||
+        sessionEpochRef.current !== requestEpoch
+      ) {
+        return;
+      }
       if (!res.ok || !data.success || !data.registration) {
         setFeedback({
           type: 'error',
@@ -694,12 +865,22 @@ export default function CasualLegSignupBoard({
       });
       onRegistrationsUpdated?.();
     } catch {
-      setFeedback({
-        type: 'error',
-        text: 'Network error updating berth confirmation.',
-      });
+      if (
+        activeVoyageIdRef.current === targetVoyageId &&
+        sessionEpochRef.current === requestEpoch
+      ) {
+        setFeedback({
+          type: 'error',
+          text: 'Network error updating berth confirmation.',
+        });
+      }
     } finally {
-      setConfirmingKey(null);
+      if (
+        activeVoyageIdRef.current === targetVoyageId &&
+        sessionEpochRef.current === requestEpoch
+      ) {
+        setConfirmingKey((prev) => (prev === key ? null : prev));
+      }
     }
   };
 
@@ -716,6 +897,8 @@ export default function CasualLegSignupBoard({
     const existing = myRegsByLeg.get(firstLeg);
     if (!existing) return;
 
+    const targetVoyageId = effectiveVoyageId;
+    const requestEpoch = sessionEpochRef.current;
     setSavingPrivateNote(true);
     setFeedback(null);
     try {
@@ -723,7 +906,7 @@ export default function CasualLegSignupBoard({
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          voyageId: effectiveVoyageId,
+          voyageId: targetVoyageId,
           legNumber: existing.legNumber,
           status: existing.status,
           participationRole: existing.participationRole,
@@ -733,6 +916,12 @@ export default function CasualLegSignupBoard({
         }),
       });
       const data = (await res.json()) as LegRegistrationsResponse;
+      if (
+        activeVoyageIdRef.current !== targetVoyageId ||
+        sessionEpochRef.current !== requestEpoch
+      ) {
+        return;
+      }
       if (!res.ok || !data.success) {
         setFeedback({
           type: 'error',
@@ -747,14 +936,29 @@ export default function CasualLegSignupBoard({
           : 'Cleared your private note to skippers.',
       });
       await refreshCrew();
-      onRegistrationsUpdated?.();
+      if (
+        activeVoyageIdRef.current === targetVoyageId &&
+        sessionEpochRef.current === requestEpoch
+      ) {
+        onRegistrationsUpdated?.();
+      }
     } catch {
-      setFeedback({
-        type: 'error',
-        text: 'Network error saving private note. Please try again.',
-      });
+      if (
+        activeVoyageIdRef.current === targetVoyageId &&
+        sessionEpochRef.current === requestEpoch
+      ) {
+        setFeedback({
+          type: 'error',
+          text: 'Network error saving private note. Please try again.',
+        });
+      }
     } finally {
-      setSavingPrivateNote(false);
+      if (
+        activeVoyageIdRef.current === targetVoyageId &&
+        sessionEpochRef.current === requestEpoch
+      ) {
+        setSavingPrivateNote(false);
+      }
     }
   };
 
@@ -771,346 +975,165 @@ export default function CasualLegSignupBoard({
   return (
     <section
       aria-label="Friends and family leg signup board"
-      className="space-y-6"
+      className="space-y-4"
     >
-      {/* Top Crew Status & Private Skipper Note Bar */}
-      <div className="rounded-2xl border border-[#C8B484] bg-[#FAFBF4] p-5 sm:p-6 shadow-sm space-y-5">
-        <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
-          <div className="space-y-1.5">
-            <div className="inline-flex items-center gap-2 font-mono text-[11px] font-bold uppercase tracking-[0.16em] text-[#8C6B2C]">
-              <Compass className="h-4 w-4" />
-              <span>CASUAL FRIENDS &amp; FAMILY LEG SIGNUP</span>
-            </div>
-
-            {crewLoading ? (
-              <h2 className="font-serif font-bold text-2xl sm:text-3xl text-[#09384E]">
-                Checking your crew quarters...
-              </h2>
-            ) : crew ? (
-              <div className="flex flex-wrap items-center gap-3">
-                <span
-                  className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[#FAFBF4] font-display text-lg tracking-wider text-[#FAFBF4] shadow-sm"
-                  style={{ backgroundColor: crew.avatarColor || '#1B576E' }}
-                  aria-hidden="true"
-                >
-                  {getInitials(crew.displayName, crew.handle)}
-                </span>
-                <div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <h2 className="font-serif font-bold text-2xl sm:text-3xl text-[#09384E] leading-tight">
-                      Ahoy, {crew.displayName}
-                    </h2>
-                    <span className="font-mono text-xs font-bold text-[#1B576E]">
-                      @{crew.handle}
-                    </span>
-                    {crew.isSkipper && (
-                      <span className="inline-flex items-center gap-1 rounded-full border border-[#C39F58] bg-[#09384E] px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase tracking-[0.12em] text-[#C39F58]">
-                        <ShieldCheck className="h-3 w-3" />
-                        Skipper
-                      </span>
-                    )}
-                  </div>
-                  <p className="text-xs sm:text-sm text-[#2D4E5E] mt-0.5">
-                    {myLegNumbers.length > 0 ? (
-                      <>
-                        You&apos;re eyeing{' '}
-                        <strong className="font-mono text-[#09384E] tabular-nums">
-                          {myLegNumbers.length}{' '}
-                          {myLegNumbers.length === 1 ? 'leg' : 'legs'}
-                        </strong>{' '}
-                        (
-                        {myLegNumbers.map((n) => `Leg ${n}`).join(', ')}
-                        ). Tap any leg card below to tweak your status, role, or party size.
-                      </>
-                    ) : (
-                      <>
-                        No legs claimed yet &mdash; tap <strong>In!</strong> or{' '}
-                        <strong>Maybe</strong> on any of the {isFlagshipActive ? '11' : alternateLegs.length} legs below. No email or phone required.
-                      </>
-                    )}
-                  </p>
-                </div>
-              </div>
-            ) : (
-              <div>
-                <h2 className="font-serif font-bold text-2xl sm:text-3xl text-[#09384E] leading-tight">
-                  Pick the legs you&apos;re eyeing &mdash; zero formal paperwork
-                </h2>
-                <p className="text-xs sm:text-sm text-[#2D4E5E] mt-1 max-w-2xl leading-relaxed">
-                  Just grab a quick handle with the boat code texted by Kevin or Jeff, then click{' '}
-                  <strong>In!</strong> or <strong>Maybe</strong> on any stretch from Santa Barbara to the Amalfi Coast. Your handle also unlocks saving anchorage routes and voting on coves.
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+        {/* Left Primary Column: Expedition Route Switcher + Sector Filter + 2-Col Leg Cards */}
+        <div className="lg:col-span-8 space-y-4 min-w-0">
+          {/* Expedition Route Switcher (Flagship + Alternate Routes + Crew-Pitched) */}
+          <div className="rounded-2xl border border-[#D4D7C5] bg-[#FAFBF4] p-4 space-y-2.5 shadow-sm">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div className="min-w-0">
+                <p className="font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-[#8C6B2C]">
+                  SELECT EXPEDITION ROUTE
+                </p>
+                <p className="text-xs text-[#2D4E5E] mt-0.5">
+                  Sign-ups are tracked separately per voyage so you can raise your hand on Italy <strong>and</strong> any alternate route you&apos;d join.
                 </p>
               </div>
-            )}
-          </div>
-
-          {/* Right Auth Action Controls */}
-          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-            {crew ? (
-              <>
-                <button
-                  type="button"
-                  onClick={() => openAuthModal({ mode: 'account' })}
-                  className="inline-flex min-h-[42px] items-center gap-2 rounded-full border border-[#C8B484] bg-[#F2F4E7] px-4 py-2 text-xs font-bold text-[#09384E] hover:bg-[#E3F0F0] transition-colors"
-                >
-                  <Anchor className="h-3.5 w-3.5 text-[#8C6B2C]" />
-                  <span>{crew.isSkipper ? 'Crew Card & Skipper Tools' : 'My Crew Card'}</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={loadRegistrations}
-                  disabled={loadingRegs}
-                  className="inline-flex min-h-[42px] items-center gap-1.5 rounded-full border border-[#D4D7C5] bg-[#FAFBF4] px-3.5 py-2 text-xs font-semibold text-[#1B576E] hover:bg-[#E3F0F0] transition-colors disabled:opacity-50"
-                >
-                  <RefreshCw className={`h-3.5 w-3.5 ${loadingRegs ? 'animate-spin' : ''}`} />
-                  <span>Sync</span>
-                </button>
-              </>
-            ) : (
-              <>
-                <button
-                  type="button"
-                  onClick={() => openAuthModal({ mode: 'signup' })}
-                  className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full bg-[#D84F29] px-5 py-2.5 text-xs sm:text-sm font-bold text-[#FAFBF4] shadow-sm hover:bg-[#BD3F1D] transition-colors"
-                >
-                  <UserPlus className="h-4 w-4" />
-                  <span>Sign In or Join with Boat Invite Code</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => openAuthModal({ mode: 'login' })}
-                  className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-full border border-[#D4D7C5] bg-[#F2F4E7] px-4 py-2.5 text-xs font-bold text-[#09384E] hover:bg-[#E3F0F0] transition-colors"
-                >
-                  <LogIn className="h-3.5 w-3.5 text-[#1B576E]" />
-                  <span>Sign In</span>
-                </button>
-              </>
-            )}
-          </div>
-        </div>
-
-        {/* Signed-In Optional Private Note to Skippers */}
-        {crew && (
-          <div className="border-t border-[#E5E7D8] pt-4">
-            <label
-              htmlFor="casual-private-skipper-note"
-              className="flex flex-wrap items-center gap-2 font-mono text-[11px] font-bold uppercase tracking-[0.12em] text-[#53717F] mb-1.5"
-            >
-              <Lock className="h-3.5 w-3.5 text-[#1B7A5E]" />
-              <span>Private note to Kevin &amp; Jeff (or best way to reach me) &mdash; Optional</span>
-            </label>
-            <div className="flex flex-col sm:flex-row gap-2.5">
-              <input
-                id="casual-private-skipper-note"
-                type="text"
-                maxLength={400}
-                value={privateNoteDraft}
-                onChange={(e) => setPrivateNoteDraft(e.target.value)}
-                placeholder="Optional: text me on WhatsApp, flying in from Denver, dietary quirks, flexible dates..."
-                className="flex-1 rounded-xl border border-[#D4D7C5] bg-[#F2F4E7] px-3.5 py-2.5 text-xs sm:text-sm text-[#09384E] placeholder:text-[#78929E] focus:border-[#09384E] focus:bg-[#FAFBF4] focus:outline-none"
-              />
-              <button
-                type="button"
-                disabled={savingPrivateNote || myLegNumbers.length === 0}
-                onClick={handleSavePrivateNote}
-                className="inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-full border border-[#09384E] bg-[#09384E] px-4 py-2 text-xs font-bold text-[#FAFBF4] hover:bg-[#1B576E] transition-colors disabled:opacity-50 shrink-0"
+              <Link
+                href={`/voyages?scenario=${encodeURIComponent(activeScenario.id)}#route-ballot`}
+                className="inline-flex min-h-[38px] shrink-0 items-center gap-1.5 rounded-full border border-[#B08B4B] bg-[#F2F4E7] px-3.5 py-1.5 font-mono text-[11px] font-bold uppercase tracking-[0.06em] text-[#09384E] hover:bg-[#E3F0F0] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E] focus-visible:ring-offset-1"
               >
-                <Check className="h-3.5 w-3.5 text-[#C39F58]" />
-                <span>{savingPrivateNote ? 'Saving...' : 'Save Private Note'}</span>
-              </button>
+                <Compass className="h-3.5 w-3.5 text-[#8C6B2C]" aria-hidden="true" />
+                <span>Compare Routes &amp; Vote</span>
+              </Link>
             </div>
-            <p className="mt-1.5 text-[11px] text-[#53717F]">
-              Visible only to you and the skippers (never shown publicly).{' '}
-              {myLegNumbers.length === 0 && (
-                <span>Tap In! or Maybe on any leg below first, then click Save Private Note.</span>
-              )}
-            </p>
-          </div>
-        )}
 
-        {/* Feedback Banner */}
-        {feedback && (
-          <div
-            role={feedback.type === 'error' ? 'alert' : 'status'}
-            aria-live="polite"
-            className={`flex items-start gap-2 rounded-xl border px-3.5 py-2.5 text-xs font-medium ${
-              feedback.type === 'success'
-                ? 'border-[#1B7A5E]/40 bg-[#1B7A5E]/10 text-[#11523E]'
-                : 'border-[#D84F29]/40 bg-[#D84F29]/10 text-[#9B2F12]'
-            }`}
-          >
-            {feedback.type === 'success' ? (
-              <CheckCircle2 className="h-4 w-4 shrink-0 mt-0.5" />
+            <div className="flex flex-wrap gap-2">
+              {switcherOptions.map((opt) => {
+                const selected = activeScenario.id === opt.id;
+                const tally = routeTallies[opt.id];
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    aria-pressed={selected}
+                    onClick={() => handleSelectVoyage(opt.id)}
+                    className={`inline-flex min-h-[38px] flex-wrap items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs font-bold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E] focus-visible:ring-offset-1 ${
+                      selected
+                        ? 'border-[#09384E] bg-[#09384E] text-[#FAFBF4] shadow-sm'
+                        : 'border-[#D4D7C5] bg-[#F2F4E7] text-[#09384E] hover:border-[#1B576E] hover:bg-[#E3F0F0]'
+                    }`}
+                  >
+                    <span>{opt.label}</span>
+                    {opt.isFlagship && (
+                      <span
+                        className={`rounded-md px-1.5 py-0.5 font-mono text-[9px] uppercase tracking-[0.08em] ${
+                          selected
+                            ? 'bg-[#C39F58]/25 text-[#E5CC8F]'
+                            : 'bg-[#FAFBF4] text-[#8C6B2C]'
+                        }`}
+                      >
+                        Flagship
+                      </span>
+                    )}
+                    {tally && (tally.totalBackers > 0 || tally.legSignupCrewCount > 0) && (
+                      <span
+                        className={`inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 font-mono text-[10px] tabular-nums ${
+                          selected
+                            ? 'bg-[#FAFBF4]/15 text-[#CBE3E6]'
+                            : 'bg-[#FAFBF4] text-[#1B576E]'
+                        }`}
+                      >
+                        <Star className="h-2.5 w-2.5" aria-hidden="true" />
+                        <span>
+                          {tally.topPickCount} &bull; {tally.legSignupCrewCount} crew
+                        </span>
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Filter & Summary Row */}
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
+            {isFlagshipActive ? (
+              <div className="flex flex-wrap items-center gap-1.5">
+                {SECTOR_TABS.map((tab) => {
+                  const active = sectorFilter === tab.id;
+                  return (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => setSectorFilter(tab.id)}
+                      className={`rounded-full px-3.5 py-1.5 text-xs font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E] focus-visible:ring-offset-1 ${
+                        active
+                          ? 'border border-[#09384E] bg-[#09384E] text-[#FAFBF4] shadow-sm'
+                          : 'border border-[#D4D7C5] bg-[#FAFBF4] text-[#2D4E5E] hover:border-[#1B576E] hover:bg-[#E3F0F0] hover:text-[#09384E]'
+                      }`}
+                    >
+                      {tab.label}
+                    </button>
+                  );
+                })}
+              </div>
             ) : (
-              <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
-            )}
-            <span>{feedback.text}</span>
-          </div>
-        )}
-      </div>
-
-      {/* Expedition Route Switcher (Flagship + Alternate Routes + Crew-Pitched) */}
-      <div className="rounded-2xl border border-[#D4D7C5] bg-[#FAFBF4] p-4 sm:p-5 space-y-3">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-          <div>
-            <p className="font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-[#8C6B2C]">
-              SELECT EXPEDITION ROUTE
-            </p>
-            <p className="text-xs text-[#2D4E5E] mt-0.5">
-              Sign-ups are tracked separately per voyage so you can raise your hand on Italy <strong>and</strong> any alternate route you&apos;d join.
-            </p>
-          </div>
-          <Link
-            href={`/voyages?scenario=${encodeURIComponent(activeScenario.id)}#route-ballot`}
-            className="inline-flex min-h-[38px] shrink-0 items-center gap-1.5 rounded-full border border-[#B08B4B] bg-[#F2F4E7] px-3.5 py-1.5 font-mono text-[11px] font-bold uppercase tracking-[0.06em] text-[#09384E] hover:bg-[#E3F0F0] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E]"
-          >
-            <Compass className="h-3.5 w-3.5 text-[#8C6B2C]" aria-hidden="true" />
-            <span>Compare Routes &amp; Vote</span>
-          </Link>
-        </div>
-
-        <div className="flex flex-wrap gap-2">
-          {switcherOptions.map((opt) => {
-            const selected = activeScenario.id === opt.id;
-            const tally = routeTallies[opt.id];
-            return (
-              <button
-                key={opt.id}
-                type="button"
-                aria-pressed={selected}
-                onClick={() => handleSelectVoyage(opt.id)}
-                className={`inline-flex min-h-[40px] flex-wrap items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs font-bold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E] ${
-                  selected
-                    ? 'border-[#09384E] bg-[#09384E] text-[#FAFBF4]'
-                    : 'border-[#D4D7C5] bg-[#F2F4E7] text-[#09384E] hover:bg-[#E3F0F0]'
-                }`}
-              >
-                <span>{opt.label}</span>
-                {opt.isFlagship && (
-                  <span
-                    className={`rounded-md px-1.5 py-0.5 font-mono text-[9px] uppercase tracking-[0.08em] ${
-                      selected
-                        ? 'bg-[#C39F58]/25 text-[#C39F58]'
-                        : 'bg-[#FAFBF4] text-[#8C6B2C]'
-                    }`}
-                  >
-                    Flagship
-                  </span>
-                )}
-                {tally && (tally.totalBackers > 0 || tally.legSignupCrewCount > 0) && (
-                  <span
-                    className={`inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 font-mono text-[10px] tabular-nums ${
-                      selected
-                        ? 'bg-[#FAFBF4]/15 text-[#CBE3E6]'
-                        : 'bg-[#FAFBF4] text-[#1B576E]'
-                    }`}
-                  >
-                    <Star className="h-2.5 w-2.5" aria-hidden="true" />
-                    <span>
-                      {tally.topPickCount} &bull; {tally.legSignupCrewCount} crew
-                    </span>
-                  </span>
-                )}
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* Hosted / Sponsored Legs + Flagship "Bots at Work" Colleague Leg Spotlight */}
-      {isFlagshipActive && (
-        <HostedLegsSpotlight
-          hosts={legHosts}
-          onOpenHostModal={handleOpenHostModal}
-          onJumpToLeg={handleJumpToLeg}
-        />
-      )}
-
-      {/* Filter & Summary Row */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-        {isFlagshipActive ? (
-          <div className="flex flex-wrap items-center gap-1.5">
-            {SECTOR_TABS.map((tab) => {
-              const active = sectorFilter === tab.id;
-              return (
-                <button
-                  key={tab.id}
-                  type="button"
-                  onClick={() => setSectorFilter(tab.id)}
-                  className={`rounded-full px-3.5 py-1.5 text-xs font-bold transition-colors ${
-                    active
-                      ? 'bg-[#09384E] text-[#FAFBF4] shadow-sm'
-                      : 'border border-[#D4D7C5] bg-[#FAFBF4] text-[#2D4E5E] hover:bg-[#E3F0F0] hover:text-[#09384E]'
-                  }`}
-                >
-                  {tab.label}
-                </button>
-              );
-            })}
-          </div>
-        ) : (
-          <div className="flex flex-wrap items-center gap-2 font-mono text-xs text-[#2D4E5E] tabular-nums">
-            <span className="font-bold text-[#09384E]">
-              {alternateLegs.length} legs
-            </span>
-            {adaptedAlternateData && (
-              <>
-                <span className="text-[#D4D7C5]" aria-hidden="true">&bull;</span>
-                <span>{adaptedAlternateData.timeline.totalDistanceNM.toLocaleString()} NM</span>
-                <span className="text-[#D4D7C5]" aria-hidden="true">&bull;</span>
-                <span>{adaptedAlternateData.timeline.totalUnderwayDays} sea days</span>
-                {adaptedAlternateData.timeline.totalLocks > 0 && (
+              <div className="flex flex-wrap items-center gap-2 font-mono text-xs text-[#2D4E5E] tabular-nums">
+                <span className="font-bold text-[#09384E]">
+                  {alternateLegs.length} legs
+                </span>
+                {adaptedAlternateData && (
                   <>
                     <span className="text-[#D4D7C5]" aria-hidden="true">&bull;</span>
-                    <span>{adaptedAlternateData.timeline.totalLocks} locks</span>
+                    <span>{adaptedAlternateData.timeline.totalDistanceNM.toLocaleString()} NM</span>
+                    <span className="text-[#D4D7C5]" aria-hidden="true">&bull;</span>
+                    <span>{adaptedAlternateData.timeline.totalUnderwayDays} sea days</span>
+                    {adaptedAlternateData.timeline.totalLocks > 0 && (
+                      <>
+                        <span className="text-[#D4D7C5]" aria-hidden="true">&bull;</span>
+                        <span>{adaptedAlternateData.timeline.totalLocks} locks</span>
+                      </>
+                    )}
                   </>
                 )}
-              </>
+              </div>
             )}
+
+            <div className="flex items-center gap-3 font-mono text-[11px] text-[#53717F] tabular-nums">
+              <span className="inline-flex items-center gap-1.5">
+                <Users className="h-3.5 w-3.5 text-[#1B576E]" aria-hidden="true" />
+                <span>
+                  <strong className="text-[#09384E]">{registrations.length}</strong> crew leg picks (
+                  <strong className="text-[#09384E]">{totalInterestedBerths}</strong> berths)
+                </span>
+              </span>
+            </div>
           </div>
-        )}
 
-        <div className="flex items-center gap-3 font-mono text-[11px] text-[#53717F] tabular-nums">
-          <span className="inline-flex items-center gap-1.5">
-            <Users className="h-3.5 w-3.5 text-[#1B576E]" />
-            <span>
-              <strong className="text-[#09384E]">{registrations.length}</strong> crew leg picks (
-              <strong className="text-[#09384E]">{totalInterestedBerths}</strong> berths)
-            </span>
-          </span>
-        </div>
-      </div>
+          {/* 11 Interactive Flagship Leg Cards OR Adapted Alternate-Route Leg Cards */}
+          {isFlagshipActive ? (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {visiblePassages.map((passage) => {
+              const legRegs = regsByLeg.get(passage.legNumber) ?? [];
+              const myReg = myRegsByLeg.get(passage.legNumber);
+              const legHost = hostsByLeg.get(passage.legNumber);
+              const isHighlighted = highlightedLegNumber === passage.legNumber;
+              const isExpanded = expandedLeg === passage.legNumber;
+              const isBusy = busyLeg === passage.legNumber;
+              const draft = getDraftForLeg(passage.legNumber);
 
-      {/* 11 Interactive Flagship Leg Cards OR Adapted Alternate-Route Leg Cards */}
-      {isFlagshipActive ? (
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-5">
-        {visiblePassages.map((passage) => {
-          const legRegs = regsByLeg.get(passage.legNumber) ?? [];
-          const myReg = myRegsByLeg.get(passage.legNumber);
-          const legHost = hostsByLeg.get(passage.legNumber);
-          const isHighlighted = highlightedLegNumber === passage.legNumber;
-          const isExpanded = expandedLeg === passage.legNumber;
-          const isBusy = busyLeg === passage.legNumber;
-          const draft = getDraftForLeg(passage.legNumber);
+              const isInOrConfirmed =
+                myReg?.status === 'in' || myReg?.status === 'confirmed';
+              const isMaybe = myReg?.status === 'maybe';
 
-          const isInOrConfirmed =
-            myReg?.status === 'in' || myReg?.status === 'confirmed';
-          const isMaybe = myReg?.status === 'maybe';
-
-          return (
-            <article
-              key={passage.id}
-              id={`leg-card-${passage.legNumber}`}
-              className={`flex flex-col justify-between rounded-2xl border bg-[#FAFBF4] p-5 shadow-sm transition-all ${
-                isHighlighted
-                  ? 'border-[#C8B484] ring-2 ring-[#D84F29]/35'
-                  : legHost?.theme === 'colleagues-bots'
-                    ? 'border-[#1B576E] ring-1 ring-[#C39F58]/50'
-                    : myReg
-                      ? 'border-[#1B576E]'
-                      : 'border-[#D4D7C5]'
-              }`}
-            >
+              return (
+                <article
+                  key={passage.id}
+                  id={`leg-card-${passage.legNumber}`}
+                  className={`flex flex-col justify-between rounded-2xl border bg-[#FAFBF4] p-4 shadow-sm transition-[border-color,box-shadow] ${
+                    isHighlighted
+                      ? 'border-[#C8B484] ring-2 ring-[#D84F29]/35'
+                      : legHost?.theme === 'colleagues-bots'
+                        ? 'border-[#1B576E] ring-1 ring-[#C39F58]/50'
+                        : myReg
+                          ? 'border-[#1B576E]'
+                          : 'border-[#D4D7C5]'
+                  }`}
+                >
               <div className="space-y-4">
                 {/* Card Top Header */}
                 <div className="flex items-start justify-between gap-3">
@@ -1369,14 +1392,15 @@ export default function CasualLegSignupBoard({
                   <button
                     type="button"
                     disabled={isBusy}
+                    aria-pressed={isInOrConfirmed}
                     onClick={() => handleQuickStatusClick(passage, 'in')}
-                    className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-bold transition-colors disabled:opacity-50 ${
+                    className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-bold transition-colors disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D84F29] focus-visible:ring-offset-1 ${
                       isInOrConfirmed
                         ? 'bg-[#1B7A5E] text-[#FAFBF4] shadow-sm'
                         : 'bg-[#D84F29] text-[#FAFBF4] hover:bg-[#BD3F1D] shadow-sm'
                     }`}
                   >
-                    <Check className="h-3.5 w-3.5" />
+                    <Check className="h-3.5 w-3.5" aria-hidden="true" />
                     <span>
                       {myReg?.status === 'confirmed' ? 'Confirmed!' : 'In!'}
                     </span>
@@ -1385,10 +1409,11 @@ export default function CasualLegSignupBoard({
                   <button
                     type="button"
                     disabled={isBusy}
+                    aria-pressed={isMaybe}
                     onClick={() => handleQuickStatusClick(passage, 'maybe')}
-                    className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-bold transition-colors disabled:opacity-50 ${
+                    className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-bold transition-colors disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E] focus-visible:ring-offset-1 ${
                       isMaybe
-                        ? 'bg-[#8C6B2C] text-[#FAFBF4] shadow-sm'
+                        ? 'bg-[#6E521F] text-[#FAFBF4] shadow-sm'
                         : 'border border-[#C8B484] bg-[#F2F4E7] text-[#09384E] hover:bg-[#E3F0F0]'
                     }`}
                   >
@@ -1401,28 +1426,29 @@ export default function CasualLegSignupBoard({
                       disabled={isBusy}
                       onClick={() => handleClearLeg(passage.legNumber)}
                       aria-label={`Clear my signup for Leg ${passage.legNumber}`}
-                      className="inline-flex min-h-[38px] items-center gap-1 rounded-full border border-[#D4D7C5] bg-[#FAFBF4] px-3 py-1.5 text-xs font-semibold text-[#53717F] hover:border-[#D84F29] hover:text-[#D84F29] transition-colors disabled:opacity-50"
+                      className="inline-flex min-h-[38px] items-center gap-1 rounded-full border border-[#D4D7C5] bg-[#FAFBF4] px-3 py-1.5 text-xs font-semibold text-[#53717F] hover:border-[#D84F29] hover:text-[#D84F29] transition-colors disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D84F29] focus-visible:ring-offset-1"
                     >
-                      <Trash2 className="h-3.5 w-3.5" />
+                      <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                       <span>Clear</span>
                     </button>
                   )}
 
                   <button
                     type="button"
+                    aria-expanded={isExpanded}
                     onClick={() =>
                       setExpandedLeg((prev) =>
                         prev === passage.legNumber ? null : passage.legNumber
                       )
                     }
-                    className="ml-auto inline-flex min-h-[38px] items-center gap-1 rounded-full border border-[#D4D7C5] bg-[#F2F4E7] px-3 py-1.5 text-[11px] font-bold text-[#1B576E] hover:bg-[#E3F0F0] transition-colors"
+                    className="ml-auto inline-flex min-h-[38px] items-center gap-1 rounded-full border border-[#D4D7C5] bg-[#F2F4E7] px-3 py-1.5 text-[11px] font-bold text-[#1B576E] hover:bg-[#E3F0F0] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E] focus-visible:ring-offset-1"
                   >
-                    <SlidersHorizontal className="h-3 w-3" />
+                    <SlidersHorizontal className="h-3 w-3" aria-hidden="true" />
                     <span>{myReg ? 'Edit Role & Note' : 'Role & Note'}</span>
                     {isExpanded ? (
-                      <ChevronUp className="h-3.5 w-3.5" />
+                      <ChevronUp className="h-3.5 w-3.5" aria-hidden="true" />
                     ) : (
-                      <ChevronDown className="h-3.5 w-3.5" />
+                      <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
                     )}
                   </button>
                 </div>
@@ -1441,12 +1467,13 @@ export default function CasualLegSignupBoard({
                             <button
                               key={opt.value}
                               type="button"
+                              aria-pressed={selected}
                               onClick={() =>
                                 updateDraftForLeg(passage.legNumber, {
                                   participationRole: opt.value,
                                 })
                               }
-                              className={`rounded-lg px-2 py-2 text-[11px] font-bold transition-colors ${
+                              className={`rounded-lg px-2 py-2 text-[11px] font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E] ${
                                 selected
                                   ? 'bg-[#09384E] text-[#FAFBF4] shadow-sm'
                                   : 'border border-[#D4D7C5] bg-[#FAFBF4] text-[#09384E] hover:bg-[#E3F0F0]'
@@ -1468,10 +1495,11 @@ export default function CasualLegSignupBoard({
                           <button
                             key={size}
                             type="button"
+                            aria-pressed={draft.partySize === size}
                             onClick={() =>
                               updateDraftForLeg(passage.legNumber, { partySize: size })
                             }
-                            className={`h-8 w-8 rounded-lg font-mono text-xs font-bold tabular-nums transition-colors ${
+                            className={`h-8 w-8 rounded-lg font-mono text-xs font-bold tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E] ${
                               draft.partySize === size
                                 ? 'bg-[#09384E] text-[#FAFBF4]'
                                 : 'border border-[#D4D7C5] bg-[#FAFBF4] text-[#09384E] hover:bg-[#E3F0F0]'
@@ -1499,7 +1527,7 @@ export default function CasualLegSignupBoard({
                           updateDraftForLeg(passage.legNumber, { note: e.target.value })
                         }
                         placeholder="e.g. Ready for night watches and lobster tacos in Turtle Bay!"
-                        className="w-full rounded-lg border border-[#D4D7C5] bg-[#FAFBF4] px-3 py-2 text-xs text-[#09384E] placeholder:text-[#78929E] focus:border-[#09384E] focus:outline-none"
+                        className="w-full rounded-lg border border-[#D4D7C5] bg-[#FAFBF4] px-3 py-2 text-xs text-[#09384E] placeholder:text-[#78929E] focus:border-[#09384E] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E]/35"
                       />
                     </div>
 
@@ -1570,9 +1598,10 @@ export default function CasualLegSignupBoard({
         })}
       </div>
       ) : (
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-5">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         {alternateLegs.map((leg) => {
           const legRegs = regsByLeg.get(leg.legNumber) ?? [];
+          const legHost = hostsByLeg.get(leg.legNumber);
           const myReg = myRegsByLeg.get(leg.legNumber);
           const isExpanded = expandedLeg === leg.legNumber;
           const isBusy = busyLeg === leg.legNumber;
@@ -1580,6 +1609,7 @@ export default function CasualLegSignupBoard({
           const isInOrConfirmed =
             myReg?.status === 'in' || myReg?.status === 'confirmed';
           const isMaybe = myReg?.status === 'maybe';
+          const legShareLabel = `${leg.shortTitle} · ${leg.departDateLabel} – ${leg.arriveDateLabel}`;
 
           const verdictClass =
             leg.verdict === 'PASS'
@@ -1597,7 +1627,8 @@ export default function CasualLegSignupBoard({
           return (
             <React.Fragment key={`${activeScenario.id}-${leg.legNumber}-${leg.corridorId}`}>
               <article
-                className={`flex flex-col justify-between rounded-2xl border bg-[#FAFBF4] p-5 shadow-sm transition-colors ${
+                id={`leg-card-${leg.legNumber}`}
+                className={`scroll-mt-[calc(var(--nav-height)+24px)] flex flex-col justify-between rounded-2xl border bg-[#FAFBF4] p-4 shadow-sm transition-colors ${
                   myReg ? 'border-[#1B576E]' : 'border-[#D4D7C5]'
                 }`}
               >
@@ -1650,6 +1681,107 @@ export default function CasualLegSignupBoard({
                       </div>
                     </div>
                   </div>
+
+                  {/* Hosted / Sponsored Leg Banner OR Open Host Trigger */}
+                  {legHost ? (
+                    <div
+                      className={`rounded-xl border p-3 space-y-2 ${
+                        legHost.theme === 'colleagues-bots'
+                          ? 'border-[#1B576E] bg-[#09384E] text-[#EDF1ED]'
+                          : 'border-[#C8B484] bg-[#E3F0F0] text-[#09384E]'
+                      }`}
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span
+                          className={`inline-flex items-center gap-1.5 font-mono text-[10px] font-bold uppercase tracking-[0.14em] ${
+                            legHost.theme === 'colleagues-bots'
+                              ? 'text-[#C39F58]'
+                              : 'text-[#8C6B2C]'
+                          }`}
+                        >
+                          {legHost.theme === 'colleagues-bots' && (
+                            <Bot className="h-3.5 w-3.5" aria-hidden="true" />
+                          )}
+                          {legHost.theme === 'family' && (
+                            <Heart className="h-3.5 w-3.5" aria-hidden="true" />
+                          )}
+                          {legHost.theme === 'friends' && (
+                            <Users className="h-3.5 w-3.5" aria-hidden="true" />
+                          )}
+                          {legHost.theme === 'celebration' && (
+                            <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                          )}
+                          <span>{getLegHostThemeMeta(legHost.theme).badgeLabel}</span>
+                        </span>
+
+                        <button
+                          type="button"
+                          onClick={() => void handleCopyHostedLegInvite(legHost, legShareLabel)}
+                          className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 font-mono text-[10px] font-bold uppercase tracking-[0.1em] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E] ${
+                            legHost.theme === 'colleagues-bots'
+                              ? 'border-[#C39F58]/70 bg-[#062535] text-[#C39F58] hover:bg-[#1B576E] hover:text-[#FAFBF4]'
+                              : 'border-[#09384E]/30 bg-[#FAFBF4] text-[#09384E] hover:bg-[#09384E] hover:text-[#FAFBF4]'
+                          }`}
+                        >
+                          {copiedHostLeg === legHost.legNumber ? (
+                            <>
+                              <Check className="h-3 w-3" aria-hidden="true" />
+                              <span>Invite Copied!</span>
+                            </>
+                          ) : (
+                            <>
+                              <Copy className="h-3 w-3" aria-hidden="true" />
+                              <span>Copy Circle Invite</span>
+                            </>
+                          )}
+                        </button>
+                      </div>
+
+                      <div>
+                        <div
+                          className={`text-sm font-bold leading-snug ${
+                            legHost.theme === 'colleagues-bots'
+                              ? 'text-[#FAFBF4]'
+                              : 'text-[#09384E]'
+                          }`}
+                        >
+                          {legHost.title}
+                        </div>
+                        <div
+                          className={`font-mono text-[10px] mt-0.5 ${
+                            legHost.theme === 'colleagues-bots'
+                              ? 'text-[#A5CED4]'
+                              : 'text-[#1B576E]'
+                          }`}
+                        >
+                          Anchored by {legHost.hostName}
+                        </div>
+                        <p
+                          className={`text-xs mt-1.5 leading-relaxed ${
+                            legHost.theme === 'colleagues-bots'
+                              ? 'text-[#CBE3E6]'
+                              : 'text-[#2D4E5E]'
+                          }`}
+                        >
+                          {legHost.tagline}
+                        </p>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="flex items-center justify-between gap-2 rounded-xl border border-dashed border-[#C8B484] bg-[#F2F4E7]/70 px-3 py-2">
+                      <span className="font-mono text-[10px] font-semibold text-[#53717F]">
+                        Open for a Family, Friends, or Colleague Leg Host
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => handleOpenHostModal(leg.legNumber)}
+                        className="inline-flex shrink-0 items-center gap-1 rounded-full border border-[#B08B4B] bg-[#FAFBF4] px-2.5 py-1 font-mono text-[10px] font-bold uppercase tracking-[0.08em] text-[#09384E] hover:bg-[#09384E] hover:text-[#FAFBF4] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E]"
+                      >
+                        <Flag className="h-3 w-3 text-[#D84F29]" aria-hidden="true" />
+                        <span>Host This Leg</span>
+                      </button>
+                    </div>
+                  )}
 
                   {/* Crew Eyeing This Alternate Leg */}
                   <div className="rounded-xl border border-[#E5E7D8] bg-[#F2F4E7] p-3 space-y-2">
@@ -1756,8 +1888,9 @@ export default function CasualLegSignupBoard({
                     <button
                       type="button"
                       disabled={isBusy}
+                      aria-pressed={isInOrConfirmed}
                       onClick={() => handleQuickAlternateStatusClick(leg, 'in')}
-                      className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-bold transition-colors disabled:opacity-50 cursor-pointer ${
+                      className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-bold transition-colors disabled:opacity-50 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D84F29] focus-visible:ring-offset-1 ${
                         isInOrConfirmed
                           ? 'bg-[#1B7A5E] text-[#FAFBF4] shadow-sm'
                           : 'bg-[#D84F29] text-[#FAFBF4] hover:bg-[#BD3F1D] shadow-sm'
@@ -1772,10 +1905,11 @@ export default function CasualLegSignupBoard({
                     <button
                       type="button"
                       disabled={isBusy}
+                      aria-pressed={isMaybe}
                       onClick={() => handleQuickAlternateStatusClick(leg, 'maybe')}
-                      className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-bold transition-colors disabled:opacity-50 cursor-pointer ${
+                      className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-bold transition-colors disabled:opacity-50 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E] focus-visible:ring-offset-1 ${
                         isMaybe
-                          ? 'bg-[#8C6B2C] text-[#FAFBF4] shadow-sm'
+                          ? 'bg-[#6E521F] text-[#FAFBF4] shadow-sm'
                           : 'border border-[#C8B484] bg-[#F2F4E7] text-[#09384E] hover:bg-[#E3F0F0]'
                       }`}
                     >
@@ -1788,7 +1922,7 @@ export default function CasualLegSignupBoard({
                         disabled={isBusy}
                         onClick={() => handleClearLeg(leg.legNumber)}
                         aria-label={`Clear my signup for Leg ${leg.legNumber}`}
-                        className="inline-flex min-h-[40px] items-center gap-1 rounded-full border border-[#D4D7C5] bg-[#FAFBF4] px-3 py-1.5 text-xs font-semibold text-[#53717F] hover:border-[#D84F29] hover:text-[#D84F29] transition-colors disabled:opacity-50 cursor-pointer"
+                        className="inline-flex min-h-[38px] items-center gap-1 rounded-full border border-[#D4D7C5] bg-[#FAFBF4] px-3 py-1.5 text-xs font-semibold text-[#53717F] hover:border-[#D84F29] hover:text-[#D84F29] transition-colors disabled:opacity-50 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D84F29] focus-visible:ring-offset-1"
                       >
                         <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                         <span>Clear</span>
@@ -1797,12 +1931,13 @@ export default function CasualLegSignupBoard({
 
                     <button
                       type="button"
+                      aria-expanded={isExpanded}
                       onClick={() =>
                         setExpandedLeg((prev) =>
                           prev === leg.legNumber ? null : leg.legNumber
                         )
                       }
-                      className="ml-auto inline-flex min-h-[40px] items-center gap-1 rounded-full border border-[#D4D7C5] bg-[#F2F4E7] px-3 py-1.5 text-[11px] font-bold text-[#1B576E] hover:bg-[#E3F0F0] transition-colors cursor-pointer"
+                      className="ml-auto inline-flex min-h-[38px] items-center gap-1 rounded-full border border-[#D4D7C5] bg-[#F2F4E7] px-3 py-1.5 text-[11px] font-bold text-[#1B576E] hover:bg-[#E3F0F0] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E] focus-visible:ring-offset-1"
                     >
                       <SlidersHorizontal className="h-3 w-3" aria-hidden="true" />
                       <span>{myReg ? 'Edit Role & Note' : 'Role & Note'}</span>
@@ -1828,12 +1963,13 @@ export default function CasualLegSignupBoard({
                               <button
                                 key={opt.value}
                                 type="button"
+                                aria-pressed={selected}
                                 onClick={() =>
                                   updateDraftForLeg(leg.legNumber, {
                                     participationRole: opt.value,
                                   })
                                 }
-                                className={`rounded-lg px-2 py-2 text-[11px] font-bold transition-colors cursor-pointer ${
+                                className={`rounded-lg px-2 py-2 text-[11px] font-bold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E] ${
                                   selected
                                     ? 'bg-[#09384E] text-[#FAFBF4] shadow-sm'
                                     : 'border border-[#D4D7C5] bg-[#FAFBF4] text-[#09384E] hover:bg-[#E3F0F0]'
@@ -1855,10 +1991,11 @@ export default function CasualLegSignupBoard({
                             <button
                               key={size}
                               type="button"
+                              aria-pressed={draft.partySize === size}
                               onClick={() =>
                                 updateDraftForLeg(leg.legNumber, { partySize: size })
                               }
-                              className={`h-8 w-8 rounded-lg font-mono text-xs font-bold tabular-nums transition-colors cursor-pointer ${
+                              className={`h-8 w-8 rounded-lg font-mono text-xs font-bold tabular-nums transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E] ${
                                 draft.partySize === size
                                   ? 'bg-[#09384E] text-[#FAFBF4]'
                                   : 'border border-[#D4D7C5] bg-[#FAFBF4] text-[#09384E] hover:bg-[#E3F0F0]'
@@ -1978,14 +2115,221 @@ export default function CasualLegSignupBoard({
         })}
       </div>
       )}
+        </div>
+
+        {/* Right Sticky Rail: Crew Quarters Sign-In Card + Private Skipper Note + Compact Hosted Legs Spotlight */}
+        <aside
+          aria-label="Crew quarters and hosted legs"
+          className="lg:col-span-4 lg:sticky lg:top-[calc(var(--nav-height)+16px)] space-y-4 min-w-0"
+        >
+          {/* Crew Status & Private Skipper Note Card */}
+          <div className="rounded-2xl border border-[#C8B484] bg-[#FAFBF4] p-4 shadow-sm space-y-4">
+            <div className="space-y-3">
+              <div className="inline-flex items-center gap-2 font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-[#8C6B2C]">
+                <Compass className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>CASUAL FRIENDS &amp; FAMILY LEG SIGNUP</span>
+              </div>
+
+              {crewLoading ? (
+                <h2 className="font-serif font-bold text-xl sm:text-2xl text-[#09384E]">
+                  Checking your crew quarters…
+                </h2>
+              ) : crew ? (
+                <div className="flex items-start gap-3">
+                  <span
+                    className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[#FAFBF4] font-display text-lg tracking-wider text-[#FAFBF4] shadow-sm"
+                    style={{ backgroundColor: crew.avatarColor || '#1B576E' }}
+                    aria-hidden="true"
+                  >
+                    {getInitials(crew.displayName, crew.handle)}
+                  </span>
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h2 className="font-serif font-bold text-xl text-[#09384E] leading-tight">
+                        Ahoy, {crew.displayName}
+                      </h2>
+                      <span className="font-mono text-xs font-bold text-[#1B576E]">
+                        @{crew.handle}
+                      </span>
+                      {crew.isSkipper && (
+                        <span className="inline-flex items-center gap-1 rounded-full border border-[#C39F58] bg-[#09384E] px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase tracking-[0.12em] text-[#C39F58]">
+                          <ShieldCheck className="h-3 w-3" aria-hidden="true" />
+                          Skipper
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-xs text-[#2D4E5E] mt-1 leading-relaxed">
+                      {myLegNumbers.length > 0 ? (
+                        <>
+                          You&apos;re eyeing{' '}
+                          <strong className="font-mono text-[#09384E] tabular-nums">
+                            {myLegNumbers.length}{' '}
+                            {myLegNumbers.length === 1 ? 'leg' : 'legs'}
+                          </strong>{' '}
+                          (
+                          {myLegNumbers.map((n) => `Leg ${n}`).join(', ')}
+                          ). Tap any leg card to tweak your status, role, or party size.
+                        </>
+                      ) : (
+                        <>
+                          No legs claimed yet &mdash; tap <strong>In!</strong> or{' '}
+                          <strong>Maybe</strong> on any of the {isFlagshipActive ? '11' : alternateLegs.length} legs. No email or phone required.
+                        </>
+                      )}
+                    </p>
+                  </div>
+                </div>
+              ) : (
+                <div>
+                  <h2 className="font-serif font-bold text-xl sm:text-2xl text-[#09384E] leading-tight">
+                    Pick the legs you&apos;re eyeing &mdash; zero formal paperwork
+                  </h2>
+                  <p className="text-xs text-[#2D4E5E] mt-1.5 leading-relaxed">
+                    Grab a quick handle with the boat code texted by Kevin or Jeff, then click{' '}
+                    <strong>In!</strong> or <strong>Maybe</strong> on any stretch from Santa Barbara to the Amalfi Coast. Your handle also unlocks saving anchorage routes and voting on coves.
+                  </p>
+                </div>
+              )}
+
+              {/* Auth Action Controls */}
+              <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                {crew ? (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => openAuthModal({ mode: 'account' })}
+                      className="inline-flex min-h-[40px] items-center gap-2 rounded-full border border-[#C8B484] bg-[#F2F4E7] px-3.5 py-2 text-xs font-bold text-[#09384E] hover:bg-[#E3F0F0] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E] focus-visible:ring-offset-1"
+                    >
+                      <Anchor className="h-3.5 w-3.5 text-[#8C6B2C]" aria-hidden="true" />
+                      <span>{crew.isSkipper ? 'Crew Card & Skipper Tools' : 'My Crew Card'}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        void loadRegistrations();
+                        void loadLegHosts();
+                      }}
+                      disabled={loadingRegs}
+                      className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full border border-[#D4D7C5] bg-[#FAFBF4] px-3.5 py-2 text-xs font-semibold text-[#1B576E] hover:bg-[#E3F0F0] transition-colors disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E] focus-visible:ring-offset-1"
+                    >
+                      <RefreshCw className={`h-3.5 w-3.5 ${loadingRegs ? 'animate-spin' : ''}`} aria-hidden="true" />
+                      <span>Sync</span>
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => openAuthModal({ mode: 'signup' })}
+                      className="inline-flex min-h-[42px] w-full items-center justify-center gap-2 rounded-full bg-[#D84F29] px-4 py-2.5 text-xs font-bold text-[#FAFBF4] shadow-sm hover:bg-[#BD3F1D] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D84F29] focus-visible:ring-offset-2"
+                    >
+                      <UserPlus className="h-4 w-4 shrink-0" aria-hidden="true" />
+                      <span>Sign In or Join with Boat Invite Code</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => openAuthModal({ mode: 'login' })}
+                      className="inline-flex min-h-[40px] w-full items-center justify-center gap-1.5 rounded-full border border-[#D4D7C5] bg-[#F2F4E7] px-4 py-2 text-xs font-bold text-[#09384E] hover:bg-[#E3F0F0] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E] focus-visible:ring-offset-1"
+                    >
+                      <LogIn className="h-3.5 w-3.5 text-[#1B576E]" aria-hidden="true" />
+                      <span>Sign In</span>
+                    </button>
+                  </>
+                )}
+              </div>
+            </div>
+
+            {/* Signed-In Optional Private Note to Skippers */}
+            {crew && (
+              <div className="border-t border-[#E5E7D8] pt-3.5">
+                <label
+                  htmlFor="casual-private-skipper-note"
+                  className="flex flex-wrap items-center gap-1.5 font-mono text-[10px] font-bold uppercase tracking-[0.12em] text-[#53717F] mb-1.5"
+                >
+                  <Lock className="h-3.5 w-3.5 text-[#1B7A5E] shrink-0" aria-hidden="true" />
+                  <span>Private note to Kevin &amp; Jeff &mdash; Optional</span>
+                </label>
+                <div className="flex flex-col gap-2">
+                  <input
+                    id="casual-private-skipper-note"
+                    type="text"
+                    maxLength={400}
+                    value={privateNoteDraft}
+                    onChange={(e) => setPrivateNoteDraft(e.target.value)}
+                    placeholder="WhatsApp, flying from Denver, flexible dates..."
+                    className="w-full rounded-xl border border-[#D4D7C5] bg-[#F2F4E7] px-3 py-2 text-xs text-[#09384E] placeholder:text-[#78929E] focus:border-[#09384E] focus:bg-[#FAFBF4] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E]/35"
+                  />
+                  <button
+                    type="button"
+                    disabled={savingPrivateNote || myLegNumbers.length === 0}
+                    onClick={handleSavePrivateNote}
+                    className="inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-full border border-[#09384E] bg-[#09384E] px-4 py-1.5 text-xs font-bold text-[#FAFBF4] hover:bg-[#1B576E] transition-colors disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#09384E] focus-visible:ring-offset-1"
+                  >
+                    <Check className="h-3.5 w-3.5 text-[#C39F58]" aria-hidden="true" />
+                    <span>{savingPrivateNote ? 'Saving…' : 'Save Private Note'}</span>
+                  </button>
+                </div>
+                <p className="mt-1.5 text-[11px] text-[#53717F] leading-snug">
+                  Visible only to you and the skippers (never shown publicly).{' '}
+                  {myLegNumbers.length === 0 && (
+                    <span>Tap In! or Maybe on any leg first, then click Save Private Note.</span>
+                  )}
+                </p>
+              </div>
+            )}
+
+            {/* Feedback Banner */}
+            {feedback && (
+              <div
+                role={feedback.type === 'error' ? 'alert' : 'status'}
+                aria-live="polite"
+                className={`flex items-start gap-2 rounded-xl border px-3 py-2 text-xs font-medium ${
+                  feedback.type === 'success'
+                    ? 'border-[#1B7A5E]/40 bg-[#1B7A5E]/10 text-[#11523E]'
+                    : 'border-[#D84F29]/40 bg-[#D84F29]/10 text-[#9B2F12]'
+                }`}
+              >
+                {feedback.type === 'success' ? (
+                  <CheckCircle2 className="h-4 w-4 shrink-0 mt-0.5" aria-hidden="true" />
+                ) : (
+                  <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" aria-hidden="true" />
+                )}
+                <span>{feedback.text}</span>
+              </div>
+            )}
+          </div>
+
+          {/* Compact Hosted / Sponsored Legs Spotlight — Live Across ALL Voyages */}
+          <div className="[&>section]:!grid-cols-1 [&>section]:!gap-4 [&>section>div]:!col-span-1 [&>section>div]:!p-4 [&_h2]:!text-xl [&_h3]:!text-2xl">
+            <HostedLegsSpotlight
+              hosts={legHosts}
+              totalLegsCount={activeHostedLegOptions.length}
+              voyageTitle={activeVoyageShortTitle}
+              isFlagship={isFlagshipActive}
+              legLabelsByNumber={activeLegLabelsByNumber}
+              onOpenHostModal={handleOpenHostModal}
+              onJumpToLeg={handleJumpToLeg}
+            />
+          </div>
+        </aside>
+      </div>
 
       {/* Interactive Sponsor / Host a Leg Modal */}
       <HostedLegModal
         open={hostModalOpen}
         initialLegNumber={hostModalLeg}
         existingHostsByLeg={hostsByLeg}
+        voyageId={effectiveVoyageId}
+        voyageTitle={activeVoyageShortTitle}
+        legOptions={activeHostedLegOptions}
         onClose={() => setHostModalOpen(false)}
         onHostedSuccess={(newHost) => {
+          if (
+            activeVoyageIdRef.current !== effectiveVoyageId ||
+            (newHost.voyageId && newHost.voyageId !== effectiveVoyageId)
+          ) {
+            return;
+          }
           setLegHosts((prev) => {
             const next = prev.filter((h) => h.legNumber !== newHost.legNumber);
             return [...next, newHost].sort((a, b) => a.legNumber - b.legNumber);

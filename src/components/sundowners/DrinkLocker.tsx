@@ -116,7 +116,7 @@ export default function DrinkLocker() {
               </div>
 
               <div className="rounded-lg border border-[#1B576E] bg-[#09384E] p-2.5 text-[11px]">
-                <span className="font-mono font-bold uppercase tracking-wider text-[#7BE4C4] block">
+                <span className="font-mono font-bold uppercase tracking-wider text-[#E5CC8F] block">
                   Zero-Proof Twist
                 </span>
                 <span className="text-[#EDF1ED] leading-snug block mt-0.5">

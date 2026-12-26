@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
   ArrowRight,
@@ -20,14 +20,30 @@ import { formatDDM } from '@/lib/nautical-gpx';
 import type { VoyageScenario } from '@/types/routing';
 import type { VesselEnvelope } from '@/types/yacht';
 
+export interface PortFocusRequest {
+  id: string;
+  seq: number;
+}
+
 export interface RoutePortDossiersPanelProps {
   scenario: VoyageScenario;
   vessel: VesselEnvelope;
+  /** Persisted port choice across Deep-Dive tab switches (cleared on route change) */
+  initialNodeId?: string | null;
+  /** Monotonic voice/programmatic focus request; advancing seq re-focuses even the same id */
+  requestedNode?: PortFocusRequest | null;
+  onActiveNodeChange?: (nodeId: string) => void;
+  /** Invoked strictly on explicit manual pill click */
+  onManualNodeSelect?: (nodeId: string) => void;
 }
 
 export default function RoutePortDossiersPanel({
   scenario,
   vessel,
+  initialNodeId,
+  requestedNode,
+  onActiveNodeChange,
+  onManualNodeSelect,
 }: RoutePortDossiersPanelProps) {
   // Ordered unique stop IDs along the active voyage
   const routeNodeIds = useMemo(() => {
@@ -55,18 +71,59 @@ export default function RoutePortDossiersPanel({
     return ordered;
   }, [scenario]);
 
-  // Default to the destination (so Toronto / Chicago / Amalfi shows immediately)
-  const [selectedNodeId, setSelectedNodeId] = useState<string>(
-    scenario.destinationNodeId
+  const routeIdentityKey = useMemo(
+    () =>
+      `${scenario.id.replace(/-custom$/, '')}:${scenario.originNodeId}->${scenario.destinationNodeId}:${scenario.corridorRefs.map((r) => `${r.edgeId}:${r.direction}`).join(',')}`,
+    [scenario]
   );
 
+  // Default to explicit voice request, else persisted choice across tab switches, else route destination
+  const [selectedNodeId, setSelectedNodeId] = useState<string>(() => {
+    if (requestedNode && NAV_NODE_MAP.has(requestedNode.id)) {
+      return requestedNode.id;
+    }
+    if (initialNodeId && NAV_NODE_MAP.has(initialNodeId)) {
+      return initialNodeId;
+    }
+    return scenario.destinationNodeId;
+  });
+
+  const lastAppliedSeqRef = useRef<number | null>(
+    requestedNode && NAV_NODE_MAP.has(requestedNode.id)
+      ? requestedNode.seq
+      : null
+  );
+  const prevRouteKeyRef = useRef<string>(routeIdentityKey);
+
+  // Deterministically apply every new voice/programmatic focus request
   useEffect(() => {
-    if (!routeNodeIds.includes(selectedNodeId)) {
+    if (
+      requestedNode &&
+      NAV_NODE_MAP.has(requestedNode.id) &&
+      requestedNode.seq !== lastAppliedSeqRef.current
+    ) {
+      lastAppliedSeqRef.current = requestedNode.seq;
+      setSelectedNodeId(requestedNode.id);
+    }
+  }, [requestedNode]);
+
+  // Reset to new route destination ONLY when the route itself changes
+  // (never when requestedNode clears to null after a manual click)
+  useEffect(() => {
+    if (prevRouteKeyRef.current !== routeIdentityKey) {
+      prevRouteKeyRef.current = routeIdentityKey;
+      if (requestedNode && NAV_NODE_MAP.has(requestedNode.id)) {
+        return;
+      }
       setSelectedNodeId(
         routeNodeIds[routeNodeIds.length - 1] ?? scenario.destinationNodeId
       );
     }
-  }, [routeNodeIds, selectedNodeId, scenario.destinationNodeId]);
+  }, [routeIdentityKey, routeNodeIds, scenario.destinationNodeId, requestedNode]);
+
+  useEffect(() => {
+    onActiveNodeChange?.(selectedNodeId);
+  }, [selectedNodeId, onActiveNodeChange]);
 
   const activeNode = NAV_NODE_MAP.get(selectedNodeId);
   const networkDossier = getNetworkPortDossier(selectedNodeId);
@@ -92,7 +149,11 @@ export default function RoutePortDossiersPanel({
             <button
               key={id}
               type="button"
-              onClick={() => setSelectedNodeId(id)}
+              onClick={() => {
+                setSelectedNodeId(id);
+                onManualNodeSelect?.(id);
+                onActiveNodeChange?.(id);
+              }}
               aria-pressed={isSelected}
               className={`rounded-full border px-3 py-1.5 font-mono text-[11px] font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E] cursor-pointer ${
                 isSelected

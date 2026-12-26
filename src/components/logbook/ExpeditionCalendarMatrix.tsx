@@ -195,7 +195,7 @@ export default function ExpeditionCalendarMatrix() {
         ) : (
           <>
             {/* Interactive 11-Month Timeline Selector Strip */}
-            <div className="mt-6 grid grid-cols-2 gap-2.5 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 xl:grid-cols-11">
+            <div className="mt-6 grid grid-cols-2 gap-2.5 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
               {filteredMonths.map((month) => {
                 const isSelected = selectedMonth.id === month.id && viewMode === 'briefing';
                 return (

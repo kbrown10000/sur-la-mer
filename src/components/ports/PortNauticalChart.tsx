@@ -825,6 +825,7 @@ export default function PortNauticalChart({
               <button
                 key={app.id}
                 type="button"
+                aria-pressed={isActive}
                 onClick={() => onSelectApproach(app.id)}
                 className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-all ${
                   isActive
@@ -842,14 +843,19 @@ export default function PortNauticalChart({
         <div className="flex flex-wrap items-center gap-2">
           {/* View toggle (Map vs Tabular) */}
           {webglSupported && (
-            <div className="inline-flex rounded-lg border border-[#D4D7C5] bg-[#F2F4E7] p-0.5">
+            <div
+              role="group"
+              aria-label="Chart display mode"
+              className="inline-flex rounded-lg border border-[#D4D7C5] bg-[#F2F4E7] p-0.5"
+            >
               <button
                 type="button"
+                aria-pressed={!forceTabularView}
                 onClick={() => setForceTabularView(false)}
                 className={`flex items-center gap-1 px-2.5 py-1 text-xs font-semibold rounded-md transition-colors ${
                   !forceTabularView
-                    ? 'bg-[#FAFBF4] text-[#09384E] shadow-xs'
-                    : 'text-[#53717F] hover:text-[#09384E]'
+                    ? 'bg-[#09384E] text-[#FAFBF4] font-bold shadow-sm'
+                    : 'text-[#2D4E5E] hover:text-[#09384E]'
                 }`}
               >
                 <MapIcon className="h-3.5 w-3.5" />
@@ -857,11 +863,12 @@ export default function PortNauticalChart({
               </button>
               <button
                 type="button"
+                aria-pressed={forceTabularView}
                 onClick={() => setForceTabularView(true)}
                 className={`flex items-center gap-1 px-2.5 py-1 text-xs font-semibold rounded-md transition-colors ${
                   forceTabularView
-                    ? 'bg-[#FAFBF4] text-[#09384E] shadow-xs'
-                    : 'text-[#53717F] hover:text-[#09384E]'
+                    ? 'bg-[#09384E] text-[#FAFBF4] font-bold shadow-sm'
+                    : 'text-[#2D4E5E] hover:text-[#09384E]'
                 }`}
               >
                 <Table className="h-3.5 w-3.5" />
@@ -892,6 +899,7 @@ export default function PortNauticalChart({
             <div className="inline-flex rounded-lg border border-[#D4D7C5]/90 bg-[#FAFBF4]/95 p-0.5 shadow-sm backdrop-blur-sm">
               <button
                 type="button"
+                aria-pressed={basemap === 'ocean'}
                 onClick={() => setBasemap('ocean')}
                 className={`px-2 py-1 text-[11px] font-bold rounded transition-colors ${
                   basemap === 'ocean'
@@ -903,6 +911,7 @@ export default function PortNauticalChart({
               </button>
               <button
                 type="button"
+                aria-pressed={basemap === 'satellite'}
                 onClick={() => setBasemap('satellite')}
                 className={`px-2 py-1 text-[11px] font-bold rounded transition-colors ${
                   basemap === 'satellite'
@@ -917,68 +926,78 @@ export default function PortNauticalChart({
             {/* Seamarks Toggle */}
             <button
               type="button"
+              aria-pressed={showSeamarks}
               onClick={() => setShowSeamarks(!showSeamarks)}
-              className={`flex items-center gap-1 px-2 py-1 text-[11px] font-semibold rounded-lg border shadow-sm backdrop-blur-sm transition-colors ${
+              className={`flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-semibold rounded-lg border shadow-sm backdrop-blur-sm transition-colors ${
                 showSeamarks
-                  ? 'border-[#1B576E] bg-[#1B576E] text-[#FAFBF4]'
-                  : 'border-[#D4D7C5]/90 bg-[#FAFBF4]/95 text-[#53717F]'
+                  ? 'border-[#09384E] bg-[#09384E] text-[#FAFBF4] font-bold'
+                  : 'border-[#D4D7C5]/90 bg-[#FAFBF4]/95 text-[#2D4E5E] hover:bg-[#E3F0F0]'
               }`}
             >
-              {showSeamarks ? <Eye className="h-3 w-3" /> : <EyeOff className="h-3 w-3" />}
+              <span className="h-2 w-2 rounded-full shrink-0 bg-[#367684]" aria-hidden="true" />
+              {showSeamarks ? <Eye className="h-3 w-3" aria-hidden="true" /> : <EyeOff className="h-3 w-3" aria-hidden="true" />}
               <span>Seamarks</span>
             </button>
 
             {/* Hazards Toggle */}
             <button
               type="button"
+              aria-pressed={showHazards}
               onClick={() => setShowHazards(!showHazards)}
-              className={`flex items-center gap-1 px-2 py-1 text-[11px] font-semibold rounded-lg border shadow-sm backdrop-blur-sm transition-colors ${
+              className={`flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-semibold rounded-lg border shadow-sm backdrop-blur-sm transition-colors ${
                 showHazards
-                  ? 'border-[#D84F29] bg-[#D84F29] text-[#FAFBF4]'
-                  : 'border-[#D4D7C5]/90 bg-[#FAFBF4]/95 text-[#53717F]'
+                  ? 'border-[#09384E] bg-[#09384E] text-[#FAFBF4] font-bold'
+                  : 'border-[#D4D7C5]/90 bg-[#FAFBF4]/95 text-[#2D4E5E] hover:bg-[#E3F0F0]'
               }`}
             >
-              <AlertTriangle className="h-3 w-3" />
+              <span className="h-2 w-2 rounded-full shrink-0 bg-[#D84F29]" aria-hidden="true" />
+              <AlertTriangle className="h-3 w-3" aria-hidden="true" />
               <span>Hazards ({activeApproach.hazards.length})</span>
             </button>
 
             {/* Navaids Toggle */}
             <button
               type="button"
+              aria-pressed={showNavaids}
               onClick={() => setShowNavaids(!showNavaids)}
-              className={`flex items-center gap-1 px-2 py-1 text-[11px] font-semibold rounded-lg border shadow-sm backdrop-blur-sm transition-colors ${
+              className={`flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-semibold rounded-lg border shadow-sm backdrop-blur-sm transition-colors ${
                 showNavaids
-                  ? 'border-[#B08B4B] bg-[#B08B4B] text-[#FAFBF4]'
-                  : 'border-[#D4D7C5]/90 bg-[#FAFBF4]/95 text-[#53717F]'
+                  ? 'border-[#09384E] bg-[#09384E] text-[#FAFBF4] font-bold'
+                  : 'border-[#D4D7C5]/90 bg-[#FAFBF4]/95 text-[#2D4E5E] hover:bg-[#E3F0F0]'
               }`}
             >
+              <span className="h-2 w-2 rounded-full shrink-0 bg-[#C39F58]" aria-hidden="true" />
               <span>Lights ({activeApproach.navaids.length})</span>
             </button>
 
             {/* Bailouts Toggle */}
             <button
               type="button"
+              aria-pressed={showBailouts}
               onClick={() => setShowBailouts(!showBailouts)}
-              className={`flex items-center gap-1 px-2 py-1 text-[11px] font-semibold rounded-lg border shadow-sm backdrop-blur-sm transition-colors ${
+              className={`flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-semibold rounded-lg border shadow-sm backdrop-blur-sm transition-colors ${
                 showBailouts
-                  ? 'border-[#1B7A5E] bg-[#1B7A5E] text-[#FAFBF4]'
-                  : 'border-[#D4D7C5]/90 bg-[#FAFBF4]/95 text-[#53717F]'
+                  ? 'border-[#09384E] bg-[#09384E] text-[#FAFBF4] font-bold'
+                  : 'border-[#D4D7C5]/90 bg-[#FAFBF4]/95 text-[#2D4E5E] hover:bg-[#E3F0F0]'
               }`}
             >
+              <span className="h-2 w-2 rounded-full shrink-0 bg-[#1B7A5E]" aria-hidden="true" />
               <span>Bailouts ({activeApproach.bailoutHarbors.length})</span>
             </button>
 
             {/* Anchorages Toggle */}
             <button
               type="button"
+              aria-pressed={showAnchorages}
               onClick={() => setShowAnchorages(!showAnchorages)}
-              className={`flex items-center gap-1 px-2 py-1 text-[11px] font-semibold rounded-lg border shadow-sm backdrop-blur-sm transition-colors ${
+              className={`flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-semibold rounded-lg border shadow-sm backdrop-blur-sm transition-colors ${
                 showAnchorages
-                  ? 'border-[#8C6B2C] bg-[#8C6B2C] text-[#FAFBF4]'
-                  : 'border-[#D4D7C5]/90 bg-[#FAFBF4]/95 text-[#53717F]'
+                  ? 'border-[#09384E] bg-[#09384E] text-[#FAFBF4] font-bold'
+                  : 'border-[#D4D7C5]/90 bg-[#FAFBF4]/95 text-[#2D4E5E] hover:bg-[#E3F0F0]'
               }`}
             >
-              <Anchor className="h-3 w-3" />
+              <span className="h-2 w-2 rounded-full shrink-0 bg-[#E5CC8F]" aria-hidden="true" />
+              <Anchor className="h-3 w-3" aria-hidden="true" />
               <span>Anchorages ({localAnchorages.length})</span>
             </button>
 

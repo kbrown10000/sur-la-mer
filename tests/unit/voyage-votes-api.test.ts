@@ -7,6 +7,7 @@ import {
   GET as votesGET,
   POST as votesPOST,
 } from '@/app/api/voyages/votes/route';
+import { resetFallbackLegHostsForTests } from '@/lib/leg-hosts-store';
 import { resetFallbackPlannerStore } from '@/lib/planner-store';
 import * as supabaseServer from '@/lib/supabase/server';
 
@@ -64,6 +65,7 @@ async function signupCrew(
 describe('/api/voyages/votes — Alternate Route Ballot & Backing API', () => {
   beforeEach(() => {
     resetFallbackPlannerStore();
+    resetFallbackLegHostsForTests();
     vi.spyOn(supabaseServer, 'getSupabaseServerClient').mockReturnValue(null);
     vi.spyOn(supabaseServer, 'checkRateLimit').mockReturnValue(true);
   });

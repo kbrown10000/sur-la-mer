@@ -27,6 +27,7 @@ import {
   X,
 } from 'lucide-react';
 import { useCrew } from '@/components/crew/CrewProvider';
+import ChartSelect from '@/components/shared/ChartSelect';
 import {
   generateCustomPassageGpx,
   getCustomPassageGpxFilename,
@@ -56,10 +57,10 @@ import type { LegMapFilter } from './LegRouteMap';
 const LegRouteMap = dynamic(() => import('./LegRouteMap'), {
   ssr: false,
   loading: () => (
-    <div className="bg-[#FAFBF4] border border-[#D4D7C5] rounded-2xl h-[540px] flex flex-col items-center justify-center gap-2 text-[#1B576E]">
-      <Compass className="w-6 h-6 text-[#8C6B2C] animate-spin" />
+    <div className="bg-[#FAFBF4] border border-[#D4D7C5] rounded-2xl h-[420px] lg:h-[clamp(420px,calc(100dvh-260px),560px)] flex flex-col items-center justify-center gap-2 text-[#1B576E]">
+      <Compass className="w-6 h-6 text-[#8C6B2C] animate-spin" aria-hidden="true" />
       <span className="font-mono text-xs uppercase tracking-widest">
-        Preparing Interactive Nautical Chart...
+        Preparing Interactive Nautical Chart…
       </span>
     </div>
   ),
@@ -152,6 +153,7 @@ export default function AnchorageRouteBuilder({
   const appliedInitialPlanKeyRef = useRef<string | null>(null);
   const collabVersionRef = useRef(0);
   const votingInFlightRef = useRef<Set<string>>(new Set());
+  const lastLedgerTriggerRef = useRef<HTMLButtonElement | null>(null);
   const onActivePlanChangeRef = useRef(onActivePlanChange);
   onActivePlanChangeRef.current = onActivePlanChange;
   const onMonthChangeRef = useRef(onMonthChange);
@@ -984,10 +986,11 @@ export default function AnchorageRouteBuilder({
             <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-[#1B7A5E]">
               Point A (Start Stop)
             </span>
-            <select
+            <ChartSelect
+              id="route-point-a"
+              selectSize="sm"
               value={startStopId}
               onChange={(e) => updateEndpoints(e.target.value, endStopId)}
-              className="w-full rounded-xl border border-[#D4D7C5] bg-[#F2F4E7] px-3 py-2 text-xs font-semibold text-[#09384E] focus:outline-none focus:border-[#1B576E] focus-visible:ring-2 focus-visible:ring-[#1B576E]/30"
             >
               {catalog.map((s) => (
                 <option key={s.id} value={s.id}>
@@ -995,7 +998,7 @@ export default function AnchorageRouteBuilder({
                   {s.tier === 'custom' ? ' (Pin)' : ''}
                 </option>
               ))}
-            </select>
+            </ChartSelect>
           </label>
 
           {/* Point B */}
@@ -1003,10 +1006,11 @@ export default function AnchorageRouteBuilder({
             <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-[#D84F29]">
               Point B (Finish Stop)
             </span>
-            <select
+            <ChartSelect
+              id="route-point-b"
+              selectSize="sm"
               value={endStopId}
               onChange={(e) => updateEndpoints(startStopId, e.target.value)}
-              className="w-full rounded-xl border border-[#D4D7C5] bg-[#F2F4E7] px-3 py-2 text-xs font-semibold text-[#09384E] focus:outline-none focus:border-[#1B576E] focus-visible:ring-2 focus-visible:ring-[#1B576E]/30"
             >
               {catalog.map((s) => (
                 <option key={s.id} value={s.id}>
@@ -1014,7 +1018,7 @@ export default function AnchorageRouteBuilder({
                   {s.tier === 'custom' ? ' (Pin)' : ''}
                 </option>
               ))}
-            </select>
+            </ChartSelect>
           </label>
 
           {/* Saved Drafts Dropdown */}
@@ -1036,7 +1040,10 @@ export default function AnchorageRouteBuilder({
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
-              <select
+              <ChartSelect
+                selectSize="sm"
+                wrapperClassName="flex-1 min-w-[180px]"
+                active={Boolean(activePlanId)}
                 aria-label="Select a saved passage draft"
                 value={activePlanId ?? ''}
                 onChange={(e) => {
@@ -1049,7 +1056,6 @@ export default function AnchorageRouteBuilder({
                   const found = sortedPlans.find((p) => p.id === chosenId);
                   if (found) applySavedPlan(found, true);
                 }}
-                className="flex-1 min-w-[180px] rounded-xl border border-[#D4D7C5] bg-[#F2F4E7] px-3 py-2 text-xs font-semibold text-[#09384E] focus:outline-none focus:border-[#1B576E] focus-visible:ring-2 focus-visible:ring-[#1B576E]/30"
               >
                 <option value="">Unsaved Working Route</option>
                 {sortedPlans.map((p) => (
@@ -1059,7 +1065,7 @@ export default function AnchorageRouteBuilder({
                     stops)
                   </option>
                 ))}
-              </select>
+              </ChartSelect>
 
               <button
                 type="button"
@@ -1121,7 +1127,7 @@ export default function AnchorageRouteBuilder({
                 value={planTitle}
                 onChange={(e) => setPlanTitle(e.target.value)}
                 placeholder="Draft title (e.g. Kevin's Baja Gunkhole)"
-                className="md:col-span-5 rounded-lg border border-[#D4D7C5] bg-[#FAFBF4] px-3 py-2 text-xs text-[#09384E] focus:outline-none focus:border-[#1B576E] focus-visible:ring-2 focus-visible:ring-[#1B576E]/30"
+                className="md:col-span-5 rounded-lg border border-[#D4D7C5] bg-[#FAFBF4] px-3 py-2 text-xs text-[#09384E] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E]/35 focus:border-[#1B576E]"
               />
               <input
                 type="text"
@@ -1129,7 +1135,7 @@ export default function AnchorageRouteBuilder({
                 value={planDescription}
                 onChange={(e) => setPlanDescription(e.target.value)}
                 placeholder="Short pitch or notes for crew (optional)"
-                className="md:col-span-7 rounded-lg border border-[#D4D7C5] bg-[#FAFBF4] px-3 py-2 text-xs text-[#09384E] focus:outline-none focus:border-[#1B576E] focus-visible:ring-2 focus-visible:ring-[#1B576E]/30"
+                className="md:col-span-7 rounded-lg border border-[#D4D7C5] bg-[#FAFBF4] px-3 py-2 text-xs text-[#09384E] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E]/35 focus:border-[#1B576E]"
               />
             </div>
 
@@ -1231,7 +1237,10 @@ export default function AnchorageRouteBuilder({
                   {fam.imageUrl && (
                     <button
                       type="button"
-                      onClick={() => setInspectedStopId(fam.id)}
+                      onClick={(e) => {
+                        lastLedgerTriggerRef.current = e.currentTarget;
+                        setInspectedStopId(fam.id);
+                      }}
                       className="relative h-16 w-24 sm:h-20 sm:w-32 rounded-xl overflow-hidden border border-[#C8B484] bg-[#09384E] shrink-0 shadow-sm cursor-pointer group"
                       title={`Inspect ${fam.name}`}
                     >
@@ -1266,8 +1275,11 @@ export default function AnchorageRouteBuilder({
                 <div className="flex flex-wrap items-center gap-2 shrink-0">
                   <button
                     type="button"
-                    onClick={() => setInspectedStopId(fam.id)}
-                    className="min-h-[38px] px-4 py-2 rounded-full bg-[#BE185D] hover:bg-[#9D174D] text-[#FAFBF4] font-mono text-[11px] font-bold uppercase tracking-[0.1em] transition-colors shadow-sm cursor-pointer"
+                    onClick={(e) => {
+                      lastLedgerTriggerRef.current = e.currentTarget;
+                      setInspectedStopId(fam.id);
+                    }}
+                    className="min-h-[38px] px-4 py-2 rounded-full bg-[#BE185D] hover:bg-[#9D174D] text-[#FAFBF4] font-mono text-[11px] font-bold uppercase tracking-[0.1em] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D84F29] focus-visible:ring-offset-1 shadow-sm cursor-pointer"
                   >
                     Open Family Card
                   </button>
@@ -1289,8 +1301,8 @@ export default function AnchorageRouteBuilder({
 
       {/* Split 12-Column Chartroom Deck */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-        {/* Left 7 Cols: Interactive MapLibre Leg Chart + Stop Inspector Drawer */}
-        <div className="lg:col-span-7 space-y-4">
+        {/* Left 7 Cols: Interactive MapLibre Leg Chart (Always Live & Visible) */}
+        <div className="lg:col-span-7 min-w-0 space-y-4">
           <LegRouteMap
             legNumber={passage.legNumber}
             catalog={catalog}
@@ -1304,45 +1316,21 @@ export default function AnchorageRouteBuilder({
             onInspectStop={(id) => setInspectedStopId(id)}
             onCustomPinCreated={handleCustomPinCreated}
           />
-
-          {inspectedStop && (
-            <AnchorageInspectorDrawer
-              key={inspectedStop.id}
-              stop={inspectedStop}
-              isInRoute={selectedSet.has(inspectedStop.id)}
-              isStartStop={summary.stops[0]?.id === inspectedStop.id}
-              isEndStop={
-                summary.stops[summary.stops.length - 1]?.id === inspectedStop.id
-              }
-              canRemoveFromRoute={summary.stops.length > 2}
-              voteSummary={
-                collabState.votesByAnchorage[inspectedStop.id] ?? EMPTY_VOTE
-              }
-              isVoting={Boolean(votingStopIds[inspectedStop.id])}
-              notes={collabState.notesByAnchorage[inspectedStop.id] ?? []}
-              canView3DCove={canView3DCoveForInspected}
-              is3DCoveActive={show3DCove}
-              onToggle3DCove={() => setShow3DCove((v) => !v)}
-              onToggleInRoute={handleToggleStopInRoute}
-              onSetPointA={(id) => updateEndpoints(id, endStopId)}
-              onSetPointB={(id) => updateEndpoints(startStopId, id)}
-              onToggleVote={(id) => void executeToggleVote(id)}
-              onPostNote={(id, body, onSuccess) =>
-                handlePostNote(id, body, onSuccess)
-              }
-              onDeleteNote={handleDeleteNote}
-              onDeleteCustomPin={handleDeleteCustomPin}
-              onClose={() => {
-                setInspectedStopId(null);
-                setShow3DCove(false);
-              }}
-            />
-          )}
         </div>
 
-        {/* Right 5 Cols: Scrollable Interactive Stop & Hop Ledger */}
-        <div className="lg:col-span-5 bg-[#FAFBF4] border border-[#D4D7C5] rounded-2xl overflow-hidden shadow-sm flex flex-col">
-          <div className="px-4 py-3 border-b border-[#D4D7C5] bg-[#F2F4E7] flex items-center justify-between gap-2">
+        {/* Right 5 Cols: Scrollable Interactive Stop & Hop Ledger + In-Place Slide-Over Inspector */}
+        <div
+          className={`lg:col-span-5 min-w-0 relative bg-[#FAFBF4] border border-[#D4D7C5] rounded-2xl overflow-hidden shadow-sm flex flex-col lg:h-[clamp(476px,calc(100dvh-204px),616px)] ${
+            inspectedStop ? 'min-h-[460px]' : ''
+          }`}
+        >
+          <div
+            aria-hidden={Boolean(inspectedStop)}
+            inert={Boolean(inspectedStop)}
+            className={`shrink-0 px-4 py-3 border-b border-[#D4D7C5] bg-[#F2F4E7] flex items-center justify-between gap-2 ${
+              inspectedStop ? 'invisible' : ''
+            }`}
+          >
             <div>
               <p className="font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-[#8C6B2C]">
                 STOP &amp; HOP LEDGER
@@ -1361,7 +1349,13 @@ export default function AnchorageRouteBuilder({
             </span>
           </div>
 
-          <div className="max-h-[640px] overflow-y-auto divide-y divide-[#D4D7C5]/70">
+          <div
+            aria-hidden={Boolean(inspectedStop)}
+            inert={Boolean(inspectedStop)}
+            className={`flex-1 min-h-0 max-h-[540px] lg:max-h-none overflow-y-auto overscroll-contain divide-y divide-[#D4D7C5]/70 ${
+              inspectedStop ? 'invisible' : ''
+            }`}
+          >
             {ledgerStops.length === 0 ? (
               <div className="p-6 text-center space-y-2">
                 <p className="text-xs text-[#53717F]">
@@ -1397,9 +1391,9 @@ export default function AnchorageRouteBuilder({
                     <div
                       className={`px-3.5 py-2.5 transition-colors ${
                         isInspected
-                          ? 'bg-[#E3F0F0]/80'
+                          ? 'bg-[#CBE3E6]/65 border-y border-[#09384E] font-semibold'
                           : stop.isFamilyDestination
-                            ? 'bg-[#FFF7FA] border-l-[3px] border-l-[#BE185D]'
+                            ? 'bg-[#FFF7FA] ring-1 ring-inset ring-[#BE185D]/25'
                             : inRoute
                               ? 'bg-[#FAFBF4]'
                               : 'bg-[#F2F4E7]/45 hover:bg-[#F2F4E7]'
@@ -1419,8 +1413,11 @@ export default function AnchorageRouteBuilder({
 
                           <button
                             type="button"
-                            onClick={() => setInspectedStopId(stop.id)}
-                            className="text-left min-w-0 flex-1 cursor-pointer group"
+                            onClick={(e) => {
+                              lastLedgerTriggerRef.current = e.currentTarget;
+                              setInspectedStopId(stop.id);
+                            }}
+                            className="text-left min-w-0 flex-1 rounded-md cursor-pointer group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D84F29] focus-visible:ring-offset-1"
                           >
                             <div className="flex flex-wrap items-center gap-1.5">
                               {inRoute && routeIdx !== undefined && (
@@ -1457,14 +1454,21 @@ export default function AnchorageRouteBuilder({
                                     <Heart className="w-2.5 h-2.5 fill-current shrink-0" aria-hidden="true" />
                                     <span>Family</span>
                                   </>
-                                ) : stop.tier === 'featured'
-                                  ? 'Featured'
-                                  : stop.tier === 'custom'
-                                    ? 'Pin'
-                                    : stop.kind === 'waypoint'
-                                      ? 'WP'
-                                      : 'Light'}
+                                ) : stop.tier === 'featured' ? (
+                                  'Featured'
+                                ) : stop.tier === 'custom' ? (
+                                  'Pin'
+                                ) : stop.kind === 'waypoint' ? (
+                                  'WP'
+                                ) : (
+                                  'Light'
+                                )}
                               </span>
+                              {isInspected && (
+                                <span className="rounded-full bg-[#09384E] px-1.5 py-0.5 font-mono text-[9px] font-bold uppercase text-[#FAFBF4]">
+                                  Inspecting
+                                </span>
+                              )}
                             </div>
 
                             <div className="font-mono text-[10px] text-[#53717F] tabular-nums mt-0.5 flex flex-wrap items-center gap-x-2">
@@ -1518,7 +1522,7 @@ export default function AnchorageRouteBuilder({
                             aria-label={`Heart ${stop.shortName}`}
                             className={`inline-flex items-center gap-1 rounded-full px-2 py-1 font-mono text-[10px] font-bold tabular-nums border transition-colors cursor-pointer disabled:opacity-50 ${
                               vote.votedByMe
-                                ? 'bg-[#D84F29]/10 border-[#D84F29] text-[#D84F29]'
+                                ? 'bg-[#D84F29] border-[#D84F29] text-[#FAFBF4]'
                                 : 'bg-[#FAFBF4] border-[#D4D7C5] text-[#53717F] hover:border-[#D84F29]/50 hover:text-[#D84F29]'
                             }`}
                           >
@@ -1580,6 +1584,46 @@ export default function AnchorageRouteBuilder({
               })
             )}
           </div>
+
+          {inspectedStop && (
+            <div className="absolute inset-0 z-20 flex flex-col bg-[#FAFBF4] overflow-y-auto overscroll-contain p-3.5 sm:p-4">
+              <AnchorageInspectorDrawer
+                key={inspectedStop.id}
+                stop={inspectedStop}
+                isInRoute={selectedSet.has(inspectedStop.id)}
+                isStartStop={summary.stops[0]?.id === inspectedStop.id}
+                isEndStop={
+                  summary.stops[summary.stops.length - 1]?.id ===
+                  inspectedStop.id
+                }
+                canRemoveFromRoute={summary.stops.length > 2}
+                voteSummary={
+                  collabState.votesByAnchorage[inspectedStop.id] ?? EMPTY_VOTE
+                }
+                isVoting={Boolean(votingStopIds[inspectedStop.id])}
+                notes={collabState.notesByAnchorage[inspectedStop.id] ?? []}
+                canView3DCove={canView3DCoveForInspected}
+                is3DCoveActive={show3DCove}
+                onToggle3DCove={() => setShow3DCove((v) => !v)}
+                onToggleInRoute={handleToggleStopInRoute}
+                onSetPointA={(id) => updateEndpoints(id, endStopId)}
+                onSetPointB={(id) => updateEndpoints(startStopId, id)}
+                onToggleVote={(id) => void executeToggleVote(id)}
+                onPostNote={(id, body, onSuccess) =>
+                  handlePostNote(id, body, onSuccess)
+                }
+                onDeleteNote={handleDeleteNote}
+                onDeleteCustomPin={handleDeleteCustomPin}
+                onClose={() => {
+                  setInspectedStopId(null);
+                  setShow3DCove(false);
+                  window.requestAnimationFrame(() =>
+                    lastLedgerTriggerRef.current?.focus()
+                  );
+                }}
+              />
+            </div>
+          )}
         </div>
       </div>
 

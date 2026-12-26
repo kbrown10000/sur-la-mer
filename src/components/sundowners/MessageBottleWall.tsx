@@ -15,6 +15,7 @@ import {
   type MessageBottle,
 } from '@/data/cockpit-arcade';
 import { createClientBottle } from '@/lib/cockpit-arcade';
+import ChartSelect from '@/components/shared/ChartSelect';
 
 const STORAGE_KEY = 'sur-la-mer:message-bottles:v1';
 
@@ -213,19 +214,18 @@ export default function MessageBottleWall() {
           >
             BOTTLE TAG
           </label>
-          <select
+          <ChartSelect
             id="bottle-category"
             name="category"
             value={category}
             onChange={(e) => setCategory(e.target.value as BottleCategory)}
-            className="w-full rounded-xl border border-[#D4D7C5] bg-[#F2F4E7] px-3 py-2.5 text-sm text-[#09384E] focus-visible:border-[#1B576E] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E]/30"
           >
             {BOTTLE_CATEGORIES.map((cat) => (
               <option key={cat} value={cat}>
                 {cat}
               </option>
             ))}
-          </select>
+          </ChartSelect>
         </div>
 
         <div className="space-y-1">

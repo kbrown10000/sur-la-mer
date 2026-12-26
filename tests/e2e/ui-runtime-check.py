@@ -46,6 +46,380 @@ def fetch_json(url: str, timeout: float = 15.0) -> tuple[int, Any]:
         return exc.code, parsed
 
 
+LAPTOP_VIEWPORTS: list[tuple[int, int]] = [
+    (1280, 800),
+    (1366, 768),
+    (1440, 900),
+    (1512, 982),
+]
+
+
+def run_laptop_ergonomics_checks(
+    browser: Any,
+    base_url: str,
+    report: dict[str, Any],
+) -> None:
+    """Strictly additive Phase 2 & Phase 3 laptop ergonomics E2E checks."""
+    laptop_report: dict[str, Any] = {
+        "viewportMatrix": {},
+        "voyages1280": {},
+        "passages1280": {},
+    }
+    report["checks"]["laptopErgonomics"] = laptop_report
+
+    context = browser.new_context(
+        viewport={"width": 1280, "height": 800},
+        accept_downloads=True,
+    )
+    page = context.new_page()
+
+    def on_console(msg: Any) -> None:
+        if msg.type == "error":
+            report["consoleErrors"].append(msg.text)
+
+    def on_page_error(err: Any) -> None:
+        report["pageErrors"].append(str(err))
+
+    page.on("console", on_console)
+    page.on("pageerror", on_page_error)
+
+    try:
+        # 1. 4-tier laptop viewport matrix across /, /voyages, /passages
+        for width, height in LAPTOP_VIEWPORTS:
+            vp_key = f"{width}x{height}"
+            laptop_report["viewportMatrix"][vp_key] = {}
+            page.set_viewport_size({"width": width, "height": height})
+            for route in ("/", "/voyages", "/passages"):
+                try:
+                    resp = page.goto(
+                        f"{base_url}{route}",
+                        wait_until="domcontentloaded",
+                        timeout=30000,
+                    )
+                    page.wait_for_timeout(500)
+                    status = resp.status if resp else 0
+                    dims = page.evaluate(
+                        "() => ({ scrollWidth: document.documentElement.scrollWidth, innerWidth: window.innerWidth })"
+                    )
+                    scroll_w = int(dims["scrollWidth"])
+                    inner_w = int(dims["innerWidth"])
+                    overflow_px = max(0, scroll_w - inner_w)
+                    header_box = page.locator("header").first.bounding_box()
+                    header_h = round(header_box["height"], 2) if header_box else None
+
+                    laptop_report["viewportMatrix"][vp_key][route] = {
+                        "status": status,
+                        "scrollWidth": scroll_w,
+                        "innerWidth": inner_w,
+                        "overflowPx": overflow_px,
+                        "headerHeightPx": header_h,
+                    }
+
+                    if status != 200:
+                        report["failures"].append(
+                            f"[{vp_key}] {route} returned HTTP {status}"
+                        )
+                    if scroll_w > inner_w + 1:
+                        report["failures"].append(
+                            f"[{vp_key}] {route} horizontal overflow: scrollWidth={scroll_w} > innerWidth={inner_w}"
+                        )
+                    if header_h is None or abs(header_h - 66.0) > 2.0:
+                        report["failures"].append(
+                            f"[{vp_key}] {route} Navbar <header> height expected ~66px (+/-2px), got {header_h}"
+                        )
+                except Exception as exc:
+                    report["failures"].append(
+                        f"[{vp_key}] Failed laptop viewport check on {route}: {exc}"
+                    )
+
+        # 2. /voyages at 1280x800: 2-mode switcher, split-pane Map + 4-tab Inspector Rail, Ballot <-> Studio
+        try:
+            page.set_viewport_size({"width": 1280, "height": 800})
+            resp = page.goto(
+                f"{base_url}/voyages",
+                wait_until="domcontentloaded",
+                timeout=30000,
+            )
+            page.wait_for_timeout(900)
+            if not resp or resp.status != 200:
+                report["failures"].append(
+                    f"[1280x800] /voyages returned HTTP {resp.status if resp else 0}"
+                )
+
+            studio_tab = page.get_by_role(
+                "tab", name=re.compile(r"Route Studio\s*&\s*Map", re.I)
+            ).first
+            ballot_tab = page.get_by_role(
+                "tab", name=re.compile(r"Crew Ballot\s*&\s*Compare", re.I)
+            ).first
+            workspace_tablist = page.locator('[role="tablist"]').filter(
+                has=studio_tab
+            ).first
+
+            switcher_ok = (
+                workspace_tablist.count() > 0
+                and studio_tab.count() > 0
+                and ballot_tab.count() > 0
+                and studio_tab.is_visible()
+                and ballot_tab.is_visible()
+            )
+            laptop_report["voyages1280"]["workspaceSwitcherVisible"] = switcher_ok
+            if not switcher_ok:
+                report["failures"].append(
+                    "[1280x800] /voyages missing visible 2-mode role='tablist' switcher ('Route Studio & Map' / 'Crew Ballot & Compare')"
+                )
+
+            # Verify Tab 1 renders map + 4-tab Inspector Rail side-by-side
+            inspector_tab_patterns = [
+                ("telemetry", r"Telemetry"),
+                ("legDetails", r"Leg Details"),
+                ("persona", r"Persona"),
+                ("vesselFit", r"Vessel Fit"),
+            ]
+            inspector_tabs_visible: dict[str, bool] = {}
+            telemetry_tab = page.get_by_role(
+                "tab", name=re.compile(r"Telemetry", re.I)
+            ).first
+            for key, pattern in inspector_tab_patterns:
+                tab_loc = page.get_by_role(
+                    "tab", name=re.compile(pattern, re.I)
+                ).first
+                inspector_tabs_visible[key] = (
+                    tab_loc.count() > 0 and tab_loc.is_visible()
+                )
+            laptop_report["voyages1280"]["inspectorTabsVisible"] = inspector_tabs_visible
+            if not all(inspector_tabs_visible.values()):
+                report["failures"].append(
+                    f"[1280x800] /voyages missing one or more Inspector Rail tabs: {inspector_tabs_visible}"
+                )
+
+            map_loc = page.get_by_role(
+                "region", name=re.compile(r"Interactive Voyage Corridor Map", re.I)
+            ).first
+            if map_loc.count() == 0 or not map_loc.is_visible():
+                map_loc = page.locator(
+                    '[aria-label="MapLibre nautical corridor map"], canvas.maplibregl-canvas'
+                ).first
+            rail_tablist = page.locator('[role="tablist"]').filter(
+                has=telemetry_tab
+            ).first
+
+            map_box = map_loc.bounding_box() if map_loc.count() > 0 else None
+            rail_box = rail_tablist.bounding_box() if rail_tablist.count() > 0 else None
+            side_by_side_ok = bool(
+                map_box
+                and rail_box
+                and map_box["x"] < rail_box["x"]
+                and abs(map_box["y"] - rail_box["y"]) < 120
+            )
+            laptop_report["voyages1280"]["splitPane"] = {
+                "mapBox": map_box,
+                "railBox": rail_box,
+                "sideBySide": side_by_side_ok,
+            }
+            if not side_by_side_ok:
+                report["failures"].append(
+                    f"[1280x800] /voyages Map and Inspector Rail not side-by-side: mapBox={map_box}, railBox={rail_box}"
+                )
+
+            # Switch to Crew Ballot & Compare, verify #route-ballot, then click "Inspect on Map"
+            if ballot_tab.count() > 0 and ballot_tab.is_visible():
+                ballot_tab.click()
+                page.wait_for_timeout(450)
+                ballot_section = page.locator("#route-ballot").first
+                ballot_visible = (
+                    ballot_section.count() > 0 and ballot_section.is_visible()
+                )
+                laptop_report["voyages1280"]["routeBallotVisible"] = ballot_visible
+                if not ballot_visible:
+                    report["failures"].append(
+                        "[1280x800] /voyages switching to 'Crew Ballot & Compare' did not render visible #route-ballot"
+                    )
+
+                inspect_btn = page.get_by_role(
+                    "button", name=re.compile(r"Inspect on Map", re.I)
+                ).first
+                if inspect_btn.count() > 0 and inspect_btn.is_visible():
+                    inspect_btn.click()
+                    page.wait_for_timeout(450)
+                    studio_selected = studio_tab.get_attribute("aria-selected") == "true"
+                    map_visible_again = map_loc.count() > 0 and map_loc.is_visible()
+                    laptop_report["voyages1280"]["inspectOnMapReturnedToStudio"] = (
+                        studio_selected and map_visible_again
+                    )
+                    if not (studio_selected and map_visible_again):
+                        report["failures"].append(
+                            f"[1280x800] /voyages 'Inspect on Map' did not return cleanly to Studio & Map (aria-selected={studio_selected}, mapVisible={map_visible_again})"
+                        )
+                else:
+                    laptop_report["voyages1280"]["inspectOnMapReturnedToStudio"] = False
+                    report["failures"].append(
+                        "[1280x800] /voyages missing visible 'Inspect on Map' button in Crew Ballot & Compare"
+                    )
+        except Exception as exc:
+            report["failures"].append(
+                f"[1280x800] Failed /voyages laptop ergonomics checks: {exc}"
+            )
+
+        # 3. /passages at 1280x800: Master-Detail Cockpit + Anchorage Map & GPX + Slide-Over Inspector + Escape
+        try:
+            page.set_viewport_size({"width": 1280, "height": 800})
+            resp = page.goto(
+                f"{base_url}/passages",
+                wait_until="domcontentloaded",
+                timeout=30000,
+            )
+            page.wait_for_timeout(800)
+            if not resp or resp.status != 200:
+                report["failures"].append(
+                    f"[1280x800] /passages returned HTTP {resp.status if resp else 0}"
+                )
+
+            # Verify Master-Detail Cockpit left Passage Index Rail and right workbench column render side-by-side
+            left_rail_loc = page.locator(
+                'main aside:visible, main [aria-label*="Passage Index" i]:visible'
+            ).first
+            workbench_col_loc = left_rail_loc.locator("xpath=following-sibling::div[1]")
+            tabpanel_loc = page.locator('main [role="tabpanel"]:visible').first
+
+            rail_box = left_rail_loc.bounding_box() if left_rail_loc.count() > 0 else None
+            wb_box = (
+                workbench_col_loc.bounding_box()
+                if workbench_col_loc.count() > 0
+                else (tabpanel_loc.bounding_box() if tabpanel_loc.count() > 0 else None)
+            )
+            tab_box = tabpanel_loc.bounding_box() if tabpanel_loc.count() > 0 else None
+            cockpit_side_by_side = bool(
+                rail_box
+                and wb_box
+                and tab_box
+                and rail_box["x"] + rail_box["width"] <= wb_box["x"] + 2
+                and abs(rail_box["y"] - wb_box["y"]) < 24
+                and tab_box["x"] >= rail_box["x"] + rail_box["width"] - 2
+                and wb_box["y"] <= tab_box["y"] < wb_box["y"] + wb_box["height"]
+            )
+            laptop_report["passages1280"]["masterDetailCockpit"] = {
+                "railBox": rail_box,
+                "workbenchBox": wb_box,
+                "tabpanelBox": tab_box,
+                "sideBySide": cockpit_side_by_side,
+            }
+            if not cockpit_side_by_side:
+                report["failures"].append(
+                    f"[1280x800] /passages Master-Detail Cockpit left rail and right workbench not side-by-side: railBox={rail_box}, workbenchBox={wb_box}, tabpanelBox={tab_box}"
+                )
+
+            # Switch to Anchorage Map & GPX tab (?view=map)
+            map_tab = page.get_by_role(
+                "tab", name=re.compile(r"Anchorage Map\s*&\s*GPX", re.I)
+            ).first
+            if map_tab.count() > 0 and map_tab.is_visible():
+                map_tab.click()
+                page.wait_for_timeout(800)
+                url_has_view_map = "view=map" in page.url
+                laptop_report["passages1280"]["urlSyncedViewMap"] = url_has_view_map
+                if not url_has_view_map:
+                    report["failures"].append(
+                        f"[1280x800] /passages clicking 'Anchorage Map & GPX' did not sync ?view=map in URL ({page.url})"
+                    )
+            else:
+                report["failures"].append(
+                    "[1280x800] /passages missing visible 'Anchorage Map & GPX' tab"
+                )
+
+            # Verify LegRouteMap + Stop Ledger render side-by-side
+            leg_map_loc = page.locator(
+                'canvas.maplibregl-canvas, svg[aria-label*="Interactive schematic route chart" i]'
+            ).first
+            ledger_heading = page.get_by_text(
+                "STOP & HOP LEDGER", exact=False
+            ).first
+
+            leg_map_box = leg_map_loc.bounding_box() if leg_map_loc.count() > 0 else None
+            ledger_box = ledger_heading.bounding_box() if ledger_heading.count() > 0 else None
+            map_ledger_side_by_side = bool(
+                leg_map_box
+                and ledger_box
+                and leg_map_box["x"] < ledger_box["x"]
+                and abs(leg_map_box["y"] - ledger_box["y"]) < 180
+            )
+            laptop_report["passages1280"]["mapAndLedger"] = {
+                "legMapBox": leg_map_box,
+                "ledgerBox": ledger_box,
+                "sideBySide": map_ledger_side_by_side,
+            }
+            if not map_ledger_side_by_side:
+                report["failures"].append(
+                    f"[1280x800] /passages LegRouteMap and Stop Ledger not side-by-side: legMapBox={leg_map_box}, ledgerBox={ledger_box}"
+                )
+
+            # Click a stop in the Stop Ledger to open in-place AnchorageInspectorDrawer
+            stop_trigger = page.locator(
+                'input[type="checkbox"][aria-label*="in route" i]'
+            ).first.locator("xpath=following-sibling::button[1]")
+            if stop_trigger.count() > 0 and stop_trigger.is_visible():
+                stop_trigger.click()
+                page.wait_for_timeout(350)
+
+                drawer_loc = page.get_by_role(
+                    "region", name=re.compile(r"Anchorage details for", re.I)
+                ).first
+                back_btn = drawer_loc.get_by_role(
+                    "button", name=re.compile(r"Back to Stop Ledger", re.I)
+                ).first
+
+                drawer_open = (
+                    drawer_loc.count() > 0
+                    and drawer_loc.is_visible()
+                    and back_btn.count() > 0
+                    and back_btn.is_visible()
+                )
+                map_still_visible = (
+                    leg_map_loc.count() > 0 and leg_map_loc.is_visible()
+                )
+                drawer_box = drawer_loc.bounding_box() if drawer_open else None
+                map_box_during_drawer = (
+                    leg_map_loc.bounding_box() if map_still_visible else None
+                )
+                drawer_in_place = bool(
+                    drawer_open
+                    and map_still_visible
+                    and drawer_box
+                    and map_box_during_drawer
+                    and map_box_during_drawer["x"] < drawer_box["x"]
+                )
+
+                laptop_report["passages1280"]["inspectorDrawer"] = {
+                    "drawerOpen": drawer_open,
+                    "mapStillVisible": map_still_visible,
+                    "drawerInPlaceRightOfMap": drawer_in_place,
+                }
+                if not drawer_in_place:
+                    report["failures"].append(
+                        f"[1280x800] /passages AnchorageInspectorDrawer did not open in-place beside visible LegRouteMap: open={drawer_open}, mapVisible={map_still_visible}, mapBox={map_box_during_drawer}, drawerBox={drawer_box}"
+                    )
+
+                # Press Escape and confirm drawer closes cleanly
+                page.keyboard.press("Escape")
+                page.wait_for_timeout(300)
+                drawer_closed = drawer_loc.count() == 0 or not drawer_loc.is_visible()
+                laptop_report["passages1280"]["inspectorDrawer"]["closedOnEscape"] = drawer_closed
+                if not drawer_closed:
+                    report["failures"].append(
+                        "[1280x800] /passages pressing Escape did not close AnchorageInspectorDrawer"
+                    )
+            else:
+                report["failures"].append(
+                    "[1280x800] /passages missing clickable stop button in Stop & Hop Ledger"
+                )
+        except Exception as exc:
+            report["failures"].append(
+                f"[1280x800] Failed /passages laptop ergonomics checks: {exc}"
+            )
+    finally:
+        context.close()
+
+
 def main() -> int:
     base_url = os.environ.get("E2E_BASE_URL", "http://127.0.0.1:3000").rstrip("/")
     chrome_path = "/usr/bin/google-chrome"
@@ -362,6 +736,9 @@ def main() -> int:
                 )
         except Exception as exc:
             report["failures"].append(f"Failed checking /voyages/dossier & mobile polish: {exc}")
+
+        # 2e. Additive Phase 2 & Phase 3 laptop ergonomics matrix & workspace checks
+        run_laptop_ergonomics_checks(browser, base_url, report)
 
         browser.close()
 

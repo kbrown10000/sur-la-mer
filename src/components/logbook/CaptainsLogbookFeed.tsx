@@ -27,6 +27,7 @@ import {
 } from '@/types/logbook';
 import { CanonicalPortSlug } from '@/types/ports';
 import { useCrew } from '@/components/crew/CrewProvider';
+import ChartSelect from '@/components/shared/ChartSelect';
 
 const CATEGORY_LABELS: Record<DispatchCategory, string> = {
   'refit-prep': 'Refit & Prep',
@@ -343,27 +344,30 @@ Content-Type: application/json
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
                   placeholder="e.g. Spectra Watermaker Sea Trial & Battery Bank Load Test Complete"
-                  className="w-full rounded-lg border border-[#C8CCBA] bg-[#FAFBF4] px-3.5 py-2.5 text-sm text-[#09384E] focus:border-[#09384E] focus:outline-none"
+                  className="w-full rounded-lg border border-[#C8CCBA] bg-[#FAFBF4] px-3.5 py-2.5 text-sm text-[#09384E] focus:border-[#09384E] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E]/35"
                 />
               </div>
 
               <div>
-                <label className="block font-mono text-[11px] font-bold uppercase tracking-[0.1em] text-[#2D4E5E] mb-1">
+                <label
+                  htmlFor="logbook-port-preset"
+                  className="block font-mono text-[11px] font-bold uppercase tracking-[0.1em] text-[#2D4E5E] mb-1"
+                >
                   Milestone Coordinate Preset
                 </label>
-                <select
+                <ChartSelect
+                  id="logbook-port-preset"
                   value={portSlug}
                   onChange={(e) =>
                     handlePortPresetChange(e.target.value as CanonicalPortSlug)
                   }
-                  className="w-full rounded-lg border border-[#C8CCBA] bg-[#FAFBF4] px-3 py-2.5 text-sm text-[#09384E] focus:border-[#09384E] focus:outline-none"
                 >
                   {CANONICAL_PORTS.map((port) => (
                     <option key={port.slug} value={port.slug}>
                       {port.orderNumber}. {port.shortName} ({port.cumNM} NM)
                     </option>
                   ))}
-                </select>
+                </ChartSelect>
               </div>
             </div>
 
@@ -394,38 +398,44 @@ Content-Type: application/json
               </div>
 
               <div>
-                <label className="block font-mono text-[11px] font-bold uppercase tracking-[0.1em] text-[#2D4E5E] mb-1">
+                <label
+                  htmlFor="logbook-category"
+                  className="block font-mono text-[11px] font-bold uppercase tracking-[0.1em] text-[#2D4E5E] mb-1"
+                >
                   Log Category
                 </label>
-                <select
+                <ChartSelect
+                  id="logbook-category"
                   value={category}
                   onChange={(e) => setCategory(e.target.value as DispatchCategory)}
-                  className="w-full rounded-lg border border-[#C8CCBA] bg-[#FAFBF4] px-3 py-2 text-sm text-[#09384E]"
                 >
                   {(Object.keys(CATEGORY_LABELS) as DispatchCategory[]).map((cat) => (
                     <option key={cat} value={cat}>
                       {CATEGORY_LABELS[cat]}
                     </option>
                   ))}
-                </select>
+                </ChartSelect>
               </div>
 
               <div>
-                <label className="block font-mono text-[11px] font-bold uppercase tracking-[0.1em] text-[#2D4E5E] mb-1">
+                <label
+                  htmlFor="logbook-source"
+                  className="block font-mono text-[11px] font-bold uppercase tracking-[0.1em] text-[#2D4E5E] mb-1"
+                >
                   Telemetry Source
                 </label>
-                <select
+                <ChartSelect
+                  id="logbook-source"
                   value={source}
                   onChange={(e) =>
                     setSource(e.target.value as VoyageDispatch['source'])
                   }
-                  className="w-full rounded-lg border border-[#C8CCBA] bg-[#FAFBF4] px-3 py-2 text-sm text-[#09384E]"
                 >
                   <option value="Captain Desk">Captain Desk</option>
                   <option value="Starlink Maritime">Starlink Maritime</option>
                   <option value="Garmin inReach">Garmin inReach</option>
                   <option value="PredictWind GPS">PredictWind GPS</option>
-                </select>
+                </ChartSelect>
               </div>
             </div>
 

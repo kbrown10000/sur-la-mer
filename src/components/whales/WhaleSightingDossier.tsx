@@ -79,7 +79,7 @@ export default function WhaleSightingDossier({
           );
 
     return (
-      <div className="bg-[#FAFBF4] border border-[#D4D7C5] rounded-2xl p-6 flex flex-col justify-between h-full shadow-sm">
+      <div className="bg-[#FAFBF4] border border-[#D4D7C5] rounded-2xl p-5 flex flex-col justify-between h-full shadow-sm lg:max-h-[clamp(472px,calc(100dvh-158px),612px)] lg:overflow-y-auto overscroll-contain">
         <div>
           <div className="flex items-center justify-between gap-2 pb-4 mb-4 border-b border-[#D4D7C5]">
             <div className="flex items-center gap-2">
@@ -108,7 +108,7 @@ export default function WhaleSightingDossier({
               <p className="font-sans italic text-xs text-[#53717F] mb-3">
                 {activeSpeciesObj.scientificName} &middot; {activeSpeciesObj.family}
               </p>
-              <figure className="relative aspect-[16/10] w-full overflow-hidden rounded-xl border border-[#D4D7C5] bg-[#062535] mb-3 shadow-xs">
+              <figure className="relative aspect-[16/10] w-full overflow-hidden rounded-xl border border-[#D4D7C5] bg-[#062535] mb-3 shadow-sm">
                 <img
                   src={activeSpeciesObj.imageUrl}
                   alt={activeSpeciesObj.imageAlt}
@@ -128,7 +128,7 @@ export default function WhaleSightingDossier({
                   speciesId={activeSpeciesObj.id}
                   color={activeSpeciesObj.color}
                   strokeColor={activeSpeciesObj.strokeColor}
-                  className="w-24 h-auto flex-shrink-0 drop-shadow-xs"
+                  className="w-24 h-auto flex-shrink-0 drop-shadow-sm"
                 />
               </div>
               <p className="font-sans text-xs sm:text-sm text-[#2D4E5E] leading-relaxed mb-4">
@@ -211,7 +211,7 @@ export default function WhaleSightingDossier({
     : undefined;
 
   return (
-    <div className="bg-[#FAFBF4] border border-[#09384E] rounded-2xl p-6 flex flex-col justify-between h-full shadow-md overflow-y-auto max-h-[720px]">
+    <div className="bg-[#FAFBF4] border border-[#09384E] rounded-2xl p-5 flex flex-col justify-between h-full shadow-md lg:max-h-[clamp(472px,calc(100dvh-158px),612px)] lg:overflow-y-auto overscroll-contain">
       <div>
         {/* Top Header & Dismiss Button */}
         <div className="flex items-start justify-between gap-3 pb-3 mb-4 border-b border-[#D4D7C5]">
@@ -234,7 +234,7 @@ export default function WhaleSightingDossier({
             <button
               type="button"
               onClick={onClearZone}
-              className="p-1 rounded-full text-[#53717F] hover:text-[#09384E] hover:bg-[#E3F0F0] transition-colors flex-shrink-0"
+              className="p-1.5 rounded-full text-[#53717F] hover:text-[#09384E] hover:bg-[#E3F0F0] transition-colors flex-shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D84F29]"
               aria-label="Close zone dossier"
             >
               <X className="w-4 h-4" />
@@ -244,7 +244,7 @@ export default function WhaleSightingDossier({
 
         {/* Featured Whale Species Photograph for this Zone */}
         {featuredSpecies && (
-          <figure className="relative aspect-[16/9] w-full overflow-hidden rounded-xl border border-[#D4D7C5] bg-[#062535] mb-4 shadow-xs">
+          <figure className="relative aspect-[16/9] w-full overflow-hidden rounded-xl border border-[#D4D7C5] bg-[#062535] mb-4 shadow-sm">
             <img
               src={featuredSpecies.imageUrl}
               alt={featuredSpecies.imageAlt}
@@ -326,7 +326,7 @@ export default function WhaleSightingDossier({
               return (
                 <div
                   key={presence.speciesId}
-                  className={`p-3.5 rounded-xl border transition-all ${
+                  className={`p-3.5 rounded-xl border transition-colors ${
                     isCurrentSpecies
                       ? 'bg-[#E3F0F0]/60 border-[#09384E] shadow-sm'
                       : 'bg-[#FAFBF4] border-[#D4D7C5]'
@@ -336,7 +336,7 @@ export default function WhaleSightingDossier({
                     <button
                       type="button"
                       onClick={() => onSelectSpecies(presence.speciesId)}
-                      className="flex items-center gap-2 group text-left"
+                      className="flex items-center gap-2 group text-left rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D84F29]"
                     >
                       <span
                         className="w-2.5 h-2.5 rounded-full flex-shrink-0"

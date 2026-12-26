@@ -37,6 +37,33 @@ import type {
   AnchorageProfile,
   BottomType,
 } from '@/types/anchorage-profile';
+import {
+  computeVoyageBudget,
+  sanitizeVoyageBudgetOptions,
+} from '@/lib/voyage-budget';
+import {
+  buildPreDepartureChecklist,
+  sanitizeChecklistStatusMap,
+  sanitizeCustomReadinessItems,
+  summarizeReadinessProgress,
+} from '@/lib/readiness-checklist';
+import {
+  deriveLegTimezoneOffsetHours,
+  generateOffshoreWatchBill,
+  isMultiDayOffshoreLeg,
+  sanitizeWatchBillConfig,
+} from '@/lib/watch-bill';
+import type {
+  VoyageBudgetOptions,
+  VoyageBudgetSummary,
+} from '@/types/budget';
+import type {
+  ChecklistItemStatus,
+  CustomReadinessItem,
+  ReadinessChecklistItem,
+  WatchBillConfig,
+  WatchBillSchedule,
+} from '@/types/readiness';
 import type { PlannerAnchorage } from '@/types/planner';
 import type { CanonicalPortSlug } from '@/types/ports';
 import type {
@@ -239,7 +266,18 @@ export interface VoyageDossierDraftPayload {
   vesselKey?: 'sur-la-mer' | 'shoal-cruiser';
   namingMode?: NamingDisplayMode;
   customAnchorages?: PlannerAnchorage[];
+  budgetOptions?: Partial<VoyageBudgetOptions>;
+  watchBillConfig?: Partial<WatchBillConfig>;
+  checklistStatus?: Record<string, ChecklistItemStatus>;
+  customChecklistItems?: CustomReadinessItem[];
   createdAtIso: string;
+}
+
+export interface VoyageDossierBuildOptions {
+  budgetOptions?: Partial<VoyageBudgetOptions>;
+  watchBillConfig?: Partial<WatchBillConfig>;
+  checklistStatus?: Record<string, ChecklistItemStatus>;
+  customChecklistItems?: CustomReadinessItem[];
 }
 
 export interface VoyageDossierData {
@@ -329,6 +367,17 @@ export interface VoyageDossierData {
     emergencyProtocol: Array<{ label: string; detail: string }>;
     crewChangeWindows: CrewChangeWindow[];
   };
+  // Section 7: Cruising Kitty, Voyage Budget & Per-Berth Estimate
+  budgetAndKitty: VoyageBudgetSummary;
+  // Section 8: Offshore Watch Bill & Pre-Departure Readiness Checklist
+  watchBillAndReadiness: {
+    qualifyingLegsCount: number;
+    activeLegLabel: string;
+    watchBill: WatchBillSchedule;
+    checklist: ReadinessChecklistItem[];
+    checklistStatus: Record<string, ChecklistItemStatus>;
+    completionPct: number;
+  };
 }
 
 export interface BuildVoyageDossierUrlOptions {
@@ -391,7 +440,29 @@ export function mapVesselIdToQueryParam(
 
 const MAX_DOSSIER_DRAFT_BYTES = 256_000;
 
-const FORBIDDEN_PROTO_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+const FORBIDDEN_PROTO_KEYS = new Set([
+  '__proto__',
+  'constructor',
+  'prototype',
+  'tostring',
+  'valueof',
+  'tolocalestring',
+  'hasownproperty',
+  'isprototypeof',
+  'propertyisenumerable',
+  '__definegetter__',
+  '__definesetter__',
+  '__lookupgetter__',
+  '__lookupsetter__',
+]);
+
+function isForbiddenProtoKey(key: string): boolean {
+  return FORBIDDEN_PROTO_KEYS.has(key.toLowerCase());
+}
+
+function getUtf8ByteLength(value: string): number {
+  return new TextEncoder().encode(value).length;
+}
 
 const UNICODE_EMOJI_STRIP_REGEX =
   /[\p{Extended_Pictographic}\u{1F1E6}-\u{1F1FF}\u{2600}-\u{27BF}\uFE0E\uFE0F\u200D]/gu;
@@ -494,8 +565,14 @@ export function shouldPersistDossierDraft(params: {
   scenario: Pick<VoyageScenario, 'id' | 'corridorRefs' | 'layovers'>;
   referenceMatch?: DossierDraftReferenceScenario | null;
   viaNodeIds?: readonly string[];
+  hasCustomDossierOptions?: boolean;
 }): boolean {
-  const { scenario, referenceMatch = null, viaNodeIds } = params;
+  const {
+    scenario,
+    referenceMatch = null,
+    viaNodeIds,
+    hasCustomDossierOptions = false,
+  } = params;
   const isTransientId = isTransientDossierScenarioId(scenario.id);
   const isReferenceModified = referenceMatch
     ? JSON.stringify(scenario.corridorRefs) !==
@@ -508,7 +585,8 @@ export function shouldPersistDossierDraft(params: {
     isTransientId ||
     (viaNodeIds?.length ?? 0) > 0 ||
     isReferenceModified ||
-    !referenceMatch
+    !referenceMatch ||
+    Boolean(hasCustomDossierOptions)
   );
 }
 
@@ -520,7 +598,7 @@ export function saveVoyageDossierDraft(payload: VoyageDossierDraftPayload): stri
     const storage = window.sessionStorage;
     if (!storage) return null;
     const serialized = JSON.stringify(payload);
-    if (serialized.length > MAX_DOSSIER_DRAFT_BYTES) {
+    if (getUtf8ByteLength(serialized) > MAX_DOSSIER_DRAFT_BYTES) {
       return null;
     }
     const token = `draft-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
@@ -539,12 +617,12 @@ export function loadVoyageDossierDraft(draftKey: string): VoyageDossierDraftPayl
     const storage = window.sessionStorage;
     if (!storage) return null;
     const raw = storage.getItem(`${DOSSIER_DRAFT_STORAGE_PREFIX}${draftKey}`);
-    if (!raw || raw.length > MAX_DOSSIER_DRAFT_BYTES) {
+    if (!raw || getUtf8ByteLength(raw) > MAX_DOSSIER_DRAFT_BYTES) {
       return null;
     }
     let hasForbiddenKey = false;
     const parsed: unknown = JSON.parse(raw, (key, value) => {
-      if (FORBIDDEN_PROTO_KEYS.has(key)) {
+      if (key !== '' && isForbiddenProtoKey(key)) {
         hasForbiddenKey = true;
         return undefined;
       }
@@ -581,6 +659,53 @@ export function loadVoyageDossierDraft(draftKey: string): VoyageDossierDraftPayl
           return null;
         }
       }
+    }
+
+    if (parsed.budgetOptions !== undefined) {
+      if (!isPlainRecord(parsed.budgetOptions)) {
+        return null;
+      }
+      parsed.budgetOptions = sanitizeVoyageBudgetOptions(parsed.budgetOptions);
+    }
+
+    if (parsed.watchBillConfig !== undefined) {
+      if (!isPlainRecord(parsed.watchBillConfig)) {
+        return null;
+      }
+      const rawWatchConfig = parsed.watchBillConfig;
+      const sanitizedFull = sanitizeWatchBillConfig(rawWatchConfig);
+      const preservedPartial: Partial<WatchBillConfig> = {
+        ...sanitizedFull,
+      };
+      if (
+        typeof rawWatchConfig.timezoneOffsetHours !== 'number' ||
+        !Number.isFinite(rawWatchConfig.timezoneOffsetHours)
+      ) {
+        delete preservedPartial.timezoneOffsetHours;
+      }
+      if (
+        typeof rawWatchConfig.legNumber !== 'number' ||
+        !Number.isFinite(rawWatchConfig.legNumber)
+      ) {
+        delete preservedPartial.legNumber;
+      }
+      parsed.watchBillConfig = preservedPartial;
+    }
+
+    if (parsed.checklistStatus !== undefined) {
+      if (!isPlainRecord(parsed.checklistStatus)) {
+        return null;
+      }
+      parsed.checklistStatus = sanitizeChecklistStatusMap(parsed.checklistStatus);
+    }
+
+    if (parsed.customChecklistItems !== undefined) {
+      if (!Array.isArray(parsed.customChecklistItems)) {
+        return null;
+      }
+      parsed.customChecklistItems = sanitizeCustomReadinessItems(
+        parsed.customChecklistItems
+      );
     }
 
     const scenario = parsed.scenario;
@@ -1153,15 +1278,19 @@ function computeSchematicBounds(
 }
 
 /**
- * Assembles the complete 6-section printable Passage Dossier for a voyage scenario.
+ * Assembles the complete 7-section printable Passage Dossier for a voyage scenario.
  */
 export function buildVoyageDossierData(
   scenario: VoyageScenario,
   timeline: VoyageTimelineResult,
   vessel: VesselEnvelope,
   customAnchorages: readonly PlannerAnchorage[] = [],
-  precomputedLedger?: VoyageRegulatoryLedger
+  precomputedLedger?: VoyageRegulatoryLedger,
+  options?: VoyageDossierBuildOptions
 ): VoyageDossierData {
+  const sanitizedBudgetOptions = sanitizeVoyageBudgetOptions(
+    options?.budgetOptions
+  );
   const ledger =
     precomputedLedger ??
     computeVoyageRegulatoryLedger(
@@ -1185,16 +1314,97 @@ export function buildVoyageDossierData(
   const provisioning = computeDynamicProvisioning(
     timeline,
     vessel,
-    4,
+    sanitizedBudgetOptions.crewCount,
     2,
     30,
     CORRIDOR_EDGE_MAP,
     NAV_NODE_MAP
   );
+  const budgetAndKitty = computeVoyageBudget(
+    scenario,
+    timeline,
+    vessel,
+    ledger,
+    fuelLedger,
+    sanitizedBudgetOptions,
+    NAV_NODE_MAP,
+    CORRIDOR_EDGE_MAP
+  );
   const crewChangeWindows = computeCrewChangeWindows(
     scenario,
     timeline,
     NAV_NODE_MAP
+  );
+
+  // Section 8: Offshore Watch Bill & Pre-Departure Readiness Checklist
+  const qualifyingOffshoreLegs = timeline.legs.filter((leg) => {
+    const edge = CORRIDOR_EDGE_MAP.get(leg.edgeId);
+    return edge ? isMultiDayOffshoreLeg(leg, edge) : false;
+  });
+
+  const requestedLegNum =
+    typeof options?.watchBillConfig?.legNumber === 'number' &&
+    options.watchBillConfig.legNumber >= 1 &&
+    options.watchBillConfig.legNumber <= timeline.legs.length
+      ? options.watchBillConfig.legNumber
+      : typeof options?.watchBillConfig?.selectedWatchLegNumber === 'number' &&
+          options.watchBillConfig.selectedWatchLegNumber >= 1 &&
+          options.watchBillConfig.selectedWatchLegNumber <= timeline.legs.length
+        ? options.watchBillConfig.selectedWatchLegNumber
+        : null;
+
+  const activeWatchLeg =
+    (requestedLegNum !== null ? timeline.legs[requestedLegNum - 1] : null) ??
+    qualifyingOffshoreLegs[0] ??
+    timeline.legs[0] ??
+    null;
+
+  const watchFromNode = activeWatchLeg
+    ? NAV_NODE_MAP.get(activeWatchLeg.fromNodeId)
+    : undefined;
+  const watchToNode = activeWatchLeg
+    ? NAV_NODE_MAP.get(activeWatchLeg.toNodeId)
+    : undefined;
+  const derivedWatchTz =
+    watchFromNode && watchToNode
+      ? deriveLegTimezoneOffsetHours(watchFromNode.lon, watchToNode.lon)
+      : 0;
+
+  const resolvedWatchConfig = sanitizeWatchBillConfig(
+    options?.watchBillConfig,
+    {
+      legNumber: activeWatchLeg ? activeWatchLeg.legIndex + 1 : 0,
+      timezoneOffsetHours: derivedWatchTz,
+    }
+  );
+  const watchBill = generateOffshoreWatchBill(resolvedWatchConfig, {
+    daysCount: 3,
+  });
+
+  const activeLegLabel = activeWatchLeg
+    ? `L${String(activeWatchLeg.legIndex + 1).padStart(2, '0')}: ${
+        watchFromNode?.shortName ?? activeWatchLeg.fromNodeId
+      } -> ${watchToNode?.shortName ?? activeWatchLeg.toNodeId} (${Math.round(
+        activeWatchLeg.distanceNM
+      ).toLocaleString()} NM · ${activeWatchLeg.underwayDays.toFixed(1)}d)`
+    : `${scenario.title} (Whole-Voyage Watch Bill)`;
+
+  const safeCustomChecklistItems = sanitizeCustomReadinessItems(
+    options?.customChecklistItems ?? []
+  );
+  const safeChecklistStatus = sanitizeChecklistStatusMap(
+    options?.checklistStatus ?? {}
+  );
+  const checklist = buildPreDepartureChecklist(
+    scenario,
+    timeline,
+    ledger,
+    vessel,
+    safeCustomChecklistItems
+  );
+  const checklistSummary = summarizeReadinessProgress(
+    checklist,
+    safeChecklistStatus
   );
 
   const layoverNodeIds = new Set(scenario.layovers.map((l) => l.nodeId));
@@ -1588,6 +1798,15 @@ export function buildVoyageDossierData(
       emergencyProtocol,
       crewChangeWindows,
     },
+    budgetAndKitty,
+    watchBillAndReadiness: {
+      qualifyingLegsCount: qualifyingOffshoreLegs.length,
+      activeLegLabel,
+      watchBill,
+      checklist,
+      checklistStatus: safeChecklistStatus,
+      completionPct: checklistSummary.completionPct,
+    },
   };
 }
 
@@ -1597,13 +1816,15 @@ export function compileVoyageDossier(
   timeline: VoyageTimelineResult,
   ledger: VoyageRegulatoryLedger | undefined,
   vessel: VesselEnvelope,
-  customAnchorages?: readonly PlannerAnchorage[]
+  customAnchorages?: readonly PlannerAnchorage[],
+  options?: VoyageDossierBuildOptions
 ): VoyageDossierData {
   return buildVoyageDossierData(
     scenario,
     timeline,
     vessel,
     customAnchorages,
-    ledger
+    ledger,
+    options
   );
 }

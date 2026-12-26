@@ -2,9 +2,13 @@
 
 import React, { useEffect, useMemo, useState } from 'react';
 import { AlertTriangle, Clock, Droplets, Fuel, Utensils } from 'lucide-react';
+import { getRegionalDieselRateUsdPerLiter } from '@/data/network/budget-rates';
 import { CORRIDOR_EDGE_MAP } from '@/data/network/corridors';
 import { NAV_NODE_MAP } from '@/data/network/nodes';
-import { computeDynamicProvisioning } from '@/lib/voyage-customizer';
+import {
+  computeDynamicProvisioning,
+  computeFuelStopLedger,
+} from '@/lib/voyage-customizer';
 import type { VoyageScenario, VoyageTimelineResult } from '@/types/routing';
 import type { VesselEnvelope } from '@/types/yacht';
 
@@ -12,12 +16,18 @@ export interface VoyageProvisioningPanelProps {
   scenario: VoyageScenario;
   timeline: VoyageTimelineResult;
   vessel: VesselEnvelope;
+  crewCount?: number;
+  onCrewCountChange?: (n: number) => void;
 }
+
+const CREW_COUNT_OPTIONS = [1, 2, 3, 4, 5, 6, 7, 8] as const;
 
 export default function VoyageProvisioningPanel({
   scenario,
   timeline,
   vessel,
+  crewCount: controlledCrewCount,
+  onCrewCountChange,
 }: VoyageProvisioningPanelProps) {
   const hasInlandCanal = useMemo(
     () =>
@@ -28,7 +38,21 @@ export default function VoyageProvisioningPanel({
     [scenario]
   );
 
-  const [crewCount, setCrewCount] = useState<number>(4);
+  const [internalCrewCount, setInternalCrewCount] = useState<number>(4);
+  const crewCount =
+    typeof controlledCrewCount === 'number' && Number.isFinite(controlledCrewCount)
+      ? Math.max(1, Math.min(8, Math.round(controlledCrewCount)))
+      : internalCrewCount;
+
+  const handleSelectCrewCount = (nextCrew: number) => {
+    const clamped = Math.max(1, Math.min(8, Math.round(nextCrew)));
+    if (onCrewCountChange) {
+      onCrewCountChange(clamped);
+    } else {
+      setInternalCrewCount(clamped);
+    }
+  };
+
   const [watermakerHours, setWatermakerHours] = useState<number>(2);
   const [motoringPct, setMotoringPct] = useState<number>(
     hasInlandCanal ? 35 : 20
@@ -59,12 +83,52 @@ export default function VoyageProvisioningPanel({
     [timeline, vessel, crewCount, watermakerHours, motoringPct]
   );
 
+  const regionalFuelLedger = useMemo(
+    () =>
+      computeFuelStopLedger(
+        scenario,
+        timeline,
+        vessel,
+        CORRIDOR_EDGE_MAP,
+        NAV_NODE_MAP,
+        { motoringShareOverride: motoringPct / 100 }
+      ),
+    [scenario, timeline, vessel, motoringPct]
+  );
+
+  const { ledgerFuelLiters, estDieselCostUsd, avgDieselRatePerL } = useMemo(() => {
+    let liters = 0;
+    let usd = 0;
+    for (const fl of regionalFuelLedger) {
+      const fromNode = NAV_NODE_MAP.get(fl.fromNodeId);
+      const toNode = NAV_NODE_MAP.get(fl.toNodeId);
+      const basinId = toNode?.hasFuelDock
+        ? toNode.basinId
+        : (fromNode?.basinId ?? toNode?.basinId);
+      const nodeId = toNode?.hasFuelDock ? toNode.id : fromNode?.id;
+      const rate = getRegionalDieselRateUsdPerLiter(basinId, nodeId);
+      const legLiters = Number.isFinite(fl.estimatedBurnLiters)
+        ? Math.max(0, fl.estimatedBurnLiters)
+        : 0;
+      liters += legLiters;
+      usd += legLiters * rate;
+    }
+    return {
+      ledgerFuelLiters: Math.round(liters),
+      estDieselCostUsd: Math.round(usd),
+      avgDieselRatePerL: liters > 0 ? usd / liters : 1.45,
+    };
+  }, [regionalFuelLedger]);
+
   const longestLegDays = dynamicProv.longestLegDays;
   const legPlan = dynamicProv.longestLegPlan;
   const fullVoyagePlan = dynamicProv.fullVoyagePlan;
-  const estimatedTotalFuelLiters = dynamicProv.estimatedTotalFuelLiters;
-  const refuelStopsNeeded = dynamicProv.refuelStopsNeeded;
-  const estDieselCostUsd = Math.round((estimatedTotalFuelLiters / 3.785) * 4.85);
+  const estimatedTotalFuelLiters =
+    ledgerFuelLiters > 0 ? ledgerFuelLiters : dynamicProv.estimatedTotalFuelLiters;
+  const refuelStopsNeeded =
+    vessel.fuelUsableLiters > 0
+      ? Math.max(1, Math.ceil(estimatedTotalFuelLiters / vessel.fuelUsableLiters))
+      : dynamicProv.refuelStopsNeeded;
 
   const longestFrom = longestLeg
     ? NAV_NODE_MAP.get(longestLeg.fromNodeId)?.shortName ?? longestLeg.fromNodeId
@@ -103,22 +167,22 @@ export default function VoyageProvisioningPanel({
             id="prov-crew-label"
             className="block font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-[#53717F] mb-2"
           >
-            Active Crew Aboard
+            Active Crew Aboard ({crewCount})
           </span>
           <div
             role="group"
             aria-labelledby="prov-crew-label"
-            className="flex items-center gap-1.5"
+            className="grid grid-cols-4 sm:grid-cols-8 gap-1"
           >
-            {[2, 3, 4, 5, 6].map((n) => (
+            {CREW_COUNT_OPTIONS.map((n) => (
               <button
                 key={n}
                 type="button"
-                onClick={() => setCrewCount(n)}
+                onClick={() => handleSelectCrewCount(n)}
                 aria-pressed={crewCount === n}
-                className={`min-h-[44px] sm:min-h-[40px] flex-1 rounded-xl border font-mono text-xs font-bold tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E] cursor-pointer ${
+                className={`min-h-[44px] sm:min-h-[40px] rounded-xl border font-mono text-xs font-bold tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E] cursor-pointer ${
                   crewCount === n
-                    ? 'border-[#09384E] bg-[#09384E] text-[#FAFBF4]'
+                    ? 'border-[#09384E] bg-[#09384E] text-[#FAFBF4] shadow-sm'
                     : 'border-[#D4D7C5] bg-[#FAFBF4] text-[#09384E] hover:bg-[#E3F0F0]'
                 }`}
               >
@@ -281,7 +345,7 @@ export default function VoyageProvisioningPanel({
             </div>
             <div>
               <div className="text-[10px] uppercase text-[#53717F]">Est. Cost</div>
-              <div className="text-sm font-bold text-[#8C6B2C]">
+              <div className="text-sm font-bold text-[#6E521F]">
                 ~${estDieselCostUsd.toLocaleString()}
               </div>
             </div>
@@ -303,8 +367,8 @@ export default function VoyageProvisioningPanel({
               </div>
             ))}
           </div>
-          <p className="text-[11px] text-[#53717F] leading-relaxed">
-            Diesel estimate assumes $4.85/gal baseline; verify local marina pricing and Great Lakes / Caribbean duty-free fuel rates before departure.
+          <p className="text-[11px] text-[#53717F] leading-relaxed tabular-nums">
+            Diesel estimate uses opposing-current corridor burn priced at 2026 regional basin rates (~${avgDieselRatePerL.toFixed(2)}/L avg); see the Cruising Kitty &amp; Budget tab for full voyage cost breakdown.
           </p>
         </div>
       </div>

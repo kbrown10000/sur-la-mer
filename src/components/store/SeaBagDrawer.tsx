@@ -16,6 +16,7 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { useCrew } from '@/components/crew/CrewProvider';
+import ChartSelect from '@/components/shared/ChartSelect';
 import { CANONICAL_PORTS } from '@/data/ports';
 import {
   calculateSeaBagTotals,
@@ -179,7 +180,7 @@ export default function SeaBagDrawer({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex justify-end bg-[#062535]/60 backdrop-blur-xs"
+      className="fixed inset-0 z-50 flex justify-end bg-[#062535]/60 backdrop-blur-sm"
       role="dialog"
       aria-modal="true"
       aria-labelledby="sea-bag-drawer-title"
@@ -443,7 +444,7 @@ export default function SeaBagDrawer({
                       value={displayName}
                       onChange={(e) => setDisplayName(e.target.value)}
                       placeholder="e.g. Capt. Elena"
-                      className="w-full rounded-xl border border-[#D4D7C5] bg-[#F2F4E7] px-3.5 py-2.5 text-sm text-[#09384E] placeholder:text-[#53717F]/70 focus:border-[#1B576E] focus:bg-[#FAFBF4] focus:outline-none"
+                      className="w-full rounded-xl border border-[#D4D7C5] bg-[#F2F4E7] px-3.5 py-2.5 text-sm text-[#09384E] placeholder:text-[#53717F]/70 focus:border-[#1B576E] focus:bg-[#FAFBF4] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E]/35"
                     />
                   </label>
 
@@ -459,7 +460,7 @@ export default function SeaBagDrawer({
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
                       placeholder="you@example.com"
-                      className="w-full rounded-xl border border-[#D4D7C5] bg-[#F2F4E7] px-3.5 py-2.5 text-sm text-[#09384E] placeholder:text-[#53717F]/70 focus:border-[#1B576E] focus:bg-[#FAFBF4] focus:outline-none"
+                      className="w-full rounded-xl border border-[#D4D7C5] bg-[#F2F4E7] px-3.5 py-2.5 text-sm text-[#09384E] placeholder:text-[#53717F]/70 focus:border-[#1B576E] focus:bg-[#FAFBF4] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E]/35"
                     />
                   </label>
                 </div>
@@ -522,19 +523,19 @@ export default function SeaBagDrawer({
                     <span className="font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-[#53717F]">
                       Select Milestone Port *
                     </span>
-                    <select
+                    <ChartSelect
+                      id="seabag-handoff-port"
                       value={handoffPortSlug}
                       onChange={(e) =>
                         setHandoffPortSlug(e.target.value as CanonicalPortSlug)
                       }
-                      className="w-full rounded-xl border border-[#D4D7C5] bg-[#F2F4E7] px-3.5 py-2.5 text-sm text-[#09384E] focus:border-[#1B576E] focus:bg-[#FAFBF4] focus:outline-none"
                     >
                       {CANONICAL_PORTS.map((port) => (
                         <option key={port.slug} value={port.slug}>
                           {port.orderNumber} &middot; {port.name}
                         </option>
                       ))}
-                    </select>
+                    </ChartSelect>
                   </label>
                 )}
 
@@ -549,7 +550,7 @@ export default function SeaBagDrawer({
                       value={shippingNotes}
                       onChange={(e) => setShippingNotes(e.target.value)}
                       placeholder="City/State or shipping instructions (kept private)"
-                      className="w-full rounded-xl border border-[#D4D7C5] bg-[#F2F4E7] px-3.5 py-2.5 text-sm text-[#09384E] placeholder:text-[#53717F]/70 focus:border-[#1B576E] focus:bg-[#FAFBF4] focus:outline-none"
+                      className="w-full rounded-xl border border-[#D4D7C5] bg-[#F2F4E7] px-3.5 py-2.5 text-sm text-[#09384E] placeholder:text-[#53717F]/70 focus:border-[#1B576E] focus:bg-[#FAFBF4] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E]/35"
                     />
                   </label>
                 )}
@@ -564,7 +565,7 @@ export default function SeaBagDrawer({
                     value={crewNote}
                     onChange={(e) => setCrewNote(e.target.value)}
                     placeholder="e.g. Saving my Baja Sol straw hat for Playa La Ropa!"
-                    className="w-full rounded-xl border border-[#D4D7C5] bg-[#F2F4E7] px-3.5 py-2.5 text-sm text-[#09384E] placeholder:text-[#53717F]/70 focus:border-[#1B576E] focus:bg-[#FAFBF4] focus:outline-none"
+                    className="w-full rounded-xl border border-[#D4D7C5] bg-[#F2F4E7] px-3.5 py-2.5 text-sm text-[#09384E] placeholder:text-[#53717F]/70 focus:border-[#1B576E] focus:bg-[#FAFBF4] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E]/35"
                   />
                 </label>
 

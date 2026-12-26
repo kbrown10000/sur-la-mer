@@ -731,7 +731,7 @@ export default function SatelliteGlobeMap({
       PASSAGE_LEGS.forEach((leg, idx) => {
         const btn = document.createElement('button');
         btn.type = 'button';
-        btn.className = 'group relative flex items-center justify-center focus:outline-none';
+        btn.className = 'group relative flex items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C39F58]';
         btn.setAttribute('aria-label', `Select milestone ${idx + 1}: ${leg.short}`);
         btn.style.cursor = 'pointer';
 

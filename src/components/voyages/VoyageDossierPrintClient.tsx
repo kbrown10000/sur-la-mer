@@ -7,6 +7,7 @@ import {
   Anchor,
   ArrowLeft,
   CheckCircle2,
+  CheckSquare,
   Compass,
   DollarSign,
   Download,
@@ -15,12 +16,16 @@ import {
   Globe,
   Info,
   MapPin,
+  Moon,
   Plane,
   Printer,
   Radio,
   ShieldAlert,
   ShieldCheck,
   Ship,
+  Square,
+  Sun,
+  Wallet,
   Waves,
   Wind,
 } from 'lucide-react';
@@ -43,6 +48,12 @@ import {
   generateMultiLegVoyageGpx,
   getVoyageGpxFilename,
 } from '@/lib/nautical-gpx';
+import {
+  COUNTDOWN_BUCKETS,
+  COUNTDOWN_BUCKET_META,
+  sanitizeChecklistStatusMap,
+  sanitizeCustomReadinessItems,
+} from '@/lib/readiness-checklist';
 import { computeVoyageRegulatoryLedger } from '@/lib/regulatory-ledger';
 import {
   buildVoyageDossierData,
@@ -51,7 +62,15 @@ import {
   mapVesselIdToQueryParam,
 } from '@/lib/voyage-dossier';
 import type { AnchorageProfile } from '@/types/anchorage-profile';
+import { sanitizeWatchBillConfig } from '@/lib/watch-bill';
+import type { VoyageBudgetOptions } from '@/types/budget';
 import type { PlannerAnchorage } from '@/types/planner';
+import type {
+  ChecklistItemStatus,
+  CustomReadinessItem,
+  VoyageReadinessApiResponse,
+  WatchBillConfig,
+} from '@/types/readiness';
 import type {
   CorridorRef,
   LayoverBlock,
@@ -215,11 +234,24 @@ export default function VoyageDossierPrintClient({
   const [customAnchorages, setCustomAnchorages] = useState<PlannerAnchorage[]>(
     initialCustomAnchorages
   );
+  const [budgetOptions, setBudgetOptions] = useState<
+    Partial<VoyageBudgetOptions> | undefined
+  >(undefined);
+  const [watchBillConfig, setWatchBillConfig] = useState<
+    Partial<WatchBillConfig> | undefined
+  >(undefined);
+  const [checklistStatus, setChecklistStatus] = useState<
+    Record<string, ChecklistItemStatus> | undefined
+  >(undefined);
+  const [customChecklistItems, setCustomChecklistItems] = useState<
+    CustomReadinessItem[] | undefined
+  >(undefined);
   const [draftNotice, setDraftNotice] = useState<string | null>(null);
   const [draftStatus, setDraftStatus] = useState<
     'pending' | 'loaded' | 'missing' | 'none'
   >(draftKey ? 'pending' : 'none');
   const draftProvidedPinsRef = useRef<boolean>(false);
+  const draftProvidedReadinessRef = useRef<boolean>(false);
   const [remoteLoading, setRemoteLoading] = useState<boolean>(
     Boolean(needsRemoteScenarioFetch && scenarioParam)
   );
@@ -228,12 +260,15 @@ export default function VoyageDossierPrintClient({
   const [showLockTables, setShowLockTables] = useState<boolean>(true);
   const [showCustomsChecklist, setShowCustomsChecklist] = useState<boolean>(true);
   const [showPortDossiers, setShowPortDossiers] = useState<boolean>(true);
+  const [showBudget, setShowBudget] = useState<boolean>(true);
+  const [showWatchAndChecklist, setShowWatchAndChecklist] = useState<boolean>(true);
 
   // Unified hydration: resolve sessionStorage draft FIRST; if draft misses or is absent,
   // fall through to remote saved scenario fetch when needsRemoteScenarioFetch && scenarioParam.
   useEffect(() => {
     const controller = new AbortController();
     draftProvidedPinsRef.current = false;
+    draftProvidedReadinessRef.current = false;
 
     if (draftKey) {
       const loaded = loadVoyageDossierDraft(draftKey);
@@ -249,16 +284,33 @@ export default function VoyageDossierPrintClient({
           setCustomAnchorages(loaded.customAnchorages);
           draftProvidedPinsRef.current = loaded.customAnchorages.length > 0;
         }
+        setBudgetOptions(loaded.budgetOptions);
+        setWatchBillConfig(loaded.watchBillConfig);
+        setChecklistStatus(loaded.checklistStatus);
+        setCustomChecklistItems(loaded.customChecklistItems);
+        draftProvidedReadinessRef.current = Boolean(
+          loaded.watchBillConfig ||
+            loaded.checklistStatus ||
+            loaded.customChecklistItems
+        );
         setDraftNotice(
-          'Loaded your customized working draft (custom nights & toggled anchorages). Save the scenario in the Route Modeler for a permanent shareable dossier link.'
+          'Loaded your customized working draft (custom nights, anchorages, cruising kitty budget, watch bill & readiness checklist). Save the scenario in the Route Modeler for a permanent shareable dossier link.'
         );
         setDraftStatus('loaded');
         setRemoteLoading(false);
         return () => controller.abort();
       }
       setDraftStatus('missing');
+      setBudgetOptions(undefined);
+      setWatchBillConfig(undefined);
+      setChecklistStatus(undefined);
+      setCustomChecklistItems(undefined);
     } else {
       setDraftStatus('none');
+      setBudgetOptions(undefined);
+      setWatchBillConfig(undefined);
+      setChecklistStatus(undefined);
+      setCustomChecklistItems(undefined);
     }
 
     const missingDraftFallbackMessage =
@@ -386,6 +438,71 @@ export default function VoyageDossierPrintClient({
     return () => controller.abort();
   }, [baseVoyageId, corridorIdsParam, draftStatus]);
 
+  // Hydrate persisted watch bill & readiness checklist from GET /api/voyages/readiness?voyageId=... (omitting leg!)
+  useEffect(() => {
+    if (draftStatus === 'pending') return;
+    if (draftStatus === 'loaded' && draftProvidedReadinessRef.current) return;
+    if (!baseVoyageId || isTransientDossierScenarioId(scenario.id)) return;
+
+    const controller = new AbortController();
+    fetch(`/api/voyages/readiness?voyageId=${encodeURIComponent(baseVoyageId)}`, {
+      signal: controller.signal,
+      cache: 'no-store',
+    })
+      .then((res) =>
+        res.ok ? (res.json() as Promise<VoyageReadinessApiResponse>) : null
+      )
+      .then((data) => {
+        if (controller.signal.aborted || !data?.success || !data.voyageRow) {
+          return;
+        }
+        setChecklistStatus(
+          sanitizeChecklistStatusMap(data.voyageRow.checklistItems)
+        );
+        setCustomChecklistItems(
+          sanitizeCustomReadinessItems(data.voyageRow.customItems)
+        );
+
+        const selectedLegNum =
+          data.voyageRow.watchConfig?.selectedWatchLegNumber;
+        const legConfigs = data.legWatchConfigs ?? {};
+        const pickedConfig =
+          (typeof selectedLegNum === 'number' &&
+            legConfigs[String(selectedLegNum)]) ||
+          Object.values(legConfigs)[0] ||
+          (data.voyageRow.watchConfig &&
+          (data.voyageRow.watchConfig.system ||
+            data.voyageRow.watchConfig.watchstanders)
+            ? data.voyageRow.watchConfig
+            : undefined);
+
+        if (pickedConfig) {
+          const sanitizedFull = sanitizeWatchBillConfig(pickedConfig);
+          const preservedPartial: Partial<WatchBillConfig> = {
+            ...sanitizedFull,
+          };
+          if (
+            typeof pickedConfig.timezoneOffsetHours !== 'number' ||
+            !Number.isFinite(pickedConfig.timezoneOffsetHours)
+          ) {
+            delete preservedPartial.timezoneOffsetHours;
+          }
+          if (
+            typeof pickedConfig.legNumber !== 'number' ||
+            !Number.isFinite(pickedConfig.legNumber)
+          ) {
+            delete preservedPartial.legNumber;
+          }
+          setWatchBillConfig(preservedPartial);
+        }
+      })
+      .catch(() => {
+        // Silent offline fallback
+      });
+
+    return () => controller.abort();
+  }, [baseVoyageId, scenario.id, draftStatus]);
+
   const vessel = useMemo(() => getVesselProfileByKey(vesselKey), [vesselKey]);
 
   const timeline = useMemo(
@@ -418,9 +535,25 @@ export default function VoyageDossierPrintClient({
         timeline,
         vessel,
         customAnchorages,
-        ledger
+        ledger,
+        {
+          budgetOptions,
+          watchBillConfig,
+          checklistStatus,
+          customChecklistItems,
+        }
       ),
-    [scenario, timeline, vessel, customAnchorages, ledger]
+    [
+      scenario,
+      timeline,
+      vessel,
+      customAnchorages,
+      ledger,
+      budgetOptions,
+      watchBillConfig,
+      checklistStatus,
+      customChecklistItems,
+    ]
   );
 
   const backHref = useMemo(() => {
@@ -475,7 +608,8 @@ export default function VoyageDossierPrintClient({
       vessel,
       timeline,
       ledger,
-      customAnchorages
+      customAnchorages,
+      dossier.budgetAndKitty
     );
     const filename = getVoyageGpxFilename(syncedScenario).replace(
       /\.gpx$/i,
@@ -587,6 +721,30 @@ export default function VoyageDossierPrintClient({
                 }`}
               >
                 <span>Port Dossiers ({dossier.weatherAndProvisioning.portDossiers.length})</span>
+              </button>
+              <button
+                type="button"
+                aria-pressed={showBudget}
+                onClick={() => setShowBudget((v) => !v)}
+                className={`inline-flex min-h-[44px] sm:min-h-[34px] items-center gap-1.5 rounded-full border px-3 py-1 font-mono text-[10px] font-bold uppercase tracking-[0.08em] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E] ${
+                  showBudget
+                    ? 'border-[#09384E] bg-[#09384E] text-[#FAFBF4]'
+                    : 'border-[#D4D7C5] bg-[#F2F4E7] text-[#2D4E5E] hover:bg-[#E3F0F0]'
+                }`}
+              >
+                <span>Budget &amp; Kitty</span>
+              </button>
+              <button
+                type="button"
+                aria-pressed={showWatchAndChecklist}
+                onClick={() => setShowWatchAndChecklist((v) => !v)}
+                className={`inline-flex min-h-[44px] sm:min-h-[34px] items-center gap-1.5 rounded-full border px-3 py-1 font-mono text-[10px] font-bold uppercase tracking-[0.08em] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E] ${
+                  showWatchAndChecklist
+                    ? 'border-[#09384E] bg-[#09384E] text-[#FAFBF4]'
+                    : 'border-[#D4D7C5] bg-[#F2F4E7] text-[#2D4E5E] hover:bg-[#E3F0F0]'
+                }`}
+              >
+                <span>Watch Bill &amp; Checklist</span>
               </button>
             </div>
 
@@ -1631,6 +1789,489 @@ export default function VoyageDossierPrintClient({
             </div>
           </div>
         </section>
+
+        {/* ================================================================= */}
+        {/* SECTION 7: CRUISING KITTY, VOYAGE BUDGET & PER-BERTH ESTIMATE     */}
+        {/* ================================================================= */}
+        {showBudget && (
+          <section
+            aria-label="Section 7: Cruising Kitty, Voyage Budget and Per-Berth Estimate"
+            className="rounded-2xl border border-[#D4D7C5] bg-[#FAFBF4] p-5 sm:p-6 space-y-5 print-break-before"
+          >
+            <div className="pb-3 border-b border-[#D4D7C5] flex flex-wrap items-end justify-between gap-2">
+              <div>
+                <p className="font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-[#8C6B2C]">
+                  SECTION 07 &bull; CRUISING KITTY, VOYAGE BUDGET &amp; PER-BERTH ESTIMATE
+                </p>
+                <h2 className="mt-1 font-display text-2xl sm:text-3xl tracking-[0.04em] uppercase text-[#09384E] leading-none flex items-center gap-2">
+                  <Wallet className="h-5 w-5 text-[#1B576E]" aria-hidden="true" />
+                  <span>
+                    {dossier.budgetAndKitty.tariffYear} Cruising Kitty &amp; Operating Ledger
+                  </span>
+                </h2>
+              </div>
+              <p className="font-mono text-[10px] text-[#53717F] tabular-nums">
+                {dossier.budgetAndKitty.options.crewCount} crew &bull;{' '}
+                {dossier.budgetAndKitty.options.marinaSharePct}% marina /{' '}
+                {100 - dossier.budgetAndKitty.options.marinaSharePct}% anchor &bull; $
+                {dossier.budgetAndKitty.options.dailyFoodUsdPerPerson}/day galley &bull;{' '}
+                {dossier.budgetAndKitty.options.contingencyPct}% contingency
+              </p>
+            </div>
+
+            {/* KPI Summary Strip */}
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 print-avoid-break">
+              <div className="rounded-xl border border-[#1B576E] bg-[#09384E] p-3 text-[#FAFBF4]">
+                <div className="font-mono text-[9px] font-bold uppercase tracking-[0.14em] text-[#C39F58]">
+                  Est. Net Cost
+                </div>
+                <div className="mt-1 font-display text-2xl tracking-[0.04em] tabular-nums leading-none">
+                  ${Math.round(dossier.budgetAndKitty.totalNetCostUsd).toLocaleString()}
+                </div>
+              </div>
+
+              <div className="rounded-xl border border-[#D4D7C5] bg-[#F2F4E7]/85 p-3">
+                <div className="font-mono text-[9px] font-bold uppercase tracking-[0.14em] text-[#53717F]">
+                  Upfront Cash
+                </div>
+                <div className="mt-1 font-mono text-base font-bold text-[#09384E] tabular-nums">
+                  ${Math.round(dossier.budgetAndKitty.totalUpfrontCashUsd).toLocaleString()}
+                </div>
+              </div>
+
+              <div className="rounded-xl border border-[#D4D7C5] bg-[#F2F4E7]/85 p-3">
+                <div className="font-mono text-[9px] font-bold uppercase tracking-[0.14em] text-[#1B7A5E]">
+                  Refundable Bonds
+                </div>
+                <div className="mt-1 font-mono text-base font-bold text-[#1B7A5E] tabular-nums">
+                  {dossier.budgetAndKitty.totalRefundableDepositsUsd > 0
+                    ? `-$${Math.round(dossier.budgetAndKitty.totalRefundableDepositsUsd).toLocaleString()}`
+                    : '$0'}
+                </div>
+                {dossier.budgetAndKitty.totalRefundProcessingFeesUsd > 0 && (
+                  <div className="font-mono text-[9px] text-[#6E521F] tabular-nums">
+                    +${dossier.budgetAndKitty.totalRefundProcessingFeesUsd.toFixed(0)} proc. fee
+                  </div>
+                )}
+              </div>
+
+              <div className="rounded-xl border border-[#D4D7C5] bg-[#F2F4E7]/85 p-3">
+                <div className="font-mono text-[9px] font-bold uppercase tracking-[0.14em] text-[#53717F]">
+                  Per-Crew Share
+                </div>
+                <div className="mt-1 font-mono text-base font-bold text-[#09384E] tabular-nums">
+                  ${Math.round(dossier.budgetAndKitty.costPerCrewTotalUsd).toLocaleString()}
+                </div>
+              </div>
+
+              <div className="rounded-xl border border-[#D4D7C5] bg-[#F2F4E7]/85 p-3">
+                <div className="font-mono text-[9px] font-bold uppercase tracking-[0.14em] text-[#6E521F]">
+                  Per-Crew / Day
+                </div>
+                <div className="mt-1 font-mono text-base font-bold text-[#09384E] tabular-nums">
+                  ${dossier.budgetAndKitty.costPerCrewPerDayUsd.toFixed(2)}
+                </div>
+                <div className="font-mono text-[9px] text-[#53717F] tabular-nums">
+                  {dossier.budgetAndKitty.activeCruisingDays} active days
+                </div>
+              </div>
+
+              <div className="rounded-xl border border-[#D4D7C5] bg-[#F2F4E7]/85 p-3">
+                <div className="font-mono text-[9px] font-bold uppercase tracking-[0.14em] text-[#53717F]">
+                  Cost / NM
+                </div>
+                <div className="mt-1 font-mono text-base font-bold text-[#09384E] tabular-nums">
+                  ${dossier.budgetAndKitty.costPerNmUsd.toFixed(2)}
+                </div>
+              </div>
+            </div>
+
+            {/* Itemized Budget Ledger Table */}
+            <div className="space-y-2">
+              <h3 className="font-mono text-[11px] font-bold uppercase tracking-[0.14em] text-[#09384E]">
+                Categorized Tariffs, Bonds &amp; Operating Ledger ({dossier.budgetAndKitty.lineItems.length} items)
+              </h3>
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse text-xs print:text-[10px]">
+                  <thead>
+                    <tr className="border-b border-[#D4D7C5] font-mono text-[10px] print:text-[9px] uppercase tracking-[0.12em] text-[#53717F]">
+                      <th className="py-2 pr-2">Line Item</th>
+                      <th className="py-2 pr-2">Source</th>
+                      <th className="py-2 pr-2 text-right">Upfront</th>
+                      <th className="py-2 pr-2 text-right">Refundable</th>
+                      <th className="py-2 text-right">Est. Net</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#D4D7C5]/60 text-[11px] print:text-[10px]">
+                    {dossier.budgetAndKitty.lineItems.map((item) => (
+                      <tr key={item.id} className="print-avoid-break">
+                        <td className="py-2 pr-2">
+                          <div className="font-bold text-[#09384E]">{item.label}</div>
+                          <div className="font-mono text-[10px] print:text-[9px] text-[#53717F] tabular-nums">
+                            {item.quantityLabel}
+                          </div>
+                        </td>
+                        <td className="py-2 pr-2 font-mono text-[9px] font-bold uppercase whitespace-nowrap print:whitespace-normal">
+                          <span
+                            className={
+                              item.source === 'published-tariff'
+                                ? 'text-[#1B576E]'
+                                : 'text-[#6E521F]'
+                            }
+                          >
+                            {item.source === 'published-tariff'
+                              ? `PUBLISHED ${dossier.budgetAndKitty.tariffYear} TARIFF`
+                              : 'ESTIMATED RATE'}
+                          </span>
+                        </td>
+                        <td className="py-2 pr-2 text-right font-mono tabular-nums whitespace-nowrap">
+                          ${item.upfrontUsd.toFixed(2)}
+                        </td>
+                        <td className="py-2 pr-2 text-right font-mono tabular-nums whitespace-nowrap print:whitespace-normal text-[#1B7A5E]">
+                          {item.refundableDepositUsd > 0
+                            ? `-$${item.refundableDepositUsd.toFixed(2)}${
+                                item.refundProcessingFeeUsd && item.refundProcessingFeeUsd > 0
+                                  ? ` (+$${item.refundProcessingFeeUsd.toFixed(0)} fee)`
+                                  : ''
+                              }`
+                            : '—'}
+                        </td>
+                        <td className="py-2 text-right font-mono font-bold tabular-nums whitespace-nowrap text-[#09384E]">
+                          ${item.netUsd.toFixed(2)}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                  <tfoot>
+                    <tr className="border-t-2 border-[#09384E] bg-[#F2F4E7]/85 font-mono text-[11px] print:text-[10px] font-bold text-[#09384E] tabular-nums">
+                      <td className="py-2 pr-2" colSpan={2}>
+                        EXACT IDENTITY: UPFRONT - REFUNDABLE
+                        {dossier.budgetAndKitty.totalRefundProcessingFeesUsd > 0
+                          ? ` + $${dossier.budgetAndKitty.totalRefundProcessingFeesUsd.toFixed(2)} FEES`
+                          : ''}{' '}
+                        = NET
+                      </td>
+                      <td className="py-2 pr-2 text-right whitespace-nowrap">
+                        ${dossier.budgetAndKitty.totalUpfrontCashUsd.toFixed(2)}
+                      </td>
+                      <td className="py-2 pr-2 text-right whitespace-nowrap text-[#1B7A5E]">
+                        {dossier.budgetAndKitty.totalRefundableDepositsUsd > 0
+                          ? `-$${dossier.budgetAndKitty.totalRefundableDepositsUsd.toFixed(2)}`
+                          : '$0.00'}
+                      </td>
+                      <td className="py-2 text-right whitespace-nowrap">
+                        ${dossier.budgetAndKitty.totalNetCostUsd.toFixed(2)}
+                      </td>
+                    </tr>
+                  </tfoot>
+                </table>
+              </div>
+            </div>
+
+            {/* Per-Leg Cost Breakdown Table */}
+            <div className="pt-3 border-t border-[#D4D7C5] space-y-2">
+              <h3 className="font-mono text-[11px] font-bold uppercase tracking-[0.14em] text-[#09384E]">
+                Per-Leg Direct Operating Costs ({dossier.budgetAndKitty.legBreakdown.length} Legs)
+              </h3>
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse text-xs print:text-[10px]">
+                  <thead>
+                    <tr className="border-b border-[#D4D7C5] font-mono text-[10px] print:text-[9px] uppercase tracking-[0.12em] text-[#53717F]">
+                      <th className="py-2 pr-2">Leg</th>
+                      <th className="py-2 pr-2 text-right">NM</th>
+                      <th className="py-2 pr-2 text-right">Diesel</th>
+                      <th className="py-2 pr-2 text-right">Fuel USD</th>
+                      <th className="py-2 pr-2 text-right">Slips (m/a)</th>
+                      <th className="py-2 pr-2 text-right">Tolls &amp; Permits</th>
+                      <th className="py-2 text-right">Direct Net</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#D4D7C5]/60 font-mono text-[11px] print:text-[10px] tabular-nums">
+                    {dossier.budgetAndKitty.legBreakdown.map((leg) => (
+                      <tr key={`dossier-leg-budget-${leg.legNumber}-${leg.edgeId}`} className="print-avoid-break">
+                        <td className="py-2 pr-2 font-sans font-semibold text-[#09384E]">
+                          L{String(leg.legNumber).padStart(2, '0')}: {leg.fromName} &rarr; {leg.toName}
+                        </td>
+                        <td className="py-2 pr-2 text-right whitespace-nowrap">
+                          {Math.round(leg.distanceNM).toLocaleString()}
+                        </td>
+                        <td className="py-2 pr-2 text-right whitespace-nowrap print:whitespace-normal">
+                          {Math.round(leg.fuelLiters).toLocaleString()} L
+                        </td>
+                        <td className="py-2 pr-2 text-right whitespace-nowrap">
+                          ${leg.fuelUsd.toFixed(2)}
+                        </td>
+                        <td className="py-2 pr-2 text-right whitespace-nowrap print:whitespace-normal">
+                          ${leg.marinaSlipUsd.toFixed(2)} ({leg.marinaNights}m/{leg.anchorNights}a)
+                        </td>
+                        <td className="py-2 pr-2 text-right whitespace-nowrap">
+                          {leg.tollsAndPermitsUsd > 0 ? `$${leg.tollsAndPermitsUsd.toFixed(2)}` : '—'}
+                        </td>
+                        <td className="py-2 text-right font-bold whitespace-nowrap text-[#09384E]">
+                          ${leg.legNetTotalUsd.toFixed(2)}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <p className="text-[11px] text-[#53717F] leading-relaxed">
+                {dossier.budgetAndKitty.disclaimer}
+              </p>
+            </div>
+          </section>
+        )}
+
+        {/* SECTION 08 — OFFSHORE WATCH BILL & PRE-DEPARTURE READINESS CHECKLIST */}
+        {showWatchAndChecklist && (
+          <section
+            aria-label="Section 8: Offshore Watch Bill and Pre-Departure Readiness Checklist"
+            className="print-break-before rounded-2xl border border-[#D4D7C5] bg-[#FAFBF4] p-5 sm:p-6 space-y-5 print:rounded-none print:border-x-0 print:border-t print:border-b-0 print:px-0 print:py-4"
+          >
+            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2 border-b border-[#D4D7C5] pb-3">
+              <div>
+                <p className="font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-[#8C6B2C]">
+                  SECTION 08 &bull; OFFSHORE WATCH BILL &amp; PRE-DEPARTURE READINESS CHECKLIST
+                </p>
+                <h2 className="mt-1 font-display text-2xl sm:text-3xl tracking-[0.04em] uppercase leading-none text-[#09384E] flex items-center gap-2">
+                  <ShieldCheck className="h-5 w-5 text-[#1B576E]" aria-hidden="true" />
+                  <span>Cockpit Watch Rotation &amp; Countdown Sign-Off</span>
+                </h2>
+              </div>
+              <span className="font-mono text-[11px] font-bold text-[#09384E] tabular-nums">
+                Readiness: {dossier.watchBillAndReadiness.completionPct}% Ready ·{' '}
+                {dossier.watchBillAndReadiness.qualifyingLegsCount} Offshore Legs
+              </span>
+            </div>
+
+            {/* Watch Bill Summary KPIs */}
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+              <div className="rounded-xl border border-[#D4D7C5] bg-[#F2F4E7] p-3 print-avoid-break">
+                <p className="font-mono text-[9px] font-bold uppercase tracking-[0.14em] text-[#6E521F]">
+                  Active Passage Leg
+                </p>
+                <p className="mt-1 font-sans text-xs font-bold text-[#09384E] leading-snug">
+                  {dossier.watchBillAndReadiness.activeLegLabel}
+                </p>
+              </div>
+              <div className="rounded-xl border border-[#D4D7C5] bg-[#F2F4E7] p-3 print-avoid-break">
+                <p className="font-mono text-[9px] font-bold uppercase tracking-[0.14em] text-[#6E521F]">
+                  Watch System
+                </p>
+                <p className="mt-1 font-sans text-xs font-bold text-[#09384E] leading-snug">
+                  {dossier.watchBillAndReadiness.watchBill.systemLabel}
+                </p>
+                <p className="mt-0.5 font-mono text-[10px] text-[#53717F]">
+                  {dossier.watchBillAndReadiness.watchBill.rotatesDaily
+                    ? 'Rotates daily'
+                    : 'Fixed daily clock'}
+                </p>
+              </div>
+              <div className="rounded-xl border border-[#D4D7C5] bg-[#F2F4E7] p-3 print-avoid-break">
+                <p className="font-mono text-[9px] font-bold uppercase tracking-[0.14em] text-[#6E521F]">
+                  Watchstanders
+                </p>
+                <p className="mt-1 font-sans text-xs font-bold text-[#09384E] leading-snug">
+                  {dossier.watchBillAndReadiness.watchBill.activeWatchstanders.join(', ')}
+                </p>
+                {dossier.watchBillAndReadiness.watchBill.floatingSkipper && (
+                  <p className="mt-0.5 font-mono text-[10px] text-[#8C6B2C]">
+                    Floating Skipper: {dossier.watchBillAndReadiness.watchBill.floatingSkipper}
+                  </p>
+                )}
+              </div>
+              <div className="rounded-xl border border-[#D4D7C5] bg-[#F2F4E7] p-3 print-avoid-break">
+                <p className="font-mono text-[9px] font-bold uppercase tracking-[0.14em] text-[#6E521F]">
+                  Ship&apos;s Clock
+                </p>
+                <p className="mt-1 font-display text-xl tracking-[0.04em] text-[#09384E] tabular-nums">
+                  {dossier.watchBillAndReadiness.watchBill.timezoneLabel}
+                </p>
+                <p className="font-mono text-[10px] text-[#53717F] tabular-nums">
+                  24h continuous coverage
+                </p>
+              </div>
+            </div>
+
+            {dossier.watchBillAndReadiness.watchBill.advisories.length > 0 && (
+              <div className="rounded-xl border border-[#C39F58] bg-[#F2F4E7] p-3 space-y-1 print-avoid-break">
+                <p className="font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-[#6E521F]">
+                  Watch Rotation Advisories
+                </p>
+                <ul className="space-y-1 text-xs text-[#2D4E5E]">
+                  {dossier.watchBillAndReadiness.watchBill.advisories.map(
+                    (adv, idx) => (
+                      <li key={`dossier-wb-adv-${idx}`}>{adv}</li>
+                    )
+                  )}
+                </ul>
+              </div>
+            )}
+
+            {/* 3-Day Offshore Watch Timetable */}
+            <div className="space-y-3">
+              <h3 className="font-mono text-[11px] font-bold uppercase tracking-[0.14em] text-[#09384E]">
+                3-Day Offshore Watch Rotation Schedule (UTC &amp;{' '}
+                {dossier.watchBillAndReadiness.watchBill.timezoneLabel})
+              </h3>
+              <div className="grid grid-cols-1 gap-3">
+                {dossier.watchBillAndReadiness.watchBill.days.map((day) => (
+                  <div
+                    key={`dossier-wb-day-${day.dayNumber}`}
+                    className="rounded-xl border border-[#D4D7C5] bg-[#FAFBF4] overflow-hidden print-avoid-break"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2 bg-[#F2F4E7] px-3 py-2 border-b border-[#D4D7C5]">
+                      <span className="font-mono text-[10px] font-bold uppercase tracking-[0.12em] text-[#09384E]">
+                        {day.dayLabel}
+                      </span>
+                      <span className="font-mono text-[10px] text-[#2D4E5E] tabular-nums">
+                        {Object.entries(day.hoursByWatchstander)
+                          .map(([name, hrs]) => `${name}: ${hrs}h`)
+                          .join(' · ')}
+                      </span>
+                    </div>
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-left border-collapse text-xs print:text-[10px]">
+                        <thead>
+                          <tr className="border-b border-[#D4D7C5] font-mono text-[10px] print:text-[9px] uppercase tracking-[0.12em] text-[#53717F]">
+                            <th className="py-1.5 px-2.5 print:px-1.5">UTC</th>
+                            <th className="py-1.5 px-2.5 print:px-1.5">Local Time</th>
+                            <th className="py-1.5 px-2.5 print:px-1.5">On Watch</th>
+                            <th className="py-1.5 px-2.5 print:px-1.5">Standby</th>
+                            <th className="py-1.5 px-2.5 print:px-1.5 text-right">Shift</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-[#D4D7C5]/60">
+                          {day.slots.map((slot) => (
+                            <tr key={`dossier-day-${day.dayNumber}-slot-${slot.slotIndex}`}>
+                              <td className="py-1.5 px-2.5 print:px-1.5 font-mono font-bold text-[#09384E] tabular-nums whitespace-nowrap print:whitespace-normal">
+                                {slot.utcWindowLabel}
+                              </td>
+                              <td className="py-1.5 px-2.5 print:px-1.5 font-mono text-[#2D4E5E] tabular-nums whitespace-nowrap print:whitespace-normal">
+                                {slot.localWindowLabel}
+                              </td>
+                              <td className="py-1.5 px-2.5 print:px-1.5 font-sans font-bold text-[#09384E]">
+                                {slot.onWatch.join(' + ')}
+                              </td>
+                              <td className="py-1.5 px-2.5 print:px-1.5 font-sans text-[#2D4E5E]">
+                                {slot.standbyBuddy}
+                              </td>
+                              <td className="py-1.5 px-2.5 print:px-1.5 text-right whitespace-nowrap print:whitespace-normal">
+                                <span
+                                  className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-mono text-[9px] font-bold uppercase ${
+                                    slot.isNightWatch
+                                      ? 'bg-[#09384E] text-[#FAFBF4]'
+                                      : 'bg-[#F2F4E7] border border-[#D4D7C5] text-[#09384E]'
+                                  }`}
+                                >
+                                  {slot.isNightWatch ? (
+                                    <Moon className="h-2.5 w-2.5 text-[#C39F58]" aria-hidden="true" />
+                                  ) : (
+                                    <Sun className="h-2.5 w-2.5 text-[#8C6B2C]" aria-hidden="true" />
+                                  )}
+                                  <span>
+                                    {slot.isDogWatch
+                                      ? 'Dog'
+                                      : slot.isNightWatch
+                                        ? 'Night'
+                                        : 'Day'}
+                                  </span>
+                                </span>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Pre-Departure Readiness Countdown Checklist */}
+            <div className="pt-3 border-t border-[#D4D7C5] space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 className="font-mono text-[11px] font-bold uppercase tracking-[0.14em] text-[#09384E]">
+                  Pre-Departure Safety, Customs &amp; Systems Countdown Checklist (
+                  {dossier.watchBillAndReadiness.checklist.length} Items)
+                </h3>
+                <span className="font-mono text-[10px] font-bold text-[#1B7A5E] tabular-nums">
+                  {dossier.watchBillAndReadiness.completionPct}% Signed Off
+                </span>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                {COUNTDOWN_BUCKETS.map((bucket) => {
+                  const bucketItems =
+                    dossier.watchBillAndReadiness.checklist.filter(
+                      (item) => item.bucket === bucket
+                    );
+                  if (bucketItems.length === 0) return null;
+                  const meta = COUNTDOWN_BUCKET_META[bucket];
+                  return (
+                    <div
+                      key={`dossier-bucket-${bucket}`}
+                      className="rounded-xl border border-[#D4D7C5] bg-[#FAFBF4] overflow-hidden print-avoid-break"
+                    >
+                      <div className="bg-[#F2F4E7] px-3 py-2 border-b border-[#D4D7C5]">
+                        <p className="font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-[#6E521F]">
+                          {meta.label}
+                        </p>
+                      </div>
+                      <ul className="divide-y divide-[#D4D7C5]/60">
+                        {bucketItems.map((item) => {
+                          const st =
+                            dossier.watchBillAndReadiness.checklistStatus[item.id];
+                          const isDone = Boolean(st?.checked);
+                          return (
+                            <li
+                              key={`dossier-chk-${item.id}`}
+                              className="flex items-start gap-2 px-3 py-2 text-xs print:text-[10px]"
+                            >
+                              {isDone ? (
+                                <CheckSquare
+                                  className="h-4 w-4 text-[#1B7A5E] shrink-0 mt-0.5"
+                                  aria-hidden="true"
+                                />
+                              ) : (
+                                <Square
+                                  className="h-4 w-4 text-[#53717F] shrink-0 mt-0.5"
+                                  aria-hidden="true"
+                                />
+                              )}
+                              <div className="min-w-0 flex-1">
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  <span
+                                    className={`font-sans font-bold ${
+                                      isDone ? 'text-[#53717F]' : 'text-[#09384E]'
+                                    }`}
+                                  >
+                                    {item.title}
+                                  </span>
+                                  <span className="font-mono text-[9px] uppercase text-[#8C6B2C]">
+                                    [{item.sourceLabel}]
+                                  </span>
+                                  {isDone && st?.checkedByHandle && (
+                                    <span className="font-mono text-[9px] font-bold text-[#1B7A5E]">
+                                      Signed @{st.checkedByHandle}
+                                    </span>
+                                  )}
+                                </div>
+                                <p className="text-[11px] print:text-[9px] text-[#2D4E5E] leading-snug mt-0.5">
+                                  {item.detail}
+                                </p>
+                              </div>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          </section>
+        )}
       </div>
     </article>
   );

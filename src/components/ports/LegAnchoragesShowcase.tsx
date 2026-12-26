@@ -35,7 +35,7 @@ const CoastalStopCoveMap = dynamic(() => import('./CoastalStopCoveMap'), {
   loading: () => (
     <div className="flex h-full w-full items-center justify-center bg-[#E3F0F0]">
       <div className="flex items-center gap-2 rounded-full border border-[#B08B4B] bg-[#09384E] px-3.5 py-1.5 font-mono text-[11px] text-[#FAFBF4]">
-        <Globe className="h-3.5 w-3.5 animate-spin text-[#C39F58]" aria-hidden="true" />
+        <Globe className="h-3.5 w-3.5 animate-spin text-[#E5CC8F]" aria-hidden="true" />
         <span>Loading 3D Satellite Cove&hellip;</span>
       </div>
     </div>

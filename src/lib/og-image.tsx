@@ -441,7 +441,7 @@ export function renderFlagshipOgImage(): ImageResponse {
               {[
                 { label: 'DISTANCE', value: '9,350 NM', accent: '#FAFBF4' },
                 { label: 'ROUTE', value: '12 MILESTONES', accent: '#DFBE76' },
-                { label: 'HAVENS', value: '36+ ANCHORAGES', accent: '#7BE4C4' },
+                { label: 'HAVENS', value: '36+ ANCHORAGES', accent: '#CBE3E6' },
               ].map((stat) => (
                 <div
                   key={stat.label}
@@ -583,7 +583,7 @@ export function renderFlagshipOgImage(): ImageResponse {
                     fontFamily: 'JetBrains Mono',
                     fontSize: '10px',
                     letterSpacing: '0.12em',
-                    color: '#7BE4C4',
+                    color: '#CBE3E6',
                   }}
                 >
                   LIVE NOW
@@ -769,7 +769,7 @@ export function renderPortOgImage(port: CanonicalPort): ImageResponse {
                   fontSize: '13px',
                   fontWeight: 700,
                   letterSpacing: '0.15em',
-                  color: '#7BE4C4',
+                  color: '#E5CC8F',
                   textTransform: 'uppercase',
                   marginBottom: '8px',
                 }}
@@ -980,7 +980,7 @@ export function renderPortOgImage(port: CanonicalPort): ImageResponse {
                   fontFamily: 'JetBrains Mono',
                   fontSize: '11px',
                   letterSpacing: '0.08em',
-                  color: '#7BE4C4',
+                  color: '#CBE3E6',
                   marginTop: '6px',
                 }}
               >

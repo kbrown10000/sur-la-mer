@@ -999,7 +999,7 @@ export default function LegRouteMap({
       )}
 
       {/* Main Chart Viewport (Explicit Height Required for MapLibre & CoastalStopCoveMap) */}
-      <div className="relative h-[430px] sm:h-[480px] w-full bg-[#E3F0F0]">
+      <div className="relative h-[380px] sm:h-[420px] lg:h-[clamp(420px,calc(100dvh-260px),560px)] w-full bg-[#E3F0F0]">
         {show3DCove && canView3DCove && inspectedStop ? (
           isInspectedInCoastalGuide && coastalLegGuide ? (
             <CoastalStopCoveMap
@@ -1266,7 +1266,7 @@ export default function LegRouteMap({
               value={pinName}
               onChange={(e) => setPinName(e.target.value)}
               placeholder="Cove / Anchorage Name *"
-              className="sm:col-span-5 rounded-lg border border-[#D4D7C5] bg-[#FAFBF4] px-3 py-2 text-xs text-[#09384E] focus:outline-none focus:border-[#1B576E] focus-visible:ring-2 focus-visible:ring-[#1B576E]/30"
+              className="sm:col-span-5 rounded-lg border border-[#D4D7C5] bg-[#FAFBF4] px-3 py-2 text-xs text-[#09384E] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E]/35 focus:border-[#1B576E]"
             />
             <input
               type="number"
@@ -1275,7 +1275,7 @@ export default function LegRouteMap({
               value={pinDepthFt}
               onChange={(e) => setPinDepthFt(e.target.value)}
               placeholder="Depth (ft)"
-              className="sm:col-span-2 rounded-lg border border-[#D4D7C5] bg-[#FAFBF4] px-3 py-2 text-xs font-mono tabular-nums text-[#09384E] focus:outline-none focus:border-[#1B576E] focus-visible:ring-2 focus-visible:ring-[#1B576E]/30"
+              className="sm:col-span-2 rounded-lg border border-[#D4D7C5] bg-[#FAFBF4] px-3 py-2 text-xs font-mono tabular-nums text-[#09384E] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E]/35 focus:border-[#1B576E]"
             />
             <input
               type="text"
@@ -1283,7 +1283,7 @@ export default function LegRouteMap({
               value={pinShelterNote}
               onChange={(e) => setPinShelterNote(e.target.value)}
               placeholder="Shelter / holding (optional)"
-              className="sm:col-span-5 rounded-lg border border-[#D4D7C5] bg-[#FAFBF4] px-3 py-2 text-xs text-[#09384E] focus:outline-none focus:border-[#1B576E] focus-visible:ring-2 focus-visible:ring-[#1B576E]/30"
+              className="sm:col-span-5 rounded-lg border border-[#D4D7C5] bg-[#FAFBF4] px-3 py-2 text-xs text-[#09384E] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E]/35 focus:border-[#1B576E]"
             />
           </div>
 
@@ -1294,7 +1294,7 @@ export default function LegRouteMap({
               value={pinVibeNote}
               onChange={(e) => setPinVibeNote(e.target.value)}
               placeholder="Why stop here? (surf break, fish tacos, great sunset...)"
-              className="flex-1 min-w-0 rounded-lg border border-[#D4D7C5] bg-[#FAFBF4] px-3 py-2 text-xs text-[#09384E] focus:outline-none focus:border-[#1B576E] focus-visible:ring-2 focus-visible:ring-[#1B576E]/30"
+              className="flex-1 min-w-0 rounded-lg border border-[#D4D7C5] bg-[#FAFBF4] px-3 py-2 text-xs text-[#09384E] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E]/35 focus:border-[#1B576E]"
             />
             <button
               type="submit"

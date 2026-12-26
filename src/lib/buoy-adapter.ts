@@ -11,6 +11,8 @@
  *   graceful fallback (`null`) on any network, timeout, HTTP, or parse error.
  */
 
+import type { BuoyObservationWithFreshness } from '@/types/weather-router';
+
 export interface InlandBuoyObservation {
   stationId: string;
   source: 'NOAA NDBC' | 'Environment Canada';
@@ -52,6 +54,99 @@ export const ALLOWED_BUOY_HOSTS: ReadonlySet<string> = new Set([
 const ALL_ALLOWLISTED_STATION_IDS: ReadonlySet<string> = new Set(
   Object.values(INLAND_BUOY_STATION_ALLOWLIST).flat()
 );
+
+/**
+ * Environment Canada (MSC) buoy stations distributed via NOAA NDBC realtime2 feeds.
+ * Used for accurate agency attribution across Great Lakes and Atlantic Canada stations.
+ */
+export const ENVIRONMENT_CANADA_STATION_IDS: ReadonlySet<string> = new Set([
+  '45159',
+  '45135',
+  '45142',
+  '45138',
+  '44258',
+  '44137',
+  '44150',
+  '44139',
+  '44251',
+]);
+
+/**
+ * Additive 22-node regional NOAA NDBC & Environment Canada buoy allowlist keyed strictly
+ * by canonical NavNode ID for corridor departure-window telemetry.
+ * Existing inland allowlist & buildNdbcStationUrl remain strictly locked for /api/marine-weather.
+ */
+export const REGIONAL_BUOY_STATION_ALLOWLIST: Readonly<
+  Record<string, readonly string[]>
+> = Object.freeze({
+  // Great Lakes (5)
+  toronto: Object.freeze(['45159', '45012']),
+  kingston: Object.freeze(['45135', '45012']),
+  'oswego-ny': Object.freeze(['45012']),
+  'welland-canal': Object.freeze(['45159', '45142']),
+  'chicago-monroe': Object.freeze(['45007', '45174']),
+  // US Pacific & Hawaii (2)
+  'santa-barbara': Object.freeze(['46053', '46054']),
+  'honolulu-hawaii': Object.freeze(['51201', '51001']),
+  // US Gulf / East Coast / Bermuda / Caribbean (11)
+  miami: Object.freeze(['FWYF1', '41114']),
+  'key-west': Object.freeze(['SANF1', 'KYWF1']),
+  'tampa-bay': Object.freeze(['42036', '42099']),
+  'mobile-al': Object.freeze(['42012', '42040']),
+  'norfolk-va': Object.freeze(['44014', '44099']),
+  'new-york-harbor': Object.freeze(['44025', '44065']),
+  'bar-harbor-maine': Object.freeze(['44027', '44034']),
+  bermuda: Object.freeze(['41049']),
+  'tortola-bvi': Object.freeze(['41052', '41043']),
+  'st-martin': Object.freeze(['41040']),
+  antigua: Object.freeze(['41040']),
+  // Atlantic Canada (4)
+  halifax: Object.freeze(['44258', '44137']),
+  'cabot-strait': Object.freeze(['44150', '44139']),
+  'st-johns-newfoundland': Object.freeze(['44139', '44251']),
+  tadoussac: Object.freeze(['45138']),
+});
+
+export const ALL_REGIONAL_BUOY_STATION_IDS: ReadonlySet<string> = new Set(
+  Object.values(REGIONAL_BUOY_STATION_ALLOWLIST).flat()
+);
+
+const BUOY_STATION_NAMES: Readonly<Record<string, string>> = Object.freeze({
+  '45159': 'Western Lake Ontario',
+  '45012': 'East Lake Ontario (Oswego)',
+  '45135': 'Prince Edward Point',
+  '45142': 'Port Colborne (East Lake Erie)',
+  '45007': 'South Lake Michigan',
+  '45174': 'Wilmette / Chicago Nearshore',
+  '46053': 'East Santa Barbara Channel',
+  '46054': 'West Santa Barbara Channel',
+  '51201': 'Waimea Bay, Oahu',
+  '51001': 'NW Hawaii Offshore',
+  FWYF1: 'Fowey Rocks, Miami',
+  '41114': 'Fort Pierce Offshore',
+  SANF1: 'Sand Key Reef, Key West',
+  KYWF1: 'Key West Harbor',
+  '42036': 'West Tampa Offshore',
+  '42099': 'Offshore St. Petersburg',
+  '42012': 'Orange Beach / Mobile Offshore',
+  '42040': 'Luke Offshore Platform',
+  '44014': 'Virginia Beach Offshore',
+  '44099': 'Cape Henry, VA',
+  '44025': 'Long Island / NY Bight',
+  '44065': 'New York Harbor Entrance',
+  '44027': 'Jonesport / Gulf of Maine',
+  '44034': 'Eastern Maine Shelf',
+  '41049': 'South Bermuda Offshore',
+  '41052': 'South of St. John, VI',
+  '41043': 'NE Puerto Rico / Virgin Pass',
+  '41040': 'North Equatorial / Leeward Basin',
+  '44258': 'Halifax Harbour',
+  '44137': 'East Scotian Slope',
+  '44150': 'La Have Bank / Cabot Approach',
+  '44139': 'Banquereau Bank',
+  '44251': 'Nickerson Bank (Grand Banks)',
+  '45138': 'Mont-Louis / St. Lawrence Estuary',
+});
 
 const STATION_ID_REGEX = /^[A-Za-z0-9]{4,8}$/;
 const BUOY_FETCH_TIMEOUT_MS = 4000;
@@ -262,7 +357,9 @@ export function parseNdbcRealtimeText(
 
     return {
       stationId,
-      source: stationId === '45159' || stationId === '45135' ? 'Environment Canada' : 'NOAA NDBC',
+      source: ENVIRONMENT_CANADA_STATION_IDS.has(stationId)
+        ? 'Environment Canada'
+        : 'NOAA NDBC',
       observedAt: observedDate.toISOString(),
       waveHeightFt,
       wavePeriodSec,
@@ -323,3 +420,95 @@ export async function fetchInlandBuoyObservation(
 }
 
 export const fetchGreatLakesBuoyObservation = fetchInlandBuoyObservation;
+
+/**
+ * Returns the regional NOAA NDBC / Environment Canada buoy station IDs for any of the 22
+ * allowlisted NavNode IDs, safely rejecting prototype keys (`__proto__`, `constructor`, etc.).
+ */
+export function getNodeBuoyStations(nodeId: string): readonly string[] {
+  if (typeof nodeId !== 'string') return [];
+  const key = nodeId.trim();
+  if (!key || !Object.prototype.hasOwnProperty.call(REGIONAL_BUOY_STATION_ALLOWLIST, key)) {
+    return [];
+  }
+  return REGIONAL_BUOY_STATION_ALLOWLIST[key] ?? [];
+}
+
+/**
+ * Constructs and host-validates an NDBC real-time text feed URL for any station in
+ * `ALL_REGIONAL_BUOY_STATION_IDS` (keeps legacy `buildNdbcStationUrl` strictly locked to inland stations).
+ */
+export function buildRegionalNdbcStationUrl(stationId: string): string | null {
+  if (
+    typeof stationId !== 'string' ||
+    !STATION_ID_REGEX.test(stationId) ||
+    !ALL_REGIONAL_BUOY_STATION_IDS.has(stationId)
+  ) {
+    return null;
+  }
+  const url = new URL(`https://www.ndbc.noaa.gov/data/realtime2/${stationId}.txt`);
+  if (url.protocol !== 'https:' || !ALLOWED_BUOY_HOSTS.has(url.hostname)) {
+    return null;
+  }
+  return url.toString();
+}
+
+/**
+ * Fetches the latest fresh regional NOAA NDBC / Environment Canada buoy observation for a
+ * canonical `NavNode.id`. Automatically rejects stale winter hauled-out buoy readings whose
+ * observation age exceeds `maxAgeHours` (default 6h) so stale autumn timestamps never appear live.
+ */
+export async function fetchNodeBuoyObservation(
+  nodeId: string,
+  maxAgeHours = 6,
+  nowMs: number = Date.now()
+): Promise<BuoyObservationWithFreshness | null> {
+  const candidates = getNodeBuoyStations(nodeId);
+  if (candidates.length === 0) return null;
+
+  const safeMaxAge = Number.isFinite(maxAgeHours) && maxAgeHours > 0 ? maxAgeHours : 6;
+  const safeNowMs = Number.isFinite(nowMs) ? nowMs : Date.now();
+
+  for (const stationId of candidates) {
+    const url = buildRegionalNdbcStationUrl(stationId);
+    if (!url) continue;
+
+    try {
+      const response = await fetch(url, {
+        signal: AbortSignal.timeout(BUOY_FETCH_TIMEOUT_MS),
+        next: { revalidate: 900 },
+      });
+
+      if (!response.ok) continue;
+
+      const text = await response.text();
+      const parsed = parseNdbcRealtimeText(text, stationId);
+      if (!parsed) continue;
+
+      const observedMs = Date.parse(parsed.observedAt);
+      if (!Number.isFinite(observedMs)) continue;
+
+      // Reject bogus far-future timestamps (> 1 hour ahead of reference clock)
+      if (observedMs - safeNowMs > 3_600_000) continue;
+
+      const rawAgeHours = Math.max(0, (safeNowMs - observedMs) / 3_600_000);
+      const ageHours = round1(rawAgeHours) ?? 0;
+      const isStale = rawAgeHours > safeMaxAge;
+
+      // Skip stale winter/hauled-out buoy observations and try next allowlisted station
+      if (isStale) continue;
+
+      return {
+        ...parsed,
+        ageHours,
+        isStale: false,
+        stationName: BUOY_STATION_NAMES[stationId],
+      };
+    } catch {
+      // Silent graceful fallback to next allowlisted station or Open-Meteo marine grid
+      continue;
+    }
+  }
+
+  return null;
+}

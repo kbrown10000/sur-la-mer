@@ -16,6 +16,7 @@ import type {
   VoyageTimelineResult,
 } from '@/types/routing';
 import type { VesselEnvelope } from '@/types/yacht';
+import type { VoyageBudgetSummary } from '@/types/budget';
 import type { VoyageRegulatoryLedger } from '@/lib/regulatory-ledger';
 
 export { type ApproachLeg };
@@ -1313,7 +1314,8 @@ export function generateMultiLegFloatPlanText(
   vessel: VesselEnvelope,
   timeline?: VoyageTimelineResult,
   ledger?: VoyageRegulatoryLedger,
-  customAnchorages?: readonly PlannerAnchorage[]
+  customAnchorages?: readonly PlannerAnchorage[],
+  budgetSummary?: VoyageBudgetSummary
 ): string {
   const nodeMap = normalizeNodeMap(nodes);
   const resolvedLegs = resolveScenarioLegs(scenario, resolvedEdges, nodeMap);
@@ -1502,6 +1504,31 @@ export function generateMultiLegFloatPlanText(
     out.push('6. DESTINATION BERTHING & HARBOR NOTES');
     out.push('------------------------------------------------------------------------');
     out.push(`${destNode.name}: ${destNode.berthingNotes}`);
+  }
+
+  if (budgetSummary) {
+    out.push('');
+    out.push('7. CRUISING KITTY, VOYAGE BUDGET & PER-BERTH ESTIMATE');
+    out.push('------------------------------------------------------------------------');
+    out.push(
+      `Assumptions:     ${budgetSummary.options.crewCount} crew | ${budgetSummary.options.marinaSharePct}% marina / ${100 - budgetSummary.options.marinaSharePct}% anchor | $${budgetSummary.options.dailyFoodUsdPerPerson}/person/day galley | ${budgetSummary.options.contingencyPct}% contingency`
+    );
+    out.push(
+      `Active Days:     ${budgetSummary.activeCruisingDays} active cruising days${budgetSummary.layoverDays > 0 ? ` (${budgetSummary.layoverDays} layover storage days priced separately)` : ''}`
+    );
+    out.push(
+      `Upfront Cash:    $${budgetSummary.totalUpfrontCashUsd.toFixed(2)} | Refundable Deposits: $${budgetSummary.totalRefundableDepositsUsd.toFixed(2)} | Refund Processing Fees: $${budgetSummary.totalRefundProcessingFeesUsd.toFixed(2)}`
+    );
+    out.push(
+      `Est. Net Cost:   $${budgetSummary.totalNetCostUsd.toFixed(2)} | Per Crew: $${budgetSummary.costPerCrewTotalUsd.toFixed(2)} | Per Crew/Day Kitty: $${budgetSummary.costPerCrewPerDayUsd.toFixed(2)} | Per NM: $${budgetSummary.costPerNmUsd.toFixed(2)}`
+    );
+    for (const item of budgetSummary.lineItems) {
+      const tag = item.source === 'published-tariff' ? 'PUBLISHED 2026 TARIFF' : 'ESTIMATED RATE';
+      out.push(
+        `- [${tag}] ${item.label} (${item.quantityLabel}): Upfront $${item.upfrontUsd.toFixed(2)} | Net $${item.netUsd.toFixed(2)}`
+      );
+    }
+    out.push(`Budget Notice:   ${budgetSummary.disclaimer}`);
   }
 
   out.push('========================================================================');

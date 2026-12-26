@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import * as maplibregl from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import {
@@ -69,6 +69,7 @@ import type {
   VoyageTimelineResult,
   WaterType,
 } from '@/types/routing';
+import type { CorridorSamplePoint } from '@/types/weather-router';
 import type { VesselEnvelope } from '@/types/yacht';
 import type {
   Feature,
@@ -119,6 +120,9 @@ export interface VoyageCorridorMapProps {
   pinDropMode?: boolean;
   onMapClickPin?: (lat: number, lon: number) => void;
   onInspectStop?: (stop: CorridorAnchorageCatalogItem) => void;
+  liveWeatherSamplePoints?: CorridorSamplePoint[];
+  previewMonth?: number | null;
+  onPreviewMonthChange?: (month: number | null) => void;
 }
 
 type MapMode = '3d-globe' | '2d-nautical';
@@ -133,6 +137,7 @@ const BLOCKED_CORRIDORS_SOURCE_ID = 'voyage-blocked-corridors';
 const ACTIVE_TRACKS_SOURCE_ID = 'voyage-active-tracks';
 const MARKERS_SOURCE_ID = 'voyage-choke-port-markers';
 const CUSTOM_PINS_SOURCE_ID = 'voyage-custom-pins-source';
+const WEATHER_SAMPLES_SOURCE_ID = 'voyage-weather-samples-source';
 
 const BLOCKED_REFERENCE_IDS = [
   'miami-to-norfolk-icw',
@@ -514,6 +519,39 @@ function buildCustomPinsGeoJSON(
   return { type: 'FeatureCollection', features };
 }
 
+interface WeatherSampleFeatureProperties {
+  label: string;
+  cumulativeNM: number;
+  bearingDeg: number;
+  coordsLabel: string;
+  modeLabel: string;
+}
+
+function buildWeatherSamplesGeoJSON(
+  points?: CorridorSamplePoint[]
+): FeatureCollection<Point, WeatherSampleFeatureProperties> {
+  if (!points || points.length === 0) {
+    return { type: 'FeatureCollection', features: [] };
+  }
+  const features: Feature<Point, WeatherSampleFeatureProperties>[] = points
+    .filter((pt) => Number.isFinite(pt.lat) && Number.isFinite(pt.lon))
+    .map((pt) => ({
+      type: 'Feature',
+      geometry: {
+        type: 'Point',
+        coordinates: [pt.lon, pt.lat],
+      },
+      properties: {
+        label: pt.label,
+        cumulativeNM: pt.cumulativeNM,
+        bearingDeg: pt.bearingDeg,
+        coordsLabel: formatDDM(pt.lat, pt.lon),
+        modeLabel: pt.isInland ? 'Inland Wind Sample' : 'Marine Weather Sample',
+      },
+    }));
+  return { type: 'FeatureCollection', features };
+}
+
 export default function VoyageCorridorMap({
   activeScenario,
   comparedCandidates,
@@ -529,6 +567,9 @@ export default function VoyageCorridorMap({
   pinDropMode = false,
   onMapClickPin,
   onInspectStop,
+  liveWeatherSamplePoints,
+  previewMonth: controlledPreviewMonth,
+  onPreviewMonthChange,
 }: VoyageCorridorMapProps) {
   const scrubberId = useId();
   const mobileLayersTrayId = useId();
@@ -550,7 +591,21 @@ export default function VoyageCorridorMap({
   const [fallbackSelectedMarker, setFallbackSelectedMarker] =
     useState<MapMarkerProperties | null>(null);
 
-  const [previewMonth, setPreviewMonth] = useState<number | null>(null);
+  const isControlledPreview = onPreviewMonthChange !== undefined;
+  const [internalPreviewMonth, setInternalPreviewMonth] = useState<number | null>(null);
+  const previewMonth = isControlledPreview
+    ? (controlledPreviewMonth ?? null)
+    : internalPreviewMonth;
+  const updatePreviewMonth = useCallback(
+    (next: number | null) => {
+      if (onPreviewMonthChange) {
+        onPreviewMonthChange(next);
+      } else {
+        setInternalPreviewMonth(next);
+      }
+    },
+    [onPreviewMonthChange]
+  );
   const [isPlaying, setIsPlaying] = useState<boolean>(false);
   const [prefersReducedMotion, setPrefersReducedMotion] = useState<boolean>(false);
 
@@ -589,26 +644,33 @@ export default function VoyageCorridorMap({
   const routeDerivedYear = routeDerivedDate.getUTCFullYear();
 
   const effectiveMonth = previewMonth ?? routeDerivedMonth;
+  const effectiveMonthRef = useRef<number>(effectiveMonth);
+  effectiveMonthRef.current = effectiveMonth;
+
   const isPreviewingOverride =
     previewMonth !== null && previewMonth !== routeDerivedMonth;
 
-  // Clear preview override whenever scenario, departure date, or selected leg changes so chart stays synced
+  // In uncontrolled mode, clear preview override when route context changes.
+  // When controlled, VoyageModelerClient resets previewMonth imperatively on user actions
+  // so batched voice actions [load_voyage_preset, scrub_climatology_month(9)] never get clobbered.
   useEffect(() => {
-    setPreviewMonth(null);
+    if (!isControlledPreview) {
+      setInternalPreviewMonth(null);
+    }
     setIsPlaying(false);
-  }, [activeScenario.id, startDateIso, selectedLegIndex]);
+  }, [isControlledPreview, activeScenario.id, startDateIso, selectedLegIndex]);
 
   // Month animation timer (strictly halted when prefersReducedMotion is enabled)
   useEffect(() => {
     if (!isPlaying || prefersReducedMotion) return;
     const timer = window.setInterval(() => {
-      setPreviewMonth((prev) => {
-        const current = prev ?? routeDerivedMonth;
-        return current >= 12 ? 1 : current + 1;
-      });
+      const current = effectiveMonthRef.current;
+      const next = current >= 12 ? 1 : current + 1;
+      effectiveMonthRef.current = next;
+      updatePreviewMonth(next);
     }, 1400);
     return () => window.clearInterval(timer);
-  }, [isPlaying, prefersReducedMotion, routeDerivedMonth]);
+  }, [isPlaying, prefersReducedMotion, updatePreviewMonth]);
 
   const bounds = useMemo(
     () => computeScenarioBounds(activeScenario, comparedCandidates),
@@ -712,6 +774,11 @@ export default function VoyageCorridorMap({
     return map;
   }, [selectedIntermediateStops, customAnchorages]);
 
+  const weatherSamplesData = useMemo(
+    () => buildWeatherSamplesGeoJSON(liveWeatherSamplePoints),
+    [liveWeatherSamplePoints]
+  );
+
   // Climatology & Seasonal Gate Overlay GeoJSONs (pure, memoized)
   const scenarioEdges = useMemo(() => {
     const edges: CorridorEdge[] = [];
@@ -751,6 +818,7 @@ export default function VoyageCorridorMap({
   const markersDataRef = useRef(markersData);
   const customPinsDataRef = useRef(customPinsData);
   const pinStopByIdRef = useRef(pinStopById);
+  const weatherSamplesDataRef = useRef(weatherSamplesData);
   const hazardsDataRef = useRef(hazardsData);
   const seasonalGatesDataRef = useRef(seasonalGatesData);
   const currentsDataRef = useRef(currentsData);
@@ -772,6 +840,7 @@ export default function VoyageCorridorMap({
   markersDataRef.current = markersData;
   customPinsDataRef.current = customPinsData;
   pinStopByIdRef.current = pinStopById;
+  weatherSamplesDataRef.current = weatherSamplesData;
   hazardsDataRef.current = hazardsData;
   seasonalGatesDataRef.current = seasonalGatesData;
   currentsDataRef.current = currentsData;
@@ -1121,6 +1190,23 @@ export default function VoyageCorridorMap({
           },
         });
 
+        map.addSource(WEATHER_SAMPLES_SOURCE_ID, {
+          type: 'geojson',
+          data: weatherSamplesDataRef.current,
+        });
+        map.addLayer({
+          id: 'voyage-weather-samples-circle',
+          type: 'circle',
+          source: WEATHER_SAMPLES_SOURCE_ID,
+          paint: {
+            'circle-radius': 4.5,
+            'circle-color': '#367684',
+            'circle-stroke-color': '#FAFBF4',
+            'circle-stroke-width': 1.8,
+            'circle-opacity': 0.92,
+          },
+        });
+
         map.addSource(MARKERS_SOURCE_ID, {
           type: 'geojson',
           data: markersDataRef.current,
@@ -1287,10 +1373,45 @@ export default function VoyageCorridorMap({
             .addTo(map);
         });
 
+        map.on('click', 'voyage-weather-samples-circle', (e: maplibregl.MapLayerMouseEvent) => {
+          if (pinDropModeRef.current) return;
+          const higherHits = map.queryRenderedFeatures(e.point, {
+            layers: ['voyage-markers-circle', 'voyage-custom-pins'],
+          });
+          if (higherHits.length > 0) return;
+
+          const feat = e.features?.[0];
+          if (!feat || feat.geometry.type !== 'Point') return;
+          const props = feat.properties as unknown as WeatherSampleFeatureProperties;
+          const coords = feat.geometry.coordinates as [number, number];
+          const bearingVal = Math.round(Number(props.bearingDeg || 0));
+
+          popupRef.current?.remove();
+          const html = `
+            <div class="p-3 max-w-[260px] text-[#09384E]">
+              <div class="font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-[#367684]">${escapeXml(props.modeLabel)} &bull; ${escapeXml(props.coordsLabel)}</div>
+              <div class="font-bold text-sm mt-0.5 leading-snug">${escapeXml(props.label)}</div>
+              <div class="mt-1 font-mono text-xs text-[#2D4E5E] tabular-nums">Course ${String(bearingVal).padStart(3, '0')}&deg;T</div>
+            </div>
+          `;
+          popupRef.current = new maplibregl.Popup({
+            className: 'chartroom-map-popup',
+            maxWidth: '280px',
+            offset: 10,
+          })
+            .setLngLat(coords)
+            .setHTML(html)
+            .addTo(map);
+        });
+
         map.on('click', 'voyage-active-line', (e: maplibregl.MapLayerMouseEvent) => {
           if (pinDropModeRef.current) return;
           const markerHits = map.queryRenderedFeatures(e.point, {
-            layers: ['voyage-markers-circle', 'voyage-custom-pins'],
+            layers: [
+              'voyage-markers-circle',
+              'voyage-custom-pins',
+              'voyage-weather-samples-circle',
+            ],
           });
           if (markerHits.length > 0) return;
 
@@ -1334,6 +1455,7 @@ export default function VoyageCorridorMap({
             layers: [
               'voyage-custom-pins',
               'voyage-markers-circle',
+              'voyage-weather-samples-circle',
               'voyage-active-line',
             ],
           });
@@ -1374,6 +1496,7 @@ export default function VoyageCorridorMap({
             layers: [
               'voyage-custom-pins',
               'voyage-markers-circle',
+              'voyage-weather-samples-circle',
               'voyage-active-line',
               'voyage-currents-line',
               'voyage-currents-arrows',
@@ -1411,6 +1534,7 @@ export default function VoyageCorridorMap({
             layers: [
               'voyage-custom-pins',
               'voyage-markers-circle',
+              'voyage-weather-samples-circle',
               'voyage-active-line',
               'voyage-currents-line',
               'voyage-currents-arrows',
@@ -1454,6 +1578,7 @@ export default function VoyageCorridorMap({
         const interactiveLayers = [
           'voyage-custom-pins',
           'voyage-markers-circle',
+          'voyage-weather-samples-circle',
           'voyage-active-line',
           'voyage-currents-line',
           'voyage-currents-arrows',
@@ -1646,6 +1771,21 @@ export default function VoyageCorridorMap({
     }
   }, [customPinsData, mapLoaded]);
 
+  // Effect 4B (ISOLATED): Sync live 7-day weather sample waypoints WITHOUT touching fitBounds or existing overlays
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !mapLoaded) return;
+
+    try {
+      const weatherSrc = map.getSource(WEATHER_SAMPLES_SOURCE_ID) as
+        | maplibregl.GeoJSONSource
+        | undefined;
+      weatherSrc?.setData(weatherSamplesData);
+    } catch {
+      // Non-fatal weather sample marker sync error
+    }
+  }, [weatherSamplesData, mapLoaded]);
+
   // Effect 5 (ISOLATED): Pin-drop crosshair cursor & coordinate capture while pinDropMode is active
   useEffect(() => {
     const map = mapRef.current;
@@ -1699,7 +1839,7 @@ export default function VoyageCorridorMap({
     const baseIso = startDateIso || activeScenario.defaultStartDateIso;
     const nextIso = buildShiftedIsoDate(baseIso, effectiveMonth);
     onApplyStartMonth(nextIso);
-    setPreviewMonth(null);
+    updatePreviewMonth(null);
     setIsPlaying(false);
   };
 
@@ -1744,10 +1884,11 @@ export default function VoyageCorridorMap({
           onClick={() => setShowWind((prev) => !prev)}
           className={`inline-flex items-center gap-1.5 rounded-full border font-mono font-bold uppercase tracking-[0.08em] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E] focus-visible:ring-offset-1 ${sizeClass} ${
             showWind
-              ? 'border-[#09384E] bg-[#09384E] text-[#FAFBF4]'
+              ? 'border-[#09384E] bg-[#09384E] text-[#FAFBF4] shadow-sm'
               : 'border-[#D4D7C5] bg-[#FAFBF4] text-[#53717F] hover:bg-[#E3F0F0]'
           }`}
         >
+          <span className="h-2 w-2 rounded-full bg-[#CBE3E6] shrink-0" aria-hidden="true" />
           <Wind className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
           <span>Wind</span>
         </button>
@@ -1758,10 +1899,11 @@ export default function VoyageCorridorMap({
           onClick={() => setShowCurrents((prev) => !prev)}
           className={`inline-flex items-center gap-1.5 rounded-full border font-mono font-bold uppercase tracking-[0.08em] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E] focus-visible:ring-offset-1 ${sizeClass} ${
             showCurrents
-              ? 'border-[#1B576E] bg-[#1B576E] text-[#FAFBF4]'
+              ? 'border-[#09384E] bg-[#09384E] text-[#FAFBF4] shadow-sm'
               : 'border-[#D4D7C5] bg-[#FAFBF4] text-[#53717F] hover:bg-[#E3F0F0]'
           }`}
         >
+          <span className="h-2 w-2 rounded-full bg-[#367684] shrink-0" aria-hidden="true" />
           <Waves className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
           <span>Currents</span>
         </button>
@@ -1772,10 +1914,11 @@ export default function VoyageCorridorMap({
           onClick={() => setShowHazards((prev) => !prev)}
           className={`inline-flex items-center gap-1.5 rounded-full border font-mono font-bold uppercase tracking-[0.08em] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E] focus-visible:ring-offset-1 ${sizeClass} ${
             showHazards
-              ? 'border-[#8C6B2C] bg-[#8C6B2C] text-[#FAFBF4]'
+              ? 'border-[#09384E] bg-[#09384E] text-[#FAFBF4] shadow-sm'
               : 'border-[#D4D7C5] bg-[#FAFBF4] text-[#53717F] hover:bg-[#E3F0F0]'
           }`}
         >
+          <span className="h-2 w-2 rounded-full bg-[#C39F58] shrink-0" aria-hidden="true" />
           <ShieldAlert className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
           <span>Hazards</span>
         </button>
@@ -1786,10 +1929,11 @@ export default function VoyageCorridorMap({
           onClick={() => setShowBlocked((prev) => !prev)}
           className={`inline-flex items-center gap-1.5 rounded-full border font-mono font-bold uppercase tracking-[0.08em] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E] focus-visible:ring-offset-1 ${sizeClass} ${
             showBlocked
-              ? 'border-[#D84F29]/60 bg-[#D84F29]/10 text-[#BD3F1D]'
+              ? 'border-[#09384E] bg-[#09384E] text-[#FAFBF4] shadow-sm'
               : 'border-[#D4D7C5] bg-[#FAFBF4] text-[#53717F] hover:bg-[#E3F0F0]'
           }`}
         >
+          <span className="h-2 w-2 rounded-full bg-[#D84F29] shrink-0" aria-hidden="true" />
           <Layers className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
           <span>{showBlocked ? 'Blocked On' : 'Blocked Off'}</span>
         </button>
@@ -1898,7 +2042,7 @@ export default function VoyageCorridorMap({
       </div>
 
       {/* Interactive Map Canvas OR Static SVG Hydrographic Fallback */}
-      <div className="relative h-[420px] sm:h-[480px] w-full bg-[#E3F0F0]">
+      <div className="relative h-[380px] sm:h-[420px] lg:h-[clamp(420px,calc(100dvh-250px),540px)] w-full bg-[#E3F0F0]">
         {pinDropMode && (
           <div
             role="status"
@@ -2377,7 +2521,7 @@ export default function VoyageCorridorMap({
               onChange={(e) => {
                 const next = Number(e.target.value);
                 setIsPlaying(false);
-                setPreviewMonth(next === routeDerivedMonth ? null : next);
+                updatePreviewMonth(next === routeDerivedMonth ? null : next);
               }}
               className="w-full h-2 cursor-pointer rounded-full accent-[#D84F29] bg-[#1B576E] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C39F58]"
             />
@@ -2388,7 +2532,7 @@ export default function VoyageCorridorMap({
               <button
                 type="button"
                 onClick={() => {
-                  setPreviewMonth(null);
+                  updatePreviewMonth(null);
                   setIsPlaying(false);
                 }}
                 className="inline-flex min-h-[44px] sm:min-h-[34px] items-center gap-1.5 rounded-full border border-[#C39F58]/70 bg-[#05202E] hover:bg-[#1B576E] px-3 py-1 font-mono text-[10px] font-bold uppercase tracking-[0.08em] text-[#FAFBF4] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C39F58]"
@@ -2430,7 +2574,7 @@ export default function VoyageCorridorMap({
                 aria-pressed={isActive}
                 onClick={() => {
                   setIsPlaying(false);
-                  setPreviewMonth(monthNum === routeDerivedMonth ? null : monthNum);
+                  updatePreviewMonth(monthNum === routeDerivedMonth ? null : monthNum);
                 }}
                 className={`relative flex flex-col items-center justify-center min-h-[44px] sm:min-h-[34px] rounded-lg border font-mono text-[10px] font-bold uppercase tracking-[0.08em] tabular-nums transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C39F58] ${
                   isActive

@@ -382,7 +382,7 @@ export default function PassagePolarWorkbench({
           <button
             type="button"
             onClick={handleResetToTrades}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-[#D8DECD] bg-[#FAFBF4] text-[#09384E] text-xs font-mono font-semibold hover:bg-[#E5EAD8] transition-colors shadow-2xs"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-[#D8DECD] bg-[#FAFBF4] text-[#09384E] text-xs font-mono font-semibold hover:bg-[#E5EAD8] transition-colors shadow-sm"
           >
             <RotateCcw className="w-3.5 h-3.5 text-[#53717F]" />
             <span>Reset Trades</span>
@@ -391,7 +391,7 @@ export default function PassagePolarWorkbench({
           <button
             type="button"
             onClick={handleCopySummary}
-            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl border border-[#09384E] bg-[#09384E] text-[#FAFBF4] text-xs font-mono font-bold hover:bg-[#1B576E] transition-colors shadow-2xs"
+            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl border border-[#09384E] bg-[#09384E] text-[#FAFBF4] text-xs font-mono font-bold hover:bg-[#1B576E] transition-colors shadow-sm"
           >
             {copiedSummary ? (
               <>
@@ -431,10 +431,11 @@ export default function PassagePolarWorkbench({
               <button
                 key={short}
                 type="button"
+                aria-pressed={isSelected}
                 onClick={() => setSelectedMonth(idx)}
                 className={`relative flex flex-col items-center justify-center p-2 rounded-xl border text-center transition-all ${
                   isSelected
-                    ? 'border-[#09384E] bg-[#09384E] text-[#FAFBF4] shadow-xs scale-[1.02]'
+                    ? 'border-[#09384E] bg-[#09384E] text-[#FAFBF4] shadow-sm scale-[1.02]'
                     : `${meta.bg} ${meta.border} ${meta.text} hover:opacity-90`
                 }`}
               >
@@ -581,6 +582,7 @@ export default function PassagePolarWorkbench({
               </div>
               <button
                 type="button"
+                aria-pressed={isMotorSailing}
                 onClick={() => setMotorSailingManual((prev) => !prev)}
                 className={`px-3 py-1 rounded-xl font-mono text-xs font-bold border transition-colors ${
                   isMotorSailing
@@ -595,7 +597,7 @@ export default function PassagePolarWorkbench({
 
           {/* Motoring Penalty Advisory Banner (if triggered) */}
           {isMotoringAdvised && (
-            <div className="rounded-2xl border border-[#D84F29]/30 bg-[#FAFBF4] p-4 flex items-start gap-3 shadow-2xs">
+            <div className="rounded-2xl border border-[#D84F29]/30 bg-[#FAFBF4] p-4 flex items-start gap-3 shadow-sm">
               <ShieldAlert className="w-5 h-5 text-[#D84F29] shrink-0 mt-0.5" />
               <div className="text-xs space-y-1">
                 <p className="font-mono font-bold text-[#D84F29] uppercase tracking-wider text-[11px]">

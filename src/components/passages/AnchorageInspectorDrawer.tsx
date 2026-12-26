@@ -1,10 +1,11 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
   AlertTriangle,
   Anchor,
+  ArrowLeft,
   ArrowUpRight,
   Camera,
   Check,
@@ -143,6 +144,10 @@ export default function AnchorageInspectorDrawer({
   onClose,
 }: AnchorageInspectorDrawerProps) {
   const { crew } = useCrew();
+  const closeButtonRef = useRef<HTMLButtonElement | null>(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+
   const [copiedCoords, setCopiedCoords] = useState(false);
   const [noteBody, setNoteBody] = useState('');
   const [postingNote, setPostingNote] = useState(false);
@@ -168,6 +173,21 @@ export default function AnchorageInspectorDrawer({
       !stop.imageUrl.includes('\\') &&
       stop.photoFallback !== '3D_COVE_FALLBACK'
   );
+
+  useEffect(() => {
+    closeButtonRef.current?.focus();
+  }, []);
+
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        onCloseRef.current();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, []);
 
   const canDeletePin =
     stop.tier === 'custom' &&
@@ -288,88 +308,100 @@ export default function AnchorageInspectorDrawer({
   return (
     <>
       <div
+        role="region"
         aria-label={`Anchorage details for ${stop.name}`}
-        className={`border rounded-2xl p-4 sm:p-5 shadow-sm space-y-4 ${
+        className={`border rounded-2xl p-3.5 sm:p-4 shadow-sm space-y-3.5 ${
           stop.isFamilyDestination
             ? 'bg-[#FFFDF9] border-[#BE185D]/45 ring-1 ring-[#C39F58]/30'
-            : 'bg-[#FAFBF4] border-[#D4D7C5]'
+            : 'bg-[#FAFBF4] border-[#C8B484]'
         }`}
       >
-        {/* Header */}
-        <div className="flex items-start justify-between gap-3">
-          <div className="space-y-1 min-w-0">
-            <div className="flex flex-wrap items-center gap-2">
-              <span
-                className={`font-mono text-[10px] font-bold uppercase tracking-[0.18em] ${
-                  stop.isFamilyDestination ? 'text-[#BE185D]' : 'text-[#8C6B2C]'
-                }`}
-              >
-                {tierLabel} &middot;{' '}
-                <span className="tabular-nums">{stop.milepostNM} NM</span>
-              </span>
-              {stop.isFamilyDestination && (
-                <span className="inline-flex items-center gap-1 font-mono text-[9px] font-bold uppercase px-2 py-0.5 rounded-full bg-[#BE185D] text-[#FAFBF4]">
-                  <Heart className="w-3 h-3 fill-current shrink-0" aria-hidden="true" />
-                  <span>Family Stop</span>
-                </span>
-              )}
-              {stop.isDeparturePort && (
-                <span className="font-mono text-[9px] font-bold uppercase px-2 py-0.5 rounded-full bg-[#09384E] text-[#FAFBF4]">
-                  Departure Port
-                </span>
-              )}
-              {stop.isBonusSideTrip && (
-                <span className="font-mono text-[9px] font-bold uppercase px-2 py-0.5 rounded-full bg-[#C39F58]/25 text-[#8C6B2C]">
-                  Bonus Side Trip
-                </span>
-              )}
-              {stop.vibeBadge && !isOffshoreWaypoint && (
-                <span className="font-mono text-[9px] font-bold uppercase px-2 py-0.5 rounded-full bg-[#E3F0F0] text-[#1B576E]">
-                  {stop.vibeBadge}
-                </span>
-              )}
-            </div>
-
-            <h3 className="font-serif text-xl sm:text-2xl font-bold text-[#09384E] leading-tight">
-              {stop.name}
-            </h3>
-
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[#53717F]">
-              <span>
-                {stop.zoneLabel} &middot; {stop.country}
-              </span>
-              <span className="inline-flex items-center gap-1 font-mono text-[11px] text-[#1B576E] tabular-nums">
-                <MapPin className="w-3 h-3 text-[#8C6B2C]" aria-hidden="true" />
-                {stop.formattedCoords}
-              </span>
-              <button
-                type="button"
-                onClick={() => void handleCopyCoords()}
-                className="inline-flex items-center gap-1 font-mono text-[10px] font-bold uppercase tracking-wider text-[#1B576E] hover:text-[#09384E] cursor-pointer"
-              >
-                {copiedCoords ? (
-                  <>
-                    <Check className="w-3 h-3 text-[#1B7A5E]" aria-hidden="true" />
-                    <span className="text-[#1B7A5E]">Copied</span>
-                  </>
-                ) : (
-                  <>
-                    <Copy className="w-3 h-3" aria-hidden="true" />
-                    <span>Copy Coords</span>
-                  </>
-                )}
-              </button>
-            </div>
-          </div>
+        {/* Top Slide-Over Navigation Bar */}
+        <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-[#D4D7C5]">
+          <button
+            ref={closeButtonRef}
+            type="button"
+            onClick={onClose}
+            className="inline-flex min-h-[34px] items-center gap-1.5 rounded-full border border-[#09384E] bg-[#09384E] px-3 py-1 font-mono text-[11px] font-bold uppercase tracking-[0.08em] text-[#FAFBF4] shadow-sm transition-colors hover:bg-[#1B576E] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D84F29] focus-visible:ring-offset-1 cursor-pointer"
+          >
+            <ArrowLeft className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+            <span>Back to Stop Ledger</span>
+          </button>
 
           <button
             type="button"
             onClick={onClose}
             aria-label="Close stop inspector"
-            className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border border-[#D4D7C5] bg-[#F2F4E7] hover:bg-[#E3F0F0] text-[#09384E] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E] transition-colors cursor-pointer shrink-0"
+            className="inline-flex min-h-[44px] min-w-[44px] sm:min-h-[34px] sm:min-w-[34px] items-center justify-center rounded-lg border border-[#D4D7C5] bg-[#F2F4E7] hover:bg-[#E3F0F0] text-[#09384E] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D84F29] focus-visible:ring-offset-1 cursor-pointer shrink-0"
           >
             <X className="w-4 h-4" aria-hidden="true" />
           </button>
+        </div>
+
+        {/* Header */}
+        <div className="space-y-1 min-w-0">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span
+              className={`font-mono text-[10px] font-bold uppercase tracking-[0.16em] ${
+                stop.isFamilyDestination ? 'text-[#BE185D]' : 'text-[#8C6B2C]'
+              }`}
+            >
+              {tierLabel} &middot;{' '}
+              <span className="tabular-nums">{stop.milepostNM} NM</span>
+            </span>
+            {stop.isFamilyDestination && (
+              <span className="inline-flex items-center gap-1 font-mono text-[9px] font-bold uppercase px-2 py-0.5 rounded-full bg-[#BE185D] text-[#FAFBF4]">
+                <Heart className="w-2.5 h-2.5 fill-current shrink-0" aria-hidden="true" />
+                <span>Family Stop</span>
+              </span>
+            )}
+            {stop.isDeparturePort && (
+              <span className="font-mono text-[9px] font-bold uppercase px-2 py-0.5 rounded-full bg-[#09384E] text-[#FAFBF4]">
+                Departure Port
+              </span>
+            )}
+            {stop.isBonusSideTrip && (
+              <span className="font-mono text-[9px] font-bold uppercase px-2 py-0.5 rounded-full bg-[#C39F58]/25 text-[#8C6B2C]">
+                Bonus Side Trip
+              </span>
+            )}
+            {stop.vibeBadge && !isOffshoreWaypoint && (
+              <span className="font-mono text-[9px] font-bold uppercase px-2 py-0.5 rounded-full bg-[#E3F0F0] text-[#1B576E]">
+                {stop.vibeBadge}
+              </span>
+            )}
+          </div>
+
+          <h3 className="font-serif text-xl font-bold text-[#09384E] leading-tight">
+            {stop.name}
+          </h3>
+
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[#53717F]">
+            <span>
+              {stop.zoneLabel} &middot; {stop.country}
+            </span>
+            <span className="inline-flex items-center gap-1 font-mono text-[11px] text-[#1B576E] tabular-nums">
+              <MapPin className="w-3 h-3 text-[#8C6B2C]" aria-hidden="true" />
+              {stop.formattedCoords}
+            </span>
+            <button
+              type="button"
+              onClick={() => void handleCopyCoords()}
+              className="inline-flex items-center gap-1 rounded font-mono text-[10px] font-bold uppercase tracking-wider text-[#1B576E] hover:text-[#09384E] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D84F29] cursor-pointer"
+            >
+              {copiedCoords ? (
+                <>
+                  <Check className="w-3 h-3 text-[#1B7A5E]" aria-hidden="true" />
+                  <span className="text-[#1B7A5E]">Copied</span>
+                </>
+              ) : (
+                <>
+                  <Copy className="w-3 h-3" aria-hidden="true" />
+                  <span>Copy Coords</span>
+                </>
+              )}
+            </button>
+          </div>
         </div>
 
         {/* Primary Route & Vote Action Bar */}
@@ -401,13 +433,16 @@ export default function AnchorageInspectorDrawer({
             type="button"
             disabled={isStartStop}
             onClick={() => onSetPointA(stop.id)}
-            className={`min-h-[36px] px-3 py-1.5 rounded-full font-mono text-[11px] font-bold uppercase tracking-wider border transition-colors inline-flex items-center gap-1 cursor-pointer disabled:opacity-60 ${
+            className={`min-h-[36px] px-3 py-1.5 rounded-full font-mono text-[11px] font-bold uppercase tracking-wider border transition-colors inline-flex items-center gap-1 cursor-pointer ${
               isStartStop
-                ? 'bg-[#E3F0F0] border-[#1B576E] text-[#09384E]'
-                : 'bg-[#FAFBF4] border-[#D4D7C5] text-[#2D4E5E] hover:bg-[#E3F0F0]'
+                ? 'bg-[#09384E] border-[#09384E] text-[#FAFBF4] shadow-sm disabled:opacity-100'
+                : 'bg-[#FAFBF4] border-[#D4D7C5] text-[#2D4E5E] hover:bg-[#E3F0F0] disabled:opacity-60'
             }`}
           >
-            <Flag className="w-3 h-3 text-[#1B7A5E]" aria-hidden="true" />
+            <Flag
+              className={`w-3 h-3 ${isStartStop ? 'text-[#E5CC8F]' : 'text-[#1B7A5E]'}`}
+              aria-hidden="true"
+            />
             <span>{isStartStop ? 'Point A' : 'Set as Point A'}</span>
           </button>
 
@@ -415,13 +450,16 @@ export default function AnchorageInspectorDrawer({
             type="button"
             disabled={isEndStop}
             onClick={() => onSetPointB(stop.id)}
-            className={`min-h-[36px] px-3 py-1.5 rounded-full font-mono text-[11px] font-bold uppercase tracking-wider border transition-colors inline-flex items-center gap-1 cursor-pointer disabled:opacity-60 ${
+            className={`min-h-[36px] px-3 py-1.5 rounded-full font-mono text-[11px] font-bold uppercase tracking-wider border transition-colors inline-flex items-center gap-1 cursor-pointer ${
               isEndStop
-                ? 'bg-[#E3F0F0] border-[#1B576E] text-[#09384E]'
-                : 'bg-[#FAFBF4] border-[#D4D7C5] text-[#2D4E5E] hover:bg-[#E3F0F0]'
+                ? 'bg-[#09384E] border-[#09384E] text-[#FAFBF4] shadow-sm disabled:opacity-100'
+                : 'bg-[#FAFBF4] border-[#D4D7C5] text-[#2D4E5E] hover:bg-[#E3F0F0] disabled:opacity-60'
             }`}
           >
-            <Flag className="w-3 h-3 text-[#D84F29]" aria-hidden="true" />
+            <Flag
+              className={`w-3 h-3 ${isEndStop ? 'text-[#E5CC8F]' : 'text-[#D84F29]'}`}
+              aria-hidden="true"
+            />
             <span>{isEndStop ? 'Point B' : 'Set as Point B'}</span>
           </button>
 
@@ -432,13 +470,13 @@ export default function AnchorageInspectorDrawer({
             aria-pressed={voteSummary.votedByMe}
             className={`min-h-[36px] px-3.5 py-1.5 rounded-full font-mono text-[11px] font-bold tabular-nums border transition-colors inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 ${
               voteSummary.votedByMe
-                ? 'bg-[#D84F29]/10 border-[#D84F29] text-[#D84F29]'
+                ? 'bg-[#D84F29] border-[#D84F29] text-[#FAFBF4]'
                 : 'bg-[#FAFBF4] border-[#D4D7C5] text-[#2D4E5E] hover:border-[#D84F29]/60 hover:text-[#D84F29]'
             }`}
           >
             <Heart
               className={`w-3.5 h-3.5 ${
-                voteSummary.votedByMe ? 'fill-current text-[#D84F29]' : ''
+                voteSummary.votedByMe ? 'fill-current' : ''
               }`}
               aria-hidden="true"
             />
@@ -1063,6 +1101,7 @@ export default function AnchorageInspectorDrawer({
           <form onSubmit={handleNoteSubmit} className="flex items-center gap-2">
             <input
               type="text"
+              aria-label={`Add a crew tip or note for ${stop.shortName}`}
               minLength={2}
               maxLength={360}
               value={noteBody}
@@ -1074,12 +1113,12 @@ export default function AnchorageInspectorDrawer({
                     : `Add a tip or note for ${stop.shortName}…`
                   : 'Add a crew tip (prompts quick crew sign-in)…'
               }
-              className="flex-1 min-w-0 rounded-full border border-[#D4D7C5] bg-[#FAFBF4] px-3.5 py-2 text-xs text-[#09384E] placeholder:text-[#53717F]/70 focus:outline-none focus:border-[#1B576E] focus-visible:ring-2 focus-visible:ring-[#1B576E]/30"
+              className="flex-1 min-w-0 rounded-full border border-[#D4D7C5] bg-[#FAFBF4] px-3.5 py-2 text-xs text-[#09384E] placeholder:text-[#53717F]/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E]/35 focus:border-[#1B576E]"
             />
             <button
               type="submit"
               disabled={postingNote || noteBody.trim().length < 2}
-              className="min-h-[36px] px-4 py-1.5 rounded-full bg-[#09384E] hover:bg-[#1B576E] text-[#FAFBF4] font-mono text-[11px] font-bold uppercase tracking-wider inline-flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50"
+              className="min-h-[36px] px-4 py-1.5 rounded-full bg-[#09384E] hover:bg-[#1B576E] text-[#FAFBF4] font-mono text-[11px] font-bold uppercase tracking-wider inline-flex items-center gap-1.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D84F29] focus-visible:ring-offset-1 cursor-pointer disabled:opacity-50"
             >
               <Send className="w-3 h-3" aria-hidden="true" />
               <span>{postingNote ? 'Posting…' : 'Post'}</span>

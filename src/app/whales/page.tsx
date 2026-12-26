@@ -5,11 +5,9 @@ import WhaleAtlasClient from '@/components/whales/WhaleAtlasClient';
 import WhaleMigrationPacingBand from '@/components/whales/WhaleMigrationPacingBand';
 import { buildSocialMetadata } from '@/lib/social-metadata';
 import {
-  Compass,
   Shield,
   Eye,
   Gauge,
-  Waves,
   ArrowRight,
   Anchor,
   AlertTriangle,
@@ -32,11 +30,11 @@ export const metadata: Metadata = buildSocialMetadata({
  */
 function WhaleAtlasSkeleton() {
   return (
-    <div className="w-full py-12 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
-      <div className="h-12 bg-[#FAFBF4] border border-[#D4D7C5] rounded-xl mb-6 animate-pulse" />
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        <div className="lg:col-span-8 h-[540px] bg-[#E3F0F0] rounded-2xl border border-[#D4D7C5] animate-pulse" />
-        <div className="lg:col-span-4 h-[540px] bg-[#FAFBF4] rounded-2xl border border-[#D4D7C5] animate-pulse" />
+    <div className="w-full py-5 px-4 sm:px-6 lg:px-6 xl:px-8 max-w-[1440px] mx-auto">
+      <div className="h-12 bg-[#FAFBF4] border border-[#D4D7C5] rounded-xl mb-5 animate-pulse" />
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <div className="lg:col-span-8 h-[460px] bg-[#E3F0F0] rounded-2xl border border-[#D4D7C5] animate-pulse" />
+        <div className="lg:col-span-4 h-[460px] bg-[#FAFBF4] rounded-2xl border border-[#D4D7C5] animate-pulse" />
       </div>
     </div>
   );
@@ -52,46 +50,47 @@ export default function WhalesPage() {
   return (
     <div className="min-h-screen bg-[#F2F4E7] text-[#09384E] selection:bg-[#E3F0F0]">
       {/* 1. Sunlit Hydrographic Hero Header */}
-      <section className="border-b border-[#D4D7C5] bg-[#FAFBF4] chart-grid-bg py-10 lg:py-14">
-        <div className="px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
-          <div className="max-w-4xl">
-          {/* Plain-Text Kicker Rule: bare text in burnished brass */}
-          <p className="font-mono text-xs uppercase tracking-widest text-[#8C6B2C] mb-2 font-bold">
-            PELAGIC CETACEAN RECONNAISSANCE &middot; 9,350 NM CROSSING
-          </p>
+      <section className="border-b border-[#D4D7C5] bg-[#FAFBF4] chart-grid-bg py-5 lg:py-6">
+        <div className="px-4 sm:px-6 lg:px-6 xl:px-8 max-w-[1440px] mx-auto">
+          <div className="grid grid-cols-1 lg:grid-cols-12 items-center gap-4 lg:gap-6">
+            <div className="lg:col-span-8 min-w-0">
+              {/* Plain-Text Kicker Rule: bare text in burnished brass */}
+              <p className="font-mono text-[11px] uppercase tracking-[0.16em] text-[#6E521F] mb-1.5 font-bold">
+                PELAGIC CETACEAN RECONNAISSANCE &middot; 9,350 NM CROSSING
+              </p>
 
-          <h1 className="font-display text-4xl sm:text-5xl lg:text-6xl text-[#09384E] uppercase tracking-wide leading-none mb-4">
-            Whales of the Voyage Atlas
-          </h1>
+              <h1 className="font-display text-3xl sm:text-4xl lg:text-[44px] text-[#09384E] uppercase tracking-wide leading-none mb-2">
+                Whales of the Voyage Atlas
+              </h1>
 
-          <p className="font-sans text-base sm:text-lg text-[#2D4E5E] leading-relaxed mb-6">
-            Along <em>S/V Sur La Mer</em>&apos;s passage from Santa Barbara through the Panama Canal to the Amalfi Coast
-            (Late October 2027 – August 2028), the yacht transits some of the most prolific cetacean habitats
-            on Earth. From Eastern Pacific gray whales migrating past Santa Barbara and Magdalena Bay and
-            humpbacks in Costa Rica&apos;s tropical calving bays to deep-diving sperm whales in the Azores
-            Whale Triangle and Gibraltar&apos;s resident pilot whales, this atlas charts the exact seasonal
-            reality of our crossing.
-          </p>
+              <p className="font-sans text-sm sm:text-[15px] text-[#2D4E5E] leading-snug max-w-3xl">
+                Along <em>S/V Sur La Mer</em>&apos;s Oct 2027 &ndash; Aug 2028 passage from Santa Barbara via Panama to the Amalfi Coast, chart Eastern Pacific gray whales, Costa Rica humpback calving bays, Azores sperm whales, and Gibraltar&apos;s resident pilot whales.
+              </p>
+            </div>
 
-          {/* Quick Telemetry Indicators */}
-          <div className="flex flex-wrap items-center gap-3 font-mono text-xs text-[#09384E]">
-            <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#FAFBF4] border border-[#D4D7C5] shadow-xs">
-              <span className="w-2 h-2 rounded-full bg-[#1B576E]" aria-hidden="true" />
-              <strong className="tabular-nums">7</strong> Canonical Species
-            </span>
-            <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#FAFBF4] border border-[#D4D7C5] shadow-xs">
-              <span className="w-2 h-2 rounded-full bg-[#8C6B2C]" aria-hidden="true" />
-              <strong className="tabular-nums">5</strong> Regional Theaters
-            </span>
-            <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#FAFBF4] border border-[#D4D7C5] shadow-xs">
-              <span className="w-2 h-2 rounded-full bg-[#1B7A5E]" aria-hidden="true" />
-              <strong className="tabular-nums">14</strong> Marine Sanctuaries
-            </span>
-            <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#FAFBF4] border border-[#D4D7C5] shadow-xs">
-              <span className="w-2 h-2 rounded-full bg-[#09384E]" aria-hidden="true" />
-              <strong className="tabular-nums">9,350</strong> Nautical Miles
-            </span>
-          </div>
+            {/* Quick Telemetry Indicators (2x2 Grid) */}
+            <div className="lg:col-span-4 grid grid-cols-2 gap-2 font-mono text-xs text-[#09384E]">
+              <span className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#FAFBF4] border border-[#D4D7C5] shadow-sm">
+                <span className="w-2 h-2 rounded-full bg-[#1B576E] shrink-0" aria-hidden="true" />
+                <strong className="tabular-nums">7</strong>
+                <span className="truncate">Species</span>
+              </span>
+              <span className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#FAFBF4] border border-[#D4D7C5] shadow-sm">
+                <span className="w-2 h-2 rounded-full bg-[#8C6B2C] shrink-0" aria-hidden="true" />
+                <strong className="tabular-nums">5</strong>
+                <span className="truncate">Theaters</span>
+              </span>
+              <span className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#FAFBF4] border border-[#D4D7C5] shadow-sm">
+                <span className="w-2 h-2 rounded-full bg-[#1B7A5E] shrink-0" aria-hidden="true" />
+                <strong className="tabular-nums">14</strong>
+                <span className="truncate">Sanctuaries</span>
+              </span>
+              <span className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#FAFBF4] border border-[#D4D7C5] shadow-sm">
+                <span className="w-2 h-2 rounded-full bg-[#09384E] shrink-0" aria-hidden="true" />
+                <strong className="tabular-nums">9,350</strong>
+                <span className="truncate">NM Track</span>
+              </span>
+            </div>
           </div>
         </div>
       </section>
@@ -107,7 +106,7 @@ export default function WhalesPage() {
       {/* 4. Responsible Whale Seamanship & Watchstanding Band */}
       <section className="py-16 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto border-t border-[#D4D7C5]">
         <div className="max-w-4xl mx-auto mb-10 text-center">
-          <p className="font-mono text-xs uppercase tracking-widest text-[#8C6B2C] mb-2 font-bold">
+          <p className="font-mono text-xs uppercase tracking-widest text-[#6E521F] mb-2 font-bold">
             ETHICAL BLUEWATER NAVIGATION
           </p>
           <h2 className="font-display text-3xl sm:text-4xl text-[#09384E] uppercase tracking-wide">
@@ -122,7 +121,7 @@ export default function WhalesPage() {
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 max-w-7xl mx-auto">
           {/* Rule 1 */}
-          <div className="p-6 rounded-2xl bg-[#FAFBF4] border border-[#D4D7C5] shadow-xs flex flex-col justify-between">
+          <div className="p-6 rounded-2xl bg-[#FAFBF4] border border-[#D4D7C5] shadow-sm flex flex-col justify-between">
             <div>
               <div className="w-10 h-10 rounded-xl bg-[#E3F0F0] text-[#1B576E] flex items-center justify-center mb-4">
                 <Shield className="w-5 h-5" aria-hidden="true" />
@@ -141,7 +140,7 @@ export default function WhalesPage() {
           </div>
 
           {/* Rule 2 */}
-          <div className="p-6 rounded-2xl bg-[#FAFBF4] border border-[#D4D7C5] shadow-xs flex flex-col justify-between">
+          <div className="p-6 rounded-2xl bg-[#FAFBF4] border border-[#D4D7C5] shadow-sm flex flex-col justify-between">
             <div>
               <div className="w-10 h-10 rounded-xl bg-[#E3F0F0] text-[#1B576E] flex items-center justify-center mb-4">
                 <Gauge className="w-5 h-5" aria-hidden="true" />
@@ -160,7 +159,7 @@ export default function WhalesPage() {
           </div>
 
           {/* Rule 3 */}
-          <div className="p-6 rounded-2xl bg-[#FAFBF4] border border-[#D4D7C5] shadow-xs flex flex-col justify-between">
+          <div className="p-6 rounded-2xl bg-[#FAFBF4] border border-[#D4D7C5] shadow-sm flex flex-col justify-between">
             <div>
               <div className="w-10 h-10 rounded-xl bg-[#E3F0F0] text-[#1B576E] flex items-center justify-center mb-4">
                 <Eye className="w-5 h-5" aria-hidden="true" />
@@ -179,7 +178,7 @@ export default function WhalesPage() {
           </div>
 
           {/* Rule 4 */}
-          <div className="p-6 rounded-2xl bg-[#FAFBF4] border border-[#D4D7C5] shadow-xs flex flex-col justify-between">
+          <div className="p-6 rounded-2xl bg-[#FAFBF4] border border-[#D4D7C5] shadow-sm flex flex-col justify-between">
             <div>
               <div className="w-10 h-10 rounded-xl bg-[#1E293B] text-[#D84F29] flex items-center justify-center mb-4">
                 <AlertTriangle className="w-5 h-5" aria-hidden="true" />
@@ -206,7 +205,7 @@ export default function WhalesPage() {
       {/* 4. Sunlit Seafoam Closing CTA Band (Clean separation above Dark-Navy Footer) */}
       <section className="py-14 px-4 sm:px-6 lg:px-8 bg-[#E3F0F0] text-[#09384E] border-t border-[#CBE3E6]">
         <div className="max-w-4xl mx-auto text-center">
-          <p className="font-mono text-xs uppercase tracking-widest text-[#8C6B2C] mb-2 font-bold">
+          <p className="font-mono text-xs uppercase tracking-widest text-[#6E521F] mb-2 font-bold">
             CROSS WITH THE BLUE DOT EXPEDITION
           </p>
           <h2 className="font-display text-3xl sm:text-5xl text-[#09384E] uppercase tracking-wide mb-4">

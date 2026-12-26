@@ -10,6 +10,8 @@ export type LegHostTheme =
  */
 export interface LegHostRecord {
   id: string;
+  voyageId: string;
+  corridorId?: string | null;
   legNumber: number;
   hostName: string;
   theme: LegHostTheme;
@@ -24,9 +26,12 @@ export interface LegHostsResponse {
   success: boolean;
   hosts: LegHostRecord[];
   source: 'supabase' | 'fallback';
+  message?: string;
 }
 
 export interface LegHostSubmissionPayload {
+  voyageId?: string;
+  corridorId?: string | null;
   legNumber: number;
   hostName: string;
   email: string;

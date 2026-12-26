@@ -11,6 +11,10 @@ import type {
   LegRegistrationsResponse,
 } from '@/types/crew';
 import { OceanSector } from '@/types/passages';
+import ActiveSelectionBar, {
+  type ActiveSelectionChip,
+} from '@/components/shared/ActiveSelectionBar';
+import HorizontalScrollRail from '@/components/shared/HorizontalScrollRail';
 import SeasonalWorkbench from './SeasonalWorkbench';
 import RisksAndJoysPanel from './RisksAndJoysPanel';
 import LandfallExplorer from './LandfallExplorer';
@@ -26,12 +30,31 @@ import {
   Waves,
 } from 'lucide-react';
 
-const SECTOR_TABS: Array<{ id: 'all' | OceanSector; label: string }> = [
-  { id: 'all', label: 'All 11 Passages' },
-  { id: 'pacific-coastal', label: 'Pacific Coastal (3-Day Stretches)' },
-  { id: 'caribbean', label: 'Caribbean & Stream' },
-  { id: 'atlantic-bluewater', label: 'Atlantic Bluewater' },
-  { id: 'mediterranean', label: 'Mediterranean' },
+type PassageWorkbenchView = 'seasonal' | 'map' | 'rhythm';
+
+const WORKBENCH_TABS: Array<{
+  id: PassageWorkbenchView;
+  label: string;
+}> = [
+  { id: 'seasonal', label: 'Seasonal Wind & Trim' },
+  { id: 'map', label: 'Anchorage Map & GPX' },
+  { id: 'rhythm', label: 'Risks, Landfalls & Rhythm' },
+];
+
+const SECTOR_TABS: Array<{
+  id: 'all' | OceanSector;
+  label: string;
+  shortLabel: string;
+}> = [
+  { id: 'all', label: 'All 11 Passages', shortLabel: 'All 11' },
+  {
+    id: 'pacific-coastal',
+    label: 'Pacific Coastal (3-Day Stretches)',
+    shortLabel: 'Pacific',
+  },
+  { id: 'caribbean', label: 'Caribbean & Stream', shortLabel: 'Caribbean' },
+  { id: 'atlantic-bluewater', label: 'Atlantic Bluewater', shortLabel: 'Atlantic' },
+  { id: 'mediterranean', label: 'Mediterranean', shortLabel: 'Med' },
 ];
 
 function resolvePassageFromParam(rawLeg: string | null) {
@@ -78,6 +101,24 @@ export default function PassagesWorkbenchClient() {
     LegRegistrationRecord[]
   >([]);
   const [loadingRegistrations, setLoadingRegistrations] = useState(true);
+  const [activeView, setActiveView] = useState<PassageWorkbenchView>(() => {
+    const raw = searchParams.get('view');
+    if (raw === 'map' || raw === 'rhythm' || raw === 'seasonal') return raw;
+    return 'seasonal';
+  });
+
+  // Sync #rhythm-planner hash deep links into Rhythm view without SSR hydration mismatch
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const syncViewFromHash = () => {
+      if (window.location.hash === '#rhythm-planner') {
+        setActiveView('rhythm');
+      }
+    };
+    syncViewFromHash();
+    window.addEventListener('hashchange', syncViewFromHash);
+    return () => window.removeEventListener('hashchange', syncViewFromHash);
+  }, []);
 
   const fetchAllRegistrations = useCallback(async () => {
     try {
@@ -98,18 +139,28 @@ export default function PassagesWorkbenchClient() {
     void fetchAllRegistrations();
   }, [fetchAllRegistrations, crew?.id]);
 
-  // Sync URL cleanly when switching legs or loading/saving a plan
-  const syncUrlParams = useCallback((legId: string, planId: string | null) => {
-    if (typeof window === 'undefined') return;
-    const url = new URL(window.location.href);
-    url.searchParams.set('leg', legId);
-    if (planId) {
-      url.searchParams.set('plan', planId);
-    } else {
-      url.searchParams.delete('plan');
-    }
-    window.history.replaceState(null, '', `${url.pathname}${url.search}${url.hash}`);
-  }, []);
+  // Sync URL cleanly when switching legs, plans, or workbench views
+  const syncUrlParams = useCallback(
+    (legId: string, planId: string | null, view?: PassageWorkbenchView) => {
+      if (typeof window === 'undefined') return;
+      const url = new URL(window.location.href);
+      url.searchParams.set('leg', legId);
+      if (planId) {
+        url.searchParams.set('plan', planId);
+      } else {
+        url.searchParams.delete('plan');
+      }
+      if (view) {
+        url.searchParams.set('view', view);
+      }
+      window.history.replaceState(
+        null,
+        '',
+        `${url.pathname}${url.search}${url.hash}`
+      );
+    },
+    []
+  );
 
   const visiblePassages = useMemo(() => {
     if (sectorFilter === 'all') return SAILOR_PASSAGES;
@@ -185,68 +236,128 @@ export default function PassagesWorkbenchClient() {
     setWindSpeedDelta(0);
   };
 
+  const handleSelectView = useCallback(
+    (view: PassageWorkbenchView) => {
+      setActiveView(view);
+      syncUrlParams(activePassage.id, activePlanId, view);
+    },
+    [activePassage.id, activePlanId, syncUrlParams]
+  );
+
+  const activeSelectionChips: ActiveSelectionChip[] = useMemo(() => {
+    const verdictTone: ActiveSelectionChip['tone'] =
+      evaluatedConditions.verdict === 'optimal'
+        ? 'reef'
+        : evaluatedConditions.verdict === 'shoulder'
+          ? 'brass'
+          : 'coral';
+
+    return [
+      {
+        label: '',
+        value: `${activePassage.totalNM.toLocaleString()} NM`,
+        tone: 'default',
+      },
+      {
+        label: '',
+        value: evaluatedConditions.monthShort,
+        tone: 'brass',
+      },
+      {
+        label: '',
+        value: `${evaluatedConditions.avgWindKts} kt ${evaluatedConditions.windDirLabel}`,
+        tone: 'default',
+      },
+      {
+        label: '',
+        value: evaluatedConditions.verdict.toUpperCase(),
+        tone: verdictTone,
+      },
+    ];
+  }, [activePassage.totalNM, evaluatedConditions]);
+
   return (
-    <div className="min-h-screen bg-[#F2F4E7] text-[#09384E] pb-20">
-      {/* Sunlit Hydrographic Pilot-Book Header */}
-      <section className="relative overflow-hidden border-b border-[#D4D7C5] bg-[#FAFBF4] chart-grid-bg py-12 lg:py-16">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
-          <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6">
-            <div>
-              <p className="font-mono text-[11px] font-bold uppercase tracking-[0.2em] text-[#8C6B2C] mb-2">
+    <div className="min-h-screen bg-[#F2F4E7] text-[#09384E] pb-16">
+      {/* Band 1: Sleek Chartroom Toolbar */}
+      <section className="relative overflow-hidden border-b border-[#D4D7C5] bg-[#FAFBF4] chart-grid-bg py-3.5">
+        <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-6 xl:px-8 relative z-10">
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+            <div className="min-w-0">
+              <p className="font-mono text-[10px] font-bold uppercase tracking-[0.2em] text-[#6E521F]">
                 SAILOR&apos;S INTERACTIVE PASSAGE WORKBENCH &middot; 9,350 NM
               </p>
-              <h1 className="font-display text-5xl sm:text-6xl lg:text-7xl tracking-[0.04em] text-[#09384E] leading-[0.95] uppercase">
-                THE PASSAGES
-              </h1>
-              <p className="text-lg sm:text-xl text-[#1B576E] font-semibold mt-2">
-                Seasonal Wind Sliders, Interactive Anchorage Chartroom, Points of Sail, Risks &amp; Landfall Choices
-              </p>
-              <p className="text-[#2D4E5E] text-sm sm:text-base max-w-3xl mt-3 leading-relaxed">
-                Built for sailors eyeing a watch aboard <em>S/V Sur La Mer</em>. On the Pacific side, expect relaxed coastal cruising punctuated by a few exhilarating 2&ndash;3 day offshore stretches; east of Panama, stretch your sea legs across the Caribbean, Gulf Stream, and the 11-day North Atlantic crossing to Horta.
-              </p>
+              <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 mt-0.5">
+                <h1 className="font-display text-3xl sm:text-4xl tracking-[0.04em] text-[#09384E] leading-none uppercase">
+                  THE PASSAGES
+                </h1>
+                <p className="text-xs sm:text-sm text-[#2D4E5E] truncate">
+                  Seasonal wind sliders, anchorage chartroom, watch risks &amp; landfall choices across 11 expedition legs.
+                </p>
+              </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-3 shrink-0">
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
               <Link
                 href={`/join?port=${activePassage.joinPortSlug}`}
-                className="px-6 py-3 rounded-full bg-[#D84F29] hover:bg-[#BD3F1D] text-white font-bold text-xs uppercase tracking-[0.14em] transition-colors shadow-sm flex items-center gap-2"
+                className="min-h-[38px] px-4 py-2 rounded-full bg-[#D84F29] hover:bg-[#BD3F1D] text-white font-mono font-bold text-[11px] uppercase tracking-[0.12em] transition-colors shadow-sm inline-flex items-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D84F29] focus-visible:ring-offset-2"
               >
-                <span>Claim a Watch Berth</span>
-                <ArrowRight className="w-4 h-4" />
+                <span>Claim Watch Berth</span>
+                <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
               </Link>
               <a
                 href="#rhythm-planner"
-                className="px-5 py-3 rounded-full bg-[#FAFBF4] hover:bg-[#E3F0F0] border border-[#D4D7C5] text-[#09384E] font-bold text-xs uppercase tracking-[0.12em] transition-colors flex items-center gap-1.5"
+                onClick={() => {
+                  handleSelectView('rhythm');
+                  window.requestAnimationFrame(() => {
+                    document
+                      .getElementById('rhythm-planner')
+                      ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                  });
+                }}
+                className="min-h-[38px] px-3.5 py-2 rounded-full bg-[#FAFBF4] hover:bg-[#E3F0F0] border border-[#D4D7C5] text-[#09384E] font-mono font-bold text-[11px] uppercase tracking-[0.1em] transition-colors inline-flex items-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D84F29] focus-visible:ring-offset-1"
               >
-                <Compass className="w-4 h-4 text-[#1B576E]" />
+                <Compass className="w-3.5 h-3.5 text-[#1B576E]" aria-hidden="true" />
                 <span>Anchor vs. Sea Planner</span>
               </a>
               <Link
                 href="/voyages"
-                className="px-4 py-3 rounded-full bg-[#F2F4E7] hover:bg-[#E3F0F0] border border-[#B08B4B] text-[#09384E] font-mono font-bold text-[11px] uppercase tracking-[0.1em] transition-colors flex items-center gap-1.5"
+                className="min-h-[38px] px-3.5 py-2 rounded-full bg-[#F2F4E7] hover:bg-[#E3F0F0] border border-[#B08B4B] text-[#09384E] font-mono font-bold text-[11px] uppercase tracking-[0.1em] transition-colors inline-flex items-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D84F29] focus-visible:ring-offset-1"
               >
-                <span>Model another destination (Toronto, Lake America, Gibraltar)</span>
-                <ArrowRight className="w-3.5 h-3.5 text-[#8C6B2C]" />
+                <span>Route Studio</span>
+                <ArrowRight className="w-3.5 h-3.5 text-[#6E521F]" aria-hidden="true" />
               </Link>
             </div>
           </div>
+        </div>
+      </section>
 
-          {/* Brass Latitude Rule */}
-          <div className="brass-latitude-ruler my-8" />
-
-          {/* Ocean Sector Filter Tabs */}
-          <div className="flex flex-wrap items-center gap-2 mb-4">
-            {SECTOR_TABS.map((tab) => {
-              const active = sectorFilter === tab.id;
+      {/* Band 2: Sticky Active Selection Bar + 3-Tab Workbench Switcher */}
+      <ActiveSelectionBar
+        sticky
+        maxWidthClass="max-w-[1440px]"
+        title={`LEG ${String(activePassage.legNumber).padStart(2, '0')}: ${activePassage.shortTitle}`}
+        chips={activeSelectionChips}
+        actions={
+          <div
+            role="tablist"
+            aria-label="Passage workbench views"
+            className="inline-flex max-w-full flex-wrap items-center gap-1 rounded-xl border border-[#D4D7C5] bg-[#F2F4E7] p-0.5"
+          >
+            {WORKBENCH_TABS.map((tab) => {
+              const isActive = activeView === tab.id;
               return (
                 <button
                   key={tab.id}
+                  id={`passages-tab-${tab.id}`}
                   type="button"
-                  onClick={() => handleSelectSector(tab.id)}
-                  className={`rounded-full px-4 py-2 font-mono text-[11px] font-bold uppercase tracking-[0.1em] transition-colors cursor-pointer border ${
-                    active
-                      ? 'bg-[#09384E] text-[#FAFBF4] border-[#09384E]'
-                      : 'bg-[#FAFBF4] text-[#2D4E5E] border-[#D4D7C5] hover:bg-[#E3F0F0] hover:text-[#09384E]'
+                  role="tab"
+                  aria-selected={isActive}
+                  aria-controls={`passages-panel-${tab.id}`}
+                  onClick={() => handleSelectView(tab.id)}
+                  className={`min-h-[30px] rounded-lg px-2.5 py-1 font-mono text-[11px] uppercase tracking-[0.06em] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D84F29] focus-visible:ring-offset-1 ${
+                    isActive
+                      ? 'bg-[#09384E] text-[#FAFBF4] font-bold shadow-sm'
+                      : 'text-[#2D4E5E] font-semibold hover:bg-[#E3F0F0] hover:text-[#09384E]'
                   }`}
                 >
                   {tab.label}
@@ -254,140 +365,286 @@ export default function PassagesWorkbenchClient() {
               );
             })}
           </div>
+        }
+      />
 
-          {/* Horizontal Scrollable / Grid Passage Picker Strip */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-2.5">
-            {visiblePassages.map((p) => {
-              const isSelected = p.id === activePassage.id;
-              const isPacific = p.sector === 'pacific-coastal';
-              const legRegs = registrationsByLeg.get(p.legNumber) ?? [];
-              const crewCount = legRegs.length;
-              return (
-                <button
-                  key={p.id}
-                  type="button"
-                  onClick={() => handleSelectPassage(p.id)}
-                  className={`text-left rounded-xl border p-3.5 transition-all cursor-pointer flex flex-col justify-between gap-2 ${
-                    isSelected
-                      ? 'bg-[#09384E] text-[#FAFBF4] border-[#09384E] shadow-md'
-                      : 'bg-[#FAFBF4] text-[#09384E] border-[#D4D7C5] hover:bg-[#E3F0F0]'
-                  }`}
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span
-                      className={`font-mono text-[10px] font-bold uppercase tracking-wider tabular-nums ${
-                        isSelected ? 'text-[#C39F58]' : 'text-[#8C6B2C]'
-                      }`}
-                    >
-                      LEG {String(p.legNumber).padStart(2, '0')} &middot;{' '}
-                      {p.totalNM.toLocaleString()} NM
-                    </span>
-                    <span
-                      className={`font-mono text-[9px] font-bold uppercase px-2 py-0.5 rounded-full ${
-                        isSelected
-                          ? 'bg-[#062535] text-[#CBE3E6]'
-                          : isPacific
-                          ? 'bg-[#E3F0F0] text-[#1B576E]'
-                          : 'bg-[#F2F4E7] text-[#8C6B2C]'
-                      }`}
-                    >
-                      {isPacific ? 'Coastal / 3d' : `${p.typicalSeaDays}d Sea`}
-                    </span>
-                  </div>
+      {/* Band 3: Mobile & Tablet Compact 1-Row Passage Selector Rail */}
+      <div className="lg:hidden max-w-[1440px] mx-auto px-4 sm:px-6 pt-4 space-y-2.5">
+        <div
+          className="flex flex-wrap items-center gap-1.5"
+          role="group"
+          aria-label="Filter passages by ocean sector"
+        >
+          {SECTOR_TABS.map((tab) => {
+            const active = sectorFilter === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                aria-pressed={active}
+                onClick={() => handleSelectSector(tab.id)}
+                className={`rounded-full px-3 py-1 font-mono text-[10px] font-bold uppercase tracking-[0.08em] transition-colors cursor-pointer border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D84F29] focus-visible:ring-offset-1 ${
+                  active
+                    ? 'bg-[#09384E] text-[#FAFBF4] border-[#09384E] shadow-sm'
+                    : 'bg-[#FAFBF4] text-[#2D4E5E] border-[#D4D7C5] hover:bg-[#E3F0F0] hover:text-[#09384E]'
+                }`}
+              >
+                {tab.shortLabel}
+              </button>
+            );
+          })}
+        </div>
 
-                  <div className="font-display text-xl tracking-[0.04em] leading-none uppercase">
-                    {p.shortTitle}
-                  </div>
-
-                  <div
-                    className={`flex items-center justify-between gap-2 font-mono text-[10px] ${
-                      isSelected ? 'text-[#CBE3E6]' : 'text-[#53717F]'
+        <HorizontalScrollRail
+          label="expedition passages"
+          activeKey={activePassage.id}
+          itemCount={visiblePassages.length}
+          fadeFromClassName="from-[#F2F4E7]"
+        >
+          {visiblePassages.map((p) => {
+            const isSelected = p.id === activePassage.id;
+            return (
+              <button
+                key={p.id}
+                type="button"
+                data-rail-active={isSelected ? 'true' : undefined}
+                aria-current={isSelected ? 'true' : undefined}
+                onClick={() => handleSelectPassage(p.id)}
+                className={`shrink-0 text-left rounded-xl border px-3 py-2 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D84F29] focus-visible:ring-offset-1 ${
+                  isSelected
+                    ? 'bg-[#09384E] text-[#FAFBF4] border-[#09384E] shadow-sm'
+                    : 'bg-[#FAFBF4] text-[#09384E] border-[#D4D7C5] hover:bg-[#E3F0F0]'
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span
+                    className={`font-mono text-[10px] font-bold uppercase tracking-wider tabular-nums ${
+                      isSelected ? 'text-[#E5CC8F]' : 'text-[#6E521F]'
                     }`}
                   >
-                    <span className="truncate">Best: {p.bestDatesLabel}</span>
-                    <div className="flex items-center gap-1.5 shrink-0">
-                      {crewCount > 0 && (
+                    LEG {String(p.legNumber).padStart(2, '0')} &middot;{' '}
+                    {p.totalNM.toLocaleString()} NM
+                  </span>
+                  {isSelected && (
+                    <Navigation
+                      className="w-3 h-3 text-[#C39F58] shrink-0"
+                      aria-hidden="true"
+                    />
+                  )}
+                </div>
+                <div className="font-display text-base tracking-[0.04em] leading-tight uppercase mt-0.5">
+                  {p.shortTitle}
+                </div>
+              </button>
+            );
+          })}
+        </HorizontalScrollRail>
+      </div>
+
+      {/* Band 4: Laptop Master-Detail Cockpit */}
+      <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-6 xl:px-8 py-5 space-y-6">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+          {/* Left Persistent Passage Index Rail (lg+) */}
+          <aside
+            aria-label="Expedition passage index"
+            className="hidden lg:flex lg:flex-col lg:col-span-3 lg:sticky lg:top-[calc(var(--nav-height)+54px)] lg:max-h-[calc(100dvh-var(--nav-height)-70px)] rounded-2xl border border-[#D4D7C5] bg-[#FAFBF4] overflow-hidden shadow-sm"
+          >
+            {/* Compact Sticky Sector Filter Header */}
+            <div className="shrink-0 border-b border-[#D4D7C5] bg-[#F2F4E7] px-3 py-2.5 space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-[#6E521F]">
+                  PASSAGE INDEX
+                </span>
+                <span className="font-mono text-[10px] font-semibold text-[#53717F] tabular-nums">
+                  {visiblePassages.length} of {SAILOR_PASSAGES.length} legs
+                </span>
+              </div>
+
+              <div
+                className="flex flex-wrap gap-1"
+                role="group"
+                aria-label="Filter passages by ocean sector"
+              >
+                {SECTOR_TABS.map((tab) => {
+                  const active = sectorFilter === tab.id;
+                  return (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => handleSelectSector(tab.id)}
+                      className={`rounded-md px-2 py-1 font-mono text-[10px] uppercase tracking-[0.06em] transition-colors cursor-pointer border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D84F29] focus-visible:ring-offset-1 ${
+                        active
+                          ? 'bg-[#09384E] text-[#FAFBF4] border-[#09384E] font-bold shadow-sm'
+                          : 'bg-[#FAFBF4] text-[#2D4E5E] border-[#D4D7C5] font-semibold hover:bg-[#E3F0F0] hover:text-[#09384E]'
+                      }`}
+                    >
+                      {tab.shortLabel}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Scrollable Passage Index Rows */}
+            <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain divide-y divide-[#E5E7D8]">
+              {visiblePassages.map((p) => {
+                const isSelected = p.id === activePassage.id;
+                const isPacific = p.sector === 'pacific-coastal';
+                const legRegs = registrationsByLeg.get(p.legNumber) ?? [];
+                const crewCount = legRegs.length;
+                return (
+                  <button
+                    key={p.id}
+                    type="button"
+                    aria-current={isSelected ? 'true' : undefined}
+                    onClick={() => handleSelectPassage(p.id)}
+                    className={`w-full text-left px-3 py-2.5 transition-colors cursor-pointer flex flex-col gap-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#D84F29] ${
+                      isSelected
+                        ? 'bg-[#09384E] text-[#FAFBF4]'
+                        : 'bg-[#FAFBF4] hover:bg-[#E3F0F0] text-[#09384E]'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span
+                        className={`font-mono text-[10px] font-bold uppercase tracking-wider tabular-nums ${
+                          isSelected ? 'text-[#E5CC8F]' : 'text-[#6E521F]'
+                        }`}
+                      >
+                        LEG {String(p.legNumber).padStart(2, '0')} &middot;{' '}
+                        {p.totalNM.toLocaleString()} NM
+                      </span>
+                      <div className="flex items-center gap-1.5 shrink-0">
                         <span
-                          className={`inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-[9px] font-bold tabular-nums ${
+                          className={`font-mono text-[9px] font-bold uppercase px-1.5 py-0.5 rounded-full tabular-nums ${
                             isSelected
-                              ? 'bg-[#C39F58]/25 text-[#C39F58]'
-                              : 'bg-[#E3F0F0] text-[#1B7A5E]'
+                              ? 'bg-[#05202E] text-[#CBE3E6]'
+                              : isPacific
+                                ? 'bg-[#E3F0F0] text-[#1B576E]'
+                                : 'bg-[#F2F4E7] text-[#6E521F]'
                           }`}
                         >
-                          <Users className="w-2.5 h-2.5" />
-                          {crewCount} eyeing
+                          {isPacific ? 'Coastal' : `${p.typicalSeaDays}d`}
+                        </span>
+                        {isSelected && (
+                          <Navigation
+                            className="w-3 h-3 text-[#C39F58] shrink-0"
+                            aria-hidden="true"
+                          />
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="flex items-center justify-between gap-2 min-w-0">
+                      <span className="font-display text-lg tracking-[0.04em] leading-none uppercase truncate">
+                        {p.shortTitle}
+                      </span>
+                      {crewCount > 0 && (
+                        <span
+                          className={`inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 font-mono text-[9px] font-bold tabular-nums shrink-0 ${
+                            isSelected
+                              ? 'bg-[#C39F58]/25 text-[#E5CC8F]'
+                              : 'bg-[#E3F0F0] text-[#145F49]'
+                          }`}
+                        >
+                          <Users className="w-2.5 h-2.5" aria-hidden="true" />
+                          {crewCount}
                         </span>
                       )}
-                      {isSelected && (
-                        <Navigation className="w-3 h-3 text-[#C39F58] shrink-0" />
-                      )}
                     </div>
-                  </div>
-                </button>
-              );
-            })}
+                  </button>
+                );
+              })}
+            </div>
+          </aside>
+
+          {/* Right Active Workbench Column */}
+          <div className="lg:col-span-9 min-w-0 space-y-5">
+            {/* 0. Inline Casual Leg Crew Strip */}
+            <LegCrewStrip
+              passage={activePassage}
+              registrations={activeLegRegistrations}
+              isLoading={loadingRegistrations}
+              onRegistrationsChanged={fetchAllRegistrations}
+            />
+
+            {/* Tab 1: Seasonal Wind & Trim */}
+            {activeView === 'seasonal' && (
+              <div
+                role="tabpanel"
+                id="passages-panel-seasonal"
+                aria-labelledby="passages-tab-seasonal"
+              >
+                <SeasonalWorkbench
+                  passage={activePassage}
+                  monthIndex={monthIndex}
+                  windShiftDeg={windShiftDeg}
+                  windSpeedDelta={windSpeedDelta}
+                  conditions={evaluatedConditions}
+                  onMonthChange={setMonthIndex}
+                  onWindShiftChange={setWindShiftDeg}
+                  onWindSpeedDeltaChange={setWindSpeedDelta}
+                  onSnapToSweetSpot={handleSnapToSweetSpot}
+                />
+              </div>
+            )}
+
+            {/* Tab 2: Anchorage Map & GPX */}
+            {activeView === 'map' && (
+              <div
+                role="tabpanel"
+                id="passages-panel-map"
+                aria-labelledby="passages-tab-map"
+              >
+                <AnchorageRouteBuilder
+                  passage={activePassage}
+                  conditions={evaluatedConditions}
+                  monthIndex={monthIndex}
+                  onMonthChange={setMonthIndex}
+                  initialPlanId={activePlanId}
+                  onActivePlanChange={handleActivePlanChange}
+                />
+              </div>
+            )}
+
+            {/* Tab 3: Risks, Landfalls & Rhythm */}
+            {activeView === 'rhythm' && (
+              <div
+                role="tabpanel"
+                id="passages-panel-rhythm"
+                aria-labelledby="passages-tab-rhythm"
+                className="space-y-5"
+              >
+                <RisksAndJoysPanel passage={activePassage} />
+                <LandfallExplorer
+                  passage={activePassage}
+                  selectedOptionId={selectedLandfallId}
+                  onSelectOption={setSelectedLandfallId}
+                />
+              </div>
+            )}
+
+            {/* Always-Mounted #rhythm-planner Target (Anchor Jump & Test Lock Safe) */}
+            <div
+              id="rhythm-planner"
+              hidden={activeView !== 'rhythm'}
+              className="scroll-mt-[calc(var(--nav-height)+64px)]"
+            >
+              <AnchorageRhythmPlanner />
+            </div>
           </div>
-        </div>
-      </section>
-
-      {/* Main Interactive Chartroom Body */}
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-12">
-        {/* 0. Inline Casual Leg Crew Strip */}
-        <LegCrewStrip
-          passage={activePassage}
-          registrations={activeLegRegistrations}
-          isLoading={loadingRegistrations}
-          onRegistrationsChanged={fetchAllRegistrations}
-        />
-
-        {/* 1. Seasonal Slider + Live Wind Rose & Point of Sail + Passage Stages */}
-        <SeasonalWorkbench
-          passage={activePassage}
-          monthIndex={monthIndex}
-          windShiftDeg={windShiftDeg}
-          windSpeedDelta={windSpeedDelta}
-          conditions={evaluatedConditions}
-          onMonthChange={setMonthIndex}
-          onWindShiftChange={setWindShiftDeg}
-          onWindSpeedDeltaChange={setWindSpeedDelta}
-          onSnapToSweetSpot={handleSnapToSweetSpot}
-        />
-
-        {/* 2. Interactive Anchorage-to-Anchorage Route Builder (MapLibre + Hop Ledger + Drafts + GPX) */}
-        <AnchorageRouteBuilder
-          passage={activePassage}
-          conditions={evaluatedConditions}
-          monthIndex={monthIndex}
-          onMonthChange={setMonthIndex}
-          initialPlanId={activePlanId}
-          onActivePlanChange={handleActivePlanChange}
-        />
-
-        {/* 3. Honest Risks vs. Deep Joy of Being on Passage */}
-        <RisksAndJoysPanel passage={activePassage} />
-
-        {/* 4. The Joy of Landfall & Various Landfall Options */}
-        <LandfallExplorer
-          passage={activePassage}
-          selectedOptionId={selectedLandfallId}
-          onSelectOption={setSelectedLandfallId}
-        />
-
-        {/* 5. Loose Duration & Time-at-Anchorage Planner */}
-        <div id="rhythm-planner" className="scroll-mt-24">
-          <AnchorageRhythmPlanner />
         </div>
 
         {/* Sunlit Vellum Sailor Call-to-Action */}
-        <section className="bg-[#FAFBF4] text-[#09384E] border border-[#C8B484] rounded-2xl p-8 lg:p-10 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-6">
-          <div className="space-y-2 max-w-2xl">
-            <p className="font-mono text-[11px] font-bold uppercase tracking-[0.2em] text-[#8C6B2C]">
+        <section className="bg-[#FAFBF4] text-[#09384E] border border-[#C8B484] rounded-2xl p-6 lg:p-8 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-5">
+          <div className="space-y-1.5 max-w-2xl">
+            <p className="font-mono text-[11px] font-bold uppercase tracking-[0.2em] text-[#6E521F]">
               WATCH STANDERS &amp; COASTAL CREW WELCOME
             </p>
-            <h2 className="font-display text-4xl sm:text-5xl tracking-[0.04em] text-[#09384E] uppercase leading-none">
+            <h2 className="font-display text-3xl sm:text-4xl tracking-[0.04em] text-[#09384E] uppercase leading-none">
               WHICH WATCH HAS YOUR NAME ON IT?
             </h2>
-            <p className="text-[#2D4E5E] text-sm sm:text-base leading-relaxed">
+            <p className="text-[#2D4E5E] text-sm leading-relaxed">
               Whether you want a relaxed 3-day Baja coastal hop, a Tehuantepec tactical crossing, or 1,850 miles of deep Atlantic stars into Peter Caf&eacute; Sport, claim a berth aboard <em>S/V Sur La Mer</em>.
             </p>
           </div>
@@ -395,18 +652,18 @@ export default function PassagesWorkbenchClient() {
           <div className="flex flex-wrap items-center gap-3 shrink-0">
             <Link
               href={`/join?port=${activePassage.joinPortSlug}`}
-              className="min-h-[44px] px-6 py-3 rounded-full bg-[#D84F29] hover:bg-[#BD3F1D] text-white font-bold text-xs uppercase tracking-[0.14em] transition-colors shadow-sm flex items-center gap-2"
+              className="min-h-[44px] px-6 py-3 rounded-full bg-[#D84F29] hover:bg-[#BD3F1D] text-white font-bold text-xs uppercase tracking-[0.14em] transition-colors shadow-sm inline-flex items-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D84F29] focus-visible:ring-offset-2"
             >
               <span>Claim This Leg</span>
-              <ArrowRight className="w-4 h-4" />
+              <ArrowRight className="w-4 h-4" aria-hidden="true" />
             </Link>
             <Link
               href="/yacht"
-              className="min-h-[44px] px-5 py-3 rounded-full bg-[#F2F4E7] hover:bg-[#E3F0F0] border border-[#D4D7C5] text-[#09384E] font-bold text-xs uppercase tracking-[0.12em] transition-colors flex items-center gap-1.5"
+              className="min-h-[44px] px-5 py-3 rounded-full bg-[#F2F4E7] hover:bg-[#E3F0F0] border border-[#D4D7C5] text-[#09384E] font-bold text-xs uppercase tracking-[0.12em] transition-colors inline-flex items-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D84F29] focus-visible:ring-offset-1"
             >
-              <Waves className="w-4 h-4 text-[#1B576E]" />
+              <Waves className="w-4 h-4 text-[#1B576E]" aria-hidden="true" />
               <span>J49 Polars &amp; Deck</span>
-              <ChevronRight className="w-3.5 h-3.5 text-[#8C6B2C]" />
+              <ChevronRight className="w-3.5 h-3.5 text-[#8C6B2C]" aria-hidden="true" />
             </Link>
           </div>
         </section>
