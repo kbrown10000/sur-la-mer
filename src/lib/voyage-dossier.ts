@@ -653,7 +653,24 @@ export function loadVoyageDossierDraft(draftKey: string): VoyageDossierDraftPayl
       if (!isPlainRecord(parsed.watchBillConfig)) {
         return null;
       }
-      parsed.watchBillConfig = sanitizeWatchBillConfig(parsed.watchBillConfig);
+      const rawWatchConfig = parsed.watchBillConfig;
+      const sanitizedFull = sanitizeWatchBillConfig(rawWatchConfig);
+      const preservedPartial: Partial<WatchBillConfig> = {
+        ...sanitizedFull,
+      };
+      if (
+        typeof rawWatchConfig.timezoneOffsetHours !== 'number' ||
+        !Number.isFinite(rawWatchConfig.timezoneOffsetHours)
+      ) {
+        delete preservedPartial.timezoneOffsetHours;
+      }
+      if (
+        typeof rawWatchConfig.legNumber !== 'number' ||
+        !Number.isFinite(rawWatchConfig.legNumber)
+      ) {
+        delete preservedPartial.legNumber;
+      }
+      parsed.watchBillConfig = preservedPartial;
     }
 
     if (parsed.checklistStatus !== undefined) {

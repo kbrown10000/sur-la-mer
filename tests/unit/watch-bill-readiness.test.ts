@@ -740,4 +740,105 @@ describe('Pre-Departure Readiness Checklist & Dossier Section 08', () => {
     expect(html).not.toContain('☑');
     expect(html).not.toContain('✓');
   });
+
+  it('preserves leg midpoint timezone (UTC-9) when loadVoyageDossierDraft loads a partial watchBillConfig while still rejecting hostile prototype keys', () => {
+    const southPacific = CURATED_VOYAGE_PRESETS.find(
+      (p) => p.id === 'sb-to-south-pacific'
+    )!;
+    expect(southPacific).toBeDefined();
+
+    const memStorage = new Map<string, string>();
+    const prevWindow = (globalThis as { window?: unknown }).window;
+    (globalThis as { window?: unknown }).window = {
+      sessionStorage: {
+        getItem: (k: string) => memStorage.get(k) ?? null,
+        setItem: (k: string, v: string) => {
+          memStorage.set(k, v);
+        },
+      },
+    };
+
+    try {
+      // 1. Partial watchBillConfig omitting timezoneOffsetHours & legNumber
+      const partialKey = 'draft-partial-tz-unit';
+      memStorage.set(
+        `${DOSSIER_DRAFT_STORAGE_PREFIX}${partialKey}`,
+        JSON.stringify({
+          scenario: southPacific,
+          startDateIso: southPacific.defaultStartDateIso,
+          watchBillConfig: { system: 'swedish-watch' },
+          createdAtIso: '2026-12-26T00:00:00Z',
+        })
+      );
+
+      const loaded = loadVoyageDossierDraft(partialKey);
+      expect(loaded).not.toBeNull();
+      expect(loaded?.watchBillConfig?.system).toBe('swedish-watch');
+      expect(loaded?.watchBillConfig?.timezoneOffsetHours).toBeUndefined();
+      expect(loaded?.watchBillConfig?.legNumber).toBeUndefined();
+
+      const timeline = computeVoyageTimeline(
+        southPacific,
+        CORRIDOR_EDGE_MAP,
+        NAV_NODE_MAP,
+        SUR_LA_MER_ENVELOPE,
+        southPacific.defaultStartDateIso
+      );
+      const dossier = buildVoyageDossierData(
+        southPacific,
+        timeline,
+        SUR_LA_MER_ENVELOPE,
+        [],
+        undefined,
+        {
+          watchBillConfig: loaded?.watchBillConfig,
+        }
+      );
+
+      expect(dossier.watchBillAndReadiness.watchBill.config.system).toBe(
+        'swedish-watch'
+      );
+      expect(dossier.watchBillAndReadiness.watchBill.config.legNumber).toBe(1);
+      expect(
+        dossier.watchBillAndReadiness.watchBill.config.timezoneOffsetHours
+      ).toBe(-9);
+      expect(dossier.watchBillAndReadiness.watchBill.timezoneLabel).toBe(
+        'UTC-9'
+      );
+
+      // 2. Hostile prototype key inside watchBillConfig is rejected at draft load
+      const protoDraftKey = 'draft-partial-proto-unit';
+      memStorage.set(
+        `${DOSSIER_DRAFT_STORAGE_PREFIX}${protoDraftKey}`,
+        `{"scenario":${JSON.stringify(southPacific)},"startDateIso":"${southPacific.defaultStartDateIso}","watchBillConfig":{"system":"swedish-watch","__proto__":{"polluted":true}},"createdAtIso":"2026-12-26T00:00:00Z"}`
+      );
+      expect(loadVoyageDossierDraft(protoDraftKey)).toBeNull();
+
+      // 3. Hostile prototype watchstander names are stripped while preserving partial TZ omission
+      const protoWatchstanderKey = 'draft-partial-watchstander-proto';
+      memStorage.set(
+        `${DOSSIER_DRAFT_STORAGE_PREFIX}${protoWatchstanderKey}`,
+        JSON.stringify({
+          scenario: southPacific,
+          startDateIso: southPacific.defaultStartDateIso,
+          watchBillConfig: {
+            system: 'swedish-watch',
+            watchstanders: ['__proto__', 'constructor', 'Alice', 'Bob'],
+          },
+          createdAtIso: '2026-12-26T00:00:00Z',
+        })
+      );
+      const loadedSanitized = loadVoyageDossierDraft(protoWatchstanderKey);
+      expect(loadedSanitized).not.toBeNull();
+      expect(loadedSanitized?.watchBillConfig?.watchstanders).toEqual([
+        'Alice',
+        'Bob',
+      ]);
+      expect(
+        loadedSanitized?.watchBillConfig?.timezoneOffsetHours
+      ).toBeUndefined();
+    } finally {
+      (globalThis as { window?: unknown }).window = prevWindow;
+    }
+  });
 });

@@ -221,6 +221,7 @@ export default function WatchBillChecklistPanel({
   activeVoyageIdRef.current = baseVoyageId;
   const mutationQueueRef = useRef<Promise<void>>(Promise.resolve());
   const activeMutationControllersRef = useRef<Set<AbortController>>(new Set());
+  const hydrationControllerRef = useRef<AbortController | null>(null);
   const checklistStatusRef = useRef<Record<string, ChecklistItemStatus>>(
     checklistStatus
   );
@@ -301,6 +302,13 @@ export default function WatchBillChecklistPanel({
       const activeVoyageSeq = voyageLoadSeqRef.current;
       const targetVoyageId = baseVoyageId;
 
+      // Supersede any slow in-flight initial GET for this voyage so pre-PUT state cannot clobber the mutation
+      if (hydrationControllerRef.current) {
+        hydrationControllerRef.current.abort();
+        hydrationControllerRef.current = null;
+      }
+      setSyncLoading(false);
+
       const isStale = (responseVoyageId?: string | null): boolean => {
         if (activeVoyageSeq !== voyageLoadSeqRef.current) return true;
         if (activeVoyageIdRef.current !== targetVoyageId) return true;
@@ -351,9 +359,15 @@ export default function WatchBillChecklistPanel({
   // Hydrate voyage readiness state from localStorage + API on voyage/structure change
   useEffect(() => {
     const seq = ++voyageLoadSeqRef.current;
-    // Invalidate and abort any in-flight PUT mutations from a previous voyage/session
+    // Invalidate and abort any in-flight PUT mutations or prior hydration GET
     abortPendingMutations();
+    if (hydrationControllerRef.current) {
+      hydrationControllerRef.current.abort();
+      hydrationControllerRef.current = null;
+    }
+    const startMutationSeq = mutationSeqRef.current;
     const controller = new AbortController();
+    hydrationControllerRef.current = controller;
     const currentLegs = legDescriptorsRef.current;
 
     // 1. Immediate local hydration for instant guest & offline responsiveness
@@ -397,9 +411,15 @@ export default function WatchBillChecklistPanel({
     }
 
     if (!canSyncRemote) {
+      if (hydrationControllerRef.current === controller) {
+        hydrationControllerRef.current = null;
+      }
       setSyncLoading(false);
       return () => {
         controller.abort();
+        if (hydrationControllerRef.current === controller) {
+          hydrationControllerRef.current = null;
+        }
         abortPendingMutations();
       };
     }
@@ -416,7 +436,11 @@ export default function WatchBillChecklistPanel({
         res.ok ? (res.json() as Promise<VoyageReadinessApiResponse>) : null
       )
       .then((data) => {
-        if (controller.signal.aborted || seq !== voyageLoadSeqRef.current) {
+        if (
+          controller.signal.aborted ||
+          seq !== voyageLoadSeqRef.current ||
+          mutationSeqRef.current !== startMutationSeq
+        ) {
           return;
         }
         if (data?.success && data.voyageRow) {
@@ -496,13 +520,19 @@ export default function WatchBillChecklistPanel({
         // Offline or network error: local state remains active
       })
       .finally(() => {
-        if (!controller.signal.aborted && seq === voyageLoadSeqRef.current) {
+        if (hydrationControllerRef.current === controller) {
+          hydrationControllerRef.current = null;
+        }
+        if (seq === voyageLoadSeqRef.current) {
           setSyncLoading(false);
         }
       });
 
     return () => {
       controller.abort();
+      if (hydrationControllerRef.current === controller) {
+        hydrationControllerRef.current = null;
+      }
       abortPendingMutations();
     };
   }, [
@@ -707,6 +737,32 @@ export default function WatchBillChecklistPanel({
             return;
           }
           if (seq === mutationSeqRef.current) {
+            if (data.voyageRow) {
+              if (
+                data.voyageRow.checklistItems &&
+                typeof data.voyageRow.checklistItems === 'object'
+              ) {
+                const syncedChecklist = sanitizeChecklistStatusMap(
+                  data.voyageRow.checklistItems
+                );
+                checklistStatusRef.current = syncedChecklist;
+                setChecklistStatus(syncedChecklist);
+              }
+              if (Array.isArray(data.voyageRow.customItems)) {
+                const syncedCustom = sanitizeCustomReadinessItems(
+                  data.voyageRow.customItems
+                );
+                customItemsRef.current = syncedCustom;
+                setCustomItems(syncedCustom);
+              }
+              persistLocalVoyageBlob(
+                checklistStatusRef.current,
+                customItemsRef.current,
+                legNum,
+                targetVoyageId
+              );
+            }
+            setHydratedVoyageId(targetVoyageId);
             setStatusMessage('Watch bill synced for crew.');
           }
         } catch (err) {
@@ -798,17 +854,27 @@ export default function WatchBillChecklistPanel({
             return;
           }
           if (data.voyageRow && seq === mutationSeqRef.current) {
-            const synced = sanitizeChecklistStatusMap(
+            const syncedChecklist = sanitizeChecklistStatusMap(
               data.voyageRow.checklistItems
             );
-            checklistStatusRef.current = synced;
-            setChecklistStatus(synced);
+            checklistStatusRef.current = syncedChecklist;
+            setChecklistStatus(syncedChecklist);
+            const syncedCustom = Array.isArray(data.voyageRow.customItems)
+              ? sanitizeCustomReadinessItems(data.voyageRow.customItems)
+              : customItemsRef.current;
+            if (Array.isArray(data.voyageRow.customItems)) {
+              customItemsRef.current = syncedCustom;
+              setCustomItems(syncedCustom);
+            }
+            setHydratedVoyageId(targetVoyageId);
             persistLocalVoyageBlob(
-              synced,
-              customItemsRef.current,
+              syncedChecklist,
+              syncedCustom,
               undefined,
               targetVoyageId
             );
+          } else if (seq === mutationSeqRef.current) {
+            setHydratedVoyageId(targetVoyageId);
           }
           if (seq === mutationSeqRef.current) {
             setStatusMessage(
@@ -948,22 +1014,37 @@ export default function WatchBillChecklistPanel({
             }
             return;
           }
+          setCustomTitle('');
+          setCustomDetail('');
           if (data.voyageRow && seq === mutationSeqRef.current) {
             const syncedCustom = sanitizeCustomReadinessItems(
               data.voyageRow.customItems
             );
             customItemsRef.current = syncedCustom;
             setCustomItems(syncedCustom);
+            const syncedChecklist =
+              data.voyageRow.checklistItems &&
+              typeof data.voyageRow.checklistItems === 'object'
+                ? sanitizeChecklistStatusMap(data.voyageRow.checklistItems)
+                : checklistStatusRef.current;
+            if (
+              data.voyageRow.checklistItems &&
+              typeof data.voyageRow.checklistItems === 'object'
+            ) {
+              checklistStatusRef.current = syncedChecklist;
+              setChecklistStatus(syncedChecklist);
+            }
+            setHydratedVoyageId(targetVoyageId);
             persistLocalVoyageBlob(
-              checklistStatusRef.current,
+              syncedChecklist,
               syncedCustom,
               undefined,
               targetVoyageId
             );
+          } else if (seq === mutationSeqRef.current) {
+            setHydratedVoyageId(targetVoyageId);
           }
           if (seq === mutationSeqRef.current) {
-            setCustomTitle('');
-            setCustomDetail('');
             setStatusMessage(`Added custom item as @${crewHandle}.`);
           }
         } catch (err) {
@@ -1040,22 +1121,27 @@ export default function WatchBillChecklistPanel({
             return;
           }
           if (data.voyageRow && seq === mutationSeqRef.current) {
-            const syncedCustom = sanitizeCustomReadinessItems(
-              data.voyageRow.customItems
-            );
-            const syncedChecklist = sanitizeChecklistStatusMap(
-              data.voyageRow.checklistItems
-            );
+            const syncedCustom = Array.isArray(data.voyageRow.customItems)
+              ? sanitizeCustomReadinessItems(data.voyageRow.customItems)
+              : customItemsRef.current;
+            const syncedChecklist =
+              data.voyageRow.checklistItems &&
+              typeof data.voyageRow.checklistItems === 'object'
+                ? sanitizeChecklistStatusMap(data.voyageRow.checklistItems)
+                : checklistStatusRef.current;
             customItemsRef.current = syncedCustom;
             checklistStatusRef.current = syncedChecklist;
             setCustomItems(syncedCustom);
             setChecklistStatus(syncedChecklist);
+            setHydratedVoyageId(targetVoyageId);
             persistLocalVoyageBlob(
               syncedChecklist,
               syncedCustom,
               undefined,
               targetVoyageId
             );
+          } else if (seq === mutationSeqRef.current) {
+            setHydratedVoyageId(targetVoyageId);
           }
           if (seq === mutationSeqRef.current) {
             setStatusMessage('Custom checklist item removed and synced.');
