@@ -212,6 +212,7 @@ export default async function VoyageDossierPage({
   const startParam = pickFirst(sp.start);
   const vesselParam = pickFirst(sp.vessel);
   const draftParam = pickFirst(sp.draft);
+  const offlinePackParam = pickFirst(sp.offlinePack);
   const originParam = pickFirst(sp.origin);
   const destParam = pickFirst(sp.dest);
   const variantParam = pickFirst(sp.variant);
@@ -249,6 +250,7 @@ export default async function VoyageDossierPage({
         initialVesselKey={resolved.initialVesselKey}
         scenarioParam={scenarioParam}
         draftKey={draftParam}
+        offlinePackId={offlinePackParam}
         needsRemoteScenarioFetch={resolved.needsRemoteScenarioFetch}
         hasExplicitStartParam={hasExplicitStartParam}
         hasExplicitVesselParam={hasExplicitVesselParam}

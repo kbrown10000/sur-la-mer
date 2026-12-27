@@ -27,6 +27,11 @@ import { CORRIDOR_EDGE_MAP } from '@/data/network/corridors';
 import { NAV_NODE_MAP } from '@/data/network/nodes';
 import type { VoyageRegulatoryLedger } from '@/lib/regulatory-ledger';
 import {
+  enqueueOfflineMutation,
+  isBrowserOffline,
+  isNetworkFailureError,
+} from '@/lib/offline-queue';
+import {
   COUNTDOWN_BUCKETS,
   COUNTDOWN_BUCKET_META,
   MAX_CUSTOM_READINESS_ITEMS,
@@ -348,6 +353,18 @@ export default function WatchBillChecklistPanel({
     [baseVoyageId]
   );
 
+  // Re-fetch authoritative server readiness state when queued offline readiness writes sync
+  const [offlineSyncVersion, setOfflineSyncVersion] = useState<number>(0);
+  useEffect(() => {
+    const handleReadinessSynced = () => {
+      setOfflineSyncVersion((v) => v + 1);
+    };
+    window.addEventListener('slm:readiness-synced', handleReadinessSynced);
+    return () => {
+      window.removeEventListener('slm:readiness-synced', handleReadinessSynced);
+    };
+  }, []);
+
   // Keep selectedLegNumber valid when scenario changes
   useEffect(() => {
     setSelectedLegNumber(defaultLegNumber);
@@ -541,6 +558,7 @@ export default function WatchBillChecklistPanel({
     crewId,
     legStructureKey,
     abortPendingMutations,
+    offlineSyncVersion,
   ]);
 
   // Load registered crew for the selected leg from Phase 2 /api/legs/registrations
@@ -715,18 +733,40 @@ export default function WatchBillChecklistPanel({
         return;
       }
 
+      const crewHandle = crew.handle;
       await enqueueRemoteMutation(async ({ signal, seq, targetVoyageId, isStale }) => {
+        const bodyPayload = {
+          action: 'update_watch_config',
+          voyageId: targetVoyageId,
+          legNumber: legNum,
+          watchConfig: cleanConfig,
+        };
+        const queueWatchConfigOffline = async () => {
+          await enqueueOfflineMutation({
+            kind: 'readiness',
+            endpoint: '/api/voyages/readiness',
+            method: 'PUT',
+            payload: bodyPayload,
+            voyageId: targetVoyageId,
+            label: `Watch Bill Config (Leg ${legNum})`,
+          });
+          if (seq === mutationSeqRef.current) {
+            setStatusMessage(
+              `Queued offline — will sync as @${crewHandle} when connectivity returns.`
+            );
+          }
+        };
+
         try {
+          if (isBrowserOffline()) {
+            await queueWatchConfigOffline();
+            return;
+          }
           const res = await fetch('/api/voyages/readiness', {
             method: 'PUT',
             headers: { 'Content-Type': 'application/json' },
             signal,
-            body: JSON.stringify({
-              action: 'update_watch_config',
-              voyageId: targetVoyageId,
-              legNumber: legNum,
-              watchConfig: cleanConfig,
-            }),
+            body: JSON.stringify(bodyPayload),
           });
           const data = (await res.json()) as VoyageReadinessApiResponse;
           if (signal.aborted || isStale(data?.voyageRow?.voyageId)) return;
@@ -773,6 +813,10 @@ export default function WatchBillChecklistPanel({
           ) {
             return;
           }
+          if (isBrowserOffline() || isNetworkFailureError(err)) {
+            await queueWatchConfigOffline();
+            return;
+          }
           if (seq === mutationSeqRef.current) {
             setErrorMessage(
               'Network error syncing watch bill; local copy retained.'
@@ -794,6 +838,12 @@ export default function WatchBillChecklistPanel({
 
   const handleToggleChecklistItem = useCallback(
     async (itemId: string) => {
+      if (itemId.startsWith('custom:queued-')) {
+        setStatusMessage(
+          'This custom item is pending offline sync — toggle will unlock once connectivity returns.'
+        );
+        return;
+      }
       const prevChecked = Boolean(checklistStatusRef.current[itemId]?.checked);
       const nextChecked = !prevChecked;
       const nowIso = new Date().toISOString();
@@ -831,17 +881,38 @@ export default function WatchBillChecklistPanel({
 
       const crewHandle = crew.handle;
       await enqueueRemoteMutation(async ({ signal, seq, targetVoyageId, isStale }) => {
+        const bodyPayload = {
+          action: 'toggle_item',
+          voyageId: targetVoyageId,
+          itemId,
+          checked: nextChecked,
+        };
+        const queueToggleOffline = async () => {
+          await enqueueOfflineMutation({
+            kind: 'readiness',
+            endpoint: '/api/voyages/readiness',
+            method: 'PUT',
+            payload: bodyPayload,
+            voyageId: targetVoyageId,
+            label: `${nextChecked ? 'Sign off' : 'Uncheck'} checklist item (${itemId})`,
+          });
+          if (seq === mutationSeqRef.current) {
+            setStatusMessage(
+              `Queued offline — will sync as @${crewHandle} when connectivity returns.`
+            );
+          }
+        };
+
         try {
+          if (isBrowserOffline()) {
+            await queueToggleOffline();
+            return;
+          }
           const res = await fetch('/api/voyages/readiness', {
             method: 'PUT',
             headers: { 'Content-Type': 'application/json' },
             signal,
-            body: JSON.stringify({
-              action: 'toggle_item',
-              voyageId: targetVoyageId,
-              itemId,
-              checked: nextChecked,
-            }),
+            body: JSON.stringify(bodyPayload),
           });
           const data = (await res.json()) as VoyageReadinessApiResponse;
           if (signal.aborted || isStale(data?.voyageRow?.voyageId)) return;
@@ -889,6 +960,10 @@ export default function WatchBillChecklistPanel({
             isStale() ||
             (err instanceof Error && err.name === 'AbortError')
           ) {
+            return;
+          }
+          if (isBrowserOffline() || isNetworkFailureError(err)) {
+            await queueToggleOffline();
             return;
           }
           if (seq === mutationSeqRef.current) {
@@ -989,20 +1064,65 @@ export default function WatchBillChecklistPanel({
 
       const crewHandle = crew.handle;
       await enqueueRemoteMutation(async ({ signal, seq, targetVoyageId, isStale }) => {
+        const bodyPayload = {
+          action: 'add_custom_item',
+          voyageId: targetVoyageId,
+          item: {
+            bucket: customBucket,
+            title,
+            detail,
+          },
+        };
+        const queueAddCustomOffline = async () => {
+          const optimisticItem: CustomReadinessItem = {
+            id: `custom:queued-${Date.now().toString(36)}-${Math.random()
+              .toString(36)
+              .slice(2, 6)}`,
+            bucket: customBucket,
+            title,
+            detail,
+            createdByHandle: crewHandle,
+            createdAt: new Date().toISOString(),
+          };
+          const nextCustom = [...customItemsRef.current, optimisticItem].slice(
+            0,
+            MAX_CUSTOM_READINESS_ITEMS
+          );
+          customItemsRef.current = nextCustom;
+          setCustomItems(nextCustom);
+          persistLocalVoyageBlob(
+            checklistStatusRef.current,
+            nextCustom,
+            undefined,
+            targetVoyageId
+          );
+          await enqueueOfflineMutation({
+            kind: 'readiness',
+            endpoint: '/api/voyages/readiness',
+            method: 'PUT',
+            payload: bodyPayload,
+            voyageId: targetVoyageId,
+            label: `Add custom checklist item: ${title}`,
+          });
+          setCustomTitle('');
+          setCustomDetail('');
+          if (seq === mutationSeqRef.current) {
+            setStatusMessage(
+              `Queued offline — will sync as @${crewHandle} when connectivity returns.`
+            );
+          }
+        };
+
         try {
+          if (isBrowserOffline()) {
+            await queueAddCustomOffline();
+            return;
+          }
           const res = await fetch('/api/voyages/readiness', {
             method: 'PUT',
             headers: { 'Content-Type': 'application/json' },
             signal,
-            body: JSON.stringify({
-              action: 'add_custom_item',
-              voyageId: targetVoyageId,
-              item: {
-                bucket: customBucket,
-                title,
-                detail,
-              },
-            }),
+            body: JSON.stringify(bodyPayload),
           });
           const data = (await res.json()) as VoyageReadinessApiResponse;
           if (signal.aborted || isStale(data?.voyageRow?.voyageId)) return;
@@ -1055,6 +1175,10 @@ export default function WatchBillChecklistPanel({
           ) {
             return;
           }
+          if (isBrowserOffline() || isNetworkFailureError(err)) {
+            await queueAddCustomOffline();
+            return;
+          }
           if (seq === mutationSeqRef.current) {
             setErrorMessage('Network error adding custom checklist item.');
           }
@@ -1075,6 +1199,12 @@ export default function WatchBillChecklistPanel({
 
   const handleDeleteCustomItem = useCallback(
     async (itemId: string) => {
+      if (itemId.startsWith('custom:queued-')) {
+        setStatusMessage(
+          'This custom item is pending offline sync — dismiss it from the Offline Pack queue or delete once synced.'
+        );
+        return;
+      }
       const nextCustom = customItemsRef.current.filter(
         (item) => item.id !== itemId
       );
@@ -1098,17 +1228,39 @@ export default function WatchBillChecklistPanel({
         return;
       }
 
+      const crewHandle = crew.handle;
       await enqueueRemoteMutation(async ({ signal, seq, targetVoyageId, isStale }) => {
+        const bodyPayload = {
+          action: 'delete_custom_item',
+          voyageId: targetVoyageId,
+          itemId,
+        };
+        const queueDeleteCustomOffline = async () => {
+          await enqueueOfflineMutation({
+            kind: 'readiness',
+            endpoint: '/api/voyages/readiness',
+            method: 'PUT',
+            payload: bodyPayload,
+            voyageId: targetVoyageId,
+            label: `Remove custom checklist item (${itemId})`,
+          });
+          if (seq === mutationSeqRef.current) {
+            setStatusMessage(
+              `Queued offline — will sync as @${crewHandle} when connectivity returns.`
+            );
+          }
+        };
+
         try {
+          if (isBrowserOffline()) {
+            await queueDeleteCustomOffline();
+            return;
+          }
           const res = await fetch('/api/voyages/readiness', {
             method: 'PUT',
             headers: { 'Content-Type': 'application/json' },
             signal,
-            body: JSON.stringify({
-              action: 'delete_custom_item',
-              voyageId: targetVoyageId,
-              itemId,
-            }),
+            body: JSON.stringify(bodyPayload),
           });
           const data = (await res.json()) as VoyageReadinessApiResponse;
           if (signal.aborted || isStale(data?.voyageRow?.voyageId)) return;
@@ -1152,6 +1304,10 @@ export default function WatchBillChecklistPanel({
             isStale() ||
             (err instanceof Error && err.name === 'AbortError')
           ) {
+            return;
+          }
+          if (isBrowserOffline() || isNetworkFailureError(err)) {
+            await queueDeleteCustomOffline();
             return;
           }
           if (seq === mutationSeqRef.current) {
@@ -1993,6 +2149,7 @@ export default function WatchBillChecklistPanel({
                       const status = checklistStatus[item.id];
                       const isChecked = Boolean(status?.checked);
                       const isCustom = item.category === 'custom';
+                      const isQueuedCustom = item.id.startsWith('custom:queued-');
                       return (
                         <li
                           key={item.id}
@@ -2004,8 +2161,13 @@ export default function WatchBillChecklistPanel({
                             type="button"
                             role="checkbox"
                             aria-checked={isChecked}
+                            disabled={isQueuedCustom}
                             onClick={() => void handleToggleChecklistItem(item.id)}
-                            className="flex-1 min-w-0 min-h-[44px] flex items-start gap-2.5 text-left rounded-lg p-1.5 hover:bg-[#F2F4E7] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E]"
+                            className={`flex-1 min-w-0 min-h-[44px] flex items-start gap-2.5 text-left rounded-lg p-1.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E] ${
+                              isQueuedCustom
+                                ? 'opacity-70 cursor-not-allowed'
+                                : 'hover:bg-[#F2F4E7] cursor-pointer'
+                            }`}
                           >
                             {isChecked ? (
                               <CheckSquare
@@ -2032,6 +2194,12 @@ export default function WatchBillChecklistPanel({
                                 <span className="rounded-md border border-[#D4D7C5] bg-[#F2F4E7] px-1.5 py-0.5 font-mono text-[9px] font-bold uppercase tracking-[0.06em] text-[#2D4E5E]">
                                   {item.sourceLabel}
                                 </span>
+                                {isQueuedCustom && (
+                                  <span className="inline-flex items-center gap-1 rounded-md border border-[#C39F58] bg-[#FAFBF4] px-1.5 py-0.5 font-mono text-[9px] font-bold uppercase tracking-[0.06em] text-[#6E521F]">
+                                    <Clock className="h-2.5 w-2.5" aria-hidden="true" />
+                                    <span>Pending sync</span>
+                                  </span>
+                                )}
                                 {status?.checkedByHandle && isChecked && (
                                   <span className="rounded-md bg-[#09384E] px-1.5 py-0.5 font-mono text-[9px] font-bold text-[#FAFBF4]">
                                     @{status.checkedByHandle}
@@ -2047,9 +2215,14 @@ export default function WatchBillChecklistPanel({
                           {isCustom && (
                             <button
                               type="button"
+                              disabled={isQueuedCustom}
                               onClick={() => void handleDeleteCustomItem(item.id)}
-                              aria-label={`Delete custom checklist item ${item.title}`}
-                              className="mt-1.5 inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-lg border border-transparent text-[#53717F] hover:border-[#D84F29]/40 hover:bg-[#FAFBF4] hover:text-[#D84F29] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D84F29]"
+                              aria-label={
+                                isQueuedCustom
+                                  ? `Pending sync — cannot delete ${item.title} until synced`
+                                  : `Delete custom checklist item ${item.title}`
+                              }
+                              className="mt-1.5 inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-lg border border-transparent text-[#53717F] hover:border-[#D84F29]/40 hover:bg-[#FAFBF4] hover:text-[#D84F29] transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:border-transparent disabled:hover:text-[#53717F] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D84F29]"
                             >
                               <Trash2 className="h-4 w-4" aria-hidden="true" />
                             </button>

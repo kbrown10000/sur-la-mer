@@ -46,6 +46,7 @@ const VOYAGES_COMPONENT_FILES = [
   'src/components/voyages/OriginDestSearchBar.tsx',
   'src/components/voyages/VesselCompatibilityRibbon.tsx',
   'src/components/voyages/MultiSeasonTimeline.tsx',
+  'src/components/voyages/OfflineFieldPackDrawer.tsx',
   'src/components/voyages/RoutePortDossiersPanel.tsx',
   'src/components/voyages/ScenarioComparatorDrawer.tsx',
   'src/components/voyages/StopCustomizerPanel.tsx',

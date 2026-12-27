@@ -20,6 +20,11 @@ import { FLAGSHIP_VOYAGE_ID } from '@/data/network/flagship-adapter';
 import { CURATED_VOYAGE_PRESETS } from '@/data/network/voyage-presets';
 import { parseFormattedCoords } from '@/lib/globe-geojson';
 import { formatDDM } from '@/lib/nautical-gpx';
+import {
+  enqueueOfflineMutation,
+  isBrowserOffline,
+  isNetworkFailureError,
+} from '@/lib/offline-queue';
 import type { DispatchCategory } from '@/types/logbook';
 import type {
   LiveTrackerSnapshot,
@@ -156,6 +161,13 @@ export default function SkipperTrackerPanel() {
 
   useEffect(() => {
     void loadPublicSnapshot();
+    const handleRefresh = () => {
+      void loadPublicSnapshot();
+    };
+    window.addEventListener('slm:tracker-updated', handleRefresh);
+    return () => {
+      window.removeEventListener('slm:tracker-updated', handleRefresh);
+    };
   }, [loadPublicSnapshot]);
 
   useEffect(() => {
@@ -246,31 +258,55 @@ export default function SkipperTrackerPanel() {
     }
 
     setSubmittingFix(true);
-    try {
-      const payload: Record<string, unknown> = {
-        voyageId,
-        lat,
-        lon,
-        vesselStatus,
-        source: 'skipper-checkin',
-        locationLabel: locationLabel.trim() || null,
-        note: note.trim() || null,
-        publishToLogbook,
-      };
-      if (sogKts.trim() !== '') payload.sogKts = Number(sogKts);
-      if (cogDeg.trim() !== '') payload.cogDeg = Number(cogDeg);
-      if (twsKts.trim() !== '') payload.twsKts = Number(twsKts);
-      if (twdDeg.trim() !== '') payload.twdDeg = Number(twdDeg);
-      if (barometerHpa.trim() !== '') payload.barometerHpa = Number(barometerHpa);
+    const payload: Record<string, unknown> = {
+      voyageId,
+      lat,
+      lon,
+      vesselStatus,
+      source: 'skipper-checkin',
+      locationLabel: locationLabel.trim() || null,
+      note: note.trim() || null,
+      publishToLogbook,
+    };
+    if (sogKts.trim() !== '') payload.sogKts = Number(sogKts);
+    if (cogDeg.trim() !== '') payload.cogDeg = Number(cogDeg);
+    if (twsKts.trim() !== '') payload.twsKts = Number(twsKts);
+    if (twdDeg.trim() !== '') payload.twdDeg = Number(twdDeg);
+    if (barometerHpa.trim() !== '') payload.barometerHpa = Number(barometerHpa);
 
-      if (publishToLogbook) {
-        if (logbookTitle.trim().length >= 5) {
-          payload.logbookTitle = logbookTitle.trim();
-        }
-        payload.logbookCategory = logbookCategory;
-        if (seaState.trim().length >= 2) {
-          payload.seaState = seaState.trim();
-        }
+    if (publishToLogbook) {
+      if (logbookTitle.trim().length >= 5) {
+        payload.logbookTitle = logbookTitle.trim();
+      }
+      payload.logbookCategory = logbookCategory;
+      if (seaState.trim().length >= 2) {
+        payload.seaState = seaState.trim();
+      }
+    }
+
+    const enqueueLocalCheckin = async () => {
+      await enqueueOfflineMutation({
+        kind: 'tracker-checkin',
+        endpoint: '/api/tracker/positions',
+        method: 'POST',
+        payload,
+        voyageId,
+        label: locationLabel.trim()
+          ? `Check-In: ${locationLabel.trim()}`
+          : `Position Check-In (${lat.toFixed(3)}, ${lon.toFixed(3)})`,
+      });
+      setCheckinStatus({
+        type: 'success',
+        text: 'Position check-in queued offline (idempotent) — will auto-sync on reconnect.',
+      });
+      setNote('');
+      setLogbookTitle('');
+    };
+
+    try {
+      if (isBrowserOffline()) {
+        await enqueueLocalCheckin();
+        return;
       }
 
       const res = await fetch('/api/tracker/positions', {
@@ -301,7 +337,11 @@ export default function SkipperTrackerPanel() {
       if (typeof window !== 'undefined') {
         window.dispatchEvent(new CustomEvent('slm:tracker-updated'));
       }
-    } catch {
+    } catch (err) {
+      if (isBrowserOffline() || isNetworkFailureError(err)) {
+        await enqueueLocalCheckin();
+        return;
+      }
       setCheckinStatus({
         type: 'error',
         text: 'Network error while submitting position check-in.',

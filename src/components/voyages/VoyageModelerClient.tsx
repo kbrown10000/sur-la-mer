@@ -18,6 +18,7 @@ import {
   Fuel,
   Gauge,
   Globe,
+  HardDriveDownload,
   MapPin,
   Navigation,
   Printer,
@@ -36,6 +37,7 @@ import {
   type ActiveSelectionChip,
 } from '@/components/shared/ActiveSelectionBar';
 import HorizontalScrollRail from '@/components/shared/HorizontalScrollRail';
+import { useOfflineCockpit } from '@/components/shared/OfflineCockpitProvider';
 import AlternateRouteBallot from '@/components/voyages/AlternateRouteBallot';
 import AnchorageDetailModal from '@/components/voyages/AnchorageDetailModal';
 import CorridorLegInspector from '@/components/voyages/CorridorLegInspector';
@@ -46,6 +48,7 @@ import CrewScenarioLibraryCard, {
   type CrewLibraryEditInput,
 } from '@/components/voyages/CrewScenarioLibraryCard';
 import MultiSeasonTimeline from '@/components/voyages/MultiSeasonTimeline';
+import OfflineFieldPackDrawer from '@/components/voyages/OfflineFieldPackDrawer';
 import OriginDestSearchBar from '@/components/voyages/OriginDestSearchBar';
 import PersonaPacingStudio from '@/components/voyages/PersonaPacingStudio';
 import RoutePortDossiersPanel, {
@@ -108,6 +111,10 @@ import {
   generateMultiLegVoyageGpx,
   getVoyageGpxFilename,
 } from '@/lib/nautical-gpx';
+import {
+  buildOfflinePackId,
+  normalizeBaseVoyageId,
+} from '@/lib/offline-pack';
 import {
   buildPersonaPacingPlan,
   parsePersonaParam,
@@ -575,6 +582,9 @@ export default function VoyageModelerClient() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { crew, openAuthModal } = useCrew();
+  const { packs: offlinePacks, pendingCount: offlinePendingCount } =
+    useOfflineCockpit();
+  const [offlineDrawerOpen, setOfflineDrawerOpen] = useState<boolean>(false);
   const routeGraph = useMemo(() => getRouteGraph(), []);
 
   // Derive initial state from URL search params (resolving origin/dest first so pair-matched presets supply their default start date)
@@ -752,6 +762,10 @@ export default function VoyageModelerClient() {
     useState<ReadinessDraftSnapshot | null>(null);
   const [liveTrackerSnapshot, setLiveTrackerSnapshot] =
     useState<LiveTrackerSnapshot | null>(null);
+  const handleCloseOfflineDrawer = useCallback(() => {
+    setOfflineDrawerOpen(false);
+  }, []);
+
   const handleReadinessSnapshotChange = useCallback(
     (snapshot: ReadinessDraftSnapshot) => {
       readinessSnapshotRef.current = snapshot;
@@ -980,6 +994,13 @@ export default function VoyageModelerClient() {
 
   const activeScenario = activeCandidate?.scenario ?? initialPreset;
   const isFlagshipActive = activeScenario.id === FLAGSHIP_VOYAGE_ID;
+  const hasCachedActiveOfflinePack = useMemo(() => {
+    const activePackId = buildOfflinePackId(
+      normalizeBaseVoyageId(activeScenario.id),
+      vesselKey
+    );
+    return offlinePacks.some((pack) => pack.packId === activePackId);
+  }, [activeScenario.id, vesselKey, offlinePacks]);
   const isPersonaApplied = Boolean(
     appliedPersonaKey && appliedPersonaKey === selectedPersonas.join(',')
   );
@@ -3147,6 +3168,29 @@ export default function VoyageModelerClient() {
               <BookmarkPlus className="h-3.5 w-3.5 text-[#8C6B2C] shrink-0" aria-hidden="true" />
               <span>Save / Pitch</span>
             </button>
+            <button
+              type="button"
+              onClick={() => setOfflineDrawerOpen(true)}
+              title="Open Starlink-Down Offline Field Pack & Sync Queue"
+              className="inline-flex min-h-[32px] items-center gap-1.5 rounded-full border border-[#D4D7C5] bg-[#FAFBF4] hover:bg-[#E3F0F0] hover:border-[#1B576E] px-3 py-1 font-mono text-[11px] font-bold uppercase tracking-[0.08em] text-[#09384E] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E] focus-visible:ring-offset-1"
+            >
+              <HardDriveDownload
+                className="h-3.5 w-3.5 text-[#1B576E] shrink-0"
+                aria-hidden="true"
+              />
+              <span>Offline Pack</span>
+              {hasCachedActiveOfflinePack && (
+                <span
+                  aria-label="Active route cached offline"
+                  className="h-2 w-2 rounded-full bg-[#1B7A5E] shrink-0"
+                />
+              )}
+              {offlinePendingCount > 0 && (
+                <span className="inline-flex items-center justify-center rounded-full bg-[#D84F29] px-1.5 py-0.5 font-mono text-[9px] font-bold leading-none text-white tabular-nums">
+                  {offlinePendingCount}
+                </span>
+              )}
+            </button>
           </>
         }
       />
@@ -3987,6 +4031,21 @@ export default function VoyageModelerClient() {
       <AnchorageDetailModal
         stop={inspectedStop}
         onClose={() => setInspectedStop(null)}
+      />
+
+      <OfflineFieldPackDrawer
+        isOpen={offlineDrawerOpen}
+        onClose={handleCloseOfflineDrawer}
+        activeScenario={activeScenario}
+        activeTimeline={activeTimeline}
+        activeLedger={activeLedger}
+        vessel={vessel}
+        vesselKey={vesselKey}
+        startDateIso={startDateIso}
+        namingMode={namingMode}
+        customAnchorages={customAnchorages}
+        budgetOptions={budgetOptions}
+        readinessSnapshot={readinessSnapshot}
       />
     </div>
   );
