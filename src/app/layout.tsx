@@ -5,6 +5,10 @@ import Navbar from "@/components/navigation/Navbar";
 import Footer from "@/components/navigation/Footer";
 import { CrewProvider } from "@/components/crew/CrewProvider";
 import CockpitCompanionDock from "@/components/shared/CockpitCompanionDock";
+import {
+  OfflineCockpitProvider,
+  OfflineCockpitStatusBar,
+} from "@/components/shared/OfflineCockpitProvider";
 import { getMetadataBase } from "@/lib/site-url";
 import { buildAbsoluteOgImageUrl, SITE_NAME } from "@/lib/social-metadata";
 
@@ -136,12 +140,15 @@ export default function RootLayout({
           Skip to main content
         </a>
         <CrewProvider>
-          <Navbar />
-          <main id="main-content" className="flex-1">
-            {children}
-          </main>
-          <Footer />
-          <CockpitCompanionDock />
+          <OfflineCockpitProvider>
+            <Navbar />
+            <OfflineCockpitStatusBar />
+            <main id="main-content" className="flex-1">
+              {children}
+            </main>
+            <Footer />
+            <CockpitCompanionDock />
+          </OfflineCockpitProvider>
         </CrewProvider>
       </body>
     </html>

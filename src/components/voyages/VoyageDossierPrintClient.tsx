@@ -17,6 +17,7 @@ import {
   Info,
   MapPin,
   Moon,
+  BookOpen,
   Plane,
   Printer,
   Radio,
@@ -27,6 +28,7 @@ import {
   Sun,
   Wallet,
   Waves,
+  WifiOff,
   Wind,
 } from 'lucide-react';
 import {
@@ -48,6 +50,13 @@ import {
   generateMultiLegVoyageGpx,
   getVoyageGpxFilename,
 } from '@/lib/nautical-gpx';
+import {
+  findOfflineFieldPackByVoyageId,
+  formatPackSizeKb,
+  getOfflineFieldPack,
+  type VoyageOfflineFieldPack,
+} from '@/lib/offline-pack';
+import { isBrowserOffline } from '@/lib/offline-queue';
 import {
   COUNTDOWN_BUCKETS,
   COUNTDOWN_BUCKET_META,
@@ -86,6 +95,7 @@ export interface VoyageDossierPrintClientProps {
   initialVesselKey: VesselProfileKey;
   scenarioParam?: string | null;
   draftKey?: string | null;
+  offlinePackId?: string | null;
   needsRemoteScenarioFetch?: boolean;
   hasExplicitStartParam?: boolean;
   hasExplicitVesselParam?: boolean;
@@ -223,6 +233,7 @@ export default function VoyageDossierPrintClient({
   initialVesselKey,
   scenarioParam = null,
   draftKey = null,
+  offlinePackId = null,
   needsRemoteScenarioFetch = false,
   hasExplicitStartParam = false,
   hasExplicitVesselParam = false,
@@ -246,14 +257,16 @@ export default function VoyageDossierPrintClient({
   const [customChecklistItems, setCustomChecklistItems] = useState<
     CustomReadinessItem[] | undefined
   >(undefined);
+  const [loadedOfflinePack, setLoadedOfflinePack] =
+    useState<VoyageOfflineFieldPack | null>(null);
   const [draftNotice, setDraftNotice] = useState<string | null>(null);
   const [draftStatus, setDraftStatus] = useState<
     'pending' | 'loaded' | 'missing' | 'none'
-  >(draftKey ? 'pending' : 'none');
+  >(offlinePackId || draftKey ? 'pending' : 'none');
   const draftProvidedPinsRef = useRef<boolean>(false);
   const draftProvidedReadinessRef = useRef<boolean>(false);
   const [remoteLoading, setRemoteLoading] = useState<boolean>(
-    Boolean(needsRemoteScenarioFetch && scenarioParam)
+    Boolean(!offlinePackId && needsRemoteScenarioFetch && scenarioParam)
   );
 
   // Section print visibility toggles (screen toolbar)
@@ -262,13 +275,67 @@ export default function VoyageDossierPrintClient({
   const [showPortDossiers, setShowPortDossiers] = useState<boolean>(true);
   const [showBudget, setShowBudget] = useState<boolean>(true);
   const [showWatchAndChecklist, setShowWatchAndChecklist] = useState<boolean>(true);
+  const [showOfflineBriefings, setShowOfflineBriefings] = useState<boolean>(true);
 
-  // Unified hydration: resolve sessionStorage draft FIRST; if draft misses or is absent,
-  // fall through to remote saved scenario fetch when needsRemoteScenarioFetch && scenarioParam.
+  // Unified hydration: resolve explicit ?offlinePack= FIRST, then sessionStorage draft,
+  // then remote saved scenario fetch (with automatic IndexedDB offline pack fallback if offline).
   useEffect(() => {
     const controller = new AbortController();
     draftProvidedPinsRef.current = false;
     draftProvidedReadinessRef.current = false;
+    setLoadedOfflinePack(null);
+
+    const applyOfflinePack = (pack: VoyageOfflineFieldPack) => {
+      setScenario(pack.scenario);
+      if (typeof pack.startDateIso === 'string' && pack.startDateIso.trim()) {
+        setStartDateIso(pack.startDateIso.slice(0, 10));
+      }
+      if (pack.vesselKey) {
+        setVesselKey(pack.vesselKey);
+      }
+      if (Array.isArray(pack.customAnchorages)) {
+        setCustomAnchorages(pack.customAnchorages);
+        draftProvidedPinsRef.current = true;
+      }
+      setBudgetOptions(pack.budgetOptions);
+      setWatchBillConfig(pack.watchBillConfig);
+      setChecklistStatus(pack.checklistStatus);
+      setCustomChecklistItems(pack.customChecklistItems);
+      draftProvidedReadinessRef.current = true;
+      setLoadedOfflinePack(pack);
+      setDraftNotice(null);
+      setDraftStatus('loaded');
+      setRemoteLoading(false);
+    };
+
+    if (offlinePackId) {
+      setDraftStatus('pending');
+      setRemoteLoading(false);
+      void (async () => {
+        try {
+          const pack =
+            (await getOfflineFieldPack(offlinePackId)) ??
+            (await findOfflineFieldPackByVoyageId(
+              scenarioParam ?? initialScenario.id,
+              initialVesselKey
+            ));
+          if (controller.signal.aborted) return;
+          if (pack) {
+            applyOfflinePack(pack);
+            return;
+          }
+          setDraftStatus('missing');
+          setDraftNotice(
+            'Requested Offline Field Pack was not found in this browser’s IndexedDB cache. Displaying the default route instead — download the pack in Route Studio to cache it on this device.'
+          );
+        } catch {
+          if (!controller.signal.aborted) {
+            setDraftStatus('missing');
+          }
+        }
+      })();
+      return () => controller.abort();
+    }
 
     if (draftKey) {
       const loaded = loadVoyageDossierDraft(draftKey);
@@ -315,6 +382,28 @@ export default function VoyageDossierPrintClient({
 
     const missingDraftFallbackMessage =
       'This unsaved draft link is only stored in the original browser tab. Displaying the base route from URL parameters — save a crew scenario in the Route Modeler for permanent shareable links.';
+
+    // Automatic Starlink-Down offline fallback if browser is offline and a cached pack exists
+    if (isBrowserOffline()) {
+      void (async () => {
+        try {
+          const cached = await findOfflineFieldPackByVoyageId(
+            scenarioParam ?? initialScenario.id,
+            initialVesselKey
+          );
+          if (!controller.signal.aborted && cached) {
+            applyOfflinePack(cached);
+          } else if (!controller.signal.aborted) {
+            setRemoteLoading(false);
+          }
+        } catch {
+          if (!controller.signal.aborted) {
+            setRemoteLoading(false);
+          }
+        }
+      })();
+      return () => controller.abort();
+    }
 
     if (!needsRemoteScenarioFetch || !scenarioParam) {
       if (draftKey) {
@@ -377,7 +466,19 @@ export default function VoyageDossierPrintClient({
           }
         }
       } catch {
-        // Offline / aborted gracefully falls back to initialScenario
+        // Offline / network failure: attempt IndexedDB Field Pack hydration before falling back to initialScenario
+        try {
+          const cached = await findOfflineFieldPackByVoyageId(
+            scenarioParam ?? initialScenario.id,
+            initialVesselKey
+          );
+          if (!controller.signal.aborted && cached) {
+            applyOfflinePack(cached);
+            resolvedRemote = true;
+          }
+        } catch {
+          // Keep initialScenario fallback
+        }
       } finally {
         if (!controller.signal.aborted) {
           if (draftKey && !resolvedRemote) {
@@ -391,9 +492,11 @@ export default function VoyageDossierPrintClient({
     void fetchSaved();
     return () => controller.abort();
   }, [
+    offlinePackId,
     draftKey,
     needsRemoteScenarioFetch,
     scenarioParam,
+    initialScenario.id,
     initialStartDateIso,
     initialVesselKey,
     hasExplicitStartParam,
@@ -746,6 +849,22 @@ export default function VoyageDossierPrintClient({
               >
                 <span>Watch Bill &amp; Checklist</span>
               </button>
+              {loadedOfflinePack && (
+                <button
+                  type="button"
+                  aria-pressed={showOfflineBriefings}
+                  onClick={() => setShowOfflineBriefings((v) => !v)}
+                  className={`inline-flex min-h-[44px] sm:min-h-[34px] items-center gap-1.5 rounded-full border px-3 py-1 font-mono text-[10px] font-bold uppercase tracking-[0.08em] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E] ${
+                    showOfflineBriefings
+                      ? 'border-[#09384E] bg-[#09384E] text-[#FAFBF4]'
+                      : 'border-[#D4D7C5] bg-[#F2F4E7] text-[#2D4E5E] hover:bg-[#E3F0F0]'
+                  }`}
+                >
+                  <span>
+                    Briefings &amp; Playbooks ({loadedOfflinePack.corridorBriefings.length})
+                  </span>
+                </button>
+              )}
             </div>
 
             {remoteLoading && (
@@ -758,6 +877,46 @@ export default function VoyageDossierPrintClient({
               </span>
             )}
           </div>
+
+          {loadedOfflinePack && (
+            <div
+              role="status"
+              aria-live="polite"
+              className="print:hidden flex flex-wrap items-start justify-between gap-3 rounded-xl border border-[#1B576E] bg-[#09384E] px-4 py-3 text-xs text-[#FAFBF4]"
+            >
+              <div className="flex items-start gap-2.5 min-w-0">
+                <WifiOff
+                  className="h-4 w-4 text-[#C39F58] shrink-0 mt-0.5"
+                  aria-hidden="true"
+                />
+                <div className="min-w-0">
+                  <p className="font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-[#C39F58]">
+                    STARLINK-DOWN CACHED PACK &bull; ZERO-CONNECTIVITY DOSSIER
+                  </p>
+                  <p className="mt-0.5 text-xs text-[#E3F0F0]">
+                    Hydrated directly from on-device IndexedDB Field Pack ({' '}
+                    <span className="font-mono font-bold text-[#FAFBF4] tabular-nums">
+                      {formatPackSizeKb(loadedOfflinePack.sizeBytes)}
+                    </span>
+                    , saved{' '}
+                    <span className="font-mono font-bold text-[#FAFBF4] tabular-nums">
+                      {loadedOfflinePack.savedAtIso.slice(0, 16).replace('T', ' ')} UTC
+                    </span>{' '}
+                    ) with{' '}
+                    <span className="font-mono font-bold text-[#C39F58] tabular-nums">
+                      {loadedOfflinePack.corridorBriefings.length}
+                    </span>{' '}
+                    corridor briefings and{' '}
+                    <span className="font-mono font-bold text-[#C39F58] tabular-nums">
+                      {loadedOfflinePack.playbooks.length}
+                    </span>{' '}
+                    regional operational{' '}
+                    {loadedOfflinePack.playbooks.length === 1 ? 'playbook' : 'playbooks'}.
+                  </p>
+                </div>
+              </div>
+            </div>
+          )}
 
           {draftNotice && (
             <div
@@ -2270,6 +2429,167 @@ export default function VoyageDossierPrintClient({
                 })}
               </div>
             </div>
+          </section>
+        )}
+
+        {/* ================================================================= */}
+        {/* OFFLINE FIELD PACK APPENDIX: CORRIDOR BRIEFINGS & PLAYBOOKS       */}
+        {/* ================================================================= */}
+        {loadedOfflinePack && showOfflineBriefings && (
+          <section
+            aria-label="Offline Field Pack Appendix: Corridor Tactical Briefings and Operational Playbooks"
+            className="rounded-2xl border border-[#D4D7C5] bg-[#FAFBF4] p-5 sm:p-6 space-y-6"
+          >
+            <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#D4D7C5] pb-4">
+              <div>
+                <p className="font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-[#8C6B2C]">
+                  STARLINK-DOWN FIELD PACK APPENDIX &bull; EMBEDDED TACTICAL REFERENCE
+                </p>
+                <h2 className="mt-1 font-display text-3xl tracking-[0.04em] uppercase leading-none text-[#09384E]">
+                  CORRIDOR BRIEFINGS &amp; OPERATIONAL PLAYBOOKS
+                </h2>
+              </div>
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-[#1B576E]/30 bg-[#E3F0F0] px-3 py-1 font-mono text-[10px] font-bold uppercase tracking-[0.1em] text-[#09384E] tabular-nums">
+                <BookOpen className="h-3.5 w-3.5 text-[#1B576E]" aria-hidden="true" />
+                <span>
+                  {loadedOfflinePack.corridorBriefings.length} Briefings &bull;{' '}
+                  {loadedOfflinePack.playbooks.length}{' '}
+                  {loadedOfflinePack.playbooks.length === 1 ? 'Playbook' : 'Playbooks'}
+                </span>
+              </span>
+            </div>
+
+            {loadedOfflinePack.corridorBriefings.length > 0 && (
+              <div className="space-y-3">
+                <h3 className="font-mono text-[11px] font-bold uppercase tracking-[0.14em] text-[#09384E]">
+                  Corridor Tactical Briefings ({loadedOfflinePack.corridorBriefings.length})
+                </h3>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+                  {loadedOfflinePack.corridorBriefings.map((entry, idx) => {
+                    const edge = CORRIDOR_EDGE_MAP.get(entry.edgeId);
+                    const heading = edge
+                      ? edge.name
+                      : entry.edgeId.replace(/-/g, ' ');
+                    return (
+                      <div
+                        key={`offline-briefing-${entry.edgeId}-${entry.direction}-${idx}`}
+                        className="rounded-xl border border-[#D4D7C5] bg-[#F2F4E7] p-4 space-y-2.5 print-avoid-break"
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <h4 className="font-sans text-sm font-bold text-[#09384E]">
+                            {heading}
+                          </h4>
+                          <span className="font-mono text-[9px] font-bold uppercase tracking-[0.12em] text-[#6E521F] shrink-0">
+                            {entry.direction === 'reverse' ? 'Reverse' : 'Forward'}
+                          </span>
+                        </div>
+                        <p className="text-xs text-[#2D4E5E] leading-relaxed">
+                          {entry.briefing.tacticalSummary}
+                        </p>
+                        {entry.briefing.watchoutHazards.length > 0 && (
+                          <div className="space-y-1 pt-1 border-t border-[#D4D7C5]">
+                            <p className="font-mono text-[10px] font-bold uppercase tracking-[0.12em] text-[#BD3F1D] flex items-center gap-1">
+                              <AlertTriangle className="h-3 w-3 shrink-0" aria-hidden="true" />
+                              <span>Watchout Hazards</span>
+                            </p>
+                            <ul className="space-y-1 text-[11px] text-[#09384E] list-disc pl-4">
+                              {entry.briefing.watchoutHazards.map((hazard, hIdx) => (
+                                <li key={`haz-${idx}-${hIdx}`}>{hazard}</li>
+                              ))}
+                            </ul>
+                          </div>
+                        )}
+                        <div className="grid grid-cols-1 gap-1.5 pt-2 border-t border-[#D4D7C5] text-[11px] text-[#2D4E5E]">
+                          <p className="flex items-start gap-1.5">
+                            <Radio className="h-3.5 w-3.5 text-[#1B576E] shrink-0 mt-0.5" aria-hidden="true" />
+                            <span>
+                              <strong className="text-[#09384E]">VHF:</strong>{' '}
+                              {entry.briefing.vhfChannels}
+                            </span>
+                          </p>
+                          <p className="flex items-start gap-1.5">
+                            <Fuel className="h-3.5 w-3.5 text-[#8C6B2C] shrink-0 mt-0.5" aria-hidden="true" />
+                            <span>
+                              <strong className="text-[#09384E]">Fuel Strategy:</strong>{' '}
+                              {entry.briefing.fuelStrategy}
+                            </span>
+                          </p>
+                          {entry.briefing.bailoutHarbors.length > 0 && (
+                            <p>
+                              <strong className="text-[#09384E]">Bailout Harbors:</strong>{' '}
+                              {entry.briefing.bailoutHarbors.join(' · ')}
+                            </p>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {loadedOfflinePack.playbooks.length > 0 && (
+              <div className="space-y-4 pt-4 border-t border-[#D4D7C5]">
+                <h3 className="font-mono text-[11px] font-bold uppercase tracking-[0.14em] text-[#09384E]">
+                  Regional Operational Playbooks ({loadedOfflinePack.playbooks.length})
+                </h3>
+                {loadedOfflinePack.playbooks.map((playbook) => (
+                  <div
+                    key={`offline-playbook-${playbook.id}`}
+                    className="rounded-xl border border-[#D4D7C5] bg-[#F2F4E7] p-4 space-y-3 print-avoid-break"
+                  >
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-[#6E521F]">
+                          {playbook.kicker}
+                        </p>
+                        <h4 className="font-sans text-base font-bold text-[#09384E] mt-0.5">
+                          {playbook.title}
+                        </h4>
+                        <p className="text-xs text-[#2D4E5E] mt-1 leading-relaxed">
+                          {playbook.summary}
+                        </p>
+                      </div>
+                      <span className="inline-flex items-center rounded-full border border-[#09384E] bg-[#09384E] px-2.5 py-0.5 font-mono text-[10px] font-bold text-[#FAFBF4] shrink-0">
+                        {playbook.vesselVerdictLabel}
+                      </span>
+                    </div>
+
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+                      {playbook.phases.map((phase) => (
+                        <div
+                          key={`pb-${playbook.id}-ph-${phase.step}`}
+                          className="rounded-lg border border-[#D4D7C5] bg-[#FAFBF4] p-3"
+                        >
+                          <p className="font-mono text-[10px] font-bold uppercase tracking-[0.12em] text-[#8C6B2C] tabular-nums">
+                            PHASE {phase.step} &bull; {phase.window}
+                          </p>
+                          <p className="font-sans text-xs font-bold text-[#09384E] mt-0.5">
+                            {phase.title}
+                          </p>
+                          <p className="text-[11px] text-[#2D4E5E] mt-1 leading-snug">
+                            {phase.detail}
+                          </p>
+                        </div>
+                      ))}
+                    </div>
+
+                    {playbook.gearAndClearanceChecklist.length > 0 && (
+                      <div className="pt-2 border-t border-[#D4D7C5]">
+                        <p className="font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-[#09384E] mb-1.5">
+                          Gear &amp; Clearance Checklist
+                        </p>
+                        <ul className="space-y-1 text-[11px] text-[#2D4E5E] list-disc pl-4">
+                          {playbook.gearAndClearanceChecklist.map((item, cIdx) => (
+                            <li key={`pb-chk-${playbook.id}-${cIdx}`}>{item}</li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
           </section>
         )}
       </div>

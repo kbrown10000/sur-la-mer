@@ -29,6 +29,12 @@ import {
 import { CANONICAL_PORT_SLUGS, CanonicalPortSlug } from '@/types/ports';
 import { useCrew } from '@/components/crew/CrewProvider';
 import ChartSelect from '@/components/shared/ChartSelect';
+import {
+  enqueueOfflineMutation,
+  isBrowserOffline,
+  isNetworkFailureError,
+  OFFLINE_QUEUE_SYNCED_EVENT,
+} from '@/lib/offline-queue';
 
 const CANONICAL_PORT_SLUG_SET = new Set<string>(CANONICAL_PORT_SLUGS);
 const NETWORK_DOSSIER_SET = new Set<string>(NETWORK_DOSSIER_NODE_IDS);
@@ -122,13 +128,17 @@ export default function CaptainsLogbookFeed({
       }
     }
     loadLiveFeed();
-    const onTrackerUpdated = () => {
+    const onFeedRefresh = () => {
       void loadLiveFeed();
     };
-    window.addEventListener('slm:tracker-updated', onTrackerUpdated);
+    window.addEventListener('slm:tracker-updated', onFeedRefresh);
+    window.addEventListener('slm:logbook-synced', onFeedRefresh);
+    window.addEventListener(OFFLINE_QUEUE_SYNCED_EVENT, onFeedRefresh);
     return () => {
       cancelled = true;
-      window.removeEventListener('slm:tracker-updated', onTrackerUpdated);
+      window.removeEventListener('slm:tracker-updated', onFeedRefresh);
+      window.removeEventListener('slm:logbook-synced', onFeedRefresh);
+      window.removeEventListener(OFFLINE_QUEUE_SYNCED_EVENT, onFeedRefresh);
     };
   }, []);
 
@@ -152,27 +162,76 @@ export default function CaptainsLogbookFeed({
     setSubmitting(true);
     setStatusMessage(null);
 
+    const payload = {
+      title,
+      author,
+      role,
+      category,
+      source,
+      portSlug,
+      locationLabel,
+      formattedCoords,
+      cumulativeNM: Number(cumulativeNM),
+      windTelemetry,
+      seaState,
+      barometerHpa: Number(barometerHpa),
+      summary,
+      body,
+      website,
+    };
+
+    const enqueueLocalDispatch = async () => {
+      const queued = await enqueueOfflineMutation({
+        kind: 'logbook',
+        endpoint: '/api/logbook',
+        method: 'POST',
+        payload,
+        label: title.trim() || 'Captain Dispatch',
+      });
+      const optimisticDispatch: VoyageDispatch = {
+        id: queued.id,
+        logNumber: 'QUEUED OFFLINE',
+        title: title.trim() || 'Queued Dispatch',
+        author: author.trim() || 'Captain',
+        role: role.trim() || 'S/V Sur La Mer',
+        category,
+        publishedAt: queued.queuedAtIso,
+        locationLabel: locationLabel.trim() || 'At Sea',
+        formattedCoords: formattedCoords.trim() || 'Offline Fix',
+        cumulativeNM: Number.isFinite(Number(cumulativeNM))
+          ? Number(cumulativeNM)
+          : 0,
+        windTelemetry: windTelemetry.trim() || 'N/A',
+        seaState: seaState.trim() || 'N/A',
+        barometerHpa: Number.isFinite(Number(barometerHpa))
+          ? Number(barometerHpa)
+          : 1013,
+        source,
+        summary: summary.trim(),
+        body: body.trim(),
+        portSlug,
+      };
+      setDispatches((prev) => [optimisticDispatch, ...prev]);
+      setStatusMessage({
+        type: 'success',
+        text: 'Saved to Offline Queue — will auto-sync when Starlink returns.',
+      });
+      setTitle('');
+      setSummary('');
+      setBody('');
+      setComposerOpen(false);
+    };
+
     try {
+      if (isBrowserOffline()) {
+        await enqueueLocalDispatch();
+        return;
+      }
+
       const response = await fetch('/api/logbook', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          title,
-          author,
-          role,
-          category,
-          source,
-          portSlug,
-          locationLabel,
-          formattedCoords,
-          cumulativeNM: Number(cumulativeNM),
-          windTelemetry,
-          seaState,
-          barometerHpa: Number(barometerHpa),
-          summary,
-          body,
-          website,
-        }),
+        body: JSON.stringify(payload),
       });
 
       const data = (await response.json()) as LogbookSubmissionResponse;
@@ -211,7 +270,11 @@ export default function CaptainsLogbookFeed({
       setSummary('');
       setBody('');
       setComposerOpen(false);
-    } catch {
+    } catch (err) {
+      if (isBrowserOffline() || isNetworkFailureError(err)) {
+        await enqueueLocalDispatch();
+        return;
+      }
       setStatusMessage({
         type: 'error',
         text: 'Network error while posting dispatch. Please try again.',

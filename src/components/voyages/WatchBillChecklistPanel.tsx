@@ -27,6 +27,12 @@ import { CORRIDOR_EDGE_MAP } from '@/data/network/corridors';
 import { NAV_NODE_MAP } from '@/data/network/nodes';
 import type { VoyageRegulatoryLedger } from '@/lib/regulatory-ledger';
 import {
+  enqueueOfflineMutation,
+  isBrowserOffline,
+  isNetworkFailureError,
+  OFFLINE_QUEUE_SYNCED_EVENT,
+} from '@/lib/offline-queue';
+import {
   COUNTDOWN_BUCKETS,
   COUNTDOWN_BUCKET_META,
   MAX_CUSTOM_READINESS_ITEMS,
@@ -348,6 +354,32 @@ export default function WatchBillChecklistPanel({
     [baseVoyageId]
   );
 
+  // Re-fetch authoritative server readiness state when queued offline readiness writes sync
+  const [offlineSyncVersion, setOfflineSyncVersion] = useState<number>(0);
+  useEffect(() => {
+    const handleReadinessSynced = (event: Event) => {
+      if (event.type === OFFLINE_QUEUE_SYNCED_EVENT) {
+        const detail = (event as CustomEvent<{ syncedKinds?: string[] }>).detail;
+        if (
+          Array.isArray(detail?.syncedKinds) &&
+          !detail.syncedKinds.includes('readiness')
+        ) {
+          return;
+        }
+      }
+      setOfflineSyncVersion((v) => v + 1);
+    };
+    window.addEventListener('slm:readiness-synced', handleReadinessSynced);
+    window.addEventListener(OFFLINE_QUEUE_SYNCED_EVENT, handleReadinessSynced);
+    return () => {
+      window.removeEventListener('slm:readiness-synced', handleReadinessSynced);
+      window.removeEventListener(
+        OFFLINE_QUEUE_SYNCED_EVENT,
+        handleReadinessSynced
+      );
+    };
+  }, []);
+
   // Keep selectedLegNumber valid when scenario changes
   useEffect(() => {
     setSelectedLegNumber(defaultLegNumber);
@@ -541,6 +573,7 @@ export default function WatchBillChecklistPanel({
     crewId,
     legStructureKey,
     abortPendingMutations,
+    offlineSyncVersion,
   ]);
 
   // Load registered crew for the selected leg from Phase 2 /api/legs/registrations
@@ -715,18 +748,40 @@ export default function WatchBillChecklistPanel({
         return;
       }
 
+      const crewHandle = crew.handle;
       await enqueueRemoteMutation(async ({ signal, seq, targetVoyageId, isStale }) => {
+        const bodyPayload = {
+          action: 'update_watch_config',
+          voyageId: targetVoyageId,
+          legNumber: legNum,
+          watchConfig: cleanConfig,
+        };
+        const queueWatchConfigOffline = async () => {
+          await enqueueOfflineMutation({
+            kind: 'readiness',
+            endpoint: '/api/voyages/readiness',
+            method: 'PUT',
+            payload: bodyPayload,
+            voyageId: targetVoyageId,
+            label: `Watch Bill Config (Leg ${legNum})`,
+          });
+          if (seq === mutationSeqRef.current) {
+            setStatusMessage(
+              `Queued offline — will sync as @${crewHandle} when connectivity returns.`
+            );
+          }
+        };
+
         try {
+          if (isBrowserOffline()) {
+            await queueWatchConfigOffline();
+            return;
+          }
           const res = await fetch('/api/voyages/readiness', {
             method: 'PUT',
             headers: { 'Content-Type': 'application/json' },
             signal,
-            body: JSON.stringify({
-              action: 'update_watch_config',
-              voyageId: targetVoyageId,
-              legNumber: legNum,
-              watchConfig: cleanConfig,
-            }),
+            body: JSON.stringify(bodyPayload),
           });
           const data = (await res.json()) as VoyageReadinessApiResponse;
           if (signal.aborted || isStale(data?.voyageRow?.voyageId)) return;
@@ -771,6 +826,10 @@ export default function WatchBillChecklistPanel({
             isStale() ||
             (err instanceof Error && err.name === 'AbortError')
           ) {
+            return;
+          }
+          if (isBrowserOffline() || isNetworkFailureError(err)) {
+            await queueWatchConfigOffline();
             return;
           }
           if (seq === mutationSeqRef.current) {
@@ -831,17 +890,38 @@ export default function WatchBillChecklistPanel({
 
       const crewHandle = crew.handle;
       await enqueueRemoteMutation(async ({ signal, seq, targetVoyageId, isStale }) => {
+        const bodyPayload = {
+          action: 'toggle_item',
+          voyageId: targetVoyageId,
+          itemId,
+          checked: nextChecked,
+        };
+        const queueToggleOffline = async () => {
+          await enqueueOfflineMutation({
+            kind: 'readiness',
+            endpoint: '/api/voyages/readiness',
+            method: 'PUT',
+            payload: bodyPayload,
+            voyageId: targetVoyageId,
+            label: `${nextChecked ? 'Sign off' : 'Uncheck'} checklist item (${itemId})`,
+          });
+          if (seq === mutationSeqRef.current) {
+            setStatusMessage(
+              `Queued offline — will sync as @${crewHandle} when connectivity returns.`
+            );
+          }
+        };
+
         try {
+          if (isBrowserOffline()) {
+            await queueToggleOffline();
+            return;
+          }
           const res = await fetch('/api/voyages/readiness', {
             method: 'PUT',
             headers: { 'Content-Type': 'application/json' },
             signal,
-            body: JSON.stringify({
-              action: 'toggle_item',
-              voyageId: targetVoyageId,
-              itemId,
-              checked: nextChecked,
-            }),
+            body: JSON.stringify(bodyPayload),
           });
           const data = (await res.json()) as VoyageReadinessApiResponse;
           if (signal.aborted || isStale(data?.voyageRow?.voyageId)) return;
@@ -889,6 +969,10 @@ export default function WatchBillChecklistPanel({
             isStale() ||
             (err instanceof Error && err.name === 'AbortError')
           ) {
+            return;
+          }
+          if (isBrowserOffline() || isNetworkFailureError(err)) {
+            await queueToggleOffline();
             return;
           }
           if (seq === mutationSeqRef.current) {
@@ -989,20 +1073,65 @@ export default function WatchBillChecklistPanel({
 
       const crewHandle = crew.handle;
       await enqueueRemoteMutation(async ({ signal, seq, targetVoyageId, isStale }) => {
+        const bodyPayload = {
+          action: 'add_custom_item',
+          voyageId: targetVoyageId,
+          item: {
+            bucket: customBucket,
+            title,
+            detail,
+          },
+        };
+        const queueAddCustomOffline = async () => {
+          const optimisticItem: CustomReadinessItem = {
+            id: `custom:queued-${Date.now().toString(36)}-${Math.random()
+              .toString(36)
+              .slice(2, 6)}`,
+            bucket: customBucket,
+            title,
+            detail,
+            createdByHandle: crewHandle,
+            createdAt: new Date().toISOString(),
+          };
+          const nextCustom = [...customItemsRef.current, optimisticItem].slice(
+            0,
+            MAX_CUSTOM_READINESS_ITEMS
+          );
+          customItemsRef.current = nextCustom;
+          setCustomItems(nextCustom);
+          persistLocalVoyageBlob(
+            checklistStatusRef.current,
+            nextCustom,
+            undefined,
+            targetVoyageId
+          );
+          await enqueueOfflineMutation({
+            kind: 'readiness',
+            endpoint: '/api/voyages/readiness',
+            method: 'PUT',
+            payload: bodyPayload,
+            voyageId: targetVoyageId,
+            label: `Add custom checklist item: ${title}`,
+          });
+          setCustomTitle('');
+          setCustomDetail('');
+          if (seq === mutationSeqRef.current) {
+            setStatusMessage(
+              `Queued offline — will sync as @${crewHandle} when connectivity returns.`
+            );
+          }
+        };
+
         try {
+          if (isBrowserOffline()) {
+            await queueAddCustomOffline();
+            return;
+          }
           const res = await fetch('/api/voyages/readiness', {
             method: 'PUT',
             headers: { 'Content-Type': 'application/json' },
             signal,
-            body: JSON.stringify({
-              action: 'add_custom_item',
-              voyageId: targetVoyageId,
-              item: {
-                bucket: customBucket,
-                title,
-                detail,
-              },
-            }),
+            body: JSON.stringify(bodyPayload),
           });
           const data = (await res.json()) as VoyageReadinessApiResponse;
           if (signal.aborted || isStale(data?.voyageRow?.voyageId)) return;
@@ -1055,6 +1184,10 @@ export default function WatchBillChecklistPanel({
           ) {
             return;
           }
+          if (isBrowserOffline() || isNetworkFailureError(err)) {
+            await queueAddCustomOffline();
+            return;
+          }
           if (seq === mutationSeqRef.current) {
             setErrorMessage('Network error adding custom checklist item.');
           }
@@ -1098,17 +1231,39 @@ export default function WatchBillChecklistPanel({
         return;
       }
 
+      const crewHandle = crew.handle;
       await enqueueRemoteMutation(async ({ signal, seq, targetVoyageId, isStale }) => {
+        const bodyPayload = {
+          action: 'delete_custom_item',
+          voyageId: targetVoyageId,
+          itemId,
+        };
+        const queueDeleteCustomOffline = async () => {
+          await enqueueOfflineMutation({
+            kind: 'readiness',
+            endpoint: '/api/voyages/readiness',
+            method: 'PUT',
+            payload: bodyPayload,
+            voyageId: targetVoyageId,
+            label: `Remove custom checklist item (${itemId})`,
+          });
+          if (seq === mutationSeqRef.current) {
+            setStatusMessage(
+              `Queued offline — will sync as @${crewHandle} when connectivity returns.`
+            );
+          }
+        };
+
         try {
+          if (isBrowserOffline()) {
+            await queueDeleteCustomOffline();
+            return;
+          }
           const res = await fetch('/api/voyages/readiness', {
             method: 'PUT',
             headers: { 'Content-Type': 'application/json' },
             signal,
-            body: JSON.stringify({
-              action: 'delete_custom_item',
-              voyageId: targetVoyageId,
-              itemId,
-            }),
+            body: JSON.stringify(bodyPayload),
           });
           const data = (await res.json()) as VoyageReadinessApiResponse;
           if (signal.aborted || isStale(data?.voyageRow?.voyageId)) return;
@@ -1152,6 +1307,10 @@ export default function WatchBillChecklistPanel({
             isStale() ||
             (err instanceof Error && err.name === 'AbortError')
           ) {
+            return;
+          }
+          if (isBrowserOffline() || isNetworkFailureError(err)) {
+            await queueDeleteCustomOffline();
             return;
           }
           if (seq === mutationSeqRef.current) {
