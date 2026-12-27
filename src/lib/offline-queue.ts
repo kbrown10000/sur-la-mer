@@ -7,6 +7,7 @@ import {
 export const OFFLINE_QUEUE_CHANGED_EVENT = 'slm:offline-queue-changed';
 export const OFFLINE_QUEUE_SYNCED_EVENT = 'slm:offline-queue-synced';
 export const DEFAULT_OFFLINE_QUEUE_MAX_RETRIES = 5;
+export const DEFAULT_STALE_SYNC_TIMEOUT_MS = 30_000;
 
 export type OfflineMutationKind = 'logbook' | 'tracker-checkin' | 'readiness';
 
@@ -18,6 +19,7 @@ export type OfflineQueueItemStatus =
 
 export interface OfflineQueueItem {
   id: string;
+  sequence?: number;
   idempotencyKey: string;
   kind: OfflineMutationKind;
   endpoint: string;
@@ -56,6 +58,7 @@ export interface ReplayOfflineQueueOptions {
   store?: OfflineStoreAdapter<OfflineQueueItem>;
   fetchImpl?: typeof fetch;
   maxRetries?: number;
+  staleSyncTimeoutMs?: number;
 }
 
 const defaultQueueStore: OfflineStoreAdapter<OfflineQueueItem> =
@@ -68,15 +71,19 @@ const activeReplayByStore = new WeakMap<
 
 let sequenceCounter = 0;
 
-function generateOfflineId(prefix: string): string {
-  sequenceCounter = (sequenceCounter + 1) % 100000;
-  const seq = String(sequenceCounter).padStart(5, '0');
-  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
-    return `${prefix}-${crypto.randomUUID()}`;
-  }
-  return `${prefix}-${Date.now().toString(36)}-${seq}-${Math.random()
-    .toString(36)
-    .slice(2, 8)}`;
+function nextSequenceNumber(): number {
+  sequenceCounter += 1;
+  return sequenceCounter;
+}
+
+function generateOfflineId(prefix: string, seqNum: number): string {
+  const tsPart = Date.now().toString(36).padStart(9, '0');
+  const seqPart = String(seqNum % 1_000_000).padStart(6, '0');
+  const randomSuffix =
+    typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+      ? crypto.randomUUID().replace(/-/g, '').slice(0, 8)
+      : Math.random().toString(36).slice(2, 10).padEnd(8, '0');
+  return `${prefix}-${tsPart}-${seqPart}-${randomSuffix}`;
 }
 
 function notifyQueueChanged(): void {
@@ -132,8 +139,10 @@ export async function enqueueOfflineMutation(
   store: OfflineStoreAdapter<OfflineQueueItem> = defaultQueueStore
 ): Promise<OfflineQueueItem> {
   const queuedAtIso = input.queuedAtIso ?? new Date().toISOString();
-  const id = generateOfflineId('oq');
-  const idempotencyKey = input.idempotencyKey ?? generateOfflineId(input.kind);
+  const sequence = nextSequenceNumber();
+  const id = generateOfflineId('oq', sequence);
+  const idempotencyKey =
+    input.idempotencyKey ?? generateOfflineId(input.kind, sequence);
 
   const payloadCopy = sanitizeOfflineValue({ ...input.payload });
 
@@ -158,6 +167,7 @@ export async function enqueueOfflineMutation(
 
   const item: OfflineQueueItem = {
     id,
+    sequence,
     idempotencyKey,
     kind: input.kind,
     endpoint: input.endpoint,
@@ -189,7 +199,13 @@ export async function listOfflineQueueItems(
     )
     .sort((a, b) => {
       const timeCmp = a.queuedAtIso.localeCompare(b.queuedAtIso);
-      return timeCmp !== 0 ? timeCmp : a.id.localeCompare(b.id);
+      if (timeCmp !== 0) return timeCmp;
+      const aSeq = typeof a.sequence === 'number' && Number.isFinite(a.sequence) ? a.sequence : null;
+      const bSeq = typeof b.sequence === 'number' && Number.isFinite(b.sequence) ? b.sequence : null;
+      if (aSeq !== null && bSeq !== null && aSeq !== bSeq) {
+        return aSeq - bSeq;
+      }
+      return a.id.localeCompare(b.id);
     });
 }
 
@@ -274,14 +290,72 @@ async function extractErrorMessageFromResponse(res: Response): Promise<string> {
 }
 
 function isPermanentClientErrorStatus(status: number): boolean {
-  return status === 400 || status === 404 || status === 413 || status === 422;
+  return (
+    status === 400 ||
+    status === 404 ||
+    status === 405 ||
+    status === 410 ||
+    status === 413 ||
+    status === 415 ||
+    status === 422
+  );
+}
+
+function isSafeApiEndpoint(endpoint: string): boolean {
+  return (
+    typeof endpoint === 'string' &&
+    endpoint.startsWith('/api/') &&
+    !endpoint.startsWith('//')
+  );
+}
+
+async function withCrossTabReplayLock<T>(fn: () => Promise<T>): Promise<T> {
+  if (
+    typeof navigator !== 'undefined' &&
+    navigator.locks &&
+    typeof navigator.locks.request === 'function'
+  ) {
+    try {
+      return await navigator.locks.request('slm-offline-queue-replay', () => fn());
+    } catch {
+      // Fallback if Web Locks throws in restricted browser context
+      return fn();
+    }
+  }
+  return fn();
+}
+
+async function reclaimStaleSyncingItems(
+  store: OfflineStoreAdapter<OfflineQueueItem>,
+  staleSyncTimeoutMs: number
+): Promise<void> {
+  const items = await listOfflineQueueItems(store);
+  const nowMs = Date.now();
+  for (const item of items) {
+    if (item.status !== 'syncing') continue;
+    const lastAttemptMs = item.lastAttemptIso
+      ? Date.parse(item.lastAttemptIso)
+      : Number.NaN;
+    const isStale =
+      staleSyncTimeoutMs === 0 ||
+      !Number.isFinite(lastAttemptMs) ||
+      nowMs - lastAttemptMs >= staleSyncTimeoutMs;
+    if (isStale) {
+      await store.put(item.id, {
+        ...item,
+        status: 'pending',
+      });
+    }
+  }
 }
 
 /**
  * Single-flight FIFO replay engine for queued offline mutations.
+ * - Serializes across tabs via Web Locks (`navigator.locks`) when available.
+ * - Reclaims stale `'syncing'` items left behind by crashed/reloaded tabs.
  * - `2xx`: removes item immediately and dispatches live refresh events.
  * - `401`/`403`: flags `auth_required` and halts loop cleanly.
- * - `400`/`404`/`413`/`422`: flags `failed_permanent` and continues to next FIFO item.
+ * - `400`/`404`/`405`/`410`/`413`/`415`/`422`: flags `failed_permanent` and continues to next FIFO item.
  * - `409`/`429`/`5xx` or network error: increments `retryCount` up to `maxRetries`
  *   (marking `failed_permanent` at cap, otherwise keeping `pending` and halting for backoff).
  */
@@ -299,117 +373,156 @@ export async function replayOfflineQueue(
     1,
     options.maxRetries ?? DEFAULT_OFFLINE_QUEUE_MAX_RETRIES
   );
+  const staleSyncTimeoutMs = Math.max(
+    0,
+    options.staleSyncTimeoutMs ?? DEFAULT_STALE_SYNC_TIMEOUT_MS
+  );
 
-  const run = (async (): Promise<OfflineQueueReplayResult> => {
+  const run = withCrossTabReplayLock(async (): Promise<OfflineQueueReplayResult> => {
     const syncedKinds: OfflineMutationKind[] = [];
     let syncedCount = 0;
 
-    const items = await listOfflineQueueItems(store);
-    const pendingItems = items.filter((item) => item.status === 'pending');
+    await reclaimStaleSyncingItems(store, staleSyncTimeoutMs);
 
-    for (const item of pendingItems) {
-      if (isBrowserOffline() && !options.fetchImpl) {
+    const MAX_DRAIN_PASSES = 3;
+    for (let pass = 0; pass < MAX_DRAIN_PASSES; pass += 1) {
+      const items = await listOfflineQueueItems(store);
+      const pendingItems = items.filter((item) => item.status === 'pending');
+      if (pendingItems.length === 0) {
         break;
       }
 
-      const attemptIso = new Date().toISOString();
-      await store.put(item.id, {
-        ...item,
-        status: 'syncing',
-        lastAttemptIso: attemptIso,
-      });
+      let halted = false;
 
-      try {
-        const res = await fetchImpl(item.endpoint, {
-          method: item.method,
-          headers: {
-            'Content-Type': 'application/json',
-            'X-Offline-Idempotency-Key': item.idempotencyKey,
-          },
-          body: JSON.stringify(item.payload),
-          cache: 'no-store',
-        });
-
-        if (res.ok) {
-          await store.delete(item.id);
-          syncedCount += 1;
-          syncedKinds.push(item.kind);
-          continue;
-        }
-
-        const errorText = await extractErrorMessageFromResponse(res);
-
-        if (res.status === 401 || res.status === 403) {
-          await store.put(item.id, {
-            ...item,
-            status: 'auth_required',
-            httpStatus: res.status,
-            lastAttemptIso: attemptIso,
-            lastError: errorText,
-          });
-          // Stop FIFO replay so expired sessions do not storm authenticated APIs
+      for (const candidate of pendingItems) {
+        if (isBrowserOffline() && !options.fetchImpl) {
+          halted = true;
           break;
         }
 
-        if (isPermanentClientErrorStatus(res.status)) {
+        // Re-read authoritative store state right before dispatch so a sibling tab's
+        // already-completed write is never sent a second time.
+        const item = await store.get(candidate.id);
+        if (!item || item.status !== 'pending') {
+          continue;
+        }
+
+        if (!isSafeApiEndpoint(item.endpoint)) {
           await store.put(item.id, {
             ...item,
             status: 'failed_permanent',
+            lastAttemptIso: new Date().toISOString(),
+            lastError: 'Blocked invalid offline queue endpoint (must target /api/*).',
+          });
+          continue;
+        }
+
+        const attemptIso = new Date().toISOString();
+        await store.put(item.id, {
+          ...item,
+          status: 'syncing',
+          lastAttemptIso: attemptIso,
+        });
+
+        try {
+          const res = await fetchImpl(item.endpoint, {
+            method: item.method,
+            headers: {
+              'Content-Type': 'application/json',
+              'X-Offline-Idempotency-Key': item.idempotencyKey,
+            },
+            body: JSON.stringify(item.payload),
+            cache: 'no-store',
+          });
+
+          if (res.ok) {
+            await store.delete(item.id);
+            syncedCount += 1;
+            syncedKinds.push(item.kind);
+            continue;
+          }
+
+          const errorText = await extractErrorMessageFromResponse(res);
+
+          if (res.status === 401 || res.status === 403) {
+            await store.put(item.id, {
+              ...item,
+              status: 'auth_required',
+              httpStatus: res.status,
+              lastAttemptIso: attemptIso,
+              lastError: errorText,
+            });
+            // Stop FIFO replay so expired sessions do not storm authenticated APIs
+            halted = true;
+            break;
+          }
+
+          if (isPermanentClientErrorStatus(res.status)) {
+            await store.put(item.id, {
+              ...item,
+              status: 'failed_permanent',
+              httpStatus: res.status,
+              lastAttemptIso: attemptIso,
+              lastError: errorText,
+            });
+            // Continue so a single poison-pill payload does not block valid writes behind it
+            continue;
+          }
+
+          // Retryable status (409 CAS contention, 429 rate-limit, 5xx transient)
+          const nextRetryCount = item.retryCount + 1;
+          if (nextRetryCount >= maxRetries) {
+            await store.put(item.id, {
+              ...item,
+              status: 'failed_permanent',
+              retryCount: nextRetryCount,
+              httpStatus: res.status,
+              lastAttemptIso: attemptIso,
+              lastError: `${errorText} (exceeded ${maxRetries} retries)`,
+            });
+            continue;
+          }
+
+          await store.put(item.id, {
+            ...item,
+            status: 'pending',
+            retryCount: nextRetryCount,
             httpStatus: res.status,
             lastAttemptIso: attemptIso,
             lastError: errorText,
           });
-          // Continue so a single poison-pill payload does not block valid writes behind it
-          continue;
-        }
+          halted = true;
+          break;
+        } catch (err) {
+          const errorText =
+            err instanceof Error && err.message
+              ? err.message
+              : 'Network error during offline sync';
+          const nextRetryCount = item.retryCount + 1;
+          if (nextRetryCount >= maxRetries) {
+            await store.put(item.id, {
+              ...item,
+              status: 'failed_permanent',
+              retryCount: nextRetryCount,
+              lastAttemptIso: attemptIso,
+              lastError: `${errorText} (exceeded ${maxRetries} retries)`,
+            });
+            continue;
+          }
 
-        // Retryable status (409 CAS contention, 429 rate-limit, 5xx transient)
-        const nextRetryCount = item.retryCount + 1;
-        if (nextRetryCount >= maxRetries) {
           await store.put(item.id, {
             ...item,
-            status: 'failed_permanent',
-            retryCount: nextRetryCount,
-            httpStatus: res.status,
-            lastAttemptIso: attemptIso,
-            lastError: `${errorText} (exceeded ${maxRetries} retries)`,
-          });
-          continue;
-        }
-
-        await store.put(item.id, {
-          ...item,
-          status: 'pending',
-          retryCount: nextRetryCount,
-          httpStatus: res.status,
-          lastAttemptIso: attemptIso,
-          lastError: errorText,
-        });
-        break;
-      } catch (err) {
-        const errorText =
-          err instanceof Error && err.message
-            ? err.message
-            : 'Network error during offline sync';
-        const nextRetryCount = item.retryCount + 1;
-        if (nextRetryCount >= maxRetries) {
-          await store.put(item.id, {
-            ...item,
-            status: 'failed_permanent',
+            status: 'pending',
             retryCount: nextRetryCount,
             lastAttemptIso: attemptIso,
-            lastError: `${errorText} (exceeded ${maxRetries} retries)`,
+            lastError: errorText,
           });
-          continue;
+          halted = true;
+          break;
         }
+      }
 
-        await store.put(item.id, {
-          ...item,
-          status: 'pending',
-          retryCount: nextRetryCount,
-          lastAttemptIso: attemptIso,
-          lastError: errorText,
-        });
+      if (halted) {
         break;
       }
     }
@@ -437,7 +550,7 @@ export async function replayOfflineQueue(
       remainingCount,
       syncedKinds: Array.from(new Set(syncedKinds)),
     };
-  })();
+  });
 
   activeReplayByStore.set(store, run);
   try {

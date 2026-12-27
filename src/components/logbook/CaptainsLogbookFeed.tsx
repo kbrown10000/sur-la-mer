@@ -33,7 +33,9 @@ import {
   enqueueOfflineMutation,
   isBrowserOffline,
   isNetworkFailureError,
-  OFFLINE_QUEUE_SYNCED_EVENT,
+  listOfflineQueueItems,
+  OFFLINE_QUEUE_CHANGED_EVENT,
+  type OfflineQueueItem,
 } from '@/lib/offline-queue';
 
 const CANONICAL_PORT_SLUG_SET = new Set<string>(CANONICAL_PORT_SLUGS);
@@ -65,6 +67,84 @@ const CATEGORY_FILTERS: { id: 'all' | DispatchCategory; label: string }[] = [
   { id: 'harbor-dispatch', label: 'Harbor Dispatch' },
   { id: 'crew-sundowners', label: 'Crew & Sundowners' },
 ];
+
+const VALID_DISPATCH_CATEGORIES = new Set<DispatchCategory>([
+  'refit-prep',
+  'route-weather',
+  'harbor-dispatch',
+  'passage-log',
+  'crew-sundowners',
+]);
+
+const VALID_DISPATCH_SOURCES = new Set<VoyageDispatch['source']>([
+  'Captain Desk',
+  'Starlink Maritime',
+  'Garmin inReach',
+  'PredictWind GPS',
+]);
+
+function mapQueuedLogbookItemToDispatch(
+  item: OfflineQueueItem
+): VoyageDispatch {
+  const payload = item.payload ?? {};
+  const rawCategory =
+    typeof payload.category === 'string' &&
+    VALID_DISPATCH_CATEGORIES.has(payload.category as DispatchCategory)
+      ? (payload.category as DispatchCategory)
+      : 'harbor-dispatch';
+  const rawSource =
+    typeof payload.source === 'string' &&
+    VALID_DISPATCH_SOURCES.has(payload.source as VoyageDispatch['source'])
+      ? (payload.source as VoyageDispatch['source'])
+      : 'Captain Desk';
+  const cumulativeNM = Number(payload.cumulativeNM);
+  const barometerHpa = Number(payload.barometerHpa);
+
+  return {
+    id: item.id,
+    logNumber: 'QUEUED OFFLINE',
+    title:
+      typeof payload.title === 'string' && payload.title.trim()
+        ? payload.title.trim()
+        : item.label || 'Queued Dispatch',
+    author:
+      typeof payload.author === 'string' && payload.author.trim()
+        ? payload.author.trim()
+        : 'Captain',
+    role:
+      typeof payload.role === 'string' && payload.role.trim()
+        ? payload.role.trim()
+        : 'S/V Sur La Mer',
+    category: rawCategory,
+    publishedAt: item.queuedAtIso,
+    locationLabel:
+      typeof payload.locationLabel === 'string' && payload.locationLabel.trim()
+        ? payload.locationLabel.trim()
+        : 'At Sea',
+    formattedCoords:
+      typeof payload.formattedCoords === 'string' &&
+      payload.formattedCoords.trim()
+        ? payload.formattedCoords.trim()
+        : 'Offline Fix',
+    cumulativeNM: Number.isFinite(cumulativeNM) ? cumulativeNM : 0,
+    windTelemetry:
+      typeof payload.windTelemetry === 'string' && payload.windTelemetry.trim()
+        ? payload.windTelemetry.trim()
+        : 'N/A',
+    seaState:
+      typeof payload.seaState === 'string' && payload.seaState.trim()
+        ? payload.seaState.trim()
+        : 'N/A',
+    barometerHpa: Number.isFinite(barometerHpa) ? barometerHpa : 1013,
+    source: rawSource,
+    summary: typeof payload.summary === 'string' ? payload.summary.trim() : '',
+    body: typeof payload.body === 'string' ? payload.body.trim() : '',
+    portSlug:
+      typeof payload.portSlug === 'string' && payload.portSlug.trim()
+        ? payload.portSlug.trim()
+        : undefined,
+  };
+}
 
 function formatDispatchDate(iso: string): string {
   const d = new Date(iso);
@@ -112,33 +192,83 @@ export default function CaptainsLogbookFeed({
   const [body, setBody] = useState('');
   const [website, setWebsite] = useState(''); // honeypot
 
-  // Sync with live API feed on mount so any newly posted dispatches appear immediately
+  // Sync with live API feed on mount and hydrate queued offline logbook items
   useEffect(() => {
     let cancelled = false;
+
+    async function loadQueuedCards(): Promise<VoyageDispatch[]> {
+      try {
+        const queued = await listOfflineQueueItems();
+        return queued
+          .filter(
+            (item) =>
+              item.kind === 'logbook' &&
+              (item.status === 'pending' ||
+                item.status === 'syncing' ||
+                item.status === 'auth_required')
+          )
+          .reverse()
+          .map(mapQueuedLogbookItemToDispatch);
+      } catch {
+        return [];
+      }
+    }
+
+    async function syncQueuedIntoFeed() {
+      const queuedCards = await loadQueuedCards();
+      if (cancelled) return;
+      setDispatches((prev) => {
+        const nonQueued = prev.filter((d) => d.logNumber !== 'QUEUED OFFLINE');
+        return [...queuedCards, ...nonQueued];
+      });
+    }
+
     async function loadLiveFeed() {
+      const queuedCards = await loadQueuedCards();
+      if (!cancelled && queuedCards.length > 0) {
+        setDispatches((prev) => {
+          const nonQueued = prev.filter((d) => d.logNumber !== 'QUEUED OFFLINE');
+          return [...queuedCards, ...nonQueued];
+        });
+      }
+      if (isBrowserOffline()) {
+        return;
+      }
       try {
         const res = await fetch('/api/logbook', { cache: 'no-store' });
         if (!res.ok) return;
         const data = (await res.json()) as LogbookListResponse;
-        if (!cancelled && data.success && Array.isArray(data.dispatches) && data.dispatches.length > 0) {
-          setDispatches(data.dispatches);
+        if (
+          !cancelled &&
+          data.success &&
+          Array.isArray(data.dispatches) &&
+          data.dispatches.length > 0
+        ) {
+          const latestQueued = await loadQueuedCards();
+          if (!cancelled) {
+            setDispatches([...latestQueued, ...data.dispatches]);
+          }
         }
       } catch {
-        // Keep hydrated initialDispatches gracefully
+        // Keep hydrated initialDispatches + queued cards gracefully
       }
     }
-    loadLiveFeed();
+
+    void loadLiveFeed();
     const onFeedRefresh = () => {
       void loadLiveFeed();
     };
+    const onQueueChanged = () => {
+      void syncQueuedIntoFeed();
+    };
     window.addEventListener('slm:tracker-updated', onFeedRefresh);
     window.addEventListener('slm:logbook-synced', onFeedRefresh);
-    window.addEventListener(OFFLINE_QUEUE_SYNCED_EVENT, onFeedRefresh);
+    window.addEventListener(OFFLINE_QUEUE_CHANGED_EVENT, onQueueChanged);
     return () => {
       cancelled = true;
       window.removeEventListener('slm:tracker-updated', onFeedRefresh);
       window.removeEventListener('slm:logbook-synced', onFeedRefresh);
-      window.removeEventListener(OFFLINE_QUEUE_SYNCED_EVENT, onFeedRefresh);
+      window.removeEventListener(OFFLINE_QUEUE_CHANGED_EVENT, onQueueChanged);
     };
   }, []);
 

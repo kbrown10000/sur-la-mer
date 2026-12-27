@@ -24,7 +24,6 @@ import {
   enqueueOfflineMutation,
   isBrowserOffline,
   isNetworkFailureError,
-  OFFLINE_QUEUE_SYNCED_EVENT,
 } from '@/lib/offline-queue';
 import type { DispatchCategory } from '@/types/logbook';
 import type {
@@ -166,10 +165,8 @@ export default function SkipperTrackerPanel() {
       void loadPublicSnapshot();
     };
     window.addEventListener('slm:tracker-updated', handleRefresh);
-    window.addEventListener(OFFLINE_QUEUE_SYNCED_EVENT, handleRefresh);
     return () => {
       window.removeEventListener('slm:tracker-updated', handleRefresh);
-      window.removeEventListener(OFFLINE_QUEUE_SYNCED_EVENT, handleRefresh);
     };
   }, [loadPublicSnapshot]);
 

@@ -105,6 +105,7 @@ export interface LogbookListResponse {
 
 export interface LogbookSubmissionResponse {
   success: boolean;
+  deduplicated?: boolean;
   dispatch?: VoyageDispatch;
   fallback?: boolean;
   message: string;

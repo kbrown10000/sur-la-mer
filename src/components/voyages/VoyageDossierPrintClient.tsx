@@ -54,6 +54,7 @@ import {
   findOfflineFieldPackByVoyageId,
   formatPackSizeKb,
   getOfflineFieldPack,
+  listOfflineFieldPacks,
   type VoyageOfflineFieldPack,
 } from '@/lib/offline-pack';
 import { isBrowserOffline } from '@/lib/offline-queue';
@@ -277,13 +278,22 @@ export default function VoyageDossierPrintClient({
   const [showWatchAndChecklist, setShowWatchAndChecklist] = useState<boolean>(true);
   const [showOfflineBriefings, setShowOfflineBriefings] = useState<boolean>(true);
 
-  // Unified hydration: resolve explicit ?offlinePack= FIRST, then sessionStorage draft,
-  // then remote saved scenario fetch (with automatic IndexedDB offline pack fallback if offline).
+  // Unified hydration: resolve explicit ?offlinePack= FIRST (from SSR props OR client URL when served
+  // from SW cached /voyages/dossier shell offline), then sessionStorage draft, then remote saved scenario fetch.
   useEffect(() => {
     const controller = new AbortController();
     draftProvidedPinsRef.current = false;
     draftProvidedReadinessRef.current = false;
     setLoadedOfflinePack(null);
+
+    const urlSearchParams =
+      typeof window !== 'undefined'
+        ? new URLSearchParams(window.location.search)
+        : null;
+    const effectiveOfflinePackId =
+      offlinePackId || urlSearchParams?.get('offlinePack')?.trim() || null;
+    const effectiveScenarioParam =
+      scenarioParam || urlSearchParams?.get('scenario')?.trim() || null;
 
     const applyOfflinePack = (pack: VoyageOfflineFieldPack) => {
       setScenario(pack.scenario);
@@ -308,17 +318,12 @@ export default function VoyageDossierPrintClient({
       setRemoteLoading(false);
     };
 
-    if (offlinePackId) {
+    if (effectiveOfflinePackId) {
       setDraftStatus('pending');
       setRemoteLoading(false);
       void (async () => {
         try {
-          const pack =
-            (await getOfflineFieldPack(offlinePackId)) ??
-            (await findOfflineFieldPackByVoyageId(
-              scenarioParam ?? initialScenario.id,
-              initialVesselKey
-            ));
+          const pack = await getOfflineFieldPack(effectiveOfflinePackId);
           if (controller.signal.aborted) return;
           if (pack) {
             applyOfflinePack(pack);
@@ -331,6 +336,9 @@ export default function VoyageDossierPrintClient({
         } catch {
           if (!controller.signal.aborted) {
             setDraftStatus('missing');
+            setDraftNotice(
+              'Requested Offline Field Pack could not be loaded from this browser’s IndexedDB cache.'
+            );
           }
         }
       })();
@@ -387,10 +395,14 @@ export default function VoyageDossierPrintClient({
     if (isBrowserOffline()) {
       void (async () => {
         try {
-          const cached = await findOfflineFieldPackByVoyageId(
-            scenarioParam ?? initialScenario.id,
+          let cached = await findOfflineFieldPackByVoyageId(
+            effectiveScenarioParam ?? initialScenario.id,
             initialVesselKey
           );
+          if (!cached && !effectiveScenarioParam) {
+            const allPacks = await listOfflineFieldPacks();
+            cached = allPacks[0] ?? null;
+          }
           if (!controller.signal.aborted && cached) {
             applyOfflinePack(cached);
           } else if (!controller.signal.aborted) {
@@ -517,6 +529,7 @@ export default function VoyageDossierPrintClient({
   );
 
   useEffect(() => {
+    if (isBrowserOffline()) return;
     if (draftStatus === 'pending') return;
     if (draftStatus === 'loaded' && draftProvidedPinsRef.current) return;
     const controller = new AbortController();
@@ -543,6 +556,7 @@ export default function VoyageDossierPrintClient({
 
   // Hydrate persisted watch bill & readiness checklist from GET /api/voyages/readiness?voyageId=... (omitting leg!)
   useEffect(() => {
+    if (isBrowserOffline()) return;
     if (draftStatus === 'pending') return;
     if (draftStatus === 'loaded' && draftProvidedReadinessRef.current) return;
     if (!baseVoyageId || isTransientDossierScenarioId(scenario.id)) return;

@@ -11,29 +11,73 @@ export interface OfflineStoreAdapter<T> {
   clear(): Promise<void>;
 }
 
-const FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+const FORBIDDEN_KEYS = new Set([
+  '__proto__',
+  'constructor',
+  'prototype',
+  'tostring',
+  'valueof',
+  'hasownproperty',
+  'isprototypeof',
+  'propertyisenumerable',
+  'tolocalestring',
+  '__definegetter__',
+  '__definesetter__',
+  '__lookupgetter__',
+  '__lookupsetter__',
+]);
 
 export function isForbiddenOfflineKey(key: string): boolean {
-  return FORBIDDEN_KEYS.has(key);
+  return typeof key === 'string' && FORBIDDEN_KEYS.has(key.toLowerCase());
 }
 
-/**
- * Recursively strips prototype-pollution keys (`__proto__`, `constructor`, `prototype`)
- * and returns a clean plain clone safe for client hydration.
- */
-export function sanitizeOfflineValue<T>(value: T): T {
+function sanitizeOfflineInternal(
+  value: unknown,
+  seen: WeakSet<object>
+): unknown {
   if (value === null || value === undefined || typeof value !== 'object') {
     return value;
   }
-  if (Array.isArray(value)) {
-    return value.map((item) => sanitizeOfflineValue(item)) as unknown as T;
+  if (value instanceof Date) {
+    return new Date(value.getTime());
   }
-  const clean: Record<string, unknown> = {};
-  for (const [key, val] of Object.entries(value as Record<string, unknown>)) {
-    if (isForbiddenOfflineKey(key)) continue;
-    clean[key] = sanitizeOfflineValue(val);
+  if (seen.has(value)) {
+    return undefined;
   }
-  return clean as T;
+  seen.add(value);
+  try {
+    if (Array.isArray(value)) {
+      const out: unknown[] = [];
+      for (const item of value) {
+        if (item !== null && typeof item === 'object' && seen.has(item)) {
+          out.push(undefined);
+        } else {
+          out.push(sanitizeOfflineInternal(item, seen));
+        }
+      }
+      return out;
+    }
+    const clean: Record<string, unknown> = {};
+    for (const [key, val] of Object.entries(value as Record<string, unknown>)) {
+      if (isForbiddenOfflineKey(key)) continue;
+      if (val !== null && typeof val === 'object' && seen.has(val)) {
+        continue;
+      }
+      clean[key] = sanitizeOfflineInternal(val, seen);
+    }
+    return clean;
+  } finally {
+    seen.delete(value);
+  }
+}
+
+/**
+ * Recursively strips prototype-pollution and object-magic keys (case-insensitive),
+ * preserves `Date` instances, breaks circular back-edges safely, and returns a
+ * clean clone safe for client hydration.
+ */
+export function sanitizeOfflineValue<T>(value: T): T {
+  return sanitizeOfflineInternal(value, new WeakSet<object>()) as T;
 }
 
 export function getUtf8ByteSize(value: unknown): number {
@@ -116,6 +160,9 @@ function openOfflineDatabase(): Promise<IDBDatabase | null> {
           db.close();
           sharedDbPromise = null;
         };
+        db.onclose = () => {
+          sharedDbPromise = null;
+        };
         resolve(db);
       };
 
@@ -137,13 +184,13 @@ function openOfflineDatabase(): Promise<IDBDatabase | null> {
   return sharedDbPromise;
 }
 
-const fallbackMemoryStores: Partial<Record<OfflineStoreName, OfflineStoreAdapter<unknown>>> = {};
+const fallbackMemoryStores: Partial<Record<OfflineStoreName, Map<string, unknown>>> = {};
 
-function getFallbackMemoryStore<T>(storeName: OfflineStoreName): OfflineStoreAdapter<T> {
+function getFallbackMemoryMap<T>(storeName: OfflineStoreName): Map<string, T> {
   if (!fallbackMemoryStores[storeName]) {
-    fallbackMemoryStores[storeName] = createMemoryOfflineStore<unknown>();
+    fallbackMemoryStores[storeName] = new Map<string, unknown>();
   }
-  return fallbackMemoryStores[storeName] as OfflineStoreAdapter<T>;
+  return fallbackMemoryStores[storeName] as Map<string, T>;
 }
 
 function runIdbRequest<R>(request: IDBRequest<R>): Promise<R> {
@@ -153,21 +200,35 @@ function runIdbRequest<R>(request: IDBRequest<R>): Promise<R> {
   });
 }
 
+function waitForIdbTransaction(tx: IDBTransaction): Promise<void> {
+  return new Promise<void>((resolve, reject) => {
+    tx.oncomplete = () => resolve();
+    tx.onerror = () =>
+      reject(tx.error ?? new Error('IndexedDB transaction failed'));
+    tx.onabort = () =>
+      reject(tx.error ?? new Error('IndexedDB transaction aborted'));
+  });
+}
+
 /**
  * Browser IndexedDB-backed store for `field_packs` or `write_queue`.
- * Automatically falls back to an in-memory store in Node/SSR or restricted
- * private-browsing contexts without throwing or logging console errors.
+ * Awaits `tx.oncomplete` for durable writes, resets stale closed handles, and
+ * falls back cleanly to an in-memory map without split-brain reads.
  */
 export function createIndexedDbOfflineStore<T>(
   storeName: OfflineStoreName
 ): OfflineStoreAdapter<T> {
-  const memoryFallback = getFallbackMemoryStore<T>(storeName);
+  const memoryFallback = getFallbackMemoryMap<T>(storeName);
 
   return {
     async get(key: string): Promise<T | null> {
       if (!key || isForbiddenOfflineKey(key)) return null;
+      if (memoryFallback.has(key)) {
+        const memVal = memoryFallback.get(key);
+        return memVal === undefined ? null : sanitizeOfflineValue(memVal);
+      }
       const db = await openOfflineDatabase();
-      if (!db) return memoryFallback.get(key);
+      if (!db) return null;
       try {
         const tx = db.transaction(storeName, 'readonly');
         const store = tx.objectStore(storeName);
@@ -175,7 +236,8 @@ export function createIndexedDbOfflineStore<T>(
         if (raw === undefined || raw === null) return null;
         return sanitizeOfflineValue(raw as T);
       } catch {
-        return memoryFallback.get(key);
+        const memVal = memoryFallback.get(key);
+        return memVal === undefined ? null : sanitizeOfflineValue(memVal);
       }
     },
 
@@ -184,60 +246,89 @@ export function createIndexedDbOfflineStore<T>(
       const clean = sanitizeOfflineValue(value);
       const db = await openOfflineDatabase();
       if (!db) {
-        await memoryFallback.put(key, clean);
+        memoryFallback.set(key, clean);
         return;
       }
       try {
         const tx = db.transaction(storeName, 'readwrite');
         const store = tx.objectStore(storeName);
-        await runIdbRequest(store.put(clean, key));
+        const txDone = waitForIdbTransaction(tx);
+        store.put(clean, key);
+        await txDone;
+        // Remove any stale fallback shadow once IDB commit succeeds
+        memoryFallback.delete(key);
       } catch {
-        await memoryFallback.put(key, clean);
+        memoryFallback.set(key, clean);
       }
     },
 
     async delete(key: string): Promise<void> {
       if (!key || isForbiddenOfflineKey(key)) return;
+      memoryFallback.delete(key);
       const db = await openOfflineDatabase();
       if (!db) {
-        await memoryFallback.delete(key);
         return;
       }
       try {
         const tx = db.transaction(storeName, 'readwrite');
         const store = tx.objectStore(storeName);
-        await runIdbRequest(store.delete(key));
+        const txDone = waitForIdbTransaction(tx);
+        store.delete(key);
+        await txDone;
       } catch {
-        await memoryFallback.delete(key);
+        // Fallback map already removed above
       }
     },
 
     async getAll(): Promise<T[]> {
       const db = await openOfflineDatabase();
-      if (!db) return memoryFallback.getAll();
+      if (!db) {
+        return Array.from(memoryFallback.values()).map((entry) =>
+          sanitizeOfflineValue(entry)
+        );
+      }
       try {
         const tx = db.transaction(storeName, 'readonly');
         const store = tx.objectStore(storeName);
-        const rows = await runIdbRequest(store.getAll());
-        if (!Array.isArray(rows)) return [];
-        return rows.map((entry) => sanitizeOfflineValue(entry as T));
+        const [keys, rows] = await Promise.all([
+          runIdbRequest(store.getAllKeys()),
+          runIdbRequest(store.getAll()),
+        ]);
+        const merged = new Map<string, T>();
+        if (Array.isArray(rows)) {
+          for (let i = 0; i < rows.length; i += 1) {
+            const k =
+              Array.isArray(keys) && keys[i] !== undefined
+                ? String(keys[i])
+                : `__row_${i}`;
+            merged.set(k, sanitizeOfflineValue(rows[i] as T));
+          }
+        }
+        for (const [k, v] of memoryFallback.entries()) {
+          merged.set(k, sanitizeOfflineValue(v));
+        }
+        return Array.from(merged.values());
       } catch {
-        return memoryFallback.getAll();
+        return Array.from(memoryFallback.values()).map((entry) =>
+          sanitizeOfflineValue(entry)
+        );
       }
     },
 
     async clear(): Promise<void> {
+      memoryFallback.clear();
       const db = await openOfflineDatabase();
       if (!db) {
-        await memoryFallback.clear();
         return;
       }
       try {
         const tx = db.transaction(storeName, 'readwrite');
         const store = tx.objectStore(storeName);
-        await runIdbRequest(store.clear());
+        const txDone = waitForIdbTransaction(tx);
+        store.clear();
+        await txDone;
       } catch {
-        await memoryFallback.clear();
+        // Fallback map already cleared above
       }
     },
   };

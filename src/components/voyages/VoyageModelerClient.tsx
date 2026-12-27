@@ -762,6 +762,10 @@ export default function VoyageModelerClient() {
     useState<ReadinessDraftSnapshot | null>(null);
   const [liveTrackerSnapshot, setLiveTrackerSnapshot] =
     useState<LiveTrackerSnapshot | null>(null);
+  const handleCloseOfflineDrawer = useCallback(() => {
+    setOfflineDrawerOpen(false);
+  }, []);
+
   const handleReadinessSnapshotChange = useCallback(
     (snapshot: ReadinessDraftSnapshot) => {
       readinessSnapshotRef.current = snapshot;
@@ -4031,7 +4035,7 @@ export default function VoyageModelerClient() {
 
       <OfflineFieldPackDrawer
         isOpen={offlineDrawerOpen}
-        onClose={() => setOfflineDrawerOpen(false)}
+        onClose={handleCloseOfflineDrawer}
         activeScenario={activeScenario}
         activeTimeline={activeTimeline}
         activeLedger={activeLedger}

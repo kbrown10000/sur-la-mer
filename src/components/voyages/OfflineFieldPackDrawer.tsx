@@ -1,7 +1,6 @@
 'use client';
 
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
-import Link from 'next/link';
 import {
   AlertTriangle,
   BookOpen,
@@ -34,15 +33,27 @@ import {
   type VoyageOfflineFieldPack,
 } from '@/lib/offline-pack';
 import {
+  isBrowserOffline,
   removeOfflineQueueItem,
   retryAllAuthRequiredQueueItems,
   retryOfflineQueueItem,
   type OfflineMutationKind,
 } from '@/lib/offline-queue';
+import {
+  sanitizeChecklistStatusMap,
+  sanitizeCustomReadinessItems,
+} from '@/lib/readiness-checklist';
 import type { VoyageRegulatoryLedger } from '@/lib/regulatory-ledger';
 import { cacheUrlsInServiceWorker } from '@/lib/sw-register';
+import { sanitizeWatchBillConfig } from '@/lib/watch-bill';
 import type { VoyageBudgetOptions } from '@/types/budget';
 import type { PlannerAnchorage } from '@/types/planner';
+import type {
+  ChecklistItemStatus,
+  CustomReadinessItem,
+  VoyageReadinessApiResponse,
+  WatchBillConfig,
+} from '@/types/readiness';
 import type {
   NamingDisplayMode,
   VoyageScenario,
@@ -132,6 +143,8 @@ export default function OfflineFieldPackDrawer({
   const headingId = useId();
   const dialogRef = useRef<HTMLDivElement | null>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
 
   const { openAuthModal } = useCrew();
   const {
@@ -193,7 +206,7 @@ export default function OfflineFieldPackDrawer({
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         event.preventDefault();
-        onClose();
+        onCloseRef.current();
         return;
       }
       if (event.key !== 'Tab' || !dialogRef.current) return;
@@ -212,7 +225,10 @@ export default function OfflineFieldPackDrawer({
           event.preventDefault();
           last.focus();
         }
-      } else if (document.activeElement === last) {
+      } else if (
+        document.activeElement === last ||
+        !dialogRef.current.contains(document.activeElement)
+      ) {
         event.preventDefault();
         first.focus();
       }
@@ -223,21 +239,179 @@ export default function OfflineFieldPackDrawer({
       document.removeEventListener('keydown', handleKeyDown);
       previousFocusRef.current?.focus();
     };
-  }, [isOpen, onClose]);
+  }, [isOpen]);
 
   if (!isOpen) {
     return null;
   }
+
+  const resolveReadinessForPack = async (
+    baseVoyageId: string
+  ): Promise<{
+    watchBillConfig?: Partial<WatchBillConfig>;
+    checklistStatus?: Record<string, ChecklistItemStatus>;
+    customChecklistItems?: CustomReadinessItem[];
+  }> => {
+    const matchingReadiness =
+      readinessSnapshot && readinessSnapshot.voyageId === baseVoyageId
+        ? readinessSnapshot
+        : null;
+    if (matchingReadiness) {
+      return {
+        watchBillConfig: matchingReadiness.watchBillConfig,
+        checklistStatus: matchingReadiness.checklistStatus,
+        customChecklistItems: matchingReadiness.customChecklistItems,
+      };
+    }
+
+    let watchBillConfig: Partial<WatchBillConfig> | undefined;
+    let checklistStatus: Record<string, ChecklistItemStatus> | undefined;
+    let customChecklistItems: CustomReadinessItem[] | undefined;
+
+    if (typeof window !== 'undefined') {
+      const readJson = <T,>(key: string): T | null => {
+        try {
+          const raw = window.localStorage.getItem(key);
+          return raw ? (JSON.parse(raw) as T) : null;
+        } catch {
+          return null;
+        }
+      };
+
+      const voyageBlob = readJson<{
+        checklistStatus?: Record<string, ChecklistItemStatus>;
+        customItems?: CustomReadinessItem[];
+        selectedWatchLegNumber?: number;
+      }>(`sur-la-mer:readiness:${baseVoyageId}:0`);
+
+      if (voyageBlob) {
+        if (voyageBlob.checklistStatus) {
+          const sanitized = sanitizeChecklistStatusMap(voyageBlob.checklistStatus);
+          if (Object.keys(sanitized).length > 0) checklistStatus = sanitized;
+        }
+        if (Array.isArray(voyageBlob.customItems)) {
+          const sanitized = sanitizeCustomReadinessItems(voyageBlob.customItems);
+          if (sanitized.length > 0) customChecklistItems = sanitized;
+        }
+        const preferredLeg =
+          typeof voyageBlob.selectedWatchLegNumber === 'number'
+            ? voyageBlob.selectedWatchLegNumber
+            : 1;
+        const legBlob = readJson<Partial<WatchBillConfig>>(
+          `sur-la-mer:readiness:${baseVoyageId}:${preferredLeg}`
+        );
+        if (legBlob) {
+          watchBillConfig = sanitizeWatchBillConfig(legBlob, {
+            legNumber: preferredLeg,
+          });
+        }
+      }
+
+      if (!watchBillConfig) {
+        const legCount = Math.max(1, activeTimeline.legs.length);
+        for (let legNum = 1; legNum <= legCount; legNum += 1) {
+          const legBlob = readJson<Partial<WatchBillConfig>>(
+            `sur-la-mer:readiness:${baseVoyageId}:${legNum}`
+          );
+          if (legBlob) {
+            watchBillConfig = sanitizeWatchBillConfig(legBlob, {
+              legNumber: legNum,
+            });
+            break;
+          }
+        }
+      }
+
+      // Compatibility fallback if stored under legacy/v1 readiness key
+      if (!checklistStatus && !customChecklistItems && !watchBillConfig) {
+        const legacyBlob = readJson<{
+          watchBillConfig?: Partial<WatchBillConfig>;
+          checklistStatus?: Record<string, ChecklistItemStatus>;
+          customChecklistItems?: CustomReadinessItem[];
+          customItems?: CustomReadinessItem[];
+        }>(`slm_voyage_readiness_v1:${baseVoyageId}`);
+        if (legacyBlob) {
+          if (legacyBlob.checklistStatus) {
+            const sanitized = sanitizeChecklistStatusMap(legacyBlob.checklistStatus);
+            if (Object.keys(sanitized).length > 0) checklistStatus = sanitized;
+          }
+          const rawCustom = legacyBlob.customChecklistItems ?? legacyBlob.customItems;
+          if (Array.isArray(rawCustom)) {
+            const sanitized = sanitizeCustomReadinessItems(rawCustom);
+            if (sanitized.length > 0) customChecklistItems = sanitized;
+          }
+          if (legacyBlob.watchBillConfig) {
+            watchBillConfig = sanitizeWatchBillConfig(legacyBlob.watchBillConfig);
+          }
+        }
+      }
+    }
+
+    if (!isBrowserOffline() && baseVoyageId) {
+      const controller = new AbortController();
+      const timeoutId =
+        typeof window !== 'undefined'
+          ? window.setTimeout(() => controller.abort(), 2500)
+          : null;
+      try {
+        const res = await fetch(
+          `/api/voyages/readiness?voyageId=${encodeURIComponent(baseVoyageId)}`,
+          { signal: controller.signal, cache: 'no-store' }
+        );
+        if (res.ok) {
+          const data = (await res.json()) as VoyageReadinessApiResponse;
+          if (data?.success && data.voyageRow) {
+            const remoteChecklist = sanitizeChecklistStatusMap(
+              data.voyageRow.checklistItems
+            );
+            if (Object.keys(remoteChecklist).length > 0) {
+              checklistStatus = remoteChecklist;
+            }
+            const remoteCustom = sanitizeCustomReadinessItems(
+              data.voyageRow.customItems
+            );
+            if (remoteCustom.length > 0) {
+              customChecklistItems = remoteCustom;
+            }
+            const selectedLegNum =
+              data.voyageRow.watchConfig?.selectedWatchLegNumber;
+            const legConfigs = data.legWatchConfigs ?? {};
+            const pickedConfig =
+              (typeof selectedLegNum === 'number' &&
+                legConfigs[String(selectedLegNum)]) ||
+              Object.values(legConfigs)[0] ||
+              (data.voyageRow.watchConfig &&
+              (data.voyageRow.watchConfig.system ||
+                data.voyageRow.watchConfig.watchstanders)
+                ? data.voyageRow.watchConfig
+                : undefined);
+            if (pickedConfig) {
+              watchBillConfig = sanitizeWatchBillConfig(pickedConfig);
+            }
+          }
+        }
+      } catch {
+        // Best-effort hydration; fall back to localStorage snapshot silently
+      } finally {
+        if (timeoutId !== null) {
+          window.clearTimeout(timeoutId);
+        }
+      }
+    }
+
+    return {
+      ...(watchBillConfig ? { watchBillConfig } : {}),
+      ...(checklistStatus ? { checklistStatus } : {}),
+      ...(customChecklistItems ? { customChecklistItems } : {}),
+    };
+  };
 
   const handleDownloadOfflinePack = async () => {
     setPacking(true);
     setActionNotice(null);
     try {
       const baseVoyageId = normalizeBaseVoyageId(activeScenario.id);
-      const matchingReadiness =
-        readinessSnapshot && readinessSnapshot.voyageId === baseVoyageId
-          ? readinessSnapshot
-          : null;
+      const hydratedReadiness = await resolveReadinessForPack(baseVoyageId);
 
       const built = buildVoyageOfflineFieldPack({
         scenario: activeScenario,
@@ -249,13 +423,7 @@ export default function OfflineFieldPackDrawer({
         ledger: activeLedger,
         customAnchorages,
         budgetOptions,
-        ...(matchingReadiness
-          ? {
-              watchBillConfig: matchingReadiness.watchBillConfig,
-              checklistStatus: matchingReadiness.checklistStatus,
-              customChecklistItems: matchingReadiness.customChecklistItems,
-            }
-          : {}),
+        ...hydratedReadiness,
       });
 
       const saved = await saveOfflineFieldPack(built);
@@ -319,7 +487,7 @@ export default function OfflineFieldPackDrawer({
       setConfirmResetCache(false);
       setActionNotice({
         tone: 'success',
-        text: 'Service Worker caches cleared and refreshed cleanly. Your IndexedDB Field Packs were preserved.',
+        text: 'Service Worker route cache was cleared and refreshed. Your IndexedDB Field Packs were preserved — click "Refresh Offline Pack" to re-pin cockpit routes for Starlink-Down mode.',
       });
     } finally {
       setResetting(false);
@@ -548,14 +716,14 @@ export default function OfflineFieldPackDrawer({
               </button>
 
               {existingActivePack && (
-                <Link
+                <a
                   href={existingActivePack.dossierUrl}
-                  onClick={onClose}
+                  onClick={() => onCloseRef.current()}
                   className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-[#09384E] bg-[#09384E] hover:bg-[#1B576E] px-4 py-2 font-mono text-xs font-bold uppercase tracking-[0.1em] text-[#FAFBF4] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E] focus-visible:ring-offset-2"
                 >
                   <BookOpen className="h-3.5 w-3.5 text-[#C39F58]" aria-hidden="true" />
                   <span>Open Offline Dossier</span>
-                </Link>
+                </a>
               )}
             </div>
           </section>
@@ -615,14 +783,14 @@ export default function OfflineFieldPackDrawer({
                       </div>
 
                       <div className="flex flex-wrap items-center gap-2">
-                        <Link
+                        <a
                           href={pack.dossierUrl}
-                          onClick={onClose}
+                          onClick={() => onCloseRef.current()}
                           className="inline-flex min-h-[36px] items-center gap-1.5 rounded-full bg-[#09384E] hover:bg-[#1B576E] px-3 py-1.5 font-mono text-[10px] font-bold uppercase tracking-[0.08em] text-[#FAFBF4] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E]"
                         >
                           <BookOpen className="h-3.5 w-3.5 text-[#C39F58]" aria-hidden="true" />
                           <span>Open Offline Dossier</span>
-                        </Link>
+                        </a>
                         <button
                           type="button"
                           onClick={() => handleExportPackJson(pack)}
@@ -701,7 +869,7 @@ export default function OfflineFieldPackDrawer({
                 {pendingCount > 0 && (
                   <button
                     type="button"
-                    onClick={() => void syncNow()}
+                    onClick={() => void syncNow({ forceReclaimSyncing: true })}
                     disabled={!isOnline || isSyncing}
                     className="inline-flex min-h-[36px] items-center gap-1.5 rounded-full bg-[#09384E] hover:bg-[#1B576E] px-3 py-1.5 font-mono text-[10px] font-bold uppercase tracking-[0.08em] text-[#FAFBF4] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E]"
                   >
@@ -774,7 +942,8 @@ export default function OfflineFieldPackDrawer({
 
                     <div className="flex flex-wrap items-center gap-2">
                       {(item.status === 'failed_permanent' ||
-                        item.status === 'auth_required') && (
+                        item.status === 'auth_required' ||
+                        (item.status === 'syncing' && !isSyncing)) && (
                         <button
                           type="button"
                           onClick={() => void handleRetryQueueItem(item.id)}

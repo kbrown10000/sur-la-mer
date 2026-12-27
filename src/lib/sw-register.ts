@@ -9,10 +9,12 @@ export interface ServiceWorkerRegistrationResult {
 export interface ServiceWorkerCacheUrlsResult {
   ok: boolean;
   cachedCount: number;
+  cachedAssetsCount?: number;
   failedUrls: string[];
 }
 
-const SW_MESSAGE_TIMEOUT_MS = 5000;
+const SW_MESSAGE_TIMEOUT_MS = 15000;
+const MAX_CACHE_URLS = 24;
 
 function isServiceWorkerSupported(): boolean {
   return (
@@ -84,31 +86,52 @@ function sendMessageToWorker<T>(
     const channel = new MessageChannel();
     let settled = false;
 
-    const timer = window.setTimeout(() => {
-      if (!settled) {
-        settled = true;
-        resolve(fallback);
+    const finish = (value: T) => {
+      if (settled) return;
+      settled = true;
+      window.clearTimeout(timer);
+      try {
+        channel.port1.onmessage = null;
+        channel.port1.close();
+      } catch {
+        // Ignore port close failure
       }
+      resolve(value);
+    };
+
+    const timer = window.setTimeout(() => {
+      finish(fallback);
     }, SW_MESSAGE_TIMEOUT_MS);
 
     channel.port1.onmessage = (event) => {
-      if (!settled) {
-        settled = true;
-        window.clearTimeout(timer);
-        resolve((event.data as T) ?? fallback);
-      }
+      finish((event.data as T) ?? fallback);
     };
 
     try {
       worker.postMessage(message, [channel.port2]);
     } catch {
-      if (!settled) {
-        settled = true;
-        window.clearTimeout(timer);
-        resolve(fallback);
-      }
+      finish(fallback);
     }
   });
+}
+
+function normalizeClientCacheUrl(rawUrl: string): string | null {
+  if (typeof rawUrl !== 'string') return null;
+  const trimmed = rawUrl.trim();
+  if (!trimmed || !trimmed.startsWith('/') || trimmed.startsWith('//')) {
+    return null;
+  }
+  try {
+    const parsed = new URL(trimmed, 'https://local.invalid');
+    if (parsed.origin !== 'https://local.invalid') return null;
+    if (parsed.pathname === '/api' || parsed.pathname.startsWith('/api/')) {
+      return null;
+    }
+    if (parsed.pathname === '/sw.js') return null;
+    return `${parsed.pathname}${parsed.search}`;
+  } catch {
+    return null;
+  }
 }
 
 /**
@@ -121,20 +144,13 @@ export async function cacheUrlsInServiceWorker(
   const sanitized = Array.from(
     new Set(
       urls
-        .map((u) => (typeof u === 'string' ? u.trim() : ''))
-        .filter(
-          (u) =>
-            u.length > 0 &&
-            u.startsWith('/') &&
-            !u.startsWith('//') &&
-            !u.startsWith('/api/') &&
-            u !== '/sw.js'
-        )
+        .map((u) => normalizeClientCacheUrl(u))
+        .filter((u): u is string => typeof u === 'string' && u.length > 0)
     )
-  );
+  ).slice(0, MAX_CACHE_URLS);
 
   if (sanitized.length === 0) {
-    return { ok: true, cachedCount: 0, failedUrls: [] };
+    return { ok: true, cachedCount: 0, cachedAssetsCount: 0, failedUrls: [] };
   }
 
   let worker = await getActiveServiceWorkerTarget();
@@ -148,13 +164,13 @@ export async function cacheUrlsInServiceWorker(
   }
 
   if (!worker) {
-    return { ok: false, cachedCount: 0, failedUrls: sanitized };
+    return { ok: false, cachedCount: 0, cachedAssetsCount: 0, failedUrls: sanitized };
   }
 
   return sendMessageToWorker<ServiceWorkerCacheUrlsResult>(
     worker,
     { type: 'CACHE_OFFLINE_URLS', urls: sanitized },
-    { ok: false, cachedCount: 0, failedUrls: sanitized }
+    { ok: false, cachedCount: 0, cachedAssetsCount: 0, failedUrls: sanitized }
   );
 }
 
@@ -168,6 +184,16 @@ export async function resetOfflineServiceWorkerAndCaches(): Promise<{
 }> {
   let clearedCaches = 0;
   let unregisteredWorkers = 0;
+  let preExistingCacheNames: string[] = [];
+
+  try {
+    if (typeof window !== 'undefined' && 'caches' in window) {
+      const keys = await window.caches.keys();
+      preExistingCacheNames = keys.filter((k) => k.startsWith('slm-'));
+    }
+  } catch {
+    // Ignore pre-clear count failure
+  }
 
   try {
     const worker = await getActiveServiceWorkerTarget();
@@ -184,10 +210,18 @@ export async function resetOfflineServiceWorkerAndCaches(): Promise<{
 
   try {
     if (typeof window !== 'undefined' && 'caches' in window) {
-      const keys = await window.caches.keys();
-      const targets = keys.filter((k) => k.startsWith('slm-'));
-      await Promise.all(targets.map((k) => window.caches.delete(k)));
-      clearedCaches = targets.length;
+      const remainingKeys = await window.caches.keys();
+      const remainingTargets = remainingKeys.filter((k) => k.startsWith('slm-'));
+      await Promise.all(remainingTargets.map((k) => window.caches.delete(k)));
+      const afterKeys = await window.caches.keys();
+      const afterSet = new Set(afterKeys);
+      const uniqueTargets = new Set([
+        ...preExistingCacheNames,
+        ...remainingTargets,
+      ]);
+      clearedCaches = Array.from(uniqueTargets).filter(
+        (name) => !afterSet.has(name)
+      ).length;
     }
   } catch {
     // Ignore CacheStorage cleanup failure

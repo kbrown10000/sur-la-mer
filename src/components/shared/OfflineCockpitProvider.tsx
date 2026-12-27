@@ -9,7 +9,6 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import Link from 'next/link';
 import {
   AlertTriangle,
   HardDriveDownload,
@@ -55,7 +54,9 @@ export interface OfflineCockpitContextValue {
   lastSyncSummary: OfflineQueueReplayResult | null;
   refreshPacks: () => Promise<void>;
   refreshQueue: () => Promise<void>;
-  syncNow: () => Promise<OfflineQueueReplayResult>;
+  syncNow: (options?: {
+    forceReclaimSyncing?: boolean;
+  }) => Promise<OfflineQueueReplayResult>;
   resetAllOfflineCaches: (options?: { clearPacks?: boolean }) => Promise<void>;
 }
 
@@ -123,23 +124,30 @@ export function OfflineCockpitProvider({
     }
   }, []);
 
-  const syncNow = useCallback(async (): Promise<OfflineQueueReplayResult> => {
-    if (mountedRef.current) {
-      setIsSyncing(true);
-    }
-    try {
-      const result = await replayOfflineQueue();
+  const syncNow = useCallback(
+    async (options?: {
+      forceReclaimSyncing?: boolean;
+    }): Promise<OfflineQueueReplayResult> => {
       if (mountedRef.current) {
-        setLastSyncSummary(result);
+        setIsSyncing(true);
       }
-      await refreshQueue();
-      return result;
-    } finally {
-      if (mountedRef.current) {
-        setIsSyncing(false);
+      try {
+        const result = await replayOfflineQueue({
+          ...(options?.forceReclaimSyncing ? { staleSyncTimeoutMs: 0 } : {}),
+        });
+        if (mountedRef.current) {
+          setLastSyncSummary(result);
+        }
+        await refreshQueue();
+        return result;
+      } finally {
+        if (mountedRef.current) {
+          setIsSyncing(false);
+        }
       }
-    }
-  }, [refreshQueue]);
+    },
+    [refreshQueue]
+  );
 
   const resetAllOfflineCaches = useCallback(
     async (options?: { clearPacks?: boolean }) => {
@@ -160,7 +168,7 @@ export function OfflineCockpitProvider({
     [refreshPacks]
   );
 
-  // Initial mount: register SW, read online state, hydrate packs & queue, auto-sync if online & pending
+  // Initial mount: register SW, read online state, hydrate packs & queue, auto-sync if online & pending/syncing
   useEffect(() => {
     mountedRef.current = true;
 
@@ -182,9 +190,11 @@ export function OfflineCockpitProvider({
       const initialQueue = await listOfflineQueueItems();
       if (!mountedRef.current) return;
       setQueueItems(initialQueue);
-      const hasPending = initialQueue.some((item) => item.status === 'pending');
+      const hasPendingOrSyncing = initialQueue.some(
+        (item) => item.status === 'pending' || item.status === 'syncing'
+      );
       if (
-        hasPending &&
+        hasPendingOrSyncing &&
         typeof navigator !== 'undefined' &&
         navigator.onLine !== false
       ) {
@@ -407,13 +417,13 @@ export function OfflineCockpitStatusBar() {
 
         <div className="flex flex-wrap items-center gap-2 shrink-0">
           {packs.length > 0 && !isOnline && (
-            <Link
+            <a
               href={packs[0].dossierUrl}
               className="inline-flex min-h-[34px] items-center gap-1.5 rounded-full border border-[#C39F58]/70 bg-[#05202E] hover:bg-[#1B576E] px-3 py-1 font-mono text-[10px] font-bold uppercase tracking-[0.1em] text-[#FAFBF4] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C39F58]"
             >
               <HardDriveDownload className="h-3.5 w-3.5 text-[#C39F58]" aria-hidden="true" />
               <span>Open Cached Dossier</span>
-            </Link>
+            </a>
           )}
 
           {isOnline && authRequiredCount > 0 && (
@@ -430,7 +440,7 @@ export function OfflineCockpitStatusBar() {
           {isOnline && pendingCount > 0 && (
             <button
               type="button"
-              onClick={() => void syncNow()}
+              onClick={() => void syncNow({ forceReclaimSyncing: true })}
               disabled={isSyncing}
               className="inline-flex min-h-[34px] items-center gap-1.5 rounded-full bg-[#C39F58] hover:bg-[#B08B4B] px-3.5 py-1 font-mono text-[10px] font-bold uppercase tracking-[0.1em] text-[#09384E] transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FAFBF4]"
             >

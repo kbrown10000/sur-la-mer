@@ -130,7 +130,6 @@ export function selectRelevantPlaybooksForScenario(
 ): CorridorPlaybook[] {
   const selectedIds = new Set<CorridorPlaybook['id']>();
   const defaultId = pickDefaultCorridorPlaybookId(scenario);
-  selectedIds.add(defaultId);
 
   const edgeIds = new Set(scenario.corridorRefs.map((r) => r.edgeId));
   const basins = new Set<string>();
@@ -188,13 +187,19 @@ export function selectRelevantPlaybooksForScenario(
     selectedIds.add('high-latitude-greenland-ice');
   }
 
+  if (selectedIds.size === 0) {
+    selectedIds.add(defaultId);
+  }
+
   const ordered: CorridorPlaybook[] = [];
-  const defaultPlaybook = CORRIDOR_PLAYBOOK_MAP.get(defaultId);
-  if (defaultPlaybook) {
-    ordered.push(defaultPlaybook);
+  if (selectedIds.has(defaultId)) {
+    const defaultPlaybook = CORRIDOR_PLAYBOOK_MAP.get(defaultId);
+    if (defaultPlaybook) {
+      ordered.push(defaultPlaybook);
+    }
   }
   for (const playbook of CORRIDOR_PLAYBOOKS) {
-    if (playbook.id !== defaultId && selectedIds.has(playbook.id)) {
+    if (selectedIds.has(playbook.id) && !ordered.some((p) => p.id === playbook.id)) {
       ordered.push(playbook);
     }
   }
@@ -431,6 +436,28 @@ export function serializeOfflinePackJson(pack: VoyageOfflineFieldPack): string {
   return JSON.stringify(pack, null, 2);
 }
 
+function isPlainRecord(value: unknown): value is Record<string, unknown> {
+  return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+}
+
+function isSafeOfflineDossierUrl(rawUrl: unknown): rawUrl is string {
+  if (typeof rawUrl !== 'string') return false;
+  const trimmed = rawUrl.trim();
+  if (!trimmed.startsWith('/voyages/dossier') || trimmed.startsWith('//')) {
+    return false;
+  }
+  try {
+    const parsed = new URL(trimmed, 'https://local.invalid');
+    if (parsed.origin !== 'https://local.invalid') return false;
+    return (
+      parsed.pathname === '/voyages/dossier' ||
+      parsed.pathname.startsWith('/voyages/dossier/')
+    );
+  } catch {
+    return false;
+  }
+}
+
 export function parseOfflinePackJson(raw: string): VoyageOfflineFieldPack | null {
   if (typeof raw !== 'string' || !raw.trim()) return null;
   try {
@@ -442,19 +469,35 @@ export function parseOfflinePackJson(raw: string): VoyageOfflineFieldPack | null
       }
       return value;
     });
-    if (hasForbidden || !parsed || typeof parsed !== 'object') return null;
+    if (hasForbidden || !isPlainRecord(parsed)) return null;
     const candidate = parsed as Partial<VoyageOfflineFieldPack>;
+    const trimmedPackId =
+      typeof candidate.packId === 'string' ? candidate.packId.trim() : '';
+    const trimmedVoyageId =
+      typeof candidate.voyageId === 'string' ? candidate.voyageId.trim() : '';
+
     if (
       candidate.schemaVersion !== OFFLINE_PACK_SCHEMA_VERSION ||
-      typeof candidate.packId !== 'string' ||
-      typeof candidate.voyageId !== 'string' ||
+      !trimmedPackId ||
+      isForbiddenOfflineKey(trimmedPackId) ||
+      !trimmedVoyageId ||
+      isForbiddenOfflineKey(trimmedVoyageId) ||
       typeof candidate.gpxXml !== 'string' ||
-      !candidate.scenario ||
-      !candidate.dossier
+      !isPlainRecord(candidate.scenario) ||
+      !isPlainRecord(candidate.dossier) ||
+      !Array.isArray(candidate.corridorBriefings) ||
+      !Array.isArray(candidate.playbooks) ||
+      !Array.isArray(candidate.customAnchorages) ||
+      !isSafeOfflineDossierUrl(candidate.dossierUrl)
     ) {
       return null;
     }
-    return sanitizeOfflineValue(candidate as VoyageOfflineFieldPack);
+    return sanitizeOfflineValue({
+      ...(candidate as VoyageOfflineFieldPack),
+      packId: trimmedPackId,
+      voyageId: trimmedVoyageId,
+      dossierUrl: candidate.dossierUrl.trim(),
+    });
   } catch {
     return null;
   }
