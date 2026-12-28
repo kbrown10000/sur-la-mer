@@ -74,6 +74,7 @@ const TASK_FILTER_OPTIONS: ReadonlyArray<{
   { id: 'sys-water', label: 'Watermaker' },
   { id: 'sys-sails', label: 'Rigging & Sails' },
   { id: 'sys-power', label: 'Power' },
+  { id: 'sys-comms', label: 'Comms' },
   { id: 'sys-safety', label: 'Safety' },
 ];
 
@@ -457,19 +458,28 @@ export function SystemsChecklist() {
       });
       return;
     }
-    const hours = newTaskIntervalHours.trim()
-      ? Number.parseInt(newTaskIntervalHours, 10)
-      : null;
+    const hasLinkedMeter = Boolean(newTaskMeterKey);
+    const hours =
+      hasLinkedMeter && newTaskIntervalHours.trim()
+        ? Number.parseInt(newTaskIntervalHours, 10)
+        : null;
     const days = newTaskIntervalDays.trim()
       ? Number.parseInt(newTaskIntervalDays, 10)
       : null;
     if (
-      (hours === null || !Number.isFinite(hours) || hours <= 0) &&
-      (days === null || !Number.isFinite(days) || days <= 0)
+      !(
+        (hasLinkedMeter &&
+          hours !== null &&
+          Number.isFinite(hours) &&
+          hours > 0) ||
+        (days !== null && Number.isFinite(days) && days > 0)
+      )
     ) {
       setStatusFeedback({
         tone: 'error',
-        text: 'Specify an interval in hours, days, or both.',
+        text: hasLinkedMeter
+          ? 'Specify an interval in hours, days, or both.'
+          : 'Calendar-only tasks require a valid interval in days.',
       });
       return;
     }
@@ -482,7 +492,7 @@ export function SystemsChecklist() {
         systemId: newTaskSystemId,
         title: newTaskTitle.trim(),
         meterKey: newTaskMeterKey || null,
-        intervalHours: hours && hours > 0 ? hours : null,
+        intervalHours: hasLinkedMeter && hours && hours > 0 ? hours : null,
         intervalDays: days && days > 0 ? days : null,
         criticalForOffshore: newTaskCritical,
       },
@@ -782,7 +792,7 @@ export function SystemsChecklist() {
               type="button"
               onClick={() => setStatusFeedback(null)}
               aria-label="Dismiss status message"
-              className="inline-flex min-h-[36px] min-w-[36px] items-center justify-center rounded-lg hover:bg-black/5 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E]"
+              className="inline-flex min-h-[44px] min-w-[44px] sm:min-h-[36px] sm:min-w-[36px] items-center justify-center rounded-lg hover:bg-black/5 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E]"
             >
               <X className="w-4 h-4" aria-hidden="true" />
             </button>
@@ -1121,7 +1131,13 @@ export function SystemsChecklist() {
                   <select
                     id="skipper-task-meter"
                     value={newTaskMeterKey}
-                    onChange={(e) => setNewTaskMeterKey(e.target.value)}
+                    onChange={(e) => {
+                      const nextMeter = e.target.value;
+                      setNewTaskMeterKey(nextMeter);
+                      if (!nextMeter) {
+                        setNewTaskIntervalHours('');
+                      }
+                    }}
                     className="w-full min-h-[44px] rounded-xl border border-[#D4D7C5] bg-[#FAFBF4] px-3 py-2 text-xs font-semibold text-[#09384E] focus-visible:outline-none focus-visible:border-[#1B576E] focus-visible:ring-2 focus-visible:ring-[#1B576E]/30"
                   >
                     <option value="">Calendar Only (No Meter)</option>
@@ -1145,9 +1161,11 @@ export function SystemsChecklist() {
                     min="1"
                     max="100000"
                     inputMode="numeric"
-                    value={newTaskIntervalHours}
+                    disabled={!newTaskMeterKey}
+                    placeholder={newTaskMeterKey ? 'e.g. 250' : 'Calendar only'}
+                    value={newTaskMeterKey ? newTaskIntervalHours : ''}
                     onChange={(e) => setNewTaskIntervalHours(e.target.value)}
-                    className="w-full min-h-[44px] rounded-xl border border-[#D4D7C5] bg-[#FAFBF4] px-3 py-2 font-mono text-xs text-[#09384E] tabular-nums focus-visible:outline-none focus-visible:border-[#1B576E] focus-visible:ring-2 focus-visible:ring-[#1B576E]/30"
+                    className="w-full min-h-[44px] rounded-xl border border-[#D4D7C5] bg-[#FAFBF4] px-3 py-2 font-mono text-xs text-[#09384E] tabular-nums disabled:bg-[#E8EBD8] disabled:text-[#53717F] disabled:cursor-not-allowed focus-visible:outline-none focus-visible:border-[#1B576E] focus-visible:ring-2 focus-visible:ring-[#1B576E]/30"
                   />
                 </div>
                 <div>
@@ -1636,7 +1654,7 @@ export function SystemsChecklist() {
                       aria-label="Quantity on hand"
                       value={newSpareQty}
                       onChange={(e) => setNewSpareQty(e.target.value)}
-                      className="w-full min-h-[44px] rounded-xl border border-[#D4D7C5] bg-[#FAFBF4] px-3 py-2 font-mono text-xs text-[#09384E] tabular-nums focus-visible:outline-none focus-visible:border-[#1B576E]"
+                      className="w-full min-h-[44px] rounded-xl border border-[#D4D7C5] bg-[#FAFBF4] px-3 py-2 font-mono text-xs text-[#09384E] tabular-nums focus-visible:outline-none focus-visible:border-[#1B576E] focus-visible:ring-2 focus-visible:ring-[#1B576E]/30"
                     />
                     <input
                       id="skipper-spare-min"
@@ -1647,7 +1665,7 @@ export function SystemsChecklist() {
                       aria-label="Minimum required quantity"
                       value={newSpareMinQty}
                       onChange={(e) => setNewSpareMinQty(e.target.value)}
-                      className="w-full min-h-[44px] rounded-xl border border-[#D4D7C5] bg-[#FAFBF4] px-3 py-2 font-mono text-xs text-[#09384E] tabular-nums focus-visible:outline-none focus-visible:border-[#1B576E]"
+                      className="w-full min-h-[44px] rounded-xl border border-[#D4D7C5] bg-[#FAFBF4] px-3 py-2 font-mono text-xs text-[#09384E] tabular-nums focus-visible:outline-none focus-visible:border-[#1B576E] focus-visible:ring-2 focus-visible:ring-[#1B576E]/30"
                     />
                   </div>
                 </div>
@@ -1664,7 +1682,7 @@ export function SystemsChecklist() {
                     maxLength={24}
                     value={newSpareUnit}
                     onChange={(e) => setNewSpareUnit(e.target.value)}
-                    className="w-full min-h-[44px] rounded-xl border border-[#D4D7C5] bg-[#FAFBF4] px-3 py-2 font-mono text-xs text-[#09384E] focus-visible:outline-none focus-visible:border-[#1B576E]"
+                    className="w-full min-h-[44px] rounded-xl border border-[#D4D7C5] bg-[#FAFBF4] px-3 py-2 font-mono text-xs text-[#09384E] focus-visible:outline-none focus-visible:border-[#1B576E] focus-visible:ring-2 focus-visible:ring-[#1B576E]/30"
                   />
                 </div>
                 <div className="flex flex-col justify-end gap-2">

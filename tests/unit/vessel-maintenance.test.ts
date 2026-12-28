@@ -26,6 +26,7 @@ import {
   sanitizeMaintenanceReadinessAlerts,
   summarizeMaintenanceReadiness,
 } from '@/lib/maintenance-math';
+import { buildVoyageOfflineFieldPack } from '@/lib/offline-pack';
 import { buildPreDepartureChecklist } from '@/lib/readiness-checklist';
 import { computeVoyageRegulatoryLedger } from '@/lib/regulatory-ledger';
 import { buildVoyageDossierData } from '@/lib/voyage-dossier';
@@ -257,10 +258,88 @@ describe('Ship Maintenance Seed Catalog & Pure Evaluators', () => {
         criticalForOffshore: true,
         severity: 'overdue',
       },
+      // Prototype keys that match alphanumeric regex must ALSO be dropped
+      {
+        id: 'maint:task:constructor',
+        kind: 'overdue-task',
+        taskKey: 'constructor',
+        systemId: 'sys-engine',
+        title: 'Proto Attack Task',
+        detail: 'Bad',
+        criticalForOffshore: true,
+        severity: 'overdue',
+      },
+      {
+        id: 'maint:spare:prototype',
+        kind: 'low-spare',
+        spareKey: 'prototype',
+        systemId: 'sys-engine',
+        title: 'Proto Attack Spare',
+        detail: 'Bad',
+        criticalForOffshore: true,
+        severity: 'low',
+      },
+      {
+        id: 'maint:spare:toString',
+        kind: 'low-spare',
+        spareKey: 'toString',
+        systemId: 'sys-engine',
+        title: 'Proto Attack toString',
+        detail: 'Bad',
+        criticalForOffshore: true,
+        severity: 'out',
+      },
     ]);
     expect(sanitized).toHaveLength(1);
     expect(sanitized[0].title).toBe('Overdue Service: Oil Change');
     expect(sanitized[0].detail).toBe('15.0 h overdue');
+  });
+
+  it('reports calendar days cleanly when a dual-interval task is overdue by days while hours remain nominal', () => {
+    const meter: VesselHourMeter = {
+      id: 'm-dual',
+      meterKey: 'yanmar-main',
+      systemId: 'sys-engine',
+      label: 'Yanmar 4JH4-TE 75 HP Main Diesel',
+      currentHours: 1420.0,
+      updatedByCrewId: null,
+      updatedByHandle: 'kevin',
+      updatedAt: '2026-12-27T12:00:00.000Z',
+    };
+    const metersByKey = new Map<string, VesselHourMeter>([[meter.meterKey, meter]]);
+
+    const dualTask: VesselMaintenanceTask = {
+      id: 't-dual',
+      taskKey: 'yanmar-annual-oil',
+      systemId: 'sys-engine',
+      title: 'Annual Yanmar Oil & Filter Change',
+      meterKey: 'yanmar-main',
+      intervalHours: 250,
+      intervalDays: 365,
+      // Only 20h elapsed (230h remaining -> nominal on hours), but 380d elapsed -> 15d overdue on calendar!
+      lastServiceHours: 1400.0,
+      lastServiceAt: '2025-12-12T12:00:00.000Z',
+      lastServiceNote: null,
+      lastServicedByHandle: 'kevin',
+      criticalForOffshore: true,
+      updatedAt: '2025-12-12T12:00:00.000Z',
+    };
+
+    const evaluated = evaluateMaintenanceTask(
+      dualTask,
+      metersByKey,
+      '2026-12-27T12:00:00.000Z'
+    );
+    expect(evaluated.status).toBe('overdue');
+    expect(evaluated.hoursRemaining).toBe(230);
+    expect(evaluated.daysRemaining).toBe(-15);
+    expect(evaluated.dueSummary).toBe('15 d overdue');
+
+    const alerts = buildMaintenanceReadinessAlerts([evaluated], []);
+    expect(alerts).toHaveLength(1);
+    expect(alerts[0].detail).toContain('Last serviced 380 d ago');
+    expect(alerts[0].detail).toContain('interval 365 d; 15 d overdue');
+    expect(alerts[0].detail).not.toContain('20.0 h');
   });
 });
 
@@ -372,6 +451,47 @@ describe('Pre-Departure Readiness Checklist & Dossier Maintenance Auto-Surfacing
         (i) => i.id === 'maint:spare:yanmar-impeller-129670'
       )
     ).toBe(true);
+  });
+
+  it('sanitizes top-level maintenanceAlerts inside buildVoyageOfflineFieldPack', () => {
+    const pack = buildVoyageOfflineFieldPack({
+      scenario: FLAGSHIP_VOYAGE_SCENARIO,
+      startDateIso: '2027-10-15',
+      vesselKey: 'sur-la-mer',
+      vessel: SUR_LA_MER_ENVELOPE,
+      namingMode: 'dual',
+      timeline,
+      ledger,
+      maintenanceAlerts: [
+        {
+          id: 'maint:task:yanmar-oil-filter',
+          kind: 'overdue-task',
+          taskKey: 'yanmar-oil-filter',
+          systemId: 'sys-engine',
+          title: '⚠️ Overdue Service: Oil Change 🔧',
+          detail: '15.0 h overdue ✅',
+          criticalForOffshore: true,
+          severity: 'overdue',
+        },
+        {
+          id: 'maint:task:constructor',
+          kind: 'overdue-task',
+          taskKey: 'constructor',
+          systemId: 'sys-engine',
+          title: 'Malicious Prototype Key',
+          detail: 'Should be stripped',
+          criticalForOffshore: true,
+          severity: 'overdue',
+        },
+      ],
+    });
+
+    expect(pack.maintenanceAlerts).toHaveLength(1);
+    expect(pack.maintenanceAlerts![0].title).toBe('Overdue Service: Oil Change');
+    expect(pack.maintenanceAlerts![0].detail).toBe('15.0 h overdue');
+    expect(pack.maintenanceAlerts).toEqual(
+      pack.dossier.watchBillAndReadiness.maintenanceAlerts
+    );
   });
 
   it('renders SystemsChecklist SSR markup cleanly with zero raw Unicode emojis, zero border-l-4, and zero neon hex', () => {

@@ -339,8 +339,8 @@ export function buildVoyageOfflineFieldPack(
     ...(params.customChecklistItems
       ? { customChecklistItems: params.customChecklistItems }
       : {}),
-    ...(params.maintenanceAlerts && params.maintenanceAlerts.length > 0
-      ? { maintenanceAlerts: params.maintenanceAlerts }
+    ...(dossier.watchBillAndReadiness.maintenanceAlerts.length > 0
+      ? { maintenanceAlerts: dossier.watchBillAndReadiness.maintenanceAlerts }
       : {}),
     dossier,
     corridorBriefings,

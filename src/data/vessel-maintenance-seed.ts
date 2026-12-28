@@ -462,7 +462,7 @@ export function buildDefaultMaintenanceSeed(
 
   const logs: VesselMaintenanceLog[] = [
     {
-      id: 'seed-log-bms-balance',
+      id: '00000000-0000-4000-8000-000000000001',
       taskKey: 'lithium-bms-balance',
       systemId: 'sys-power',
       meterKey: null,
@@ -475,7 +475,7 @@ export function buildDefaultMaintenanceSeed(
       createdAt: subtractDaysIso(safeNowIso, 6),
     },
     {
-      id: 'seed-log-watermaker-prefilter',
+      id: '00000000-0000-4000-8000-000000000002',
       taskKey: 'watermaker-prefilter',
       systemId: 'sys-water',
       meterKey: 'rainman-watermaker',
@@ -488,7 +488,7 @@ export function buildDefaultMaintenanceSeed(
       createdAt: subtractDaysIso(safeNowIso, 14),
     },
     {
-      id: 'seed-log-yanmar-oil',
+      id: '00000000-0000-4000-8000-000000000003',
       taskKey: 'yanmar-oil-filter',
       systemId: 'sys-engine',
       meterKey: 'yanmar-main',

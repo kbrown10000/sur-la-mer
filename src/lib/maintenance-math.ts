@@ -198,11 +198,17 @@ export function buildMaintenanceReadinessAlerts(
 
   for (const task of evaluatedTasks) {
     if (task.status !== 'overdue') continue;
-    const meterDetail =
-      task.hoursSinceLastService !== null && task.intervalHours !== null
-        ? `Logged ${task.hoursSinceLastService.toFixed(1)} h since last service (interval ${task.intervalHours} h; ${task.dueSummary}).`
-        : task.daysSinceLastService !== null && task.intervalDays !== null
-          ? `Last serviced ${task.daysSinceLastService} d ago (interval ${task.intervalDays} d; ${task.dueSummary}).`
+    const isHoursOverdue =
+      task.hoursSinceLastService !== null &&
+      task.intervalHours !== null &&
+      task.hoursRemaining !== null &&
+      task.hoursRemaining <= 0;
+    const meterDetail = isHoursOverdue
+      ? `Logged ${task.hoursSinceLastService!.toFixed(1)} h since last service (interval ${task.intervalHours} h; ${task.dueSummary}).`
+      : task.daysSinceLastService !== null && task.intervalDays !== null
+        ? `Last serviced ${task.daysSinceLastService} d ago (interval ${task.intervalDays} d; ${task.dueSummary}).`
+        : task.hoursSinceLastService !== null && task.intervalHours !== null
+          ? `Logged ${task.hoursSinceLastService.toFixed(1)} h since last service (interval ${task.intervalHours} h; ${task.dueSummary}).`
           : `Service interval exceeded (${task.dueSummary}).`;
 
     alerts.push({
@@ -322,6 +328,26 @@ export function summarizeMaintenanceReadiness(
 
 const SAFE_ALERT_KEY_REGEX = /^[a-z0-9][a-z0-9_-]{0,79}$/i;
 
+export const MAINTENANCE_FORBIDDEN_PROTO_KEYS = new Set<string>([
+  '__proto__',
+  'constructor',
+  'prototype',
+  'tostring',
+  'tolocalestring',
+  'valueof',
+  'hasownproperty',
+  'isprototypeof',
+  'propertyisenumerable',
+  '__definegetter__',
+  '__definesetter__',
+  '__lookupgetter__',
+  '__lookupsetter__',
+]);
+
+export function isForbiddenMaintenanceProtoKey(key: string): boolean {
+  return MAINTENANCE_FORBIDDEN_PROTO_KEYS.has(key.toLowerCase());
+}
+
 /**
  * Sanitizes untrusted MaintenanceReadinessAlert arrays (from sessionStorage drafts
  * or IndexedDB offline field packs) against prototype pollution and invalid fields.
@@ -351,7 +377,12 @@ export function sanitizeMaintenanceReadinessAlerts(
 
     if (kind === 'overdue-task') {
       const taskKey = typeof rec.taskKey === 'string' ? rec.taskKey.trim() : '';
-      if (!SAFE_ALERT_KEY_REGEX.test(taskKey)) continue;
+      if (
+        !SAFE_ALERT_KEY_REGEX.test(taskKey) ||
+        isForbiddenMaintenanceProtoKey(taskKey)
+      ) {
+        continue;
+      }
       const id = `maint:task:${taskKey}`;
       if (seen.has(id)) continue;
       seen.add(id);
@@ -367,7 +398,12 @@ export function sanitizeMaintenanceReadinessAlerts(
       });
     } else {
       const spareKey = typeof rec.spareKey === 'string' ? rec.spareKey.trim() : '';
-      if (!SAFE_ALERT_KEY_REGEX.test(spareKey)) continue;
+      if (
+        !SAFE_ALERT_KEY_REGEX.test(spareKey) ||
+        isForbiddenMaintenanceProtoKey(spareKey)
+      ) {
+        continue;
+      }
       const id = `maint:spare:${spareKey}`;
       if (seen.has(id)) continue;
       seen.add(id);

@@ -5,7 +5,9 @@ import {
   MAINTENANCE_SYSTEM_IDS,
 } from '@/data/vessel-maintenance-seed';
 import {
+  MAINTENANCE_FORBIDDEN_PROTO_KEYS,
   cleanMaintenanceCopy,
+  isForbiddenMaintenanceProtoKey,
   isValidMaintenanceSystemId,
   summarizeMaintenanceReadiness,
 } from '@/lib/maintenance-math';
@@ -17,6 +19,14 @@ import type {
   VesselMaintenanceTask,
   VesselSpareItem,
 } from '@/types/maintenance';
+
+export { MAINTENANCE_FORBIDDEN_PROTO_KEYS, isForbiddenMaintenanceProtoKey };
+
+const SUPABASE_UNAVAILABLE_MESSAGE =
+  'Ship maintenance ledger is temporarily unavailable. Please retry.';
+const MAX_SPARE_CAS_ATTEMPTS = 3;
+
+let supabaseSeedInFlight: Promise<boolean> | null = null;
 
 interface FallbackMaintenanceStoreState {
   meters: Map<string, VesselHourMeter>;
@@ -30,9 +40,11 @@ type GlobalWithMaintenanceStore = typeof globalThis & {
   __surLaMerMaintenanceStore?: FallbackMaintenanceStoreState;
 };
 
+export type MaintenanceStoreErrorStatus = 400 | 403 | 404 | 409 | 503;
+
 export class MaintenanceStoreError extends Error {
-  status: 400 | 403 | 404 | 409;
-  constructor(status: 400 | 403 | 404 | 409, message: string) {
+  status: MaintenanceStoreErrorStatus;
+  constructor(status: MaintenanceStoreErrorStatus, message: string) {
     super(message);
     this.name = 'MaintenanceStoreError';
     this.status = status;
@@ -86,26 +98,7 @@ function getFallbackMaintenanceStore(
 export function resetFallbackMaintenanceStoreForTests(): void {
   const g = globalThis as GlobalWithMaintenanceStore;
   g.__surLaMerMaintenanceStore = createEmptyStore();
-}
-
-export const MAINTENANCE_FORBIDDEN_PROTO_KEYS = new Set<string>([
-  '__proto__',
-  'constructor',
-  'prototype',
-  'tostring',
-  'tolocalestring',
-  'valueof',
-  'hasownproperty',
-  'isprototypeof',
-  'propertyisenumerable',
-  '__definegetter__',
-  '__definesetter__',
-  '__lookupgetter__',
-  '__lookupsetter__',
-]);
-
-export function isForbiddenMaintenanceProtoKey(key: string): boolean {
-  return MAINTENANCE_FORBIDDEN_PROTO_KEYS.has(key.toLowerCase());
+  supabaseSeedInFlight = null;
 }
 
 /**
@@ -387,10 +380,10 @@ function buildSnapshot(
 
 /**
  * Idempotently seeds empty Supabase maintenance tables using onConflict upsert
- * (ignoreDuplicates: true) so first boot populates canonical SO 49 data without
- * ever clobbering existing crew-logged hours, tasks, or spares.
+ * (ignoreDuplicates: true) with an in-process single-flight guard so concurrent
+ * cold-boot requests never duplicate baseline logs or clobber crew-logged data.
  */
-async function ensureSupabaseTablesSeeded(
+async function runSupabaseTablesSeed(
   supabase: SupabaseClient,
   nowIso: string
 ): Promise<boolean> {
@@ -473,13 +466,17 @@ async function ensureSupabaseTablesSeeded(
     if (error) return false;
   }
 
-  // Seed baseline logs only if the logs table is completely empty
+  // Seed baseline logs idempotently using deterministic RFC-4122 UUIDs
   const logsCheck = await supabase
     .from('vessel_maintenance_logs')
     .select('id')
     .limit(1);
-  if (!logsCheck.error && (!logsCheck.data || logsCheck.data.length === 0)) {
+  if (logsCheck.error) {
+    return false;
+  }
+  if (!logsCheck.data || logsCheck.data.length === 0) {
     const logRows = seed.logs.map((l) => ({
+      id: l.id,
       task_key: l.taskKey,
       system_id: l.systemId,
       meter_key: l.meterKey,
@@ -491,10 +488,134 @@ async function ensureSupabaseTablesSeeded(
       logged_by_handle: l.loggedByHandle,
       created_at: l.createdAt,
     }));
-    await supabase.from('vessel_maintenance_logs').insert(logRows);
+    const { error: logSeedErr } = await supabase
+      .from('vessel_maintenance_logs')
+      .upsert(logRows, { onConflict: 'id', ignoreDuplicates: true });
+    if (logSeedErr) return false;
   }
 
   return true;
+}
+
+async function ensureSupabaseTablesSeeded(
+  supabase: SupabaseClient,
+  nowIso: string
+): Promise<boolean> {
+  if (supabaseSeedInFlight) {
+    return supabaseSeedInFlight;
+  }
+  const run: Promise<boolean> = runSupabaseTablesSeed(supabase, nowIso).finally(
+    () => {
+      if (supabaseSeedInFlight === run) {
+        supabaseSeedInFlight = null;
+      }
+    }
+  );
+  supabaseSeedInFlight = run;
+  return run;
+}
+
+async function fetchSupabaseMaintenanceSnapshotStrict(
+  supabase: SupabaseClient,
+  nowIso: string
+): Promise<VesselMaintenanceSnapshot> {
+  const seededOk = await ensureSupabaseTablesSeeded(supabase, nowIso);
+  if (!seededOk) {
+    throw new MaintenanceStoreError(503, SUPABASE_UNAVAILABLE_MESSAGE);
+  }
+
+  const [metersRes, tasksRes, logsRes, sparesRes] = await Promise.all([
+    supabase.from('vessel_hour_meters').select('*'),
+    supabase.from('vessel_maintenance_tasks').select('*'),
+    supabase
+      .from('vessel_maintenance_logs')
+      .select('*')
+      .order('performed_at', { ascending: false })
+      .limit(30),
+    supabase.from('vessel_spares_ledger').select('*'),
+  ]);
+
+  if (
+    metersRes.error ||
+    tasksRes.error ||
+    logsRes.error ||
+    sparesRes.error ||
+    !Array.isArray(metersRes.data) ||
+    !Array.isArray(tasksRes.data) ||
+    !Array.isArray(logsRes.data) ||
+    !Array.isArray(sparesRes.data)
+  ) {
+    throw new MaintenanceStoreError(503, SUPABASE_UNAVAILABLE_MESSAGE);
+  }
+
+  return buildSnapshot(
+    'supabase',
+    metersRes.data.map((r) => mapMeterRow(r as Record<string, unknown>)),
+    tasksRes.data.map((r) => mapTaskRow(r as Record<string, unknown>)),
+    logsRes.data.map((r) => mapLogRow(r as Record<string, unknown>)),
+    sparesRes.data.map((r) => mapSpareRow(r as Record<string, unknown>)),
+    nowIso
+  );
+}
+
+/**
+ * Optimistic compare-and-swap (CAS) spare stock update against Supabase.
+ * Retries up to MAX_SPARE_CAS_ATTEMPTS times if another request concurrently
+ * modifies `quantity_on_hand`, failing closed with 409 on exhaustion or 503 on DB error.
+ */
+async function updateSpareQuantityWithCas(
+  supabase: SupabaseClient,
+  spareKey: string,
+  computeNext: (currentQty: number) => number,
+  actorHandle: string,
+  nowIso: string
+): Promise<VesselSpareItem> {
+  for (let attempt = 0; attempt < MAX_SPARE_CAS_ATTEMPTS; attempt += 1) {
+    const { data: spareRow, error: fetchErr } = await supabase
+      .from('vessel_spares_ledger')
+      .select('*')
+      .eq('spare_key', spareKey)
+      .maybeSingle();
+
+    if (fetchErr) {
+      throw new MaintenanceStoreError(503, SUPABASE_UNAVAILABLE_MESSAGE);
+    }
+    if (!spareRow) {
+      throw new MaintenanceStoreError(404, `Unknown spare item "${spareKey}".`);
+    }
+
+    const existing = mapSpareRow(spareRow as Record<string, unknown>);
+    const nextQty = computeNext(existing.quantityOnHand);
+    const { data: updatedRows, error: updateErr } = await supabase
+      .from('vessel_spares_ledger')
+      .update({
+        quantity_on_hand: nextQty,
+        last_verified_at: nowIso,
+        updated_by_handle: actorHandle,
+        updated_at: nowIso,
+      })
+      .eq('spare_key', existing.spareKey)
+      .eq('quantity_on_hand', existing.quantityOnHand)
+      .select('spare_key');
+
+    if (updateErr) {
+      throw new MaintenanceStoreError(503, SUPABASE_UNAVAILABLE_MESSAGE);
+    }
+    if (Array.isArray(updatedRows) && updatedRows.length > 0) {
+      return {
+        ...existing,
+        quantityOnHand: nextQty,
+        lastVerifiedAt: nowIso,
+        updatedByHandle: actorHandle,
+        updatedAt: nowIso,
+      };
+    }
+  }
+
+  throw new MaintenanceStoreError(
+    409,
+    'Spare inventory changed concurrently. Reload and try again.'
+  );
 }
 
 export async function getMaintenanceSnapshot(
@@ -503,39 +624,7 @@ export async function getMaintenanceSnapshot(
 ): Promise<VesselMaintenanceSnapshot> {
   if (supabase) {
     try {
-      const seededOk = await ensureSupabaseTablesSeeded(supabase, nowIso);
-      if (seededOk) {
-        const [metersRes, tasksRes, logsRes, sparesRes] = await Promise.all([
-          supabase.from('vessel_hour_meters').select('*'),
-          supabase.from('vessel_maintenance_tasks').select('*'),
-          supabase
-            .from('vessel_maintenance_logs')
-            .select('*')
-            .order('performed_at', { ascending: false })
-            .limit(30),
-          supabase.from('vessel_spares_ledger').select('*'),
-        ]);
-
-        if (
-          !metersRes.error &&
-          !tasksRes.error &&
-          !logsRes.error &&
-          !sparesRes.error &&
-          Array.isArray(metersRes.data) &&
-          Array.isArray(tasksRes.data) &&
-          Array.isArray(logsRes.data) &&
-          Array.isArray(sparesRes.data)
-        ) {
-          return buildSnapshot(
-            'supabase',
-            metersRes.data.map((r) => mapMeterRow(r as Record<string, unknown>)),
-            tasksRes.data.map((r) => mapTaskRow(r as Record<string, unknown>)),
-            logsRes.data.map((r) => mapLogRow(r as Record<string, unknown>)),
-            sparesRes.data.map((r) => mapSpareRow(r as Record<string, unknown>)),
-            nowIso
-          );
-        }
-      }
+      return await fetchSupabaseMaintenanceSnapshotStrict(supabase, nowIso);
     } catch (err) {
       console.warn('Supabase maintenance snapshot error, falling back:', err);
     }
@@ -577,59 +666,72 @@ export async function updateHourMeter(
     const seededOk = await ensureSupabaseTablesSeeded(supabase, nowIso).catch(
       () => false
     );
-    if (seededOk) {
-      const { data: existingRow, error: fetchErr } = await supabase
-        .from('vessel_hour_meters')
-        .select('*')
-        .eq('meter_key', input.meterKey)
-        .maybeSingle();
-
-      if (!fetchErr) {
-        if (!existingRow) {
-          throw new MaintenanceStoreError(
-            404,
-            `Unknown hour meter "${input.meterKey}".`
-          );
-        }
-        const existing = mapMeterRow(existingRow as Record<string, unknown>);
-        if (nextHours < existing.currentHours && !input.actor.isSkipper) {
-          throw new MaintenanceStoreError(
-            403,
-            `Only skippers may reduce meter hours (${existing.currentHours.toFixed(1)} h -> ${nextHours.toFixed(1)} h).`
-          );
-        }
-
-        const { error: updateErr } = await supabase
-          .from('vessel_hour_meters')
-          .update({
-            current_hours: nextHours,
-            updated_by_crew_id: input.actor.id,
-            updated_by_handle: input.actor.handle,
-            updated_at: nowIso,
-          })
-          .eq('meter_key', input.meterKey);
-
-        if (!updateErr) {
-          const summary = cleanMaintenanceCopy(
-            `Updated ${existing.label} meter: ${existing.currentHours.toFixed(1)} h -> ${nextHours.toFixed(1)} h${cleanNote ? ` (${cleanNote})` : ''}.`,
-            240
-          );
-          await supabase.from('vessel_maintenance_logs').insert({
-            task_key: null,
-            system_id: existing.systemId,
-            meter_key: existing.meterKey,
-            hours_at_service: nextHours,
-            performed_at: nowIso,
-            summary,
-            parts_used: null,
-            logged_by_crew_id: input.actor.id,
-            logged_by_handle: input.actor.handle,
-            created_at: nowIso,
-          });
-          return getMaintenanceSnapshot(supabase, nowIso);
-        }
-      }
+    if (!seededOk) {
+      throw new MaintenanceStoreError(503, SUPABASE_UNAVAILABLE_MESSAGE);
     }
+
+    const { data: existingRow, error: fetchErr } = await supabase
+      .from('vessel_hour_meters')
+      .select('*')
+      .eq('meter_key', input.meterKey)
+      .maybeSingle();
+
+    if (fetchErr) {
+      throw new MaintenanceStoreError(503, SUPABASE_UNAVAILABLE_MESSAGE);
+    }
+    if (!existingRow) {
+      throw new MaintenanceStoreError(
+        404,
+        `Unknown hour meter "${input.meterKey}".`
+      );
+    }
+
+    const existing = mapMeterRow(existingRow as Record<string, unknown>);
+    if (nextHours < existing.currentHours && !input.actor.isSkipper) {
+      throw new MaintenanceStoreError(
+        403,
+        `Only skippers may reduce meter hours (${existing.currentHours.toFixed(1)} h -> ${nextHours.toFixed(1)} h).`
+      );
+    }
+
+    const { error: updateErr } = await supabase
+      .from('vessel_hour_meters')
+      .update({
+        current_hours: nextHours,
+        updated_by_crew_id: input.actor.id,
+        updated_by_handle: input.actor.handle,
+        updated_at: nowIso,
+      })
+      .eq('meter_key', input.meterKey);
+
+    if (updateErr) {
+      throw new MaintenanceStoreError(503, SUPABASE_UNAVAILABLE_MESSAGE);
+    }
+
+    const summary = cleanMaintenanceCopy(
+      `Updated ${existing.label} meter: ${existing.currentHours.toFixed(1)} h -> ${nextHours.toFixed(1)} h${cleanNote ? ` (${cleanNote})` : ''}.`,
+      240
+    );
+    const { error: logErr } = await supabase
+      .from('vessel_maintenance_logs')
+      .insert({
+        task_key: null,
+        system_id: existing.systemId,
+        meter_key: existing.meterKey,
+        hours_at_service: nextHours,
+        performed_at: nowIso,
+        summary,
+        parts_used: null,
+        logged_by_crew_id: input.actor.id,
+        logged_by_handle: input.actor.handle,
+        created_at: nowIso,
+      });
+
+    if (logErr) {
+      throw new MaintenanceStoreError(503, SUPABASE_UNAVAILABLE_MESSAGE);
+    }
+
+    return fetchSupabaseMaintenanceSnapshotStrict(supabase, nowIso);
   }
 
   const store = getFallbackMaintenanceStore(nowIso);
@@ -713,133 +815,132 @@ export async function logMaintenanceService(
     const seededOk = await ensureSupabaseTablesSeeded(supabase, nowIso).catch(
       () => false
     );
-    if (seededOk) {
-      const { data: taskRow, error: taskFetchErr } = await supabase
-        .from('vessel_maintenance_tasks')
+    if (!seededOk) {
+      throw new MaintenanceStoreError(503, SUPABASE_UNAVAILABLE_MESSAGE);
+    }
+
+    const { data: taskRow, error: taskFetchErr } = await supabase
+      .from('vessel_maintenance_tasks')
+      .select('*')
+      .eq('task_key', input.taskKey)
+      .maybeSingle();
+
+    if (taskFetchErr) {
+      throw new MaintenanceStoreError(503, SUPABASE_UNAVAILABLE_MESSAGE);
+    }
+    if (!taskRow) {
+      throw new MaintenanceStoreError(
+        404,
+        `Unknown maintenance task "${input.taskKey}".`
+      );
+    }
+    const task = mapTaskRow(taskRow as Record<string, unknown>);
+
+    let resolvedHours: number | null =
+      typeof input.hoursAtService === 'number' &&
+      Number.isFinite(input.hoursAtService)
+        ? roundTenth(input.hoursAtService)
+        : null;
+
+    let linkedMeter: VesselHourMeter | null = null;
+    if (task.meterKey) {
+      const { data: meterRow, error: meterFetchErr } = await supabase
+        .from('vessel_hour_meters')
         .select('*')
-        .eq('task_key', input.taskKey)
+        .eq('meter_key', task.meterKey)
         .maybeSingle();
-
-      if (!taskFetchErr) {
-        if (!taskRow) {
-          throw new MaintenanceStoreError(
-            404,
-            `Unknown maintenance task "${input.taskKey}".`
-          );
-        }
-        const task = mapTaskRow(taskRow as Record<string, unknown>);
-
-        let resolvedHours: number | null =
-          typeof input.hoursAtService === 'number' &&
-          Number.isFinite(input.hoursAtService)
-            ? roundTenth(input.hoursAtService)
-            : null;
-
-        let linkedMeter: VesselHourMeter | null = null;
-        if (task.meterKey) {
-          const { data: meterRow } = await supabase
-            .from('vessel_hour_meters')
-            .select('*')
-            .eq('meter_key', task.meterKey)
-            .maybeSingle();
-          if (meterRow) {
-            linkedMeter = mapMeterRow(meterRow as Record<string, unknown>);
-            if (resolvedHours === null) {
-              resolvedHours = linkedMeter.currentHours;
-            }
-          }
-        }
-
-        let spareToDecrement: VesselSpareItem | null = null;
-        if (input.decrementSpareKey) {
-          const { data: spareRow, error: spareFetchErr } = await supabase
-            .from('vessel_spares_ledger')
-            .select('*')
-            .eq('spare_key', input.decrementSpareKey)
-            .maybeSingle();
-          if (spareFetchErr || !spareRow) {
-            throw new MaintenanceStoreError(
-              404,
-              `Unknown spare item "${input.decrementSpareKey}".`
-            );
-          }
-          spareToDecrement = mapSpareRow(spareRow as Record<string, unknown>);
-        }
-
-        const { error: taskUpdateErr } = await supabase
-          .from('vessel_maintenance_tasks')
-          .update({
-            last_service_hours: resolvedHours,
-            last_service_at: performedAtIso,
-            last_service_note: cleanMaintenanceCopy(cleanSummary, 300),
-            last_serviced_by_handle: input.actor.handle,
-            updated_at: nowIso,
-          })
-          .eq('task_key', task.taskKey);
-
-        if (!taskUpdateErr) {
-          if (
-            linkedMeter &&
-            resolvedHours !== null &&
-            resolvedHours > linkedMeter.currentHours
-          ) {
-            await supabase
-              .from('vessel_hour_meters')
-              .update({
-                current_hours: resolvedHours,
-                updated_by_crew_id: input.actor.id,
-                updated_by_handle: input.actor.handle,
-                updated_at: nowIso,
-              })
-              .eq('meter_key', linkedMeter.meterKey);
-          }
-
-          if (spareToDecrement) {
-            const nextQty = Math.max(
-              0,
-              spareToDecrement.quantityOnHand - decrementQty
-            );
-            await supabase
-              .from('vessel_spares_ledger')
-              .update({
-                quantity_on_hand: nextQty,
-                last_verified_at: nowIso,
-                updated_by_handle: input.actor.handle,
-                updated_at: nowIso,
-              })
-              .eq('spare_key', spareToDecrement.spareKey);
-          }
-
-          const finalParts =
-            cleanParts ||
-            (spareToDecrement
-              ? cleanMaintenanceCopy(
-                  `${decrementQty}x ${spareToDecrement.name}${
-                    spareToDecrement.partNumber
-                      ? ` (${spareToDecrement.partNumber})`
-                      : ''
-                  }`,
-                  240
-                )
-              : null);
-
-          await supabase.from('vessel_maintenance_logs').insert({
-            task_key: task.taskKey,
-            system_id: task.systemId,
-            meter_key: task.meterKey,
-            hours_at_service: resolvedHours,
-            performed_at: performedAtIso,
-            summary: cleanSummary,
-            parts_used: finalParts,
-            logged_by_crew_id: input.actor.id,
-            logged_by_handle: input.actor.handle,
-            created_at: nowIso,
-          });
-
-          return getMaintenanceSnapshot(supabase, nowIso);
+      if (meterFetchErr) {
+        throw new MaintenanceStoreError(503, SUPABASE_UNAVAILABLE_MESSAGE);
+      }
+      if (meterRow) {
+        linkedMeter = mapMeterRow(meterRow as Record<string, unknown>);
+        if (resolvedHours === null) {
+          resolvedHours = linkedMeter.currentHours;
         }
       }
     }
+
+    // Apply optimistic CAS spare decrement before mutating the task or inserting the log
+    // so a 404 or 409 conflict leaves task/log history cleanly untouched.
+    let decrementedSpare: VesselSpareItem | null = null;
+    if (input.decrementSpareKey) {
+      decrementedSpare = await updateSpareQuantityWithCas(
+        supabase,
+        input.decrementSpareKey,
+        (currentQty) => Math.max(0, currentQty - decrementQty),
+        input.actor.handle,
+        nowIso
+      );
+    }
+
+    const { error: taskUpdateErr } = await supabase
+      .from('vessel_maintenance_tasks')
+      .update({
+        last_service_hours: resolvedHours,
+        last_service_at: performedAtIso,
+        last_service_note: cleanMaintenanceCopy(cleanSummary, 300),
+        last_serviced_by_handle: input.actor.handle,
+        updated_at: nowIso,
+      })
+      .eq('task_key', task.taskKey);
+
+    if (taskUpdateErr) {
+      throw new MaintenanceStoreError(503, SUPABASE_UNAVAILABLE_MESSAGE);
+    }
+
+    if (
+      linkedMeter &&
+      resolvedHours !== null &&
+      resolvedHours > linkedMeter.currentHours
+    ) {
+      const { error: meterBumpErr } = await supabase
+        .from('vessel_hour_meters')
+        .update({
+          current_hours: resolvedHours,
+          updated_by_crew_id: input.actor.id,
+          updated_by_handle: input.actor.handle,
+          updated_at: nowIso,
+        })
+        .eq('meter_key', linkedMeter.meterKey);
+
+      if (meterBumpErr) {
+        throw new MaintenanceStoreError(503, SUPABASE_UNAVAILABLE_MESSAGE);
+      }
+    }
+
+    const finalParts =
+      cleanParts ||
+      (decrementedSpare
+        ? cleanMaintenanceCopy(
+            `${decrementQty}x ${decrementedSpare.name}${
+              decrementedSpare.partNumber
+                ? ` (${decrementedSpare.partNumber})`
+                : ''
+            }`,
+            240
+          )
+        : null);
+
+    const { error: logInsertErr } = await supabase
+      .from('vessel_maintenance_logs')
+      .insert({
+        task_key: task.taskKey,
+        system_id: task.systemId,
+        meter_key: task.meterKey,
+        hours_at_service: resolvedHours,
+        performed_at: performedAtIso,
+        summary: cleanSummary,
+        parts_used: finalParts,
+        logged_by_crew_id: input.actor.id,
+        logged_by_handle: input.actor.handle,
+        created_at: nowIso,
+      });
+
+    if (logInsertErr) {
+      throw new MaintenanceStoreError(503, SUPABASE_UNAVAILABLE_MESSAGE);
+    }
+
+    return fetchSupabaseMaintenanceSnapshotStrict(supabase, nowIso);
   }
 
   const store = getFallbackMaintenanceStore(nowIso);
@@ -864,7 +965,7 @@ export async function logMaintenanceService(
   }
 
   const linkedMeter = task.meterKey ? store.meters.get(task.meterKey) ?? null : null;
-  let resolvedHours: number | null =
+  const resolvedHours: number | null =
     typeof input.hoursAtService === 'number' &&
     Number.isFinite(input.hoursAtService)
       ? roundTenth(input.hoursAtService)
@@ -942,57 +1043,78 @@ export async function adjustSpareQuantity(
 ): Promise<VesselMaintenanceSnapshot> {
   const nowIso = new Date().toISOString();
 
-  const computeNextQty = (current: number): number => {
-    if (
-      typeof input.quantityOnHand === 'number' &&
-      Number.isFinite(input.quantityOnHand)
-    ) {
-      return Math.max(0, Math.min(9999, Math.round(input.quantityOnHand)));
-    }
-    if (typeof input.delta === 'number' && Number.isFinite(input.delta)) {
-      return Math.max(0, Math.min(9999, Math.round(current + input.delta)));
-    }
+  const hasAbsoluteQty =
+    typeof input.quantityOnHand === 'number' &&
+    Number.isFinite(input.quantityOnHand);
+  const hasDelta =
+    typeof input.delta === 'number' && Number.isFinite(input.delta);
+
+  if (!hasAbsoluteQty && !hasDelta) {
     throw new MaintenanceStoreError(
       400,
       'Provide either delta or quantityOnHand to adjust spare stock.'
     );
+  }
+
+  const computeNextQty = (current: number): number => {
+    if (hasAbsoluteQty) {
+      return Math.max(0, Math.min(9999, Math.round(input.quantityOnHand!)));
+    }
+    return Math.max(0, Math.min(9999, Math.round(current + input.delta!)));
   };
 
   if (supabase) {
     const seededOk = await ensureSupabaseTablesSeeded(supabase, nowIso).catch(
       () => false
     );
-    if (seededOk) {
-      const { data: spareRow, error: fetchErr } = await supabase
-        .from('vessel_spares_ledger')
-        .select('*')
-        .eq('spare_key', input.spareKey)
-        .maybeSingle();
-
-      if (!fetchErr) {
-        if (!spareRow) {
-          throw new MaintenanceStoreError(
-            404,
-            `Unknown spare item "${input.spareKey}".`
-          );
-        }
-        const existing = mapSpareRow(spareRow as Record<string, unknown>);
-        const nextQty = computeNextQty(existing.quantityOnHand);
-        const { error: updateErr } = await supabase
-          .from('vessel_spares_ledger')
-          .update({
-            quantity_on_hand: nextQty,
-            last_verified_at: nowIso,
-            updated_by_handle: input.actor.handle,
-            updated_at: nowIso,
-          })
-          .eq('spare_key', existing.spareKey);
-
-        if (!updateErr) {
-          return getMaintenanceSnapshot(supabase, nowIso);
-        }
-      }
+    if (!seededOk) {
+      throw new MaintenanceStoreError(503, SUPABASE_UNAVAILABLE_MESSAGE);
     }
+
+    if (!hasAbsoluteQty) {
+      await updateSpareQuantityWithCas(
+        supabase,
+        input.spareKey,
+        computeNextQty,
+        input.actor.handle,
+        nowIso
+      );
+      return fetchSupabaseMaintenanceSnapshotStrict(supabase, nowIso);
+    }
+
+    const { data: spareRow, error: fetchErr } = await supabase
+      .from('vessel_spares_ledger')
+      .select('*')
+      .eq('spare_key', input.spareKey)
+      .maybeSingle();
+
+    if (fetchErr) {
+      throw new MaintenanceStoreError(503, SUPABASE_UNAVAILABLE_MESSAGE);
+    }
+    if (!spareRow) {
+      throw new MaintenanceStoreError(
+        404,
+        `Unknown spare item "${input.spareKey}".`
+      );
+    }
+
+    const existing = mapSpareRow(spareRow as Record<string, unknown>);
+    const nextQty = computeNextQty(existing.quantityOnHand);
+    const { error: updateErr } = await supabase
+      .from('vessel_spares_ledger')
+      .update({
+        quantity_on_hand: nextQty,
+        last_verified_at: nowIso,
+        updated_by_handle: input.actor.handle,
+        updated_at: nowIso,
+      })
+      .eq('spare_key', existing.spareKey);
+
+    if (updateErr) {
+      throw new MaintenanceStoreError(503, SUPABASE_UNAVAILABLE_MESSAGE);
+    }
+
+    return fetchSupabaseMaintenanceSnapshotStrict(supabase, nowIso);
   }
 
   const store = getFallbackMaintenanceStore(nowIso);
@@ -1030,15 +1152,38 @@ export async function upsertMaintenanceTask(
   supabase: SupabaseClient | null,
   input: UpsertTaskInput
 ): Promise<VesselMaintenanceSnapshot> {
+  if (!input.actor.isSkipper) {
+    throw new MaintenanceStoreError(
+      403,
+      'Skipper privileges required to edit maintenance catalog items.'
+    );
+  }
+
   const nowIso = new Date().toISOString();
   const cleanTitle = cleanMaintenanceCopy(input.title, 140);
   if (!cleanTitle) {
     throw new MaintenanceStoreError(400, 'Task title cannot be empty.');
   }
-  if (input.intervalHours == null && input.intervalDays == null) {
+
+  const normalizedMeterKey = input.meterKey ?? null;
+  const normalizedIntervalHours = input.intervalHours ?? null;
+  const normalizedIntervalDays = input.intervalDays ?? null;
+
+  if (normalizedIntervalHours != null && !normalizedMeterKey) {
     throw new MaintenanceStoreError(
       400,
-      'Maintenance task must specify intervalHours, intervalDays, or both.'
+      'Hour-based maintenance intervals require a linked hour meter.'
+    );
+  }
+  if (
+    !(
+      (normalizedMeterKey && normalizedIntervalHours != null) ||
+      normalizedIntervalDays != null
+    )
+  ) {
+    throw new MaintenanceStoreError(
+      400,
+      'Maintenance task must specify an hour interval with a linked meter or a calendar day interval.'
     );
   }
 
@@ -1046,87 +1191,110 @@ export async function upsertMaintenanceTask(
     const seededOk = await ensureSupabaseTablesSeeded(supabase, nowIso).catch(
       () => false
     );
-    if (seededOk) {
-      if (input.meterKey) {
-        const { data: meterRow, error: meterErr } = await supabase
-          .from('vessel_hour_meters')
-          .select('meter_key, current_hours')
-          .eq('meter_key', input.meterKey)
-          .maybeSingle();
-        if (!meterErr && !meterRow) {
-          throw new MaintenanceStoreError(
-            404,
-            `Unknown hour meter "${input.meterKey}".`
-          );
-        }
-      }
-
-      const { data: existingRow } = await supabase
-        .from('vessel_maintenance_tasks')
-        .select('*')
-        .eq('task_key', input.taskKey)
-        .maybeSingle();
-
-      const { error: upsertErr } = await supabase
-        .from('vessel_maintenance_tasks')
-        .upsert(
-          {
-            task_key: input.taskKey,
-            system_id: input.systemId,
-            title: cleanTitle,
-            meter_key: input.meterKey ?? null,
-            interval_hours: input.intervalHours ?? null,
-            interval_days: input.intervalDays ?? null,
-            last_service_hours: existingRow
-              ? existingRow.last_service_hours
-              : null,
-            last_service_at: existingRow ? existingRow.last_service_at : nowIso,
-            last_service_note: existingRow
-              ? existingRow.last_service_note
-              : null,
-            last_serviced_by_handle: existingRow
-              ? existingRow.last_serviced_by_handle
-              : input.actor.handle,
-            critical_for_offshore: input.criticalForOffshore,
-            updated_at: nowIso,
-          },
-          { onConflict: 'task_key' }
-        );
-
-      if (!upsertErr) {
-        return getMaintenanceSnapshot(supabase, nowIso);
-      }
+    if (!seededOk) {
+      throw new MaintenanceStoreError(503, SUPABASE_UNAVAILABLE_MESSAGE);
     }
+
+    let linkedMeterHours: number | null = null;
+    if (normalizedMeterKey) {
+      const { data: meterRow, error: meterErr } = await supabase
+        .from('vessel_hour_meters')
+        .select('meter_key, current_hours')
+        .eq('meter_key', normalizedMeterKey)
+        .maybeSingle();
+      if (meterErr) {
+        throw new MaintenanceStoreError(503, SUPABASE_UNAVAILABLE_MESSAGE);
+      }
+      if (!meterRow) {
+        throw new MaintenanceStoreError(
+          404,
+          `Unknown hour meter "${normalizedMeterKey}".`
+        );
+      }
+      linkedMeterHours = roundTenth(Number(meterRow.current_hours ?? 0));
+    }
+
+    const { data: existingRow, error: existingErr } = await supabase
+      .from('vessel_maintenance_tasks')
+      .select('*')
+      .eq('task_key', input.taskKey)
+      .maybeSingle();
+
+    if (existingErr) {
+      throw new MaintenanceStoreError(503, SUPABASE_UNAVAILABLE_MESSAGE);
+    }
+
+    const nextLastServiceHours = !normalizedMeterKey
+      ? null
+      : existingRow &&
+          existingRow.meter_key === normalizedMeterKey &&
+          existingRow.last_service_hours !== null &&
+          existingRow.last_service_hours !== undefined
+        ? roundTenth(Number(existingRow.last_service_hours))
+        : linkedMeterHours;
+
+    const { error: upsertErr } = await supabase
+      .from('vessel_maintenance_tasks')
+      .upsert(
+        {
+          task_key: input.taskKey,
+          system_id: input.systemId,
+          title: cleanTitle,
+          meter_key: normalizedMeterKey,
+          interval_hours: normalizedIntervalHours,
+          interval_days: normalizedIntervalDays,
+          last_service_hours: nextLastServiceHours,
+          last_service_at: existingRow ? existingRow.last_service_at : nowIso,
+          last_service_note: existingRow
+            ? existingRow.last_service_note
+            : null,
+          last_serviced_by_handle: existingRow
+            ? existingRow.last_serviced_by_handle
+            : input.actor.handle,
+          critical_for_offshore: input.criticalForOffshore,
+          updated_at: nowIso,
+        },
+        { onConflict: 'task_key' }
+      );
+
+    if (upsertErr) {
+      throw new MaintenanceStoreError(503, SUPABASE_UNAVAILABLE_MESSAGE);
+    }
+
+    return fetchSupabaseMaintenanceSnapshotStrict(supabase, nowIso);
   }
 
   const store = getFallbackMaintenanceStore(nowIso);
-  let linkedMeter: VesselHourMeter | null = null;
-  if (input.meterKey) {
-    const found = store.meters.get(input.meterKey);
+  let linkedMeterHours: number | null = null;
+  if (normalizedMeterKey) {
+    const found = store.meters.get(normalizedMeterKey);
     if (!found) {
       throw new MaintenanceStoreError(
         404,
-        `Unknown hour meter "${input.meterKey}".`
+        `Unknown hour meter "${normalizedMeterKey}".`
       );
     }
-    linkedMeter = found;
+    linkedMeterHours = roundTenth(found.currentHours);
   }
 
   const existing = store.tasks.get(input.taskKey);
+  const nextLastServiceHours = !normalizedMeterKey
+    ? null
+    : existing &&
+        existing.meterKey === normalizedMeterKey &&
+        existing.lastServiceHours !== null
+      ? existing.lastServiceHours
+      : linkedMeterHours;
+
   store.tasks.set(input.taskKey, {
     id: existing?.id ?? crypto.randomUUID(),
     taskKey: input.taskKey,
     systemId: input.systemId,
     title: cleanTitle,
-    meterKey: input.meterKey ?? null,
-    intervalHours: input.intervalHours ?? null,
-    intervalDays: input.intervalDays ?? null,
-    lastServiceHours:
-      existing !== undefined
-        ? existing.lastServiceHours
-        : linkedMeter
-          ? linkedMeter.currentHours
-          : null,
+    meterKey: normalizedMeterKey,
+    intervalHours: normalizedIntervalHours,
+    intervalDays: normalizedIntervalDays,
+    lastServiceHours: nextLastServiceHours,
     lastServiceAt: existing !== undefined ? existing.lastServiceAt : nowIso,
     lastServiceNote: existing?.lastServiceNote ?? null,
     lastServicedByHandle: existing?.lastServicedByHandle ?? input.actor.handle,
@@ -1154,6 +1322,13 @@ export async function upsertSpareItem(
   supabase: SupabaseClient | null,
   input: UpsertSpareInput
 ): Promise<VesselMaintenanceSnapshot> {
+  if (!input.actor.isSkipper) {
+    throw new MaintenanceStoreError(
+      403,
+      'Skipper privileges required to edit maintenance catalog items.'
+    );
+  }
+
   const nowIso = new Date().toISOString();
   const cleanName = cleanMaintenanceCopy(input.name, 140);
   if (!cleanName) {
@@ -1171,47 +1346,55 @@ export async function upsertSpareItem(
     const seededOk = await ensureSupabaseTablesSeeded(supabase, nowIso).catch(
       () => false
     );
-    if (seededOk) {
-      const { data: existingRow } = await supabase
-        .from('vessel_spares_ledger')
-        .select('*')
-        .eq('spare_key', input.spareKey)
-        .maybeSingle();
-
-      const resolvedQty =
-        typeof input.quantityOnHand === 'number'
-          ? input.quantityOnHand
-          : existingRow
-            ? Number(existingRow.quantity_on_hand ?? 0)
-            : input.minRequiredQty;
-
-      const { error: upsertErr } = await supabase
-        .from('vessel_spares_ledger')
-        .upsert(
-          {
-            spare_key: input.spareKey,
-            system_id: input.systemId,
-            name: cleanName,
-            part_number: cleanPart,
-            stowage_location: cleanStow,
-            quantity_on_hand: Math.max(0, Math.min(9999, Math.round(resolvedQty))),
-            min_required_qty: Math.max(
-              0,
-              Math.min(9999, Math.round(input.minRequiredQty))
-            ),
-            unit: cleanUnit,
-            critical_for_offshore: input.criticalForOffshore,
-            last_verified_at: nowIso,
-            updated_by_handle: input.actor.handle,
-            updated_at: nowIso,
-          },
-          { onConflict: 'spare_key' }
-        );
-
-      if (!upsertErr) {
-        return getMaintenanceSnapshot(supabase, nowIso);
-      }
+    if (!seededOk) {
+      throw new MaintenanceStoreError(503, SUPABASE_UNAVAILABLE_MESSAGE);
     }
+
+    const { data: existingRow, error: existingErr } = await supabase
+      .from('vessel_spares_ledger')
+      .select('*')
+      .eq('spare_key', input.spareKey)
+      .maybeSingle();
+
+    if (existingErr) {
+      throw new MaintenanceStoreError(503, SUPABASE_UNAVAILABLE_MESSAGE);
+    }
+
+    const resolvedQty =
+      typeof input.quantityOnHand === 'number'
+        ? input.quantityOnHand
+        : existingRow
+          ? Number(existingRow.quantity_on_hand ?? 0)
+          : input.minRequiredQty;
+
+    const { error: upsertErr } = await supabase
+      .from('vessel_spares_ledger')
+      .upsert(
+        {
+          spare_key: input.spareKey,
+          system_id: input.systemId,
+          name: cleanName,
+          part_number: cleanPart,
+          stowage_location: cleanStow,
+          quantity_on_hand: Math.max(0, Math.min(9999, Math.round(resolvedQty))),
+          min_required_qty: Math.max(
+            0,
+            Math.min(9999, Math.round(input.minRequiredQty))
+          ),
+          unit: cleanUnit,
+          critical_for_offshore: input.criticalForOffshore,
+          last_verified_at: nowIso,
+          updated_by_handle: input.actor.handle,
+          updated_at: nowIso,
+        },
+        { onConflict: 'spare_key' }
+      );
+
+    if (upsertErr) {
+      throw new MaintenanceStoreError(503, SUPABASE_UNAVAILABLE_MESSAGE);
+    }
+
+    return fetchSupabaseMaintenanceSnapshotStrict(supabase, nowIso);
   }
 
   const store = getFallbackMaintenanceStore(nowIso);

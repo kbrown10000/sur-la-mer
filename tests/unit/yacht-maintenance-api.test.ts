@@ -1,5 +1,6 @@
 import fs from 'fs';
 import path from 'path';
+import type { SupabaseClient } from '@supabase/supabase-js';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { NextRequest } from 'next/server';
 import { POST as signupPOST } from '@/app/api/crew/signup/route';
@@ -9,7 +10,14 @@ import {
 } from '@/app/api/yacht/maintenance/route';
 import {
   MAINTENANCE_FORBIDDEN_PROTO_KEYS,
+  MaintenanceStoreError,
+  adjustSpareQuantity,
+  getMaintenanceSnapshot,
+  logMaintenanceService,
   resetFallbackMaintenanceStoreForTests,
+  updateHourMeter,
+  upsertMaintenanceTask,
+  upsertSpareItem,
 } from '@/lib/maintenance-store';
 import { resetFallbackPlannerStore } from '@/lib/planner-store';
 
@@ -410,6 +418,601 @@ describe('Ship Maintenance & Spares API (/api/yacht/maintenance)', () => {
       })
     );
     expect(limitedRes.status).toBe(429);
+  });
+
+  it('rejects meterless hour-interval tasks via POST /api/yacht/maintenance with HTTP 400', async () => {
+    const skipperCookie = await signup('kevin', 'Captain Kevin', '10.77.6.1');
+
+    const meterlessOnlyHours = await maintenancePOST(
+      makeReq('/api/yacht/maintenance', {
+        method: 'POST',
+        cookie: skipperCookie,
+        body: {
+          action: 'upsert_task',
+          taskKey: 'broken-meterless-hours',
+          systemId: 'sys-engine',
+          title: 'Meterless Hour Interval Task',
+          meterKey: null,
+          intervalHours: 250,
+          intervalDays: null,
+          criticalForOffshore: true,
+        },
+      })
+    );
+    expect(meterlessOnlyHours.status).toBe(400);
+    const body1 = await meterlessOnlyHours.json();
+    expect(body1.message).toContain('linked hour meter');
+
+    const meterlessDual = await maintenancePOST(
+      makeReq('/api/yacht/maintenance', {
+        method: 'POST',
+        cookie: skipperCookie,
+        body: {
+          action: 'upsert_task',
+          taskKey: 'broken-meterless-dual',
+          systemId: 'sys-engine',
+          title: 'Meterless Dual Interval Task',
+          meterKey: null,
+          intervalHours: 250,
+          intervalDays: 365,
+          criticalForOffshore: true,
+        },
+      })
+    );
+    expect(meterlessDual.status).toBe(400);
+
+    const noActiveInterval = await maintenancePOST(
+      makeReq('/api/yacht/maintenance', {
+        method: 'POST',
+        cookie: skipperCookie,
+        body: {
+          action: 'upsert_task',
+          taskKey: 'empty-interval-task',
+          systemId: 'sys-engine',
+          title: 'No Active Interval',
+          meterKey: 'yanmar-main',
+          intervalHours: null,
+          intervalDays: null,
+          criticalForOffshore: false,
+        },
+      })
+    );
+    expect(noActiveInterval.status).toBe(400);
+  });
+});
+
+interface MockSupabaseHarnessOptions {
+  delayMs?: number;
+  failOn?: (
+    op: 'select' | 'insert' | 'update' | 'upsert',
+    table: string
+  ) => string | null;
+  onBeforeUpdate?: (
+    table: string,
+    rows: Record<string, unknown>[],
+    filters: Array<{ col: string; val: unknown }>
+  ) => void;
+}
+
+function createSchemaFaithfulMockSupabase(
+  options: MockSupabaseHarnessOptions = {}
+) {
+  const tables: Record<string, Record<string, unknown>[]> = {
+    vessel_hour_meters: [],
+    vessel_maintenance_tasks: [],
+    vessel_maintenance_logs: [],
+    vessel_spares_ledger: [],
+  };
+  let uuidSeq = 100;
+
+  const waitDelay = async () => {
+    if (options.delayMs && options.delayMs > 0) {
+      await new Promise((resolve) => setTimeout(resolve, options.delayMs));
+    }
+  };
+
+  const client = {
+    from(table: string) {
+      const getTable = () => {
+        if (!tables[table]) tables[table] = [];
+        return tables[table];
+      };
+
+      return {
+        select(_cols?: string) {
+          const filters: Array<{ col: string; val: unknown }> = [];
+          let orderCol: string | null = null;
+          let orderAsc = true;
+          let limitCount: number | null = null;
+          let singleMode = false;
+
+          const execute = async () => {
+            await waitDelay();
+            const failMsg = options.failOn?.('select', table);
+            if (failMsg) {
+              return { data: null, error: { message: failMsg } };
+            }
+            let rows = getTable().filter((row) =>
+              filters.every((f) => row[f.col] === f.val)
+            );
+            if (orderCol) {
+              const col = orderCol;
+              rows = [...rows].sort((a, b) => {
+                const av = String(a[col] ?? '');
+                const bv = String(b[col] ?? '');
+                return orderAsc ? av.localeCompare(bv) : bv.localeCompare(av);
+              });
+            }
+            if (limitCount !== null) {
+              rows = rows.slice(0, limitCount);
+            }
+            const cloned = rows.map((r) => ({ ...r }));
+            if (singleMode) {
+              return { data: cloned[0] ?? null, error: null };
+            }
+            return { data: cloned, error: null };
+          };
+
+          const builder = {
+            eq(col: string, val: unknown) {
+              filters.push({ col, val });
+              return builder;
+            },
+            order(col: string, opts?: { ascending?: boolean }) {
+              orderCol = col;
+              orderAsc = opts?.ascending !== false;
+              return builder;
+            },
+            limit(n: number) {
+              limitCount = n;
+              return builder;
+            },
+            maybeSingle() {
+              singleMode = true;
+              return execute();
+            },
+            then<TResult1 = unknown, TResult2 = never>(
+              onfulfilled?:
+                | ((value: {
+                    data: Record<string, unknown>[] | null;
+                    error: { message: string } | null;
+                  }) => TResult1 | PromiseLike<TResult1>)
+                | null,
+              onrejected?:
+                | ((reason: unknown) => TResult2 | PromiseLike<TResult2>)
+                | null
+            ) {
+              return execute().then(
+                onfulfilled as never,
+                onrejected as never
+              );
+            },
+          };
+          return builder;
+        },
+
+        async insert(payload: Record<string, unknown> | Record<string, unknown>[]) {
+          await waitDelay();
+          const failMsg = options.failOn?.('insert', table);
+          if (failMsg) {
+            return { data: null, error: { message: failMsg } };
+          }
+          const rows = Array.isArray(payload) ? payload : [payload];
+          const target = getTable();
+          for (const raw of rows) {
+            const nextId =
+              typeof raw.id === 'string'
+                ? raw.id
+                : `00000000-0000-4000-8000-${String(++uuidSeq).padStart(12, '0')}`;
+            target.push({ id: nextId, ...raw });
+          }
+          return { data: rows, error: null };
+        },
+
+        async upsert(
+          payload: Record<string, unknown> | Record<string, unknown>[],
+          opts?: { onConflict?: string; ignoreDuplicates?: boolean }
+        ) {
+          await waitDelay();
+          const failMsg = options.failOn?.('upsert', table);
+          if (failMsg) {
+            return { data: null, error: { message: failMsg } };
+          }
+          const conflictCol = opts?.onConflict ?? 'id';
+          const ignoreDuplicates = Boolean(opts?.ignoreDuplicates);
+          const rows = Array.isArray(payload) ? payload : [payload];
+          const target = getTable();
+          for (const raw of rows) {
+            const matchIdx = target.findIndex(
+              (existing) => existing[conflictCol] === raw[conflictCol]
+            );
+            if (matchIdx >= 0) {
+              if (!ignoreDuplicates) {
+                target[matchIdx] = { ...target[matchIdx], ...raw };
+              }
+            } else {
+              const nextId =
+                typeof raw.id === 'string'
+                  ? raw.id
+                  : `00000000-0000-4000-8000-${String(++uuidSeq).padStart(12, '0')}`;
+              target.push({ id: nextId, ...raw });
+            }
+          }
+          return { data: rows, error: null };
+        },
+
+        update(patch: Record<string, unknown>) {
+          const filters: Array<{ col: string; val: unknown }> = [];
+          let selectRequested = false;
+
+          const execute = async () => {
+            await waitDelay();
+            const failMsg = options.failOn?.('update', table);
+            if (failMsg) {
+              return { data: null, error: { message: failMsg } };
+            }
+            const target = getTable();
+            options.onBeforeUpdate?.(table, target, filters);
+            const matched: Record<string, unknown>[] = [];
+            for (let i = 0; i < target.length; i += 1) {
+              if (filters.every((f) => target[i][f.col] === f.val)) {
+                target[i] = { ...target[i], ...patch };
+                matched.push({ ...target[i] });
+              }
+            }
+            return {
+              data: selectRequested ? matched : null,
+              error: null,
+            };
+          };
+
+          const builder = {
+            eq(col: string, val: unknown) {
+              filters.push({ col, val });
+              return builder;
+            },
+            select(_cols?: string) {
+              selectRequested = true;
+              return execute();
+            },
+            then<TResult1 = unknown, TResult2 = never>(
+              onfulfilled?:
+                | ((value: {
+                    data: Record<string, unknown>[] | null;
+                    error: { message: string } | null;
+                  }) => TResult1 | PromiseLike<TResult1>)
+                | null,
+              onrejected?:
+                | ((reason: unknown) => TResult2 | PromiseLike<TResult2>)
+                | null
+            ) {
+              return execute().then(
+                onfulfilled as never,
+                onrejected as never
+              );
+            },
+          };
+          return builder;
+        },
+      };
+    },
+  };
+
+  return {
+    client: client as unknown as SupabaseClient,
+    tables,
+  };
+}
+
+describe('Maintenance Store — Mocked Supabase Parity, Concurrency, CAS & Fail-Closed Guards', () => {
+  const skipperActor = { id: 'skipper-1', handle: 'kevin', isSkipper: true };
+  const crewActor = { id: 'crew-1', handle: 'mate_sam', isSkipper: false };
+
+  beforeEach(() => {
+    resetFallbackMaintenanceStoreForTests();
+  });
+
+  it('initializes last_service_hours to meterRow.current_hours in Supabase for new meter-linked tasks AND upgraded calendar-only tasks (status ok, 0 overdue)', async () => {
+    const { client } = createSchemaFaithfulMockSupabase();
+
+    // 1. Brand-new meter-linked task
+    const snap1 = await upsertMaintenanceTask(client, {
+      taskKey: 'new-yanmar-heat-exchanger',
+      systemId: 'sys-engine',
+      title: 'Heat Exchanger Descale',
+      meterKey: 'yanmar-main',
+      intervalHours: 500,
+      intervalDays: 365,
+      criticalForOffshore: true,
+      actor: skipperActor,
+    });
+    expect(snap1.source).toBe('supabase');
+    const created = snap1.tasks.find(
+      (t) => t.taskKey === 'new-yanmar-heat-exchanger'
+    );
+    expect(created).toBeDefined();
+    expect(created!.lastServiceHours).toBe(1420.0);
+    expect(created!.status).toBe('ok');
+    expect(snap1.summary.overdueTasksCount).toBe(0);
+
+    // 2. Existing calendar-only task upgraded to link to a meter
+    const snap2 = await upsertMaintenanceTask(client, {
+      taskKey: 'rigging-standing-inspection',
+      systemId: 'sys-sails',
+      title: 'Standing Rigging & Auxiliary Engine Check',
+      meterKey: 'yanmar-main',
+      intervalHours: 250,
+      intervalDays: 180,
+      criticalForOffshore: true,
+      actor: skipperActor,
+    });
+    const upgraded = snap2.tasks.find(
+      (t) => t.taskKey === 'rigging-standing-inspection'
+    );
+    expect(upgraded).toBeDefined();
+    expect(upgraded!.lastServiceHours).toBe(1420.0);
+    expect(upgraded!.status).toBe('ok');
+    expect(snap2.summary.overdueTasksCount).toBe(0);
+
+    // 3. Fallback parity check for upgrading an existing calendar-only task
+    const fallbackUpgradedSnap = await upsertMaintenanceTask(null, {
+      taskKey: 'rigging-standing-inspection',
+      systemId: 'sys-sails',
+      title: 'Standing Rigging & Auxiliary Engine Check',
+      meterKey: 'yanmar-main',
+      intervalHours: 250,
+      intervalDays: 180,
+      criticalForOffshore: true,
+      actor: skipperActor,
+    });
+    const fallbackUpgraded = fallbackUpgradedSnap.tasks.find(
+      (t) => t.taskKey === 'rigging-standing-inspection'
+    );
+    expect(fallbackUpgraded!.lastServiceHours).toBe(1420.0);
+    expect(fallbackUpgraded!.status).toBe('ok');
+  });
+
+  it('deduplicates 3 concurrent cold-boot getMaintenanceSnapshot calls to strictly 3 baseline log rows', async () => {
+    const { client, tables } = createSchemaFaithfulMockSupabase({ delayMs: 15 });
+
+    const [s1, s2, s3] = await Promise.all([
+      getMaintenanceSnapshot(client),
+      getMaintenanceSnapshot(client),
+      getMaintenanceSnapshot(client),
+    ]);
+
+    expect(s1.source).toBe('supabase');
+    expect(s2.source).toBe('supabase');
+    expect(s3.source).toBe('supabase');
+    expect(tables.vessel_maintenance_logs).toHaveLength(3);
+    expect(s1.logs).toHaveLength(3);
+    expect(tables.vessel_maintenance_logs.map((r) => r.id)).toEqual([
+      '00000000-0000-4000-8000-000000000001',
+      '00000000-0000-4000-8000-000000000002',
+      '00000000-0000-4000-8000-000000000003',
+    ]);
+  });
+
+  it('fails closed with MaintenanceStoreError(503) on Supabase errors and never falls back to memory or allows non-skipper rollback', async () => {
+    // Seed first so tables exist, then inject failures
+    let failMode: 'none' | 'select-meter' | 'update-meter' | 'insert-log' = 'none';
+    const { client } = createSchemaFaithfulMockSupabase({
+      failOn(op, table) {
+        if (failMode === 'select-meter' && op === 'select' && table === 'vessel_hour_meters') {
+          return 'Simulated select timeout';
+        }
+        if (failMode === 'update-meter' && op === 'update' && table === 'vessel_hour_meters') {
+          return 'Simulated update deadlock';
+        }
+        if (failMode === 'insert-log' && op === 'insert' && table === 'vessel_maintenance_logs') {
+          return 'Simulated log insert error';
+        }
+        return null;
+      },
+    });
+
+    await getMaintenanceSnapshot(client);
+
+    // Fetch error while non-skipper attempts rollback -> MUST fail closed 503 (never fallback!)
+    failMode = 'select-meter';
+    await expect(
+      updateHourMeter(client, {
+        meterKey: 'yanmar-main',
+        currentHours: 1000.0,
+        actor: crewActor,
+      })
+    ).rejects.toMatchObject({
+      name: 'MaintenanceStoreError',
+      status: 503,
+    });
+
+    // Update error -> MUST fail closed 503
+    failMode = 'update-meter';
+    await expect(
+      updateHourMeter(client, {
+        meterKey: 'yanmar-main',
+        currentHours: 1450.0,
+        actor: crewActor,
+      })
+    ).rejects.toMatchObject({
+      name: 'MaintenanceStoreError',
+      status: 503,
+    });
+
+    // Audit log insert error -> MUST fail closed 503
+    failMode = 'insert-log';
+    await expect(
+      updateHourMeter(client, {
+        meterKey: 'yanmar-main',
+        currentHours: 1460.0,
+        actor: crewActor,
+      })
+    ).rejects.toMatchObject({
+      name: 'MaintenanceStoreError',
+      status: 503,
+    });
+  });
+
+  it('retries optimistic CAS cleanly on 1 transient conflict and throws 409 when all 3 attempts conflict', async () => {
+    // 1. Transient conflict on adjustSpareQuantity (delta mode)
+    let transientFired = false;
+    const h1 = createSchemaFaithfulMockSupabase({
+      onBeforeUpdate(table, rows, filters) {
+        if (
+          !transientFired &&
+          table === 'vessel_spares_ledger' &&
+          filters.some((f) => f.col === 'quantity_on_hand')
+        ) {
+          transientFired = true;
+          const row = rows.find((r) => r.spare_key === 'racor-2010pm-or');
+          if (row) {
+            // Concurrent writer reduced stock from 6 -> 5 before our CAS update lands
+            row.quantity_on_hand = 5;
+          }
+        }
+      },
+    });
+    await getMaintenanceSnapshot(h1.client);
+
+    const adjusted = await adjustSpareQuantity(h1.client, {
+      spareKey: 'racor-2010pm-or',
+      delta: -1,
+      actor: crewActor,
+    });
+    const racor = adjusted.spares.find((s) => s.spareKey === 'racor-2010pm-or');
+    // Retried against latest value 5 -> 5 - 1 = 4
+    expect(racor!.quantityOnHand).toBe(4);
+
+    // 2. Persistent conflict on adjustSpareQuantity -> exhausts 3 CAS attempts -> 409
+    let conflictCount = 0;
+    const h2 = createSchemaFaithfulMockSupabase({
+      onBeforeUpdate(table, rows, filters) {
+        if (
+          table === 'vessel_spares_ledger' &&
+          filters.some((f) => f.col === 'quantity_on_hand')
+        ) {
+          conflictCount += 1;
+          const row = rows.find((r) => r.spare_key === 'racor-2010pm-or');
+          if (row) {
+            row.quantity_on_hand = Number(row.quantity_on_hand) + 1;
+          }
+        }
+      },
+    });
+    await getMaintenanceSnapshot(h2.client);
+
+    await expect(
+      adjustSpareQuantity(h2.client, {
+        spareKey: 'racor-2010pm-or',
+        delta: -1,
+        actor: crewActor,
+      })
+    ).rejects.toMatchObject({
+      name: 'MaintenanceStoreError',
+      status: 409,
+    });
+    expect(conflictCount).toBe(3);
+
+    // 3. Transient conflict on logMaintenanceService (decrementSpareKey)
+    let logTransientFired = false;
+    const h3 = createSchemaFaithfulMockSupabase({
+      onBeforeUpdate(table, rows, filters) {
+        if (
+          !logTransientFired &&
+          table === 'vessel_spares_ledger' &&
+          filters.some((f) => f.col === 'quantity_on_hand')
+        ) {
+          logTransientFired = true;
+          const row = rows.find(
+            (r) => r.spare_key === 'yanmar-oil-filter-129150'
+          );
+          if (row) row.quantity_on_hand = 3;
+        }
+      },
+    });
+    await getMaintenanceSnapshot(h3.client);
+
+    const svcSnap = await logMaintenanceService(h3.client, {
+      taskKey: 'yanmar-oil-filter',
+      hoursAtService: 1430.0,
+      summary: 'Oil and filter service after transient CAS retry',
+      decrementSpareKey: 'yanmar-oil-filter-129150',
+      decrementQty: 1,
+      actor: crewActor,
+    });
+    const oilFilter = svcSnap.spares.find(
+      (s) => s.spareKey === 'yanmar-oil-filter-129150'
+    );
+    expect(oilFilter!.quantityOnHand).toBe(2);
+
+    // 4. Persistent conflict on logMaintenanceService -> 409 and task/log untouched
+    const h4 = createSchemaFaithfulMockSupabase({
+      onBeforeUpdate(table, rows, filters) {
+        if (
+          table === 'vessel_spares_ledger' &&
+          filters.some((f) => f.col === 'quantity_on_hand')
+        ) {
+          const row = rows.find(
+            (r) => r.spare_key === 'yanmar-oil-filter-129150'
+          );
+          if (row) row.quantity_on_hand = Number(row.quantity_on_hand) + 1;
+        }
+      },
+    });
+    await getMaintenanceSnapshot(h4.client);
+    const logsBefore = h4.tables.vessel_maintenance_logs.length;
+
+    await expect(
+      logMaintenanceService(h4.client, {
+        taskKey: 'yanmar-oil-filter',
+        hoursAtService: 1435.0,
+        summary: 'Should abort on 409 spare conflict',
+        decrementSpareKey: 'yanmar-oil-filter-129150',
+        decrementQty: 1,
+        actor: crewActor,
+      })
+    ).rejects.toMatchObject({
+      name: 'MaintenanceStoreError',
+      status: 409,
+    });
+    expect(h4.tables.vessel_maintenance_logs).toHaveLength(logsBefore);
+  });
+
+  it('enforces store-layer 403 skipper guards on upsertMaintenanceTask and upsertSpareItem', async () => {
+    const { client } = createSchemaFaithfulMockSupabase();
+
+    for (const db of [null, client]) {
+      await expect(
+        upsertMaintenanceTask(db, {
+          taskKey: 'unauthorized-task',
+          systemId: 'sys-engine',
+          title: 'Unauthorized Task',
+          meterKey: 'yanmar-main',
+          intervalHours: 250,
+          intervalDays: 365,
+          criticalForOffshore: true,
+          actor: crewActor,
+        })
+      ).rejects.toSatisfy(
+        (err: unknown) =>
+          err instanceof MaintenanceStoreError && err.status === 403
+      );
+
+      await expect(
+        upsertSpareItem(db, {
+          spareKey: 'unauthorized-spare',
+          systemId: 'sys-engine',
+          name: 'Unauthorized Spare',
+          minRequiredQty: 1,
+          quantityOnHand: 1,
+          criticalForOffshore: true,
+          actor: crewActor,
+        })
+      ).rejects.toSatisfy(
+        (err: unknown) =>
+          err instanceof MaintenanceStoreError && err.status === 403
+      );
+    }
   });
 });
 

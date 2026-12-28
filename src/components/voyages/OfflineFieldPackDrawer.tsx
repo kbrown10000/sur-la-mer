@@ -256,6 +256,7 @@ export default function OfflineFieldPackDrawer({
     watchBillConfig?: Partial<WatchBillConfig>;
     checklistStatus?: Record<string, ChecklistItemStatus>;
     customChecklistItems?: CustomReadinessItem[];
+    maintenanceAlerts?: MaintenanceReadinessAlert[];
   }> => {
     const matchingReadiness =
       readinessSnapshot && readinessSnapshot.voyageId === baseVoyageId

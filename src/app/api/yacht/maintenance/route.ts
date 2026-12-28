@@ -39,60 +39,83 @@ const SystemIdSchema = z.enum([
   'sys-safety',
 ]);
 
-const MaintenanceMutationSchema = z.discriminatedUnion('action', [
-  z.object({
-    action: z.literal('update_hours'),
-    meterKey: SafeKeySchema,
-    currentHours: z.number().finite().min(0).max(100000),
-    note: z.string().trim().max(180).nullable().optional(),
-  }),
-  z.object({
-    action: z.literal('log_service'),
-    taskKey: SafeKeySchema,
-    hoursAtService: z.number().finite().min(0).max(100000).nullable().optional(),
-    performedAt: z
-      .string()
-      .trim()
-      .max(64)
-      .refine((v) => Number.isFinite(Date.parse(v)), {
-        message: 'Invalid performedAt timestamp.',
-      })
-      .nullable()
-      .optional(),
-    summary: z.string().trim().min(1).max(240),
-    partsUsed: z.string().trim().max(240).nullable().optional(),
-    decrementSpareKey: SafeKeySchema.nullable().optional(),
-    decrementQty: z.number().int().min(1).max(999).nullable().optional(),
-  }),
-  z.object({
-    action: z.literal('adjust_spare_qty'),
-    spareKey: SafeKeySchema,
-    delta: z.number().int().min(-9999).max(9999).optional(),
-    quantityOnHand: z.number().int().min(0).max(9999).optional(),
-  }),
-  z.object({
-    action: z.literal('upsert_task'),
-    taskKey: SafeKeySchema,
-    systemId: SystemIdSchema,
-    title: z.string().trim().min(1).max(140),
-    meterKey: SafeKeySchema.nullable().optional(),
-    intervalHours: z.number().int().min(1).max(100000).nullable().optional(),
-    intervalDays: z.number().int().min(1).max(3650).nullable().optional(),
-    criticalForOffshore: z.boolean().default(true),
-  }),
-  z.object({
-    action: z.literal('upsert_spare'),
-    spareKey: SafeKeySchema,
-    systemId: SystemIdSchema,
-    name: z.string().trim().min(1).max(140),
-    partNumber: z.string().trim().max(80).nullable().optional(),
-    stowageLocation: z.string().trim().max(120).nullable().optional(),
-    quantityOnHand: z.number().int().min(0).max(9999).optional(),
-    minRequiredQty: z.number().int().min(0).max(9999),
-    unit: z.string().trim().min(1).max(24).optional(),
-    criticalForOffshore: z.boolean().default(true),
-  }),
-]);
+const MaintenanceMutationSchema = z
+  .discriminatedUnion('action', [
+    z.object({
+      action: z.literal('update_hours'),
+      meterKey: SafeKeySchema,
+      currentHours: z.number().finite().min(0).max(100000),
+      note: z.string().trim().max(180).nullable().optional(),
+    }),
+    z.object({
+      action: z.literal('log_service'),
+      taskKey: SafeKeySchema,
+      hoursAtService: z.number().finite().min(0).max(100000).nullable().optional(),
+      performedAt: z
+        .string()
+        .trim()
+        .max(64)
+        .refine((v) => Number.isFinite(Date.parse(v)), {
+          message: 'Invalid performedAt timestamp.',
+        })
+        .nullable()
+        .optional(),
+      summary: z.string().trim().min(1).max(240),
+      partsUsed: z.string().trim().max(240).nullable().optional(),
+      decrementSpareKey: SafeKeySchema.nullable().optional(),
+      decrementQty: z.number().int().min(1).max(999).nullable().optional(),
+    }),
+    z.object({
+      action: z.literal('adjust_spare_qty'),
+      spareKey: SafeKeySchema,
+      delta: z.number().int().min(-9999).max(9999).optional(),
+      quantityOnHand: z.number().int().min(0).max(9999).optional(),
+    }),
+    z.object({
+      action: z.literal('upsert_task'),
+      taskKey: SafeKeySchema,
+      systemId: SystemIdSchema,
+      title: z.string().trim().min(1).max(140),
+      meterKey: SafeKeySchema.nullable().optional(),
+      intervalHours: z.number().int().min(1).max(100000).nullable().optional(),
+      intervalDays: z.number().int().min(1).max(3650).nullable().optional(),
+      criticalForOffshore: z.boolean().default(true),
+    }),
+    z.object({
+      action: z.literal('upsert_spare'),
+      spareKey: SafeKeySchema,
+      systemId: SystemIdSchema,
+      name: z.string().trim().min(1).max(140),
+      partNumber: z.string().trim().max(80).nullable().optional(),
+      stowageLocation: z.string().trim().max(120).nullable().optional(),
+      quantityOnHand: z.number().int().min(0).max(9999).optional(),
+      minRequiredQty: z.number().int().min(0).max(9999),
+      unit: z.string().trim().min(1).max(24).optional(),
+      criticalForOffshore: z.boolean().default(true),
+    }),
+  ])
+  .superRefine((data, ctx) => {
+    if (data.action === 'upsert_task') {
+      const hasMeter = Boolean(data.meterKey);
+      const hasHours = data.intervalHours != null;
+      const hasDays = data.intervalDays != null;
+      if (hasHours && !hasMeter) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['intervalHours'],
+          message: 'Hour-based maintenance intervals require a linked hour meter.',
+        });
+      }
+      if (!((hasMeter && hasHours) || hasDays)) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['intervalDays'],
+          message:
+            'Maintenance task must specify an hour interval with a linked meter or a calendar day interval.',
+        });
+      }
+    }
+  });
 
 export async function GET() {
   try {
