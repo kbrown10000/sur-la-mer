@@ -83,7 +83,7 @@ export const NARW_SLOW_ZONES: readonly NarwSlowZoneDefinition[] = [
     minMandatoryLoaMeters: 19.8,
     authority: 'NOAA Fisheries (50 CFR 224.105)',
     applicabilityNote:
-      'Mandatory <= 10 kt for vessels >= 65 ft; NOAA recommends <= 10 kt and 500 yd separation for 49 ft S/V Sur La Mer.',
+      'NOAA recommends <= 10 kt and 500 yd separation for vessels < 65 ft transiting calving grounds.',
     guidance:
       'Maintain <= 10 kt speed over ground, post a dedicated bow watch during daylight, and keep at least 500 yards from any right whale sighting or mother-calf pair.',
     playbookHref: null,
@@ -109,7 +109,7 @@ export const NARW_SLOW_ZONES: readonly NarwSlowZoneDefinition[] = [
     minMandatoryLoaMeters: 19.8,
     authority: 'NOAA Fisheries (50 CFR 224.105)',
     applicabilityNote:
-      'Mandatory <= 10 kt for vessels >= 65 ft; voluntary <= 10 kt recommended across Hatteras, Chesapeake, Delaware Bay, NY/NJ Bight, and Block Island approaches.',
+      'Voluntary <= 10 kt recommended across Hatteras, Chesapeake, Delaware Bay, NY/NJ Bight, and Block Island approaches.',
     guidance:
       'Check Whale Alert and USCG Broadcast Notice to Mariners for active Dynamic Management Areas (DMAs) before departing Norfolk, New York Harbor, or Narragansett Bay.',
     playbookHref: null,
@@ -139,7 +139,7 @@ export const NARW_SLOW_ZONES: readonly NarwSlowZoneDefinition[] = [
     minMandatoryLoaMeters: 19.8,
     authority: 'NOAA Fisheries (50 CFR 224.105)',
     applicabilityNote:
-      'Mandatory <= 10 kt for vessels >= 65 ft; Massachusetts state seasonal restrictions apply to smaller vessels during peak skim-feeding aggregations.',
+      'Massachusetts state seasonal speed restrictions (322 CMR 12.05) also apply to vessels < 65 ft in Cape Cod Bay during peak skim-feeding aggregations.',
     guidance:
       'Transit Cape Cod Bay east of the Cape Cod Canal at <= 10 kt and watch for surface-feeding whales near Race Point and Stellwagen Bank.',
     playbookHref: null,
@@ -165,7 +165,7 @@ export const NARW_SLOW_ZONES: readonly NarwSlowZoneDefinition[] = [
     minMandatoryLoaMeters: 19.8,
     authority: 'NOAA Fisheries (50 CFR 224.105)',
     applicabilityNote:
-      'Mandatory <= 10 kt for vessels >= 65 ft; strongly recommended <= 10 kt for 49 ft yachts transiting offshore toward Maine or Nova Scotia.',
+      'Strongly recommended <= 10 kt for yachts < 65 ft transiting offshore toward Maine or Nova Scotia.',
     guidance:
       'Dense spring zooplankton blooms concentrate right whales across the Great South Channel and Georges Bank edge; throttle below 10 kt and report sightings on VHF 16.',
     playbookHref: null,
@@ -191,17 +191,17 @@ export const NARW_SLOW_ZONES: readonly NarwSlowZoneDefinition[] = [
     minMandatoryLoaMeters: 13.0,
     authority: 'Transport Canada (Interim Order)',
     applicabilityNote:
-      'LEGALLY MANDATORY <= 10 kt for vessels >= 13.0 m (42.65 ft) — applies directly to 14.98 m (49.1 ft) S/V Sur La Mer.',
+      'Transport Canada Interim Order enforces static, dynamic, and seasonal Cabot Strait speed sectors for vessels >= 13.0 m (42.65 ft).',
     guidance:
       'Monitor NAVWARN and MCTS Escoumins / Sydney VHF broadcasts for active static, dynamic, and seasonal Cabot Strait speed restriction sectors; violations carry statutory fines.',
     playbookHref: null,
     whalesHref: '/whales',
     polygon: [
-      [-67.2, 49.7],
-      [-59.1, 49.7],
-      [-59.1, 46.2],
       [-67.2, 46.2],
+      [-59.1, 46.2],
+      [-59.1, 49.7],
       [-67.2, 49.7],
+      [-67.2, 46.2],
     ],
   },
 ];
@@ -213,15 +213,35 @@ const CADIZ_WHALE_ZONE = WHALE_ZONES.find(
   (zone) => zone.id === 'cape-st-vincent-cadiz'
 );
 
+function ensureCcwClosedRing(
+  ring: readonly [number, number][]
+): readonly [number, number][] {
+  const pts: [number, number][] = ring.map(([lon, lat]) => [lon, lat]);
+  if (pts.length < 3) return pts;
+  const first = pts[0];
+  const last = pts[pts.length - 1];
+  if (first[0] !== last[0] || first[1] !== last[1]) {
+    pts.push([first[0], first[1]]);
+  }
+  let twiceArea = 0;
+  for (let i = 0; i < pts.length - 1; i++) {
+    twiceArea += pts[i][0] * pts[i + 1][1] - pts[i + 1][0] * pts[i][1];
+  }
+  if (twiceArea < 0) {
+    pts.reverse();
+  }
+  return pts;
+}
+
 function buildTarifaGibraltarRing(): readonly [number, number][] {
   const base = GIBRALTAR_WHALE_ZONE?.polygon;
   if (!base || base.length < 4) {
     return [
-      [-6.15, 36.25],
-      [-5.2, 36.25],
-      [-5.2, 35.8],
       [-6.15, 35.8],
+      [-5.2, 35.8],
+      [-5.2, 36.25],
       [-6.15, 36.25],
+      [-6.15, 35.8],
     ];
   }
   const lons = base.map(([lon]) => lon);
@@ -231,11 +251,11 @@ function buildTarifaGibraltarRing(): readonly [number, number][] {
   const south = Math.min(...lats, 35.8);
   const north = Math.max(...lats, 36.25);
   return [
-    [west, north],
-    [east, north],
-    [east, south],
     [west, south],
+    [east, south],
+    [east, north],
     [west, north],
+    [west, south],
   ];
 }
 
@@ -243,11 +263,11 @@ function buildCadizTrafalgarRing(): readonly [number, number][] {
   const base = CADIZ_WHALE_ZONE?.polygon;
   if (!base || base.length < 4) {
     return [
-      [-8.8, 36.9],
-      [-6.15, 36.5],
-      [-6.15, 35.8],
       [-8.8, 36.1],
+      [-6.15, 35.8],
+      [-6.15, 36.5],
       [-8.8, 36.9],
+      [-8.8, 36.1],
     ];
   }
   // Reuse WHALE_ZONES cape-st-vincent-cadiz vertices while extending the east edge
@@ -256,12 +276,7 @@ function buildCadizTrafalgarRing(): readonly [number, number][] {
     lon > -6.5 ? -6.15 : lon,
     lat,
   ]);
-  const first = adjusted[0];
-  const last = adjusted[adjusted.length - 1];
-  if (first[0] !== last[0] || first[1] !== last[1]) {
-    adjusted.push([first[0], first[1]]);
-  }
-  return adjusted;
+  return ensureCcwClosedRing(adjusted);
 }
 
 /**
@@ -334,11 +349,11 @@ export const IBERIAN_ORCA_ZONES: readonly IberianOrcaZoneDefinition[] = [
     playbookHref: '/playbook?tab=iberian-orca',
     whalesHref: '/whales',
     polygon: [
-      [-9.65, 38.8],
-      [-8.65, 38.8],
-      [-8.65, 36.8],
       [-9.65, 36.8],
+      [-8.65, 36.8],
+      [-8.65, 38.8],
       [-9.65, 38.8],
+      [-9.65, 36.8],
     ],
   },
   {
@@ -361,11 +376,11 @@ export const IBERIAN_ORCA_ZONES: readonly IberianOrcaZoneDefinition[] = [
     playbookHref: '/playbook?tab=iberian-orca',
     whalesHref: '/whales',
     polygon: [
-      [-9.8, 43.6],
-      [-8.7, 43.6],
-      [-8.7, 41.8],
       [-9.8, 41.8],
+      [-8.7, 41.8],
+      [-8.7, 43.6],
       [-9.8, 43.6],
+      [-9.8, 41.8],
     ],
   },
 ];

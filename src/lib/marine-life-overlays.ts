@@ -177,6 +177,12 @@ function buildValidatedClosedRing(
   return finite.length >= 4 ? finite : null;
 }
 
+function formatLoaFt(loaFt: number): string {
+  return Math.abs(loaFt * 10 - Math.round(loaFt * 10)) < 1e-6
+    ? loaFt.toFixed(1)
+    : loaFt.toFixed(2);
+}
+
 function formatVesselApplicabilityNote(
   zone: MarineAdvisoryZoneDefinition,
   activeState: MarineAdvisoryActiveState,
@@ -184,16 +190,15 @@ function formatVesselApplicabilityNote(
   vessel: VesselEnvelope
 ): string {
   const loaLabel = Number.isFinite(vessel.loaFt)
-    ? `${vessel.loaFt.toFixed(1)} ft`
+    ? `${formatLoaFt(vessel.loaFt)} ft`
     : '49.1 ft';
   if (zone.zoneKind === 'narw-slow-zone') {
-    if (isMandatoryForVessel) {
-      return stripEmojiPrefix(
-        `LEGALLY MANDATORY <= ${zone.speedLimitKts} kt for ${loaLabel} vessel (threshold >= ${zone.minMandatoryLoaFt} ft / ${zone.minMandatoryLoaMeters.toFixed(1)} m).`
-      );
-    }
+    const thresholdNote = isMandatoryForVessel
+      ? `LEGALLY MANDATORY <= ${zone.speedLimitKts} kt for ${loaLabel} vessel (threshold >= ${zone.minMandatoryLoaFt} ft / ${zone.minMandatoryLoaMeters.toFixed(1)} m).`
+      : `Voluntary / recommended <= ${zone.speedLimitKts} kt for ${loaLabel} vessel (legally mandatory >= ${zone.minMandatoryLoaFt} ft / ${zone.minMandatoryLoaMeters.toFixed(1)} m).`;
+    const extraDetail = zone.applicabilityNote.trim();
     return stripEmojiPrefix(
-      `Voluntary / recommended <= ${zone.speedLimitKts} kt for ${loaLabel} vessel (legally mandatory >= ${zone.minMandatoryLoaFt} ft / ${zone.minMandatoryLoaMeters.toFixed(1)} m).`
+      extraDetail ? `${thresholdNote} ${extraDetail}` : thresholdNote
     );
   }
   const stateLabel =
@@ -275,9 +280,9 @@ export function buildSeasonalWhaleCorridorsGeoJSON(
   >[] = [];
 
   for (const corridor of WHALE_MIGRATION_CORRIDORS) {
-    const finiteCoords = corridor.coordinates.filter(
-      ([lon, lat]) => Number.isFinite(lon) && Number.isFinite(lat)
-    );
+    const finiteCoords: [number, number][] = corridor.coordinates
+      .filter(([lon, lat]) => Number.isFinite(lon) && Number.isFinite(lat))
+      .map(([lon, lat]) => [lon, lat] as [number, number]);
     if (finiteCoords.length < 2) continue;
 
     const activeMonths = WHALE_CORRIDOR_ACTIVE_MONTHS[corridor.id] ?? [];
@@ -289,7 +294,9 @@ export function buildSeasonalWhaleCorridorsGeoJSON(
     const primaryColor =
       SPECIES_BY_ID.get(corridor.species[0])?.color ?? '#0E7490';
 
-    const densified = densifyGreatCircleCoords(finiteCoords, 1.5);
+    const densified = densifyGreatCircleCoords(finiteCoords, 1.5).map(
+      ([lon, lat]) => [lon, lat] as [number, number]
+    );
     const geometry = toAntimeridianSafeGeometry(densified);
 
     features.push({
@@ -378,7 +385,9 @@ export function segmentsIntersect(
   const o3 = orientation(b1, b2, a1);
   const o4 = orientation(b1, b2, a2);
 
-  if (o1 !== o2 && o3 !== o4) return true;
+  if (o1 !== 0 && o2 !== 0 && o3 !== 0 && o4 !== 0 && o1 !== o2 && o3 !== o4) {
+    return true;
+  }
   if (o1 === 0 && isPointOnSegment(b1, a1, a2)) return true;
   if (o2 === 0 && isPointOnSegment(b2, a1, a2)) return true;
   if (o3 === 0 && isPointOnSegment(a1, b1, b2)) return true;
@@ -480,7 +489,10 @@ const DENSIFIED_WHALE_CORRIDOR_CACHE: ReadonlyMap<
 > = new Map(
   WHALE_MIGRATION_CORRIDORS.map((corridor) => [
     corridor.id,
-    densifyGreatCircleCoords(corridor.coordinates, 0.5),
+    densifyGreatCircleCoords(
+      corridor.coordinates.map(([lon, lat]) => [lon, lat] as [number, number]),
+      0.5
+    ),
   ])
 );
 
@@ -646,13 +658,24 @@ export function computeActiveRouteMarineAdvisories(
   const badges: RouteMarineAdvisoryBadge[] = [];
 
   if (slowZoneHits.length > 0) {
+    const mandatoryHits = slowZoneHits.filter((h) => h.isMandatoryForVessel);
+    let slowZoneBadgeLabel = 'NARW 10-kt Slow Zone (Voluntary)';
+    if (mandatoryHits.length > 0) {
+      const hasTcMandatory = mandatoryHits.some((h) => h.minMandatoryLoaFt < 50);
+      const hasNoaaMandatory = mandatoryHits.some((h) => h.minMandatoryLoaFt >= 50);
+      if (hasTcMandatory && hasNoaaMandatory) {
+        slowZoneBadgeLabel = 'NARW 10-kt Slow Zone (Mandatory)';
+      } else if (hasTcMandatory) {
+        slowZoneBadgeLabel = 'NARW 10-kt Slow Zone (Mandatory >=13m)';
+      } else {
+        slowZoneBadgeLabel = 'NARW 10-kt Slow Zone (Mandatory >=65ft)';
+      }
+    }
     badges.push({
       id: 'route-narw-slow-zones',
       kind: 'narw-slow-zone',
       tone: hasMandatorySlowZone ? 'urgent' : 'caution',
-      label: hasMandatorySlowZone
-        ? 'NARW 10-kt Slow Zone (Mandatory >=13m)'
-        : 'NARW 10-kt Slow Zone (Voluntary)',
+      label: slowZoneBadgeLabel,
       detail: slowZoneHits.map((h) => h.shortName).join(' + '),
       count: slowZoneHits.length,
       href: '/whales',

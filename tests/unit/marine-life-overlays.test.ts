@@ -21,6 +21,7 @@ import {
   computeActiveRouteMarineAdvisories,
   normalizeAdvisoryMonth,
   segmentIntersectsPolygon,
+  segmentsIntersect,
 } from '@/lib/marine-life-overlays';
 import type { VesselEnvelope } from '@/types/yacht';
 
@@ -262,5 +263,134 @@ describe('Active-Route Marine Advisory Seasonality & Geometry Engine', () => {
     expect(normalizeAdvisoryMonth(Number.NaN)).toBe(1);
     expect(normalizeAdvisoryMonth(Number.POSITIVE_INFINITY)).toBe(1);
     expect(normalizeAdvisoryMonth(6.4)).toBe(6);
+  });
+
+  it('rejects near-collinear disjoint segments in segmentsIntersect and segmentIntersectsPolygon', () => {
+    expect(
+      segmentsIntersect([0, 0], [0.6, 0], [1.0, 0], [2.0, 2e-9])
+    ).toBe(false);
+    expect(
+      segmentIntersectsPolygon(
+        [-71, 40],
+        [-70.4, 40],
+        [
+          [-70, 40],
+          [-68, 40 + 2e-9],
+          [-68, 42],
+          [-70, 42],
+          [-70, 40],
+        ]
+      )
+    ).toBe(false);
+
+    // Genuine T-junctions and proper crossings still return true
+    expect(segmentsIntersect([0, 0], [2, 0], [1, 0], [1, 1])).toBe(true);
+    expect(segmentsIntersect([0, 0], [2, 2], [0, 2], [2, 0])).toBe(true);
+  });
+
+  it('defensively clones whale corridor coordinate tuples so mutating GeoJSON never mutates WHALE_MIGRATION_CORRIDORS', () => {
+    const snapshot = WHALE_MIGRATION_CORRIDORS.map((c) =>
+      c.coordinates.map(([lon, lat]) => [lon, lat])
+    );
+
+    const fc = buildSeasonalWhaleCorridorsGeoJSON(6);
+    for (const feature of fc.features) {
+      if (feature.geometry.type === 'LineString') {
+        for (const pt of feature.geometry.coordinates) {
+          pt[0] = 999;
+          pt[1] = -999;
+        }
+      } else {
+        for (const seg of feature.geometry.coordinates) {
+          for (const pt of seg) {
+            pt[0] = 999;
+            pt[1] = -999;
+          }
+        }
+      }
+    }
+
+    const after = WHALE_MIGRATION_CORRIDORS.map((c) =>
+      c.coordinates.map(([lon, lat]) => [lon, lat])
+    );
+    expect(after).toEqual(snapshot);
+  });
+
+  it('derives mandatory NARW badge label dynamically from the active statutory thresholds', () => {
+    const preset = getPresetById('fl-to-toronto-seaway');
+
+    // February + 70 ft vessel: NOAA-only (>=65 ft)
+    const feb70 = computeActiveRouteMarineAdvisories(preset, 2, VESSEL_70_FT);
+    const febBadge = feb70.badges.find((b) => b.kind === 'narw-slow-zone');
+    expect(febBadge?.label).toBe('NARW 10-kt Slow Zone (Mandatory >=65ft)');
+
+    // April + 70 ft vessel: BOTH Transport Canada (>=13m) and NOAA (>=65ft)
+    const apr70 = computeActiveRouteMarineAdvisories(preset, 4, VESSEL_70_FT);
+    const aprBadge = apr70.badges.find((b) => b.kind === 'narw-slow-zone');
+    expect(aprBadge?.label).toBe('NARW 10-kt Slow Zone (Mandatory)');
+
+    // August + 49.1 ft S/V Sur La Mer: Transport Canada only (>=13m)
+    const aug49 = computeActiveRouteMarineAdvisories(
+      preset,
+      8,
+      SUR_LA_MER_ENVELOPE
+    );
+    const augBadge = aug49.badges.find((b) => b.kind === 'narw-slow-zone');
+    expect(augBadge?.label).toBe('NARW 10-kt Slow Zone (Mandatory >=13m)');
+  });
+
+  it('enforces RFC 7946 CCW winding order (positive shoelace area) and zero self-intersections on all 9 zone polygons', () => {
+    for (const zone of ALL_MARINE_ADVISORY_ZONES) {
+      const ring = zone.polygon;
+      let twiceArea = 0;
+      for (let i = 0; i < ring.length - 1; i++) {
+        twiceArea += ring[i][0] * ring[i + 1][1] - ring[i + 1][0] * ring[i][1];
+      }
+      expect(
+        twiceArea,
+        `Polygon ${zone.id} must have positive (CCW) shoelace area`
+      ).toBeGreaterThan(0);
+
+      const edgeCount = ring.length - 1;
+      let selfIntersections = 0;
+      for (let i = 0; i < edgeCount; i++) {
+        for (let j = i + 2; j < edgeCount; j++) {
+          // Skip adjacent closing edge pair (first edge and last edge share vertex 0)
+          if (i === 0 && j === edgeCount - 1) continue;
+          if (segmentsIntersect(ring[i], ring[i + 1], ring[j], ring[j + 1])) {
+            selfIntersections += 1;
+          }
+        }
+      }
+      expect(
+        selfIntersections,
+        `Polygon ${zone.id} must have 0 self-intersections`
+      ).toBe(0);
+    }
+  });
+
+  it('preserves Cape Cod Bay Massachusetts < 65 ft guidance and exact hundredths LOA formatting in applicabilityNote', () => {
+    const fc = buildMarineAdvisoryZonesGeoJSON(4, SUR_LA_MER_ENVELOPE);
+    const capeCodProps = fc.features.find(
+      (f) => f.properties.id === 'narw-cape-cod-bay-sma'
+    )?.properties;
+    expect(capeCodProps?.applicabilityNote).toContain('Massachusetts');
+    expect(capeCodProps?.applicabilityNote).toContain('< 65 ft');
+    expect(capeCodProps?.applicabilityNote).toContain('322 CMR 12.05');
+
+    const vesselExactTcThreshold: VesselEnvelope = {
+      ...SUR_LA_MER_ENVELOPE,
+      id: 'tc-threshold-13m',
+      name: '13.0m Threshold Vessel',
+      loaMeters: 13.0,
+      loaFt: 42.65,
+    };
+    const tcFc = buildMarineAdvisoryZonesGeoJSON(8, vesselExactTcThreshold);
+    const tcProps = tcFc.features.find(
+      (f) => f.properties.id === 'narw-gulf-st-lawrence-tc'
+    )?.properties;
+    expect(tcProps?.isMandatoryForVessel).toBe(true);
+    expect(tcProps?.applicabilityNote).toContain('42.65 ft');
+    expect(tcProps?.applicabilityNote).not.toContain('42.6 ft');
   });
 });

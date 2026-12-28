@@ -1110,6 +1110,82 @@ export default function VoyageCorridorMap({
           },
         });
 
+        // ── Marine Advisory Zone Polygons (directly above hazard polygons, BELOW seasonal gates & currents) ──
+        map.addSource(MARINE_ADVISORY_ZONES_SOURCE_ID, {
+          type: 'geojson',
+          data: marineAdvisoryZonesDataRef.current,
+        });
+        map.addLayer({
+          id: 'voyage-marine-advisory-fill',
+          type: 'fill',
+          source: MARINE_ADVISORY_ZONES_SOURCE_ID,
+          filter: ['!=', ['get', 'activeState'], 'inactive'],
+          layout: {
+            visibility: showMarineLifeRef.current ? 'visible' : 'none',
+          },
+          paint: {
+            'fill-color': [
+              'case',
+              ['==', ['get', 'zoneKind'], 'iberian-orca'],
+              [
+                'case',
+                ['==', ['get', 'activeState'], 'active'],
+                '#D84F29',
+                '#B08B4B',
+              ],
+              [
+                'case',
+                ['==', ['get', 'isMandatoryForVessel'], true],
+                '#D84F29',
+                '#0E7490',
+              ],
+            ],
+            'fill-opacity': [
+              'case',
+              ['==', ['get', 'activeState'], 'active'],
+              is3D ? 0.24 : 0.2,
+              is3D ? 0.14 : 0.1,
+            ],
+          },
+        });
+        map.addLayer({
+          id: 'voyage-marine-advisory-outline',
+          type: 'line',
+          source: MARINE_ADVISORY_ZONES_SOURCE_ID,
+          filter: ['!=', ['get', 'activeState'], 'inactive'],
+          layout: {
+            visibility: showMarineLifeRef.current ? 'visible' : 'none',
+            'line-cap': 'round',
+            'line-join': 'round',
+          },
+          paint: {
+            'line-color': [
+              'case',
+              ['==', ['get', 'zoneKind'], 'iberian-orca'],
+              [
+                'case',
+                ['==', ['get', 'activeState'], 'active'],
+                '#D84F29',
+                '#B08B4B',
+              ],
+              [
+                'case',
+                ['==', ['get', 'isMandatoryForVessel'], true],
+                '#D84F29',
+                '#0E7490',
+              ],
+            ],
+            'line-width': 1.8,
+            'line-dasharray': [4, 2],
+            'line-opacity': [
+              'case',
+              ['==', ['get', 'activeState'], 'active'],
+              0.85,
+              0.68,
+            ],
+          },
+        });
+
         map.addSource(SEASONAL_GATES_SOURCE_ID, {
           type: 'geojson',
           data: seasonalGatesDataRef.current,
@@ -1224,82 +1300,7 @@ export default function VoyageCorridorMap({
           },
         });
 
-        // ── Marine Life & Advisories Overlay Sources & Layers (strictly BELOW route tracks & markers) ──
-        map.addSource(MARINE_ADVISORY_ZONES_SOURCE_ID, {
-          type: 'geojson',
-          data: marineAdvisoryZonesDataRef.current,
-        });
-        map.addLayer({
-          id: 'voyage-marine-advisory-fill',
-          type: 'fill',
-          source: MARINE_ADVISORY_ZONES_SOURCE_ID,
-          filter: ['!=', ['get', 'activeState'], 'inactive'],
-          layout: {
-            visibility: showMarineLifeRef.current ? 'visible' : 'none',
-          },
-          paint: {
-            'fill-color': [
-              'case',
-              ['==', ['get', 'zoneKind'], 'iberian-orca'],
-              [
-                'case',
-                ['==', ['get', 'activeState'], 'active'],
-                '#D84F29',
-                '#B08B4B',
-              ],
-              [
-                'case',
-                ['==', ['get', 'isMandatoryForVessel'], true],
-                '#D84F29',
-                '#0E7490',
-              ],
-            ],
-            'fill-opacity': [
-              'case',
-              ['==', ['get', 'activeState'], 'active'],
-              is3D ? 0.24 : 0.2,
-              is3D ? 0.14 : 0.1,
-            ],
-          },
-        });
-        map.addLayer({
-          id: 'voyage-marine-advisory-outline',
-          type: 'line',
-          source: MARINE_ADVISORY_ZONES_SOURCE_ID,
-          filter: ['!=', ['get', 'activeState'], 'inactive'],
-          layout: {
-            visibility: showMarineLifeRef.current ? 'visible' : 'none',
-            'line-cap': 'round',
-            'line-join': 'round',
-          },
-          paint: {
-            'line-color': [
-              'case',
-              ['==', ['get', 'zoneKind'], 'iberian-orca'],
-              [
-                'case',
-                ['==', ['get', 'activeState'], 'active'],
-                '#D84F29',
-                '#B08B4B',
-              ],
-              [
-                'case',
-                ['==', ['get', 'isMandatoryForVessel'], true],
-                '#D84F29',
-                '#0E7490',
-              ],
-            ],
-            'line-width': 1.8,
-            'line-dasharray': [4, 2],
-            'line-opacity': [
-              'case',
-              ['==', ['get', 'activeState'], 'active'],
-              0.85,
-              0.68,
-            ],
-          },
-        });
-
+        // ── Seasonal Whale Migration Corridors (thin line layer above currents/wind, strictly BELOW route tracks & markers) ──
         map.addSource(WHALE_CORRIDORS_SOURCE_ID, {
           type: 'geojson',
           data: whaleCorridorsDataRef.current,
@@ -1842,6 +1843,7 @@ export default function VoyageCorridorMap({
             'voyage-markers-circle',
             'voyage-weather-samples-circle',
             'voyage-active-line',
+            'voyage-whale-corridors-line',
           ]);
           if (higherHits.length > 0) return;
 
@@ -1883,6 +1885,7 @@ export default function VoyageCorridorMap({
             'voyage-markers-circle',
             'voyage-weather-samples-circle',
             'voyage-active-line',
+            'voyage-whale-corridors-line',
             'voyage-currents-line',
             'voyage-currents-arrows',
           ]);
@@ -1960,7 +1963,9 @@ export default function VoyageCorridorMap({
           }
 
           const safeWhalesHref =
-            typeof props.whalesHref === 'string' && props.whalesHref.startsWith('/')
+            typeof props.whalesHref === 'string' &&
+            props.whalesHref.startsWith('/') &&
+            !props.whalesHref.startsWith('//')
               ? props.whalesHref
               : '/whales';
           const linkEl = document.createElement('a');
@@ -1992,6 +1997,9 @@ export default function VoyageCorridorMap({
             'voyage-weather-samples-circle',
             'voyage-active-line',
             'voyage-whale-corridors-line',
+            'voyage-currents-line',
+            'voyage-currents-arrows',
+            'voyage-seasonal-gate-line',
           ]);
           if (higherHits.length > 0) return;
 
@@ -2050,7 +2058,9 @@ export default function VoyageCorridorMap({
           linksRow.className = 'pt-1 flex flex-wrap items-center gap-3';
 
           const safeWhalesHref =
-            typeof props.whalesHref === 'string' && props.whalesHref.startsWith('/')
+            typeof props.whalesHref === 'string' &&
+            props.whalesHref.startsWith('/') &&
+            !props.whalesHref.startsWith('//')
               ? props.whalesHref
               : '/whales';
           const whalesLink = document.createElement('a');
@@ -2062,7 +2072,8 @@ export default function VoyageCorridorMap({
 
           if (
             typeof props.playbookHref === 'string' &&
-            props.playbookHref.startsWith('/')
+            props.playbookHref.startsWith('/') &&
+            !props.playbookHref.startsWith('//')
           ) {
             const playbookLink = document.createElement('a');
             playbookLink.href = props.playbookHref;
@@ -2145,11 +2156,11 @@ export default function VoyageCorridorMap({
           'voyage-weather-samples-circle',
           'voyage-active-line',
           'voyage-whale-corridors-line',
-          'voyage-marine-advisory-outline',
-          'voyage-marine-advisory-fill',
           'voyage-currents-line',
           'voyage-currents-arrows',
           'voyage-seasonal-gate-line',
+          'voyage-marine-advisory-outline',
+          'voyage-marine-advisory-fill',
         ];
         for (const layerId of interactiveLayers) {
           map.on('mouseenter', layerId, () => {
@@ -2487,7 +2498,90 @@ export default function VoyageCorridorMap({
       return [Number(x.toFixed(1)), Number(y.toFixed(1))];
     };
 
-    return { width, height, project };
+    const buildLinePathD = (
+      segments: readonly (readonly number[][])[]
+    ): string => {
+      const maxJumpX = width * 0.5;
+      const subpaths: [number, number][][] = [];
+
+      for (const seg of segments) {
+        if (seg.length < 2) continue;
+        let current: [number, number][] = [];
+        let prevX: number | null = null;
+
+        for (const pt of seg) {
+          const [x, y] = project(pt[0], pt[1]);
+          if (prevX !== null && Math.abs(x - prevX) > maxJumpX) {
+            if (current.length >= 2) {
+              subpaths.push(current);
+            }
+            current = [[x, y]];
+          } else {
+            current.push([x, y]);
+          }
+          prevX = x;
+        }
+
+        if (current.length >= 2) {
+          subpaths.push(current);
+        }
+      }
+
+      const visibleCommands: string[] = [];
+      for (const sub of subpaths) {
+        let minX = Infinity;
+        let maxX = -Infinity;
+        let minY = Infinity;
+        let maxY = -Infinity;
+        for (const [x, y] of sub) {
+          if (x < minX) minX = x;
+          if (x > maxX) maxX = x;
+          if (y < minY) minY = y;
+          if (y > maxY) maxY = y;
+        }
+        if (maxX < 0 || minX > width || maxY < 0 || minY > height) {
+          continue;
+        }
+        visibleCommands.push(
+          sub.map(([x, y], i) => `${i === 0 ? 'M' : 'L'}${x},${y}`).join(' ')
+        );
+      }
+
+      return visibleCommands.join(' ');
+    };
+
+    const projectPolygonPoints = (ring: readonly number[][]): string | null => {
+      if (ring.length < 3) return null;
+      const maxJumpX = width * 0.5;
+      const projected: [number, number][] = ring.map((pt) =>
+        project(pt[0], pt[1])
+      );
+
+      let minX = Infinity;
+      let maxX = -Infinity;
+      let minY = Infinity;
+      let maxY = -Infinity;
+
+      for (let i = 0; i < projected.length; i++) {
+        const [x, y] = projected[i];
+        const [nx] = projected[(i + 1) % projected.length];
+        if (Math.abs(nx - x) > maxJumpX) {
+          return null;
+        }
+        if (x < minX) minX = x;
+        if (x > maxX) maxX = x;
+        if (y < minY) minY = y;
+        if (y > maxY) maxY = y;
+      }
+
+      if (maxX < 0 || minX > width || maxY < 0 || minY > height) {
+        return null;
+      }
+
+      return projected.map(([x, y]) => `${x},${y}`).join(' ');
+    };
+
+    return { width, height, project, buildLinePathD, projectPolygonPoints };
   }, [bounds]);
 
   const windStreamlineColor =
@@ -2780,13 +2874,8 @@ export default function VoyageCorridorMap({
                   .filter((f) => f.properties.isDangerous)
                   .map((feat, idx) => {
                     const ring = feat.geometry.coordinates[0] ?? [];
-                    if (ring.length < 3) return null;
-                    const pointsAttr = ring
-                      .map((pt) => {
-                        const [x, y] = svgFallbackProjection.project(pt[0], pt[1]);
-                        return `${x},${y}`;
-                      })
-                      .join(' ');
+                    const pointsAttr = svgFallbackProjection.projectPolygonPoints(ring);
+                    if (!pointsAttr) return null;
                     const strokeColor =
                       feat.properties.category === 'ice'
                         ? '#1B576E'
@@ -2807,6 +2896,36 @@ export default function VoyageCorridorMap({
                     );
                   })}
 
+              {/* SVG Fallback: Marine Life & Advisories Polygons (NARW Slow Zones & Iberian Orca Zones) */}
+              {showMarineLife &&
+                marineAdvisoryZonesData.features
+                  .filter((f) => f.properties.activeState !== 'inactive')
+                  .map((feat) => {
+                    const ring = feat.geometry.coordinates[0] ?? [];
+                    const pointsAttr = svgFallbackProjection.projectPolygonPoints(ring);
+                    if (!pointsAttr) return null;
+                    const strokeColor =
+                      feat.properties.zoneKind === 'iberian-orca'
+                        ? feat.properties.activeState === 'active'
+                          ? '#D84F29'
+                          : '#B08B4B'
+                        : feat.properties.isMandatoryForVessel
+                          ? '#D84F29'
+                          : '#0E7490';
+                    return (
+                      <polygon
+                        key={`mar-zone-${feat.properties.id}`}
+                        points={pointsAttr}
+                        fill={strokeColor}
+                        fillOpacity={feat.properties.activeState === 'active' ? 0.2 : 0.1}
+                        stroke={strokeColor}
+                        strokeWidth="1.4"
+                        strokeDasharray="4 2"
+                        strokeOpacity="0.8"
+                      />
+                    );
+                  })}
+
               {/* SVG Fallback: Seasonal Gate Corridors (BLOCKED / CAUTION) */}
               {showHazards &&
                 seasonalGatesData.features
@@ -2816,17 +2935,8 @@ export default function VoyageCorridorMap({
                       feat.geometry.type === 'LineString'
                         ? [feat.geometry.coordinates]
                         : feat.geometry.coordinates;
-                    const d = segments
-                      .filter((seg) => seg.length > 0)
-                      .map((seg) =>
-                        seg
-                          .map((pt, i) => {
-                            const [x, y] = svgFallbackProjection.project(pt[0], pt[1]);
-                            return `${i === 0 ? 'M' : 'L'}${x},${y}`;
-                          })
-                          .join(' ')
-                      )
-                      .join(' ');
+                    const d = svgFallbackProjection.buildLinePathD(segments);
+                    if (!d) return null;
                     return (
                       <path
                         key={`gate-${idx}`}
@@ -2847,17 +2957,8 @@ export default function VoyageCorridorMap({
                     feat.geometry.type === 'LineString'
                       ? [feat.geometry.coordinates]
                       : feat.geometry.coordinates;
-                  const d = segments
-                    .filter((seg) => seg.length > 0)
-                    .map((seg) =>
-                      seg
-                        .map((pt, i) => {
-                          const [x, y] = svgFallbackProjection.project(pt[0], pt[1]);
-                          return `${i === 0 ? 'M' : 'L'}${x},${y}`;
-                        })
-                        .join(' ')
-                    )
-                    .join(' ');
+                  const d = svgFallbackProjection.buildLinePathD(segments);
+                  if (!d) return null;
                   const isArrow = feat.properties.kind === 'arrow';
                   return (
                     <path
@@ -2899,41 +3000,6 @@ export default function VoyageCorridorMap({
                   );
                 })}
 
-              {/* SVG Fallback: Marine Life & Advisories Polygons (NARW Slow Zones & Iberian Orca Zones) */}
-              {showMarineLife &&
-                marineAdvisoryZonesData.features
-                  .filter((f) => f.properties.activeState !== 'inactive')
-                  .map((feat) => {
-                    const ring = feat.geometry.coordinates[0] ?? [];
-                    if (ring.length < 3) return null;
-                    const pointsAttr = ring
-                      .map((pt) => {
-                        const [x, y] = svgFallbackProjection.project(pt[0], pt[1]);
-                        return `${x},${y}`;
-                      })
-                      .join(' ');
-                    const strokeColor =
-                      feat.properties.zoneKind === 'iberian-orca'
-                        ? feat.properties.activeState === 'active'
-                          ? '#D84F29'
-                          : '#B08B4B'
-                        : feat.properties.isMandatoryForVessel
-                          ? '#D84F29'
-                          : '#0E7490';
-                    return (
-                      <polygon
-                        key={`mar-zone-${feat.properties.id}`}
-                        points={pointsAttr}
-                        fill={strokeColor}
-                        fillOpacity={feat.properties.activeState === 'active' ? 0.2 : 0.1}
-                        stroke={strokeColor}
-                        strokeWidth="1.4"
-                        strokeDasharray="4 2"
-                        strokeOpacity="0.8"
-                      />
-                    );
-                  })}
-
               {/* SVG Fallback: Seasonal Whale Migration Corridors */}
               {showMarineLife &&
                 whaleCorridorsData.features
@@ -2943,17 +3009,8 @@ export default function VoyageCorridorMap({
                       feat.geometry.type === 'LineString'
                         ? [feat.geometry.coordinates]
                         : feat.geometry.coordinates;
-                    const d = segments
-                      .filter((seg) => seg.length > 0)
-                      .map((seg) =>
-                        seg
-                          .map((pt, i) => {
-                            const [x, y] = svgFallbackProjection.project(pt[0], pt[1]);
-                            return `${i === 0 ? 'M' : 'L'}${x},${y}`;
-                          })
-                          .join(' ')
-                      )
-                      .join(' ');
+                    const d = svgFallbackProjection.buildLinePathD(segments);
+                    if (!d) return null;
                     return (
                       <path
                         key={`whale-cor-${feat.properties.id}`}
