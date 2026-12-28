@@ -33,12 +33,49 @@ const PASSAGE_WATCH_TIMEOUT_MS = 8000;
 export const DETERIORATING_GUST_THRESHOLD_KTS = 30;
 export const DETERIORATING_WAVE_THRESHOLD_FT = 10;
 
-const OPEN_METEO_ISO_TIME_REGEX = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/;
+const OPEN_METEO_ISO_TIME_REGEX =
+  /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2})(?:\.\d{1,3})?)?(?:Z|([+-])(\d{2}):(\d{2}))?$/;
 
 function isValidOpenMeteoIsoTime(value: unknown): value is string {
+  if (typeof value !== 'string') return false;
+  const match = OPEN_METEO_ISO_TIME_REGEX.exec(value);
+  if (!match) return false;
+
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const hour = Number(match[4]);
+  const minute = Number(match[5]);
+  const second = match[6] !== undefined ? Number(match[6]) : 0;
+
+  if (
+    month < 1 ||
+    month > 12 ||
+    day < 1 ||
+    day > 31 ||
+    hour < 0 ||
+    hour > 23 ||
+    minute < 0 ||
+    minute > 59 ||
+    second < 0 ||
+    second > 59
+  ) {
+    return false;
+  }
+
+  if (match[8] !== undefined || match[9] !== undefined) {
+    const tzHour = Number(match[8]);
+    const tzMinute = Number(match[9]);
+    if (tzHour < 0 || tzHour > 23 || tzMinute < 0 || tzMinute > 59) {
+      return false;
+    }
+  }
+
+  const utcCheck = new Date(Date.UTC(year, month - 1, day, hour, minute, second));
   return (
-    typeof value === 'string' &&
-    OPEN_METEO_ISO_TIME_REGEX.test(value) &&
+    utcCheck.getUTCFullYear() === year &&
+    utcCheck.getUTCMonth() + 1 === month &&
+    utcCheck.getUTCDate() === day &&
     Number.isFinite(Date.parse(value))
   );
 }

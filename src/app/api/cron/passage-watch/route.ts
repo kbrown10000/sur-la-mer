@@ -25,6 +25,11 @@ function sanitizeCronErrorMessage(raw: string): string {
       /\b(?:[a-z0-9-]+\.)+[a-z]{2,}(?::\d{1,5})?\/[^\s"'<>)]+/gi,
       '[redacted-url]'
     )
+    .replace(
+      /\b(?:\d{1,3}\.){3}\d{1,3}(?::\d{1,5})?\/[^\s"'<>)]+/gi,
+      '[redacted-url]'
+    )
+    .replace(/\blocalhost(?::\d{1,5})?\/[^\s"'<>)]+/gi, '[redacted-url]')
     .replace(/\/Feed\/Share\/[^\s"'<>)]+/gi, '[redacted-url]');
   return redactTrackerSyncStatus(preScrubbed);
 }

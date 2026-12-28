@@ -455,7 +455,7 @@ describe('Phase 6 — Vercel Cron, Passage Watch, & Dispatch Cards', () => {
       expect(garminCfg?.lastSyncStatus).not.toContain('share.garmin.com');
       expect(garminCfg?.lastSyncStatus).not.toContain('/Feed/Share/');
 
-      // Standalone redaction of bare /Feed/Share/ path and standalone vessel_mmsi token
+      // Standalone redaction of bare /Feed/Share/ path, standalone vessel_mmsi token, and scheme-less IPv4/localhost paths
       const barePathRedacted = redactTrackerSyncStatus(
         'Proxy failed at /Feed/Share/BARE-TOKEN-777 for vessel_mmsi 368999999'
       );
@@ -463,6 +463,15 @@ describe('Phase 6 — Vercel Cron, Passage Watch, & Dispatch Cards', () => {
       expect(barePathRedacted).not.toContain('368999999');
       expect(barePathRedacted).toContain('[redacted-url]');
       expect(barePathRedacted).toContain('[redacted-mmsi]');
+
+      const ipv4Redacted = redactTrackerSyncStatus(
+        'Upstream timeout contacting 10.20.30.40:8443/secret/path and localhost:8080/internal/path'
+      );
+      expect(ipv4Redacted).not.toContain('10.20.30.40');
+      expect(ipv4Redacted).not.toContain('secret/path');
+      expect(ipv4Redacted).not.toContain('localhost:8080');
+      expect(ipv4Redacted).not.toContain('internal/path');
+      expect(ipv4Redacted).toContain('[redacted-url]');
     });
 
     it('prevents concurrent Supabase TOCTOU duplicate advisory inserts and does not poison dedupeSet on transient DB errors', async () => {
@@ -618,20 +627,26 @@ describe('Phase 6 — Vercel Cron, Passage Watch, & Dispatch Cards', () => {
       expect(insertedRows).toHaveLength(2);
     });
 
-    it('degrades cleanly to CLIMATOLOGY when Open-Meteo hourly.time contains non-ISO or invalid timestamps', async () => {
+    it('degrades cleanly to CLIMATOLOGY on invalid or impossible calendar rollover timestamps while accepting valid leap days', async () => {
       const invalidTimelines = [
         new Array(48).fill('not-a-valid-date'),
         new Array(48).fill('2027-99-99T99:99'),
+        new Array(48).fill('2026-02-31T12:00'),
+        new Array(48).fill('2026-04-31T12:00'),
+        new Array(48).fill('2026-02-29T12:00'),
+        new Array(48).fill('2026-02-28T25:00'),
+        new Array(48).fill('2026-02-28T12:00+25:00'),
       ];
 
       for (const badTimeline of invalidTimelines) {
+        // Use storm wind/gust values so any silent V8 Date.parse rollover would falsely emit NO_GO/deteriorating=true
         const badForecast = Array.from({ length: 5 }, () => ({
           hourly: {
             time: badTimeline,
-            wind_speed_10m: new Array(48).fill(14),
+            wind_speed_10m: new Array(48).fill(34),
             wind_direction_10m: new Array(48).fill(310),
-            wind_gusts_10m: new Array(48).fill(18),
-            pressure_msl: new Array(48).fill(1018),
+            wind_gusts_10m: new Array(48).fill(44),
+            pressure_msl: new Array(48).fill(990),
           },
         }));
 
@@ -648,13 +663,65 @@ describe('Phase 6 — Vercel Cron, Passage Watch, & Dispatch Cards', () => {
         });
 
         expect(outcome.ok).toBe(true);
-        expect(outcome.weatherWatch.bestRating).toBe('CLIMATOLOGY');
+        expect(
+          outcome.weatherWatch.bestRating,
+          `Expected CLIMATOLOGY for ${badTimeline[0]}`
+        ).toBe('CLIMATOLOGY');
         expect(outcome.weatherWatch.deteriorating).toBe(false);
         expect(outcome.weatherWatch.advisoryPublished).toBe(false);
         expect(outcome.weatherWatch.upstreamError).toBe(
           'Malformed Open-Meteo hourly timeline'
         );
       }
+
+      // Valid leap day (2028-02-29T12:00) must be accepted and evaluated as a live forecast
+      const leapStartMs = Date.UTC(2028, 1, 29, 12, 0, 0);
+      const leapTimeline = Array.from({ length: 48 }, (_, i) =>
+        new Date(leapStartMs + i * 3600 * 1000).toISOString().slice(0, 16)
+      );
+      expect(leapTimeline[0]).toBe('2028-02-29T12:00');
+
+      const leapForecast = Array.from({ length: 5 }, () => ({
+        hourly: {
+          time: leapTimeline,
+          wind_speed_10m: new Array(48).fill(14),
+          wind_direction_10m: new Array(48).fill(310),
+          wind_gusts_10m: new Array(48).fill(18),
+          pressure_msl: new Array(48).fill(1018),
+        },
+      }));
+      const leapMarine = Array.from({ length: 5 }, () => ({
+        hourly: {
+          time: leapTimeline,
+          wave_height: new Array(48).fill(1.1),
+          wave_direction: new Array(48).fill(310),
+          wave_period: new Array(48).fill(11),
+          swell_wave_height: new Array(48).fill(0.9),
+          swell_wave_direction: new Array(48).fill(305),
+          swell_wave_period: new Array(48).fill(12),
+        },
+      }));
+
+      const leapMockFetch = vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input);
+        if (url.includes('marine-api.open-meteo.com')) {
+          return new Response(JSON.stringify(leapMarine), { status: 200 });
+        }
+        return new Response(JSON.stringify(leapForecast), { status: 200 });
+      }) as unknown as typeof fetch;
+
+      const leapOutcome = await runPassageWeatherWatch({
+        supabase: null,
+        voyageId: 'sb-to-amalfi-2027',
+        corridorId: 'sb-to-cabo',
+        dryRun: true,
+        fetchImpl: leapMockFetch,
+      });
+
+      expect(leapOutcome.ok).toBe(true);
+      expect(leapOutcome.weatherWatch.upstreamError).toBeUndefined();
+      expect(leapOutcome.weatherWatch.bestRating).not.toBe('CLIMATOLOGY');
+      expect(leapOutcome.weatherWatch.deteriorating).toBe(false);
     });
   });
 
