@@ -4,6 +4,7 @@ import React, { useState, Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import CasualLegSignupBoard from '@/components/join/CasualLegSignupBoard';
+import CrewLogisticsHub from '@/components/join/CrewLogisticsHub';
 import RsvpForm from '@/components/join/RsvpForm';
 import LiveRosterBoard from '@/components/join/LiveRosterBoard';
 import KevinInviteQuote from '@/components/shared/KevinInviteQuote';
@@ -306,6 +307,17 @@ function JoinPortalContent() {
             <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
           </Link>
         </div>
+
+        {/* 4b. Crew-Gated Logistics Hub (Berth Allocator, Flight Tracker & Qualifications) */}
+        <CrewLogisticsHub
+          voyageId={activeVoyageInfo?.id ?? voyageParam ?? undefined}
+          voyageTitle={activeVoyageInfo?.title}
+          initialLegNumber={
+            legParam && /^\d+$/.test(legParam)
+              ? Math.max(1, Number.parseInt(legParam, 10))
+              : 1
+          }
+        />
 
         {/* 5. Live Public Ship's Manifest */}
         <section id="live-manifest-section" className="scroll-mt-[calc(var(--nav-height)+24px)]">

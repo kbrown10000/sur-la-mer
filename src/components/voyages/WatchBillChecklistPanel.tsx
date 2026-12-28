@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link';
 import {
   AlertTriangle,
+  Award,
   CheckSquare,
   ChevronDown,
   Clock,
@@ -55,6 +56,16 @@ import {
   isMultiDayOffshoreLeg,
   sanitizeWatchBillConfig,
 } from '@/lib/watch-bill';
+import {
+  scoreCrewMemberForWatch,
+  scoreQualificationRecord,
+  suggestWatchBillOrder,
+} from '@/lib/crew-qualifications';
+import {
+  SAILING_CERT_CATALOG,
+  type CrewLogisticsApiResponse,
+  type CrewQualificationRecord,
+} from '@/types/crew-logistics';
 import type { LegRegistrationRecord } from '@/types/crew';
 import type {
   MaintenanceApiResponse,
@@ -71,6 +82,10 @@ import type {
 } from '@/types/readiness';
 import type { VoyageScenario, VoyageTimelineResult } from '@/types/routing';
 import type { VesselEnvelope } from '@/types/yacht';
+
+const CERT_SHORT_LABEL_MAP = new Map(
+  SAILING_CERT_CATALOG.map((c) => [c.code, c.shortLabel])
+);
 
 export interface ReadinessDraftSnapshot {
   voyageId: string;
@@ -218,6 +233,11 @@ export default function WatchBillChecklistPanel({
   >([]);
   const [rosterLoading, setRosterLoading] = useState<boolean>(false);
 
+  // Crew-gated qualifications for Watch Captain auto-suggestions (NEVER fetched for guests)
+  const [crewQualifications, setCrewQualifications] = useState<
+    CrewQualificationRecord[]
+  >([]);
+
   // Live vessel maintenance & critical spares readiness alerts (/api/yacht/maintenance)
   const [maintenanceAlerts, setMaintenanceAlerts] = useState<
     MaintenanceReadinessAlert[]
@@ -237,6 +257,7 @@ export default function WatchBillChecklistPanel({
   // Monotonic sequence refs, sequential mutation queue, and active AbortControllers
   const voyageLoadSeqRef = useRef<number>(0);
   const rosterLoadSeqRef = useRef<number>(0);
+  const logisticsLoadSeqRef = useRef<number>(0);
   const mutationSeqRef = useRef<number>(0);
   const activeVoyageIdRef = useRef<string>(baseVoyageId);
   activeVoyageIdRef.current = baseVoyageId;
@@ -630,6 +651,55 @@ export default function WatchBillChecklistPanel({
 
     return () => controller.abort();
   }, [baseVoyageId, canSyncRemote, activeLegNumber]);
+
+  // Load crew qualifications for Watch Captain suggestions ONLY when signed in (ZERO requests for guests)
+  useEffect(() => {
+    const seq = ++logisticsLoadSeqRef.current;
+    const controller = new AbortController();
+
+    if (!crewId || !canSyncRemote || activeLegNumber < 1 || isBrowserOffline()) {
+      setCrewQualifications([]);
+      return () => controller.abort();
+    }
+
+    fetch(
+      `/api/crew/logistics?voyageId=${encodeURIComponent(
+        baseVoyageId
+      )}&leg=${activeLegNumber}`,
+      {
+        signal: controller.signal,
+        cache: 'no-store',
+      }
+    )
+      .then((res) =>
+        res.ok ? (res.json() as Promise<CrewLogisticsApiResponse>) : null
+      )
+      .then((data) => {
+        if (controller.signal.aborted || seq !== logisticsLoadSeqRef.current) {
+          return;
+        }
+        if (data?.success && Array.isArray(data.qualifications)) {
+          setCrewQualifications(data.qualifications);
+        } else {
+          setCrewQualifications([]);
+        }
+      })
+      .catch(() => {
+        if (!controller.signal.aborted && seq === logisticsLoadSeqRef.current) {
+          setCrewQualifications([]);
+        }
+      });
+
+    return () => controller.abort();
+  }, [crewId, baseVoyageId, canSyncRemote, activeLegNumber]);
+
+  const watchCaptainSuggestion = useMemo(() => {
+    if (!crewId || crewQualifications.length === 0) return null;
+    const scoredRecords = crewQualifications.map((q) =>
+      scoreQualificationRecord(q)
+    );
+    return suggestWatchBillOrder(scoredRecords);
+  }, [crewId, crewQualifications]);
 
   // Eligible watchstanding crew from /api/legs/registrations
   const eligibleRosterNames = useMemo(() => {
@@ -1397,6 +1467,70 @@ export default function WatchBillChecklistPanel({
     });
   }, [eligibleRosterNames, activeWatchConfig, commitWatchConfigUpdate]);
 
+  const handleAutoOrderWatchCaptains = useCallback(() => {
+    if (!crew || crewQualifications.length === 0) return;
+
+    const qualByName = new Map<string, CrewQualificationRecord>();
+    for (const q of crewQualifications) {
+      qualByName.set(q.displayName.trim().toLowerCase(), q);
+      qualByName.set(q.handle.trim().toLowerCase(), q);
+    }
+
+    const combinedCandidates = [];
+    const seen = new Set<string>();
+
+    // First include every active watchstander (enriched with submitted quals if present)
+    for (const name of activeWatchConfig.watchstanders) {
+      const lower = name.trim().toLowerCase();
+      if (!lower || seen.has(lower)) continue;
+      seen.add(lower);
+      const matched = qualByName.get(lower);
+      if (matched) {
+        combinedCandidates.push(scoreQualificationRecord(matched));
+      } else {
+        const isDefaultCoSkipper = DEFAULT_WATCHSTANDERS.some(
+          (d) => d.toLowerCase() === lower
+        );
+        combinedCandidates.push(
+          scoreCrewMemberForWatch({
+            displayName: name,
+            isSkipper: isDefaultCoSkipper,
+          })
+        );
+      }
+    }
+
+    // Add any qualified crew not yet on the watch bill (up to 8 watchstanders total)
+    for (const q of crewQualifications) {
+      if (combinedCandidates.length >= 8) break;
+      const lower = q.displayName.trim().toLowerCase();
+      if (seen.has(lower)) continue;
+      seen.add(lower);
+      combinedCandidates.push(scoreQualificationRecord(q));
+    }
+
+    const suggestion = suggestWatchBillOrder(combinedCandidates);
+    const ordered = suggestion.orderedNames.slice(0, 8);
+    if (ordered.length < 2) {
+      for (const fallbackName of DEFAULT_WATCHSTANDERS) {
+        if (
+          ordered.length < 2 &&
+          !ordered.some((n) => n.toLowerCase() === fallbackName.toLowerCase())
+        ) {
+          ordered.push(fallbackName);
+        }
+      }
+    }
+
+    void commitWatchConfigUpdate({
+      ...activeWatchConfig,
+      watchstanders: ordered,
+    });
+    setStatusMessage(
+      'Watch bill re-ordered with strongest Watch Captains paired across alternating watches.'
+    );
+  }, [crew, crewQualifications, activeWatchConfig, commitWatchConfigUpdate]);
+
   const handleAddWatchstander = useCallback(
     (e: React.FormEvent) => {
       e.preventDefault();
@@ -1892,6 +2026,81 @@ export default function WatchBillChecklistPanel({
                 <span>Include &quot;Maybe&quot; Crew</span>
               </button>
             </div>
+
+            {/* Crew-Gated Suggested Watch Captains Strip (ZERO private data rendered for guests) */}
+            {crew && watchCaptainSuggestion && watchCaptainSuggestion.rankedCandidates.length > 0 && (
+              <div className="rounded-xl border border-[#C39F58] bg-[#FAFBF4] p-3 space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    <Award className="h-4 w-4 text-[#8C6B2C] shrink-0" aria-hidden="true" />
+                    <span className="font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-[#6E521F]">
+                      Suggested Watch Captains ({watchCaptainSuggestion.suggestedWatchCaptains.length})
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleAutoOrderWatchCaptains}
+                    className="inline-flex min-h-[44px] sm:min-h-[32px] items-center gap-1.5 rounded-full bg-[#09384E] hover:bg-[#1B576E] px-3 py-1 font-mono text-[10px] font-bold uppercase tracking-[0.08em] text-[#FAFBF4] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E]"
+                  >
+                    <ShieldCheck className="h-3.5 w-3.5 text-[#C39F58]" aria-hidden="true" />
+                    <span>Auto-Order Watch Captains</span>
+                  </button>
+                </div>
+
+                <div className="flex flex-wrap gap-1.5">
+                  {watchCaptainSuggestion.rankedCandidates.slice(0, 6).map((cand) => {
+                    const topCert = cand.certifications[0]
+                      ? CERT_SHORT_LABEL_MAP.get(cand.certifications[0])
+                      : null;
+                    return (
+                      <span
+                        key={cand.crewId ?? cand.displayName}
+                        className={`inline-flex flex-wrap items-center gap-1 rounded-lg border px-2 py-1 text-[11px] ${
+                          cand.tier === 'watch-captain'
+                            ? 'border-[#09384E] bg-[#E3F0F0]/70 text-[#09384E] font-bold'
+                            : 'border-[#D4D7C5] bg-[#F2F4E7] text-[#2D4E5E] font-medium'
+                        }`}
+                      >
+                        <span>{cand.displayName}</span>
+                        <span className="rounded bg-[#09384E] px-1.5 py-0.5 font-mono text-[9px] font-bold uppercase text-[#FAFBF4] tabular-nums">
+                          {cand.tierLabel} · {cand.score}
+                        </span>
+                        {topCert && (
+                          <span className="font-mono text-[9px] text-[#53717F]">
+                            {topCert}
+                          </span>
+                        )}
+                        {cand.safetyBadges.map((badge) => (
+                          <span
+                            key={badge}
+                            className="rounded border border-[#D4D7C5] bg-[#FAFBF4] px-1 py-0.5 font-mono text-[9px] font-bold text-[#1B7A5E]"
+                          >
+                            {badge}
+                          </span>
+                        ))}
+                      </span>
+                    );
+                  })}
+                </div>
+
+                {watchCaptainSuggestion.coverageAdvisories.length > 0 && (
+                  <div className="space-y-1 pt-1 border-t border-[#E5E7D8]">
+                    {watchCaptainSuggestion.coverageAdvisories.map((adv) => (
+                      <p
+                        key={adv}
+                        className="flex items-start gap-1.5 text-[11px] text-[#6E521F]"
+                      >
+                        <AlertTriangle
+                          className="h-3.5 w-3.5 shrink-0 text-[#D84F29] mt-0.5"
+                          aria-hidden="true"
+                        />
+                        <span>{adv}</span>
+                      </p>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
 
             {/* Active Watchstander Chips + Add Custom Watchstander */}
             <div className="space-y-2 pt-1 border-t border-[#D4D7C5]">
