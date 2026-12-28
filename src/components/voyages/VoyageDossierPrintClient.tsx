@@ -30,6 +30,7 @@ import {
   Waves,
   WifiOff,
   Wind,
+  Wrench,
 } from 'lucide-react';
 import {
   getVerdictBadgeClasses,
@@ -45,6 +46,7 @@ import {
   type AnchorageFitVerdict,
 } from '@/lib/anchorage-suitability';
 import { computeVoyageTimeline } from '@/lib/layover-engine';
+import { sanitizeMaintenanceReadinessAlerts } from '@/lib/maintenance-math';
 import {
   generateMultiLegFloatPlanText,
   generateMultiLegVoyageGpx,
@@ -74,6 +76,10 @@ import {
 import type { AnchorageProfile } from '@/types/anchorage-profile';
 import { sanitizeWatchBillConfig } from '@/lib/watch-bill';
 import type { VoyageBudgetOptions } from '@/types/budget';
+import type {
+  MaintenanceApiResponse,
+  MaintenanceReadinessAlert,
+} from '@/types/maintenance';
 import type { PlannerAnchorage } from '@/types/planner';
 import type {
   ChecklistItemStatus,
@@ -258,6 +264,9 @@ export default function VoyageDossierPrintClient({
   const [customChecklistItems, setCustomChecklistItems] = useState<
     CustomReadinessItem[] | undefined
   >(undefined);
+  const [maintenanceAlerts, setMaintenanceAlerts] = useState<
+    MaintenanceReadinessAlert[] | undefined
+  >(undefined);
   const [loadedOfflinePack, setLoadedOfflinePack] =
     useState<VoyageOfflineFieldPack | null>(null);
   const [draftNotice, setDraftNotice] = useState<string | null>(null);
@@ -266,6 +275,7 @@ export default function VoyageDossierPrintClient({
   >(offlinePackId || draftKey ? 'pending' : 'none');
   const draftProvidedPinsRef = useRef<boolean>(false);
   const draftProvidedReadinessRef = useRef<boolean>(false);
+  const draftProvidedMaintenanceRef = useRef<boolean>(false);
   const [remoteLoading, setRemoteLoading] = useState<boolean>(
     Boolean(!offlinePackId && needsRemoteScenarioFetch && scenarioParam)
   );
@@ -284,6 +294,7 @@ export default function VoyageDossierPrintClient({
     const controller = new AbortController();
     draftProvidedPinsRef.current = false;
     draftProvidedReadinessRef.current = false;
+    draftProvidedMaintenanceRef.current = false;
     setLoadedOfflinePack(null);
 
     const urlSearchParams =
@@ -311,7 +322,17 @@ export default function VoyageDossierPrintClient({
       setWatchBillConfig(pack.watchBillConfig);
       setChecklistStatus(pack.checklistStatus);
       setCustomChecklistItems(pack.customChecklistItems);
+      setMaintenanceAlerts(
+        pack.maintenanceAlerts
+          ? sanitizeMaintenanceReadinessAlerts(pack.maintenanceAlerts)
+          : pack.dossier?.watchBillAndReadiness?.maintenanceAlerts
+            ? sanitizeMaintenanceReadinessAlerts(
+                pack.dossier.watchBillAndReadiness.maintenanceAlerts
+              )
+            : []
+      );
       draftProvidedReadinessRef.current = true;
+      draftProvidedMaintenanceRef.current = true;
       setLoadedOfflinePack(pack);
       setDraftNotice(null);
       setDraftStatus('loaded');
@@ -363,6 +384,14 @@ export default function VoyageDossierPrintClient({
         setWatchBillConfig(loaded.watchBillConfig);
         setChecklistStatus(loaded.checklistStatus);
         setCustomChecklistItems(loaded.customChecklistItems);
+        if (Array.isArray(loaded.maintenanceAlerts) && loaded.maintenanceAlerts.length > 0) {
+          setMaintenanceAlerts(
+            sanitizeMaintenanceReadinessAlerts(loaded.maintenanceAlerts)
+          );
+          draftProvidedMaintenanceRef.current = true;
+        } else {
+          setMaintenanceAlerts(undefined);
+        }
         draftProvidedReadinessRef.current = Boolean(
           loaded.watchBillConfig ||
             loaded.checklistStatus ||
@@ -380,12 +409,14 @@ export default function VoyageDossierPrintClient({
       setWatchBillConfig(undefined);
       setChecklistStatus(undefined);
       setCustomChecklistItems(undefined);
+      setMaintenanceAlerts(undefined);
     } else {
       setDraftStatus('none');
       setBudgetOptions(undefined);
       setWatchBillConfig(undefined);
       setChecklistStatus(undefined);
       setCustomChecklistItems(undefined);
+      setMaintenanceAlerts(undefined);
     }
 
     const missingDraftFallbackMessage =
@@ -620,6 +651,33 @@ export default function VoyageDossierPrintClient({
     return () => controller.abort();
   }, [baseVoyageId, scenario.id, draftStatus]);
 
+  // Hydrate live Ship Maintenance Log & Spares Ledger alerts when online & not provided by draft/offline pack
+  useEffect(() => {
+    if (isBrowserOffline()) return;
+    if (draftStatus === 'pending') return;
+    if (draftStatus === 'loaded' && draftProvidedMaintenanceRef.current) return;
+
+    const controller = new AbortController();
+    fetch('/api/yacht/maintenance', {
+      signal: controller.signal,
+      cache: 'no-store',
+    })
+      .then((res) =>
+        res.ok ? (res.json() as Promise<MaintenanceApiResponse>) : null
+      )
+      .then((data) => {
+        if (controller.signal.aborted || !data?.success) return;
+        setMaintenanceAlerts(
+          sanitizeMaintenanceReadinessAlerts(data.readinessAlerts ?? [])
+        );
+      })
+      .catch(() => {
+        // Silent offline fallback
+      });
+
+    return () => controller.abort();
+  }, [draftStatus]);
+
   const vessel = useMemo(() => getVesselProfileByKey(vesselKey), [vesselKey]);
 
   const timeline = useMemo(
@@ -658,6 +716,7 @@ export default function VoyageDossierPrintClient({
           watchBillConfig,
           checklistStatus,
           customChecklistItems,
+          maintenanceAlerts,
         }
       ),
     [
@@ -670,6 +729,7 @@ export default function VoyageDossierPrintClient({
       watchBillConfig,
       checklistStatus,
       customChecklistItems,
+      maintenanceAlerts,
     ]
   );
 
@@ -2372,6 +2432,37 @@ export default function VoyageDossierPrintClient({
                   {dossier.watchBillAndReadiness.completionPct}% Signed Off
                 </span>
               </div>
+
+              {dossier.watchBillAndReadiness.maintenanceAlerts.length > 0 && (
+                <div
+                  data-testid="dossier-maintenance-alerts-banner"
+                  className="rounded-xl border border-[#D84F29]/45 bg-[#D84F29]/5 px-3.5 py-2.5 flex items-start gap-2.5 print-avoid-break"
+                >
+                  <Wrench
+                    className="h-4 w-4 text-[#D84F29] shrink-0 mt-0.5"
+                    aria-hidden="true"
+                  />
+                  <div className="min-w-0 flex-1 text-xs print:text-[10px] text-[#09384E]">
+                    <p className="font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-[#BD3F1D]">
+                      Ship Maintenance Log &amp; Spares Ledger Flags (
+                      {dossier.watchBillAndReadiness.maintenanceAlerts.length}{' '}
+                      Required)
+                    </p>
+                    <p className="mt-0.5 text-[#2D4E5E]">
+                      Overdue interval services and low/out offshore-critical spares
+                      are automatically merged into the T-14d and T-48h buckets
+                      below. Log completed work on{' '}
+                      <Link
+                        href="/yacht#systems-checklist"
+                        className="font-bold text-[#1B576E] underline underline-offset-2 print:no-underline"
+                      >
+                        /yacht#systems-checklist
+                      </Link>{' '}
+                      prior to cast-off.
+                    </p>
+                  </div>
+                </div>
+              )}
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                 {COUNTDOWN_BUCKETS.map((bucket) => {

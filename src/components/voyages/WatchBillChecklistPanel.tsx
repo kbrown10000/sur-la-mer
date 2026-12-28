@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import Link from 'next/link';
 import {
   AlertTriangle,
   CheckSquare,
@@ -19,12 +20,14 @@ import {
   UserCheck,
   UserPlus,
   Users,
+  Wrench,
   X,
 } from 'lucide-react';
 import HorizontalScrollRail from '@/components/shared/HorizontalScrollRail';
 import { useCrew } from '@/components/crew/CrewProvider';
 import { CORRIDOR_EDGE_MAP } from '@/data/network/corridors';
 import { NAV_NODE_MAP } from '@/data/network/nodes';
+import { sanitizeMaintenanceReadinessAlerts } from '@/lib/maintenance-math';
 import type { VoyageRegulatoryLedger } from '@/lib/regulatory-ledger';
 import {
   enqueueOfflineMutation,
@@ -54,6 +57,11 @@ import {
 } from '@/lib/watch-bill';
 import type { LegRegistrationRecord } from '@/types/crew';
 import type {
+  MaintenanceApiResponse,
+  MaintenanceReadinessAlert,
+  MaintenanceReadinessSummary,
+} from '@/types/maintenance';
+import type {
   ChecklistItemStatus,
   CountdownBucket,
   CustomReadinessItem,
@@ -69,6 +77,7 @@ export interface ReadinessDraftSnapshot {
   watchBillConfig: WatchBillConfig;
   checklistStatus: Record<string, ChecklistItemStatus>;
   customChecklistItems: CustomReadinessItem[];
+  maintenanceAlerts?: MaintenanceReadinessAlert[];
   hasCustomReadiness: boolean;
 }
 
@@ -209,6 +218,13 @@ export default function WatchBillChecklistPanel({
   >([]);
   const [rosterLoading, setRosterLoading] = useState<boolean>(false);
 
+  // Live vessel maintenance & critical spares readiness alerts (/api/yacht/maintenance)
+  const [maintenanceAlerts, setMaintenanceAlerts] = useState<
+    MaintenanceReadinessAlert[]
+  >([]);
+  const [maintenanceSummary, setMaintenanceSummary] =
+    useState<MaintenanceReadinessSummary | null>(null);
+
   // Form inputs & async feedback
   const [newWatchstanderName, setNewWatchstanderName] = useState<string>('');
   const [customBucket, setCustomBucket] = useState<CountdownBucket>('T-48h');
@@ -274,9 +290,10 @@ export default function WatchBillChecklistPanel({
         timeline,
         ledger,
         vessel,
-        customItems
+        customItems,
+        maintenanceAlerts
       ),
-    [scenario, timeline, ledger, vessel, customItems]
+    [scenario, timeline, ledger, vessel, customItems, maintenanceAlerts]
   );
 
   const readinessSummary = useMemo(
@@ -641,6 +658,34 @@ export default function WatchBillChecklistPanel({
     return names;
   }, [legRegistrations, activeWatchConfig.includeMaybeCrew]);
 
+  // Non-blocking fetch of live Ship Maintenance Log & Spares Ledger readiness alerts
+  useEffect(() => {
+    if (isBrowserOffline()) return;
+    const controller = new AbortController();
+    fetch('/api/yacht/maintenance', {
+      signal: controller.signal,
+      cache: 'no-store',
+    })
+      .then((res) =>
+        res.ok ? (res.json() as Promise<MaintenanceApiResponse>) : null
+      )
+      .then((data) => {
+        if (controller.signal.aborted || !data?.success) return;
+        const sanitized = sanitizeMaintenanceReadinessAlerts(
+          data.readinessAlerts ?? []
+        );
+        setMaintenanceAlerts(sanitized);
+        if (data.summary) {
+          setMaintenanceSummary(data.summary);
+        }
+      })
+      .catch(() => {
+        // Offline or network error: keep panel non-blocking
+      });
+
+    return () => controller.abort();
+  }, [offlineSyncVersion]);
+
   // Notify parent VoyageModelerClient so Printable Dossier always serializes latest state
   useEffect(() => {
     if (!onReadinessChange || hydratedVoyageId !== baseVoyageId) return;
@@ -663,6 +708,7 @@ export default function WatchBillChecklistPanel({
       },
       checklistStatus,
       customChecklistItems: customItems,
+      maintenanceAlerts,
       hasCustomReadiness,
     });
   }, [
@@ -676,6 +722,7 @@ export default function WatchBillChecklistPanel({
     defaultLegNumber,
     checklistStatus,
     customItems,
+    maintenanceAlerts,
   ]);
 
   const persistLocalVoyageBlob = useCallback(
@@ -2113,6 +2160,54 @@ export default function WatchBillChecklistPanel({
             })}
           </div>
         </div>
+
+        {/* Auto-Surfaced Ship Maintenance & Critical Spares Alert Strip */}
+        {maintenanceSummary &&
+          maintenanceSummary.overdueTasksCount +
+            maintenanceSummary.lowSparesCount >
+            0 && (
+            <div
+              data-testid="readiness-maintenance-alert-strip"
+              className="rounded-xl border border-[#D84F29]/45 bg-[#D84F29]/5 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+            >
+              <div className="flex items-start gap-2.5 min-w-0">
+                <Wrench
+                  className="h-4 w-4 text-[#D84F29] shrink-0 mt-0.5"
+                  aria-hidden="true"
+                />
+                <div className="min-w-0">
+                  <p className="font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-[#BD3F1D]">
+                    Ship Maintenance &amp; Spares Action Required
+                  </p>
+                  <p className="mt-0.5 text-xs text-[#09384E] tabular-nums">
+                    <span className="font-bold">
+                      {maintenanceSummary.overdueTasksCount} overdue service{' '}
+                      {maintenanceSummary.overdueTasksCount === 1
+                        ? 'task'
+                        : 'tasks'}
+                    </span>
+                    {' · '}
+                    <span className="font-bold">
+                      {maintenanceSummary.lowSparesCount} low / out-of-stock{' '}
+                      {maintenanceSummary.lowSparesCount === 1
+                        ? 'spare'
+                        : 'spares'}
+                    </span>
+                    {maintenanceAlerts.length > 0
+                      ? ` (${maintenanceAlerts.length} auto-added to your T-14d / T-48h checklist below).`
+                      : '.'}
+                  </p>
+                </div>
+              </div>
+              <Link
+                href="/yacht#systems-checklist"
+                className="inline-flex min-h-[44px] sm:min-h-[36px] shrink-0 items-center justify-center gap-1.5 rounded-full bg-[#D84F29] hover:bg-[#BD3F1D] px-4 py-2 font-mono text-[10px] font-bold uppercase tracking-[0.12em] text-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D84F29] focus-visible:ring-offset-2"
+              >
+                <Wrench className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Open Maintenance Ledger</span>
+              </Link>
+            </div>
+          )}
 
         {/* Grouped Countdown Cards */}
         <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">

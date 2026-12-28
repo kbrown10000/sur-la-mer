@@ -39,6 +39,7 @@ import {
   retryOfflineQueueItem,
   type OfflineMutationKind,
 } from '@/lib/offline-queue';
+import { sanitizeMaintenanceReadinessAlerts } from '@/lib/maintenance-math';
 import {
   sanitizeChecklistStatusMap,
   sanitizeCustomReadinessItems,
@@ -47,6 +48,10 @@ import type { VoyageRegulatoryLedger } from '@/lib/regulatory-ledger';
 import { cacheUrlsInServiceWorker } from '@/lib/sw-register';
 import { sanitizeWatchBillConfig } from '@/lib/watch-bill';
 import type { VoyageBudgetOptions } from '@/types/budget';
+import type {
+  MaintenanceApiResponse,
+  MaintenanceReadinessAlert,
+} from '@/types/maintenance';
 import type { PlannerAnchorage } from '@/types/planner';
 import type {
   ChecklistItemStatus,
@@ -251,6 +256,7 @@ export default function OfflineFieldPackDrawer({
     watchBillConfig?: Partial<WatchBillConfig>;
     checklistStatus?: Record<string, ChecklistItemStatus>;
     customChecklistItems?: CustomReadinessItem[];
+    maintenanceAlerts?: MaintenanceReadinessAlert[];
   }> => {
     const matchingReadiness =
       readinessSnapshot && readinessSnapshot.voyageId === baseVoyageId
@@ -261,12 +267,17 @@ export default function OfflineFieldPackDrawer({
         watchBillConfig: matchingReadiness.watchBillConfig,
         checklistStatus: matchingReadiness.checklistStatus,
         customChecklistItems: matchingReadiness.customChecklistItems,
+        ...(matchingReadiness.maintenanceAlerts &&
+        matchingReadiness.maintenanceAlerts.length > 0
+          ? { maintenanceAlerts: matchingReadiness.maintenanceAlerts }
+          : {}),
       };
     }
 
     let watchBillConfig: Partial<WatchBillConfig> | undefined;
     let checklistStatus: Record<string, ChecklistItemStatus> | undefined;
     let customChecklistItems: CustomReadinessItem[] | undefined;
+    let maintenanceAlerts: MaintenanceReadinessAlert[] | undefined;
 
     if (typeof window !== 'undefined') {
       const readJson = <T,>(key: string): T | null => {
@@ -390,6 +401,21 @@ export default function OfflineFieldPackDrawer({
             }
           }
         }
+        const maintRes = await fetch('/api/yacht/maintenance', {
+          signal: controller.signal,
+          cache: 'no-store',
+        });
+        if (maintRes.ok) {
+          const maintData = (await maintRes.json()) as MaintenanceApiResponse;
+          if (maintData?.success && Array.isArray(maintData.readinessAlerts)) {
+            const sanitized = sanitizeMaintenanceReadinessAlerts(
+              maintData.readinessAlerts
+            );
+            if (sanitized.length > 0) {
+              maintenanceAlerts = sanitized;
+            }
+          }
+        }
       } catch {
         // Best-effort hydration; fall back to localStorage snapshot silently
       } finally {
@@ -403,6 +429,7 @@ export default function OfflineFieldPackDrawer({
       ...(watchBillConfig ? { watchBillConfig } : {}),
       ...(checklistStatus ? { checklistStatus } : {}),
       ...(customChecklistItems ? { customChecklistItems } : {}),
+      ...(maintenanceAlerts ? { maintenanceAlerts } : {}),
     };
   };
 

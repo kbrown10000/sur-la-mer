@@ -41,6 +41,7 @@ import {
   computeVoyageBudget,
   sanitizeVoyageBudgetOptions,
 } from '@/lib/voyage-budget';
+import { sanitizeMaintenanceReadinessAlerts } from '@/lib/maintenance-math';
 import {
   buildPreDepartureChecklist,
   sanitizeChecklistStatusMap,
@@ -57,6 +58,7 @@ import type {
   VoyageBudgetOptions,
   VoyageBudgetSummary,
 } from '@/types/budget';
+import type { MaintenanceReadinessAlert } from '@/types/maintenance';
 import type {
   ChecklistItemStatus,
   CustomReadinessItem,
@@ -270,6 +272,7 @@ export interface VoyageDossierDraftPayload {
   watchBillConfig?: Partial<WatchBillConfig>;
   checklistStatus?: Record<string, ChecklistItemStatus>;
   customChecklistItems?: CustomReadinessItem[];
+  maintenanceAlerts?: MaintenanceReadinessAlert[];
   createdAtIso: string;
 }
 
@@ -278,6 +281,7 @@ export interface VoyageDossierBuildOptions {
   watchBillConfig?: Partial<WatchBillConfig>;
   checklistStatus?: Record<string, ChecklistItemStatus>;
   customChecklistItems?: CustomReadinessItem[];
+  maintenanceAlerts?: MaintenanceReadinessAlert[];
 }
 
 export interface VoyageDossierData {
@@ -377,6 +381,7 @@ export interface VoyageDossierData {
     checklist: ReadinessChecklistItem[];
     checklistStatus: Record<string, ChecklistItemStatus>;
     completionPct: number;
+    maintenanceAlerts: MaintenanceReadinessAlert[];
   };
 }
 
@@ -705,6 +710,15 @@ export function loadVoyageDossierDraft(draftKey: string): VoyageDossierDraftPayl
       }
       parsed.customChecklistItems = sanitizeCustomReadinessItems(
         parsed.customChecklistItems
+      );
+    }
+
+    if (parsed.maintenanceAlerts !== undefined) {
+      if (!Array.isArray(parsed.maintenanceAlerts)) {
+        return null;
+      }
+      parsed.maintenanceAlerts = sanitizeMaintenanceReadinessAlerts(
+        parsed.maintenanceAlerts
       );
     }
 
@@ -1395,12 +1409,16 @@ export function buildVoyageDossierData(
   const safeChecklistStatus = sanitizeChecklistStatusMap(
     options?.checklistStatus ?? {}
   );
+  const safeMaintenanceAlerts = sanitizeMaintenanceReadinessAlerts(
+    options?.maintenanceAlerts ?? []
+  );
   const checklist = buildPreDepartureChecklist(
     scenario,
     timeline,
     ledger,
     vessel,
-    safeCustomChecklistItems
+    safeCustomChecklistItems,
+    safeMaintenanceAlerts
   );
   const checklistSummary = summarizeReadinessProgress(
     checklist,
@@ -1806,6 +1824,7 @@ export function buildVoyageDossierData(
       checklist,
       checklistStatus: safeChecklistStatus,
       completionPct: checklistSummary.completionPct,
+      maintenanceAlerts: safeMaintenanceAlerts,
     },
   };
 }

@@ -34,6 +34,7 @@ import {
   type VoyageDossierData,
 } from '@/lib/voyage-dossier';
 import type { VoyageBudgetOptions } from '@/types/budget';
+import type { MaintenanceReadinessAlert } from '@/types/maintenance';
 import type { PlannerAnchorage } from '@/types/planner';
 import type {
   ChecklistItemStatus,
@@ -74,6 +75,7 @@ export interface VoyageOfflineFieldPack {
   watchBillConfig?: Partial<WatchBillConfig>;
   checklistStatus?: Record<string, ChecklistItemStatus>;
   customChecklistItems?: CustomReadinessItem[];
+  maintenanceAlerts?: MaintenanceReadinessAlert[];
   dossier: VoyageDossierData;
   corridorBriefings: OfflinePackCorridorBriefingEntry[];
   playbooks: CorridorPlaybook[];
@@ -96,6 +98,7 @@ export interface BuildVoyageOfflineFieldPackParams {
   watchBillConfig?: Partial<WatchBillConfig>;
   checklistStatus?: Record<string, ChecklistItemStatus>;
   customChecklistItems?: CustomReadinessItem[];
+  maintenanceAlerts?: MaintenanceReadinessAlert[];
   savedAtIso?: string;
 }
 
@@ -263,6 +266,7 @@ export function buildVoyageOfflineFieldPack(
       watchBillConfig: params.watchBillConfig,
       checklistStatus: params.checklistStatus,
       customChecklistItems: params.customChecklistItems,
+      maintenanceAlerts: params.maintenanceAlerts,
     }
   );
 
@@ -334,6 +338,9 @@ export function buildVoyageOfflineFieldPack(
     ...(params.checklistStatus ? { checklistStatus: params.checklistStatus } : {}),
     ...(params.customChecklistItems
       ? { customChecklistItems: params.customChecklistItems }
+      : {}),
+    ...(dossier.watchBillAndReadiness.maintenanceAlerts.length > 0
+      ? { maintenanceAlerts: dossier.watchBillAndReadiness.maintenanceAlerts }
       : {}),
     dossier,
     corridorBriefings,
