@@ -18,6 +18,7 @@ All repository migrations below are verified **100% applied** in production Supa
 | `20261226000000_global_voyage_collaboration.sql` | Multi-voyage `leg_hosts` (`voyage_id`, `corridor_id`, `unique (voyage_id, leg_number)`, `leg_number >= 1`) and `corridor_id` + indexes on `anchorage_notes`; strict RLS preserved | Applied |
 | `20261226010000_voyage_readiness_and_watches.sql` | Offshore watch bill config & pre-departure readiness checklist state (`public.voyage_readiness_state`, `unique (voyage_id, leg_number)`, public `SELECT`-only RLS, service-role writes) | Applied |
 | `20261226020000_live_vessel_tracker.sql` | Live vessel position fixes (`public.vessel_positions`, `unique (source, external_fix_id)`, public `SELECT`-only RLS), private feed config (`public.vessel_tracker_feeds`, strictly zero public policies), and additive geo-pin columns (`lat`, `lon`, `voyage_id`, `corridor_id`, `position_fix_id`) on `public.voyage_dispatches` | Applied |
+| `20261227000000_ship_maintenance_spares.sql` | Ship's maintenance log, engine/systems hour meters & critical spares ledger: 4 operational tables (`public.vessel_hour_meters`, `public.vessel_maintenance_tasks`, `public.vessel_maintenance_logs`, `public.vessel_spares_ledger`) with public `SELECT`-only RLS and zero direct client write policies | Pending prod apply (Wave 3 Phase 2) |
 
 ## Production Guardrails
 

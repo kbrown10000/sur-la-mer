@@ -1074,7 +1074,8 @@ export default function VoyageModelerClient() {
       activeTimeline,
       activeLedger,
       vessel,
-      liveSnap?.customChecklistItems
+      liveSnap?.customChecklistItems,
+      liveSnap?.maintenanceAlerts
     );
     const progress = summarizeReadinessProgress(
       checklistItems,
@@ -2135,6 +2136,10 @@ export default function VoyageModelerClient() {
                   watchBillConfig: activeReadiness.watchBillConfig,
                   checklistStatus: activeReadiness.checklistStatus,
                   customChecklistItems: activeReadiness.customChecklistItems,
+                  ...(activeReadiness.maintenanceAlerts &&
+                  activeReadiness.maintenanceAlerts.length > 0
+                    ? { maintenanceAlerts: activeReadiness.maintenanceAlerts }
+                    : {}),
                 }
               : {}),
             createdAtIso: new Date().toISOString(),

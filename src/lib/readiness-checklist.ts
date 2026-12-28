@@ -4,9 +4,11 @@ import {
 } from '@/data/network/corridor-playbooks';
 import { CORRIDOR_EDGE_MAP } from '@/data/network/corridors';
 import { SYSTEMS_CHECKLIST } from '@/data/yacht-specs';
+import { sanitizeMaintenanceReadinessAlerts } from '@/lib/maintenance-math';
 import type { VoyageRegulatoryLedger } from '@/lib/regulatory-ledger';
 import { isFreshwaterOrInland } from '@/lib/transit-constraints';
 import { isForbiddenReadinessProtoKey } from '@/lib/watch-bill';
+import type { MaintenanceReadinessAlert } from '@/types/maintenance';
 import type {
   ChecklistItemStatus,
   CountdownBucket,
@@ -248,7 +250,8 @@ export function buildPreDepartureChecklist(
   timeline: VoyageTimelineResult,
   ledger: VoyageRegulatoryLedger,
   vessel: VesselEnvelope,
-  customItems?: readonly CustomReadinessItem[]
+  customItems?: readonly CustomReadinessItem[],
+  maintenanceAlerts?: readonly MaintenanceReadinessAlert[]
 ): ReadinessChecklistItem[] {
   const items: ReadinessChecklistItem[] = [];
   const seenIds = new Set<string>();
@@ -434,7 +437,35 @@ export function buildPreDepartureChecklist(
     required: true,
   });
 
-  // 5. Append custom crew checklist items (custom:<id>)
+  // 5. Auto-surfaced Ship Maintenance Log & Spares Ledger alerts (maint:task:* / maint:spare:*)
+  if (maintenanceAlerts && maintenanceAlerts.length > 0) {
+    const safeAlerts = sanitizeMaintenanceReadinessAlerts(maintenanceAlerts);
+    for (const alert of safeAlerts) {
+      if (alert.kind === 'overdue-task' && alert.taskKey) {
+        pushUnique({
+          id: `maint:task:${alert.taskKey}`,
+          bucket: alert.criticalForOffshore ? 'T-48h' : 'T-14d',
+          category: 'systems',
+          title: alert.title,
+          detail: alert.detail,
+          sourceLabel: 'Ship Maintenance Log',
+          required: true,
+        });
+      } else if (alert.kind === 'low-spare' && alert.spareKey) {
+        pushUnique({
+          id: `maint:spare:${alert.spareKey}`,
+          bucket: 'T-14d',
+          category: 'systems',
+          title: alert.title,
+          detail: alert.detail,
+          sourceLabel: 'Spares Ledger',
+          required: true,
+        });
+      }
+    }
+  }
+
+  // 6. Append custom crew checklist items (custom:<id>)
   const safeCustom = sanitizeCustomReadinessItems(customItems ?? []);
   for (const custom of safeCustom) {
     pushUnique({
