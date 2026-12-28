@@ -33,8 +33,19 @@ const PASSAGE_WATCH_TIMEOUT_MS = 8000;
 export const DETERIORATING_GUST_THRESHOLD_KTS = 30;
 export const DETERIORATING_WAVE_THRESHOLD_FT = 10;
 
+const OPEN_METEO_ISO_TIME_REGEX = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/;
+
+function isValidOpenMeteoIsoTime(value: unknown): value is string {
+  return (
+    typeof value === 'string' &&
+    OPEN_METEO_ISO_TIME_REGEX.test(value) &&
+    Number.isFinite(Date.parse(value))
+  );
+}
+
 type GlobalWithPassageWatchDedupe = typeof globalThis & {
   __surLaMerPassageWatchDedupe?: Set<string>;
+  __surLaMerPassageWatchInFlight?: Map<string, Promise<void>>;
 };
 
 function getDedupeSet(): Set<string> {
@@ -45,12 +56,22 @@ function getDedupeSet(): Set<string> {
   return g.__surLaMerPassageWatchDedupe;
 }
 
+function getInFlightMap(): Map<string, Promise<void>> {
+  const g = globalThis as GlobalWithPassageWatchDedupe;
+  if (!g.__surLaMerPassageWatchInFlight) {
+    g.__surLaMerPassageWatchInFlight = new Map<string, Promise<void>>();
+  }
+  return g.__surLaMerPassageWatchInFlight;
+}
+
 /**
- * Deterministic test helper to clear in-memory same-day UTC passage-watch advisory dedupe keys.
+ * Deterministic test helper to clear in-memory same-day UTC passage-watch advisory dedupe keys
+ * and any in-flight single-flight lock entries.
  */
 export function resetPassageWatchDedupeForTests(): void {
   const g = globalThis as GlobalWithPassageWatchDedupe;
   g.__surLaMerPassageWatchDedupe = new Set<string>();
+  g.__surLaMerPassageWatchInFlight = new Map<string, Promise<void>>();
 }
 
 export function buildPassageWatchDedupeKey(
@@ -414,7 +435,7 @@ export async function runPassageWeatherWatch(
     if (
       !Array.isArray(rawTime) ||
       rawTime.length < 24 ||
-      !rawTime.every((t): t is string => typeof t === 'string' && t.length > 0)
+      !rawTime.every(isValidOpenMeteoIsoTime)
     ) {
       return {
         ok: true,
@@ -610,82 +631,103 @@ export async function runPassageWeatherWatch(
     );
 
     if (options.supabase) {
-      // Fail-closed persistence when Supabase is configured — NEVER silently pretend success if DB errors!
-      try {
-        const { data: existingRows, error: checkError } = await options.supabase
-          .from('voyage_dispatches')
-          .select('id')
-          .eq('voyage_id', scenario.id)
-          .eq('corridor_id', edge.id)
-          .eq('category', 'route-weather')
-          .eq('log_number', logNumber)
-          .limit(1);
+      // Fail-closed persistence with in-process single-flight serialization per dedupeKey.
+      // NEVER add dedupeKey to dedupeSet on DB error so transient failures stay fail-closed and retryable.
+      const inFlightMap = getInFlightMap();
+      while (inFlightMap.has(dedupeKey)) {
+        await inFlightMap.get(dedupeKey);
+      }
 
-        if (checkError) {
-          throw checkError;
-        }
+      if (dedupeSet.has(dedupeKey)) {
+        advisoryDeduplicated = true;
+      } else {
+        let releaseLock!: () => void;
+        const lockPromise = new Promise<void>((resolve) => {
+          releaseLock = resolve;
+        });
+        inFlightMap.set(dedupeKey, lockPromise);
 
-        if (Array.isArray(existingRows) && existingRows.length > 0) {
-          advisoryDeduplicated = true;
-          dedupeSet.add(dedupeKey);
-        } else {
-          const { error: insertError } = await options.supabase
+        try {
+          const { data: existingRows, error: checkError } = await options.supabase
             .from('voyage_dispatches')
-            .insert({
-              log_number: logNumber,
-              title: advisoryTitle,
-              author: 'Passage Watch Cron',
-              role: 'Automated Weather Watch • S/V Sur La Mer',
-              category: 'route-weather',
-              published_at: ranAtIso,
-              location_label: locationLabel,
-              formatted_coords: formattedCoords,
-              cumulative_nm: cumulativeNM,
-              wind_telemetry: windTelemetry,
-              sea_state: seaState,
-              barometer_hpa: clampDispatchBarometerHpa(minPressureHpa),
-              source: 'Captain Desk',
-              summary: advisorySummary,
-              body: advisoryBody,
-              lat: midLat,
-              lon: midLon,
-              voyage_id: scenario.id,
-              corridor_id: edge.id,
-            });
+            .select('id')
+            .eq('voyage_id', scenario.id)
+            .eq('corridor_id', edge.id)
+            .eq('category', 'route-weather')
+            .eq('log_number', logNumber)
+            .limit(1);
 
-          if (insertError) {
-            throw insertError;
+          if (checkError) {
+            throw checkError;
           }
 
-          advisoryPublished = true;
-          dedupeSet.add(dedupeKey);
+          if (Array.isArray(existingRows) && existingRows.length > 0) {
+            advisoryDeduplicated = true;
+            dedupeSet.add(dedupeKey);
+          } else {
+            const { error: insertError } = await options.supabase
+              .from('voyage_dispatches')
+              .insert({
+                log_number: logNumber,
+                title: advisoryTitle,
+                author: 'Passage Watch Cron',
+                role: 'Automated Weather Watch • S/V Sur La Mer',
+                category: 'route-weather',
+                published_at: ranAtIso,
+                location_label: locationLabel,
+                formatted_coords: formattedCoords,
+                cumulative_nm: cumulativeNM,
+                wind_telemetry: windTelemetry,
+                sea_state: seaState,
+                barometer_hpa: clampDispatchBarometerHpa(minPressureHpa),
+                source: 'Captain Desk',
+                summary: advisorySummary,
+                body: advisoryBody,
+                lat: midLat,
+                lon: midLon,
+                voyage_id: scenario.id,
+                corridor_id: edge.id,
+              });
+
+            if (insertError) {
+              throw insertError;
+            }
+
+            advisoryPublished = true;
+            dedupeSet.add(dedupeKey);
+          }
+        } catch (err) {
+          const rawErr =
+            err instanceof Error
+              ? err.message
+              : typeof err === 'object' && err !== null && 'message' in err
+                ? String((err as { message: unknown }).message)
+                : 'Supabase advisory persistence failed.';
+          const safeErr =
+            redactTrackerSyncStatus(rawErr) || 'Supabase advisory persistence failed.';
+          return {
+            ok: false,
+            persistenceError: safeErr,
+            weatherWatch: {
+              voyageId: scenario.id,
+              corridorId: edge.id,
+              corridorLabel,
+              bestRating,
+              deteriorating,
+              maxGustKts,
+              maxWaveFt,
+              summary,
+              advisoryPublished: false,
+              advisoryDeduplicated: false,
+              dryRun,
+            },
+          };
+        } finally {
+          if (inFlightMap.get(dedupeKey) === lockPromise) {
+            inFlightMap.delete(dedupeKey);
+          }
+          releaseLock();
         }
-      } catch (err) {
-        const rawErr =
-          err instanceof Error
-            ? err.message
-            : typeof err === 'object' && err !== null && 'message' in err
-              ? String((err as { message: unknown }).message)
-              : 'Supabase advisory persistence failed.';
-        const safeErr =
-          redactTrackerSyncStatus(rawErr) || 'Supabase advisory persistence failed.';
-        return {
-          ok: false,
-          persistenceError: safeErr,
-          weatherWatch: {
-            voyageId: scenario.id,
-            corridorId: edge.id,
-            corridorLabel,
-            bestRating,
-            deteriorating,
-            maxGustKts,
-            maxWaveFt,
-            summary,
-            advisoryPublished: false,
-            advisoryDeduplicated: false,
-            dryRun,
-          },
-        };
       }
     } else {
       // Offline fallback store with deterministic same-day UTC deduplication

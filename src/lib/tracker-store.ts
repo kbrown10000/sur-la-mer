@@ -141,10 +141,15 @@ const PUBLIC_SAFE_SYNC_STATUS_PATTERNS: readonly RegExp[] = [
 
 export function redactTrackerSyncStatus(raw: string): string {
   const sanitized = raw
-    .replace(/https?:\/\/[^\s"'<>]+/gi, '[redacted-url]')
-    .replace(/\?[^\s"'<>]+/g, '[redacted-query]')
+    .replace(/https?:\/\/[^\s"'<>)]+/gi, '[redacted-url]')
     .replace(
-      /Authorization:\s*(?:Bearer|Basic|Token)\s+[^\s"'<>]+/gi,
+      /\b(?:[a-z0-9-]+\.)+[a-z]{2,}(?::\d{1,5})?\/[^\s"'<>)]+/gi,
+      '[redacted-url]'
+    )
+    .replace(/\/Feed\/Share\/[^\s"'<>)]+/gi, '[redacted-url]')
+    .replace(/\?[^\s"'<>)]+/g, '[redacted-query]')
+    .replace(
+      /Authorization:\s*(?:Bearer|Basic|Token)\s+[^\s"'<>)]+/gi,
       '[redacted-auth]'
     )
     .replace(
@@ -152,13 +157,130 @@ export function redactTrackerSyncStatus(raw: string): string {
       '[redacted-auth]'
     )
     .replace(
-      /[a-z0-9_.-]*(?:userkey|apikey|api_key|token|secret|password|passwd|authorization|auth|key|mmsi)\s*[:=]\s*[^\s&;,"'<>]+/gi,
+      /[a-z0-9_.-]*(?:userkey|apikey|api_key|token|secret|password|passwd|authorization|auth|key|vessel_mmsi|mmsi)\s*[:=]\s*[^\s&;,"'<>)\]]+/gi,
       '[redacted]'
     )
+    .replace(/\b(?:vessel_mmsi|mmsi)\s+[A-Za-z0-9_-]{4,}/gi, '[redacted-mmsi]')
     .replace(/(?<!\d)\d{9}(?!\d)/g, '[redacted-mmsi]')
     .replace(/\s+/g, ' ')
     .trim();
   return Array.from(sanitized).slice(0, 200).join('');
+}
+
+const GENERIC_FEED_PATH_SEGMENTS = new Set([
+  'feed',
+  'share',
+  'kml',
+  'api',
+  'v1',
+  'v2',
+  'vessels',
+  'vessel',
+  'track',
+  'tracks',
+  'position',
+  'positions',
+  'live',
+  'ais',
+  'export',
+  'json',
+  'xml',
+]);
+
+function scrubLiteralCaseInsensitive(
+  text: string,
+  secret: string,
+  replacement: string
+): string {
+  const trimmed = secret.trim();
+  if (trimmed.length < 4) return text;
+  const escaped = trimmed.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return text.replace(new RegExp(escaped, 'gi'), replacement);
+}
+
+function scrubConfiguredFeedSecrets(
+  raw: string,
+  feedUrl: string | null,
+  vesselMmsi: string | null
+): string {
+  let scrubbed = raw;
+
+  if (feedUrl && feedUrl.trim()) {
+    const trimmedUrl = feedUrl.trim();
+    scrubbed = scrubLiteralCaseInsensitive(scrubbed, trimmedUrl, '[redacted-url]');
+
+    try {
+      const parsed = new URL(trimmedUrl);
+      const hostPathSearch = `${parsed.host}${parsed.pathname}${parsed.search}`;
+      const hostPath = `${parsed.host}${parsed.pathname}`;
+      scrubbed = scrubLiteralCaseInsensitive(
+        scrubbed,
+        hostPathSearch,
+        '[redacted-url]'
+      );
+      scrubbed = scrubLiteralCaseInsensitive(scrubbed, hostPath, '[redacted-url]');
+
+      if (parsed.pathname && parsed.pathname !== '/') {
+        if (parsed.search) {
+          scrubbed = scrubLiteralCaseInsensitive(
+            scrubbed,
+            `${parsed.pathname}${parsed.search}`,
+            '[redacted-url]'
+          );
+        }
+        scrubbed = scrubLiteralCaseInsensitive(
+          scrubbed,
+          parsed.pathname,
+          '[redacted-url]'
+        );
+
+        const segments = parsed.pathname.split('/').filter(Boolean);
+        for (const seg of segments) {
+          let decoded = seg;
+          try {
+            decoded = decodeURIComponent(seg);
+          } catch {
+            decoded = seg;
+          }
+          if (
+            seg.length >= 6 &&
+            !GENERIC_FEED_PATH_SEGMENTS.has(seg.toLowerCase())
+          ) {
+            scrubbed = scrubLiteralCaseInsensitive(scrubbed, seg, '[redacted-url]');
+          }
+          if (
+            decoded !== seg &&
+            decoded.length >= 6 &&
+            !GENERIC_FEED_PATH_SEGMENTS.has(decoded.toLowerCase())
+          ) {
+            scrubbed = scrubLiteralCaseInsensitive(
+              scrubbed,
+              decoded,
+              '[redacted-url]'
+            );
+          }
+        }
+      }
+
+      parsed.searchParams.forEach((value) => {
+        if (value.trim().length >= 4) {
+          scrubbed = scrubLiteralCaseInsensitive(scrubbed, value, '[redacted]');
+        }
+      });
+    } catch {
+      // Non-URL feed strings are already scrubbed literally above
+    }
+  }
+
+  if (vesselMmsi && vesselMmsi.trim()) {
+    scrubbed = scrubLiteralCaseInsensitive(
+      scrubbed,
+      vesselMmsi.trim(),
+      '[redacted-mmsi]'
+    );
+  }
+
+  return scrubbed;
 }
 
 export function sanitizeFeedConfigForPublic(
@@ -930,8 +1052,13 @@ export async function syncConfiguredTrackerFeeds(options: {
     } catch (err) {
       const rawErrMsg =
         err instanceof Error ? err.message : 'External feed sync failed.';
+      const scrubbedErrMsg = scrubConfiguredFeedSecrets(
+        rawErrMsg,
+        cfg.feedUrl,
+        cfg.vesselMmsi
+      );
       const safeErrMsg =
-        redactTrackerSyncStatus(rawErrMsg) || 'External feed sync failed.';
+        redactTrackerSyncStatus(scrubbedErrMsg) || 'External feed sync failed.';
       await updateTrackerFeedSyncResult(
         cfg.provider,
         `error: ${safeErrMsg}`,

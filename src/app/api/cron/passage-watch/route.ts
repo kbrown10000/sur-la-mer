@@ -19,6 +19,16 @@ const NO_STORE_HEADERS = {
 
 const ALLOWED_QUERY_KEYS = new Set(['voyageId', 'corridorId', 'dryRun']);
 
+function sanitizeCronErrorMessage(raw: string): string {
+  const preScrubbed = raw
+    .replace(
+      /\b(?:[a-z0-9-]+\.)+[a-z]{2,}(?::\d{1,5})?\/[^\s"'<>)]+/gi,
+      '[redacted-url]'
+    )
+    .replace(/\/Feed\/Share\/[^\s"'<>)]+/gi, '[redacted-url]');
+  return redactTrackerSyncStatus(preScrubbed);
+}
+
 /**
  * Dedicated Vercel Cron endpoint (`GET /api/cron/passage-watch`).
  * Strictly fail-closed Bearer CRON_SECRET auth (never cookies or unauthenticated runs).
@@ -128,7 +138,7 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
         status: item.status,
         insertedCount: item.insertedCount,
         deduplicatedCount: item.deduplicatedCount,
-        message: redactTrackerSyncStatus(item.message),
+        message: sanitizeCronErrorMessage(item.message),
       })),
     };
 
@@ -146,7 +156,7 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
         {
           success: false,
           message: 'Failed to persist deteriorating weather advisory.',
-          error: watchOutcome.persistenceError,
+          error: sanitizeCronErrorMessage(watchOutcome.persistenceError),
           ranAtIso,
           trackerSync,
           weatherWatch: watchOutcome.weatherWatch,
@@ -166,7 +176,7 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
     );
   } catch (err) {
     const safeMsg =
-      redactTrackerSyncStatus(
+      sanitizeCronErrorMessage(
         err instanceof Error ? err.message : 'Passage watch cron failed.'
       ) || 'Passage watch cron failed.';
     return NextResponse.json(

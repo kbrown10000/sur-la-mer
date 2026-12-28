@@ -17,7 +17,10 @@ import {
 import ChartSelect from '@/components/shared/ChartSelect';
 import { SEEDED_LOGBOOK_DISPATCHES } from '@/data/expedition-calendar';
 import { FLAGSHIP_VOYAGE_ID } from '@/data/network/flagship-adapter';
-import { CURATED_VOYAGE_PRESETS } from '@/data/network/voyage-presets';
+import {
+  CURATED_VOYAGE_PRESETS,
+  resolveKnownVoyageById,
+} from '@/data/network/voyage-presets';
 import {
   buildPassageDispatchCardData,
   formatPassageDispatchTextSummary,
@@ -80,9 +83,19 @@ export default function PassageDispatchCardModal({
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
 
-  const [selectedVoyageId, setSelectedVoyageId] = useState<string>(initialVoyageId);
+  const resolvedInitialVoyageId = useMemo(() => {
+    const candidate = initialVoyageId || snapshot?.voyageId || FLAGSHIP_VOYAGE_ID;
+    const known = resolveKnownVoyageById(candidate);
+    return known ? known.id : FLAGSHIP_VOYAGE_ID;
+  }, [initialVoyageId, snapshot?.voyageId]);
+  const resolvedInitialDispatchId = initialDispatchId ?? '';
+
+  const [prevIsOpen, setPrevIsOpen] = useState<boolean>(isOpen);
+  const [selectedVoyageId, setSelectedVoyageId] = useState<string>(
+    resolvedInitialVoyageId
+  );
   const [selectedDispatchId, setSelectedDispatchId] = useState<string>(
-    initialDispatchId ?? ''
+    resolvedInitialDispatchId
   );
   const [weatherRating, setWeatherRating] =
     useState<DispatchCardWeatherRating>(initialWeatherRating);
@@ -98,21 +111,19 @@ export default function PassageDispatchCardModal({
   const [copiedMode, setCopiedMode] = useState<'link' | 'summary' | null>(null);
   const [statusNotice, setStatusNotice] = useState<string | null>(null);
 
-  // Sync initial selection whenever modal opens
-  useEffect(() => {
-    if (!isOpen) return;
-    setSelectedVoyageId(initialVoyageId || snapshot?.voyageId || FLAGSHIP_VOYAGE_ID);
-    setSelectedDispatchId(initialDispatchId ?? '');
-    setWeatherRating(initialWeatherRating);
-    setCopiedMode(null);
-    setStatusNotice(null);
-  }, [
-    isOpen,
-    initialVoyageId,
-    initialDispatchId,
-    initialWeatherRating,
-    snapshot?.voyageId,
-  ]);
+  // Sync initial selection synchronously before commit when opening so reopening
+  // for a different dispatch emits zero redundant stale SVG requests.
+  if (isOpen !== prevIsOpen) {
+    setPrevIsOpen(isOpen);
+    if (isOpen) {
+      setSelectedVoyageId(resolvedInitialVoyageId);
+      setSelectedDispatchId(resolvedInitialDispatchId);
+      setWeatherRating(initialWeatherRating);
+      setCopiedMode(null);
+      setStatusNotice(null);
+      setPreviewLoaded(false);
+    }
+  }
 
   // Keep external dispatches/snapshot synced
   useEffect(() => {
@@ -250,6 +261,18 @@ export default function PassageDispatchCardModal({
     };
   }, [isOpen]);
 
+  const voyageOptions = useMemo(() => {
+    if (VOYAGE_OPTIONS.some((opt) => opt.id === selectedVoyageId)) {
+      return VOYAGE_OPTIONS;
+    }
+    const known = resolveKnownVoyageById(selectedVoyageId);
+    if (!known) return VOYAGE_OPTIONS;
+    return [
+      ...VOYAGE_OPTIONS,
+      { id: known.id, label: known.shortTitle || known.title },
+    ];
+  }, [selectedVoyageId]);
+
   const availableDispatches = useMemo(
     () =>
       fetchedDispatches.filter((d) => d.logNumber !== 'QUEUED OFFLINE').slice(0, 20),
@@ -380,7 +403,7 @@ export default function PassageDispatchCardModal({
         aria-modal="true"
         aria-labelledby={headingId}
         tabIndex={-1}
-        className="flex max-h-[92vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-[#D4D7C5] bg-[#F2F4E7] shadow-2xl overscroll-contain focus:outline-none"
+        className="flex max-h-[92vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-[#D4D7C5] bg-[#F2F4E7] shadow-2xl overscroll-contain focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E]"
       >
         {/* Pelagic Navy Modal Header */}
         <div className="flex items-start justify-between gap-3 border-b-2 border-[#C39F58] bg-[#09384E] px-4 py-4 sm:px-6">
@@ -424,7 +447,7 @@ export default function PassageDispatchCardModal({
                 selectSize="sm"
                 className="w-full min-h-[44px]"
               >
-                {VOYAGE_OPTIONS.map((opt) => (
+                {voyageOptions.map((opt) => (
                   <option key={opt.id} value={opt.id}>
                     {opt.label}
                   </option>
@@ -516,6 +539,7 @@ export default function PassageDispatchCardModal({
                 width={1200}
                 height={630}
                 onLoad={() => setPreviewLoaded(true)}
+                onError={() => setPreviewLoaded(true)}
                 className="block h-auto w-full"
               />
             </div>

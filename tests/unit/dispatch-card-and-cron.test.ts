@@ -17,6 +17,8 @@ import {
   runPassageWeatherWatch,
 } from '@/lib/passage-watch';
 import {
+  getTrackerFeedConfigs,
+  redactTrackerSyncStatus,
   resetFallbackTrackerStoreForTests,
   upsertTrackerFeedConfig,
 } from '@/lib/tracker-store';
@@ -383,6 +385,275 @@ describe('Phase 6 — Vercel Cron, Passage Watch, & Dispatch Cards', () => {
       expect(outcome.weatherWatch.advisoryPublished).toBe(false);
       if (!outcome.ok) {
         expect(outcome.persistenceError).toContain('permission denied');
+      }
+    });
+
+    it('redacts scheme-less feed host/path, bare /Feed/Share/ tokens, and MMSI in cron JSON and persisted lastSyncStatus', async () => {
+      process.env.CRON_SECRET = VALID_CRON_SECRET;
+
+      await upsertTrackerFeedConfig(
+        {
+          provider: 'garmin-inreach',
+          feedUrl: 'https://share.garmin.com/Feed/Share/SECRET-TOKEN-999',
+          vesselMmsi: '368999999',
+          activeVoyageId: 'sb-to-amalfi-2027',
+          enabled: true,
+        },
+        null
+      );
+
+      const { forecast, marine } = buildMockOpenMeteoSeries({
+        pointCount: 5,
+        windKts: 12,
+        gustKts: 16,
+        pressureHpa: 1019,
+        waveMeters: 1.0,
+      });
+
+      global.fetch = vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input);
+        if (url.includes('garmin.com')) {
+          throw new Error(
+            'Connection reset on share.garmin.com/Feed/Share/SECRET-TOKEN-999 (mmsi=368999999)'
+          );
+        }
+        if (url.includes('marine-api.open-meteo.com')) {
+          return new Response(JSON.stringify(marine), { status: 200 });
+        }
+        if (url.includes('api.open-meteo.com')) {
+          return new Response(JSON.stringify(forecast), { status: 200 });
+        }
+        return new Response('Not Found', { status: 404 });
+      }) as unknown as typeof fetch;
+
+      const res = await cronPassageWatchGET(
+        makeReq('/api/cron/passage-watch?corridorId=sb-to-cabo', {
+          auth: `Bearer ${VALID_CRON_SECRET}`,
+        })
+      );
+
+      expect(res.status).toBe(200);
+      expect(res.headers.get('cache-control')).toContain('no-store');
+
+      const rawText = await res.text();
+      expect(rawText).not.toContain('SECRET-TOKEN-999');
+      expect(rawText).not.toContain('368999999');
+      expect(rawText).not.toContain('share.garmin.com');
+      expect(rawText).not.toContain('/Feed/Share/');
+
+      const json = JSON.parse(rawText);
+      expect(json.trackerSync.results).toHaveLength(1);
+      expect(json.trackerSync.results[0].status).toBe('error');
+      expect(json.trackerSync.results[0].message).toContain('[redacted-url]');
+
+      // Persisted lastSyncStatus must also be completely scrubbed
+      const { configs } = await getTrackerFeedConfigs(null);
+      const garminCfg = configs.find((c) => c.provider === 'garmin-inreach');
+      expect(garminCfg?.lastSyncStatus).toBeTruthy();
+      expect(garminCfg?.lastSyncStatus).not.toContain('SECRET-TOKEN-999');
+      expect(garminCfg?.lastSyncStatus).not.toContain('368999999');
+      expect(garminCfg?.lastSyncStatus).not.toContain('share.garmin.com');
+      expect(garminCfg?.lastSyncStatus).not.toContain('/Feed/Share/');
+
+      // Standalone redaction of bare /Feed/Share/ path and standalone vessel_mmsi token
+      const barePathRedacted = redactTrackerSyncStatus(
+        'Proxy failed at /Feed/Share/BARE-TOKEN-777 for vessel_mmsi 368999999'
+      );
+      expect(barePathRedacted).not.toContain('BARE-TOKEN-777');
+      expect(barePathRedacted).not.toContain('368999999');
+      expect(barePathRedacted).toContain('[redacted-url]');
+      expect(barePathRedacted).toContain('[redacted-mmsi]');
+    });
+
+    it('prevents concurrent Supabase TOCTOU duplicate advisory inserts and does not poison dedupeSet on transient DB errors', async () => {
+      const { forecast, marine } = buildMockOpenMeteoSeries({
+        pointCount: 5,
+        windKts: 34,
+        gustKts: 44,
+        pressureHpa: 990,
+        waveMeters: 4.5,
+      });
+
+      const mockFetch = vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input);
+        if (url.includes('marine-api.open-meteo.com')) {
+          return new Response(JSON.stringify(marine), { status: 200 });
+        }
+        return new Response(JSON.stringify(forecast), { status: 200 });
+      }) as unknown as typeof fetch;
+
+      const delay = (ms: number) =>
+        new Promise<void>((resolve) => setTimeout(resolve, ms));
+
+      const insertedRows: Array<Record<string, unknown>> = [];
+      let failMode: 'none' | 'select' | 'insert' = 'none';
+
+      const mockSupabase = {
+        from: (table: string) => {
+          if (table === 'vessel_positions') {
+            return {
+              select: () => ({
+                eq: () => ({
+                  order: () => ({
+                    limit: async () => ({ data: [], error: null }),
+                  }),
+                }),
+              }),
+            };
+          }
+          return {
+            select: () => ({
+              eq: () => ({
+                eq: () => ({
+                  eq: () => ({
+                    eq: (_col: string, logNum: string) => ({
+                      limit: async () => {
+                        await delay(25);
+                        if (failMode === 'select') {
+                          return {
+                            data: null,
+                            error: { message: 'transient select timeout' },
+                          };
+                        }
+                        const matches = insertedRows.filter(
+                          (row) => row.log_number === logNum
+                        );
+                        return {
+                          data: matches.map((_, idx) => ({ id: `row-${idx}` })),
+                          error: null,
+                        };
+                      },
+                    }),
+                  }),
+                }),
+              }),
+            }),
+            insert: async (payload: Record<string, unknown>) => {
+              await delay(25);
+              if (failMode === 'insert') {
+                return { error: { message: 'transient insert timeout' } };
+              }
+              insertedRows.push(payload);
+              return { error: null };
+            },
+          };
+        },
+      } as unknown as SupabaseClient;
+
+      // 1. Concurrent overlapping runs on same UTC day must insert strictly 1 row
+      const [c1, c2] = await Promise.all([
+        runPassageWeatherWatch({
+          supabase: mockSupabase,
+          voyageId: 'sb-to-amalfi-2027',
+          corridorId: 'sb-to-cabo',
+          dryRun: false,
+          ranAtIso: '2027-11-04T12:00:00.000Z',
+          fetchImpl: mockFetch,
+        }),
+        runPassageWeatherWatch({
+          supabase: mockSupabase,
+          voyageId: 'sb-to-amalfi-2027',
+          corridorId: 'sb-to-cabo',
+          dryRun: false,
+          ranAtIso: '2027-11-04T12:00:00.000Z',
+          fetchImpl: mockFetch,
+        }),
+      ]);
+
+      expect(c1.ok).toBe(true);
+      expect(c2.ok).toBe(true);
+      expect(insertedRows).toHaveLength(1);
+
+      const publishedCount = [c1, c2].filter(
+        (r) => r.weatherWatch.advisoryPublished
+      ).length;
+      const dedupedCount = [c1, c2].filter(
+        (r) => r.weatherWatch.advisoryDeduplicated
+      ).length;
+      expect(publishedCount).toBe(1);
+      expect(dedupedCount).toBe(1);
+
+      // 2. Transient select & insert errors on a new UTC day must NOT poison dedupeSet
+      const retryDateIso = '2027-11-05T12:00:00.000Z';
+
+      failMode = 'select';
+      const selectErrOutcome = await runPassageWeatherWatch({
+        supabase: mockSupabase,
+        voyageId: 'sb-to-amalfi-2027',
+        corridorId: 'sb-to-cabo',
+        dryRun: false,
+        ranAtIso: retryDateIso,
+        fetchImpl: mockFetch,
+      });
+      expect(selectErrOutcome.ok).toBe(false);
+      expect(selectErrOutcome.weatherWatch.advisoryPublished).toBe(false);
+      expect(insertedRows).toHaveLength(1);
+
+      failMode = 'insert';
+      const insertErrOutcome = await runPassageWeatherWatch({
+        supabase: mockSupabase,
+        voyageId: 'sb-to-amalfi-2027',
+        corridorId: 'sb-to-cabo',
+        dryRun: false,
+        ranAtIso: retryDateIso,
+        fetchImpl: mockFetch,
+      });
+      expect(insertErrOutcome.ok).toBe(false);
+      expect(insertErrOutcome.weatherWatch.advisoryPublished).toBe(false);
+      expect(insertedRows).toHaveLength(1);
+
+      // 3. Recovery retry on same UTC day must succeed and insert the 2nd day's row
+      failMode = 'none';
+      const recoveryOutcome = await runPassageWeatherWatch({
+        supabase: mockSupabase,
+        voyageId: 'sb-to-amalfi-2027',
+        corridorId: 'sb-to-cabo',
+        dryRun: false,
+        ranAtIso: retryDateIso,
+        fetchImpl: mockFetch,
+      });
+      expect(recoveryOutcome.ok).toBe(true);
+      expect(recoveryOutcome.weatherWatch.advisoryPublished).toBe(true);
+      expect(recoveryOutcome.weatherWatch.advisoryDeduplicated).toBe(false);
+      expect(insertedRows).toHaveLength(2);
+    });
+
+    it('degrades cleanly to CLIMATOLOGY when Open-Meteo hourly.time contains non-ISO or invalid timestamps', async () => {
+      const invalidTimelines = [
+        new Array(48).fill('not-a-valid-date'),
+        new Array(48).fill('2027-99-99T99:99'),
+      ];
+
+      for (const badTimeline of invalidTimelines) {
+        const badForecast = Array.from({ length: 5 }, () => ({
+          hourly: {
+            time: badTimeline,
+            wind_speed_10m: new Array(48).fill(14),
+            wind_direction_10m: new Array(48).fill(310),
+            wind_gusts_10m: new Array(48).fill(18),
+            pressure_msl: new Array(48).fill(1018),
+          },
+        }));
+
+        const mockFetch = vi.fn(async () => {
+          return new Response(JSON.stringify(badForecast), { status: 200 });
+        }) as unknown as typeof fetch;
+
+        const outcome = await runPassageWeatherWatch({
+          supabase: null,
+          voyageId: 'sb-to-amalfi-2027',
+          corridorId: 'sb-to-cabo',
+          dryRun: false,
+          fetchImpl: mockFetch,
+        });
+
+        expect(outcome.ok).toBe(true);
+        expect(outcome.weatherWatch.bestRating).toBe('CLIMATOLOGY');
+        expect(outcome.weatherWatch.deteriorating).toBe(false);
+        expect(outcome.weatherWatch.advisoryPublished).toBe(false);
+        expect(outcome.weatherWatch.upstreamError).toBe(
+          'Malformed Open-Meteo hourly timeline'
+        );
       }
     });
   });

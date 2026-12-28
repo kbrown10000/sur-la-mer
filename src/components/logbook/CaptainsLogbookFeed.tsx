@@ -21,6 +21,7 @@ import {
 } from 'lucide-react';
 import { CANONICAL_PORTS } from '@/data/ports';
 import { NETWORK_DOSSIER_NODE_IDS } from '@/data/network/port-dossiers';
+import { resolveKnownVoyageById } from '@/data/network/voyage-presets';
 import {
   DispatchCategory,
   LogbookListResponse,
@@ -175,6 +176,18 @@ export default function CaptainsLogbookFeed({
   const [shareCardDispatchId, setShareCardDispatchId] = useState<string | null>(
     null
   );
+  const selectedShareDispatch = useMemo(
+    () =>
+      shareCardDispatchId
+        ? dispatches.find((d) => d.id === shareCardDispatchId) ?? null
+        : null,
+    [dispatches, shareCardDispatchId]
+  );
+  const shareCardInitialVoyageId = useMemo(() => {
+    const candidate = selectedShareDispatch?.voyageId;
+    if (!candidate) return undefined;
+    return resolveKnownVoyageById(candidate)?.id;
+  }, [selectedShareDispatch]);
   const [submitting, setSubmitting] = useState(false);
   const [statusMessage, setStatusMessage] = useState<{
     type: 'success' | 'error';
@@ -974,12 +987,15 @@ Content-Type: application/json
         </div>
       </div>
 
-      <PassageDispatchCardModal
-        isOpen={shareCardOpen}
-        onClose={() => setShareCardOpen(false)}
-        dispatches={dispatches}
-        initialDispatchId={shareCardDispatchId}
-      />
+      {shareCardOpen && (
+        <PassageDispatchCardModal
+          isOpen={shareCardOpen}
+          onClose={() => setShareCardOpen(false)}
+          dispatches={dispatches}
+          initialVoyageId={shareCardInitialVoyageId}
+          initialDispatchId={shareCardDispatchId}
+        />
+      )}
     </section>
   );
 }

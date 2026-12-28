@@ -1105,12 +1105,14 @@ export default function SkipperTrackerPanel() {
         </div>
       </div>
 
-      <PassageDispatchCardModal
-        isOpen={dispatchCardOpen}
-        onClose={() => setDispatchCardOpen(false)}
-        snapshot={publicSnapshot}
-        initialVoyageId={publicSnapshot?.voyageId || voyageId}
-      />
+      {dispatchCardOpen && (
+        <PassageDispatchCardModal
+          isOpen={dispatchCardOpen}
+          onClose={() => setDispatchCardOpen(false)}
+          snapshot={publicSnapshot}
+          initialVoyageId={publicSnapshot?.voyageId || voyageId}
+        />
+      )}
     </section>
   );
 }
