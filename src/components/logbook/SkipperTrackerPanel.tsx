@@ -12,9 +12,11 @@ import {
   Satellite,
   Send,
   Settings2,
+  Share2,
   ShieldCheck,
 } from 'lucide-react';
 import { useCrew } from '@/components/crew/CrewProvider';
+import PassageDispatchCardModal from '@/components/logbook/PassageDispatchCardModal';
 import ChartSelect from '@/components/shared/ChartSelect';
 import { FLAGSHIP_VOYAGE_ID } from '@/data/network/flagship-adapter';
 import { CURATED_VOYAGE_PRESETS } from '@/data/network/voyage-presets';
@@ -78,6 +80,7 @@ export default function SkipperTrackerPanel() {
 
   const [activeTab, setActiveTab] = useState<'checkin' | 'feeds'>('checkin');
   const [panelOpen, setPanelOpen] = useState<boolean>(false);
+  const [dispatchCardOpen, setDispatchCardOpen] = useState<boolean>(false);
 
   // Public summary for non-skipper strip
   const [publicSnapshot, setPublicSnapshot] = useState<LiveTrackerSnapshot | null>(
@@ -459,6 +462,15 @@ export default function SkipperTrackerPanel() {
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setDispatchCardOpen(true)}
+                className="inline-flex min-h-[44px] items-center gap-2 rounded-full border border-[#B08B4B] bg-[#F2F4E7] px-4 py-2 font-mono text-[11px] font-bold uppercase tracking-[0.12em] text-[#09384E] hover:bg-[#E3F0F0] hover:border-[#1B576E] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E] focus-visible:ring-offset-2"
+              >
+                <Share2 className="h-3.5 w-3.5 text-[#8C6B2C]" aria-hidden="true" />
+                <span>Share Dispatch Card</span>
+              </button>
+
               {!isSkipper ? (
                 <button
                   type="button"
@@ -1092,6 +1104,15 @@ export default function SkipperTrackerPanel() {
           )}
         </div>
       </div>
+
+      {dispatchCardOpen && (
+        <PassageDispatchCardModal
+          isOpen={dispatchCardOpen}
+          onClose={() => setDispatchCardOpen(false)}
+          snapshot={publicSnapshot}
+          initialVoyageId={publicSnapshot?.voyageId || voyageId}
+        />
+      )}
     </section>
   );
 }
