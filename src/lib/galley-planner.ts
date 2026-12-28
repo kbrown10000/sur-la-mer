@@ -56,20 +56,20 @@ function isPlainRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
 }
 
-function hasOwnForbiddenProtoKey(value: unknown, depth = 0): boolean {
+export function hasOwnForbiddenGalleyProtoKey(value: unknown, depth = 0): boolean {
   if (depth > 6 || value === null || typeof value !== 'object') {
     return false;
   }
   if (Array.isArray(value)) {
     for (const item of value) {
-      if (hasOwnForbiddenProtoKey(item, depth + 1)) return true;
+      if (hasOwnForbiddenGalleyProtoKey(item, depth + 1)) return true;
     }
     return false;
   }
   for (const key of Object.getOwnPropertyNames(value)) {
     if (isForbiddenGalleyKey(key)) return true;
     const nested = (value as Record<string, unknown>)[key];
-    if (hasOwnForbiddenProtoKey(nested, depth + 1)) return true;
+    if (hasOwnForbiddenGalleyProtoKey(nested, depth + 1)) return true;
   }
   return false;
 }
@@ -130,7 +130,7 @@ export function sanitizeGalleyPlanConfig(
       ? Math.floor(defaults.maxLegIndex)
       : 50;
 
-  if (!isPlainRecord(raw) || hasOwnForbiddenProtoKey(raw)) {
+  if (!isPlainRecord(raw) || hasOwnForbiddenGalleyProtoKey(raw)) {
     return {
       crewCount: defaultCrew,
       passageDays: defaultPassageDays,
@@ -168,13 +168,11 @@ export function sanitizeGalleyPlanConfig(
   let targetLegIndex: number | null = null;
   if (
     typeof raw.targetLegIndex === 'number' &&
-    Number.isFinite(raw.targetLegIndex) &&
-    raw.targetLegIndex >= 0
+    Number.isInteger(raw.targetLegIndex) &&
+    raw.targetLegIndex >= 0 &&
+    raw.targetLegIndex <= maxLegIndex
   ) {
-    const rounded = Math.floor(raw.targetLegIndex);
-    if (rounded <= maxLegIndex) {
-      targetLegIndex = rounded;
-    }
+    targetLegIndex = raw.targetLegIndex === 0 ? 0 : raw.targetLegIndex;
   }
 
   return {
@@ -192,7 +190,7 @@ export function sanitizeGalleyPlanConfig(
  * and caps the array deterministically.
  */
 export function sanitizeGalleyCheckedIds(raw: unknown): string[] {
-  if (!Array.isArray(raw) || hasOwnForbiddenProtoKey(raw)) {
+  if (!Array.isArray(raw) || hasOwnForbiddenGalleyProtoKey(raw)) {
     return [];
   }
   const seen = new Set<string>();
@@ -722,7 +720,7 @@ function getTransitionPhaseMeals(
     {
       id: 'trans-l-2',
       slot: 'lunch',
-      title: `Skillet Black Bean & ${t.meltyTop.includes('cheddar') ? 'Cheddar' : 'Avocado'} Foldovers`,
+      title: `Skillet Black Bean & ${t.meltyTop.includes('cheddar') ? 'Cheddar' : 'Pickled Onion'} Foldovers`,
       description: `Crisped ${t.wrap} filled with cumin black beans, pickled red onion, and ${t.meltyTop}.`,
       prepStyle: 'gimbaled-stove',
       cookMinutes: 12,
@@ -870,7 +868,9 @@ function getOffshoreOnePotMeals(
     {
       id: 'off-l-4',
       slot: 'lunch',
-      title: 'Thermos Miso-Ginger Broth & Quinoa Cup',
+      title: ctx.isGlutenFree
+        ? 'Thermos Certified GF White-Rice Miso-Ginger Broth & Quinoa Cup'
+        : 'Thermos Miso-Ginger Broth & Quinoa Cup',
       description: `Swell-friendly mug lunch: hot vegetable-ginger broth ladled over pre-cooked quinoa, nori strips, and ${t.sauce}.`,
       prepStyle: 'one-pot',
       cookMinutes: 8,
@@ -878,6 +878,10 @@ function getOffshoreOnePotMeals(
       dietaryAdaptation: adapt,
     },
   ];
+
+  const curryPasteLabel = ctx.isVegetarian
+    ? 'plant-based curry paste'
+    : 'curry paste';
 
   const dinners: GalleyMealItem[] = [
     {
@@ -894,10 +898,10 @@ function getOffshoreOnePotMeals(
       id: 'off-d-2',
       slot: 'dinner',
       title: `Tradewind Coconut Chickpea & ${t.frozenProteinShort} Curry`,
-      description: `Deep-pot curry with thawed ${t.frozenProtein}, chickpeas, curry paste, coconut broth, and jasmine rice.`,
+      description: `Deep-pot curry with thawed ${t.frozenProtein}, chickpeas, ${curryPasteLabel}, coconut broth, and jasmine rice.`,
       prepStyle: 'one-pot',
       cookMinutes: 22,
-      keyIngredients: [t.frozenProtein, 'chickpeas', 'curry paste', 'jasmine rice'],
+      keyIngredients: [t.frozenProtein, 'chickpeas', curryPasteLabel, 'jasmine rice'],
       dietaryAdaptation: adapt,
     },
     {
@@ -960,11 +964,13 @@ function getNightWatchSnack(
     {
       id: 'nw-1',
       slot: 'night-watch',
-      title: 'Thermos Ginger-Miso Broth & Seed Bites',
+      title: ctx.isGlutenFree
+        ? 'Thermos Ginger-Tamari Vegetable Broth & Seed Bites'
+        : 'Thermos Ginger-Miso Broth & Seed Bites',
       description: `Pre-filled insulated thermos + hand-held date & ${t.crunchSeed} bites — zero stove use on 02:00 watch.`,
       prepStyle: 'zero-cook',
       cookMinutes: 0,
-      keyIngredients: ['thermos broth', 'dates', t.crunchSeed, 'electrolyte packet'],
+      keyIngredients: ['vegetable-ginger broth', 'dates', t.crunchSeed, 'electrolyte packet'],
       dietaryAdaptation: adapt,
     },
     {
@@ -980,11 +986,20 @@ function getNightWatchSnack(
     {
       id: 'nw-3',
       slot: 'night-watch',
-      title: 'Savory Seed Mix, Dark Chocolate & Electrolytes',
-      description: `One-handed cockpit snack cup of ${t.crunchSeed}, dried mango, 70% dark chocolate squares, and citrus electrolytes.`,
+      title: ctx.isDairyFree
+        ? 'Savory Seed Mix, Dairy-Free Dark Chocolate & Electrolytes'
+        : 'Savory Seed Mix, Dark Chocolate & Electrolytes',
+      description: `One-handed cockpit snack cup of ${t.crunchSeed}, dried mango, ${
+        ctx.isDairyFree ? '70% dairy-free dark chocolate' : '70% dark chocolate'
+      } squares, and citrus electrolytes.`,
       prepStyle: 'zero-cook',
       cookMinutes: 0,
-      keyIngredients: [t.crunchSeed, 'dried mango', 'dark chocolate', 'electrolyte packet'],
+      keyIngredients: [
+        t.crunchSeed,
+        'dried mango',
+        ctx.isDairyFree ? 'dairy-free dark chocolate' : 'dark chocolate',
+        'electrolyte packet',
+      ],
       dietaryAdaptation: adapt,
     },
     {
@@ -1291,14 +1306,20 @@ function buildShoppingCatalog(
       id: 'shop-breakfast-cereal',
       name: ctx.isGlutenFree
         ? 'Organic quinoa flakes & chia breakfast packs'
-        : 'Rolled oats & spiced muesli dry packs',
+        : ctx.isNutFree
+          ? 'Rolled oats & spiced seed-muesli dry packs'
+          : 'Rolled oats & spiced muesli dry packs',
       category: 'dry-staples',
       unit: 'kg',
       lockerId: 'starboard-settee',
       qtyPerCrewDay: 0.08,
       kgPerUnit: 1.0,
       minQty: 1,
-      dietaryNotes: ctx.isGlutenFree ? 'Gluten-Free breakfast swap' : undefined,
+      dietaryNotes: ctx.isGlutenFree
+        ? 'Gluten-Free breakfast swap'
+        : ctx.isNutFree
+          ? 'Nut-Free seed-muesli swap'
+          : undefined,
     },
     {
       id: 'shop-tinned-tomatoes-broth',
@@ -1314,15 +1335,25 @@ function buildShoppingCatalog(
     {
       id: 'shop-oils-condiments',
       name: ctx.isGlutenFree
-        ? 'Extra-virgin olive oil, tamari (GF), curry paste, vinegar & spice kit'
-        : 'Extra-virgin olive oil, soy sauce, curry paste, vinegar & spice kit',
+        ? `Extra-virgin olive oil, tamari (GF), ${
+            ctx.isVegetarian ? 'plant-based curry paste' : 'curry paste'
+          }, vinegar & spice kit`
+        : `Extra-virgin olive oil, soy sauce, ${
+            ctx.isVegetarian ? 'plant-based curry paste' : 'curry paste'
+          }, vinegar & spice kit`,
       category: 'dry-staples',
       unit: 'bottles',
       lockerId: 'port-settee',
       qtyPerCrewDay: 0.06,
       kgPerUnit: 0.65,
       minQty: 2,
-      dietaryNotes: ctx.isGlutenFree ? 'Tamari Gluten-Free swap' : undefined,
+      dietaryNotes:
+        [
+          ctx.isGlutenFree ? 'Tamari Gluten-Free swap' : null,
+          ctx.isVegetarian ? 'Plant-based curry paste' : null,
+        ]
+          .filter(Boolean)
+          .join(' · ') || undefined,
     },
     {
       id: 'shop-watch-snacks',
@@ -1341,13 +1372,16 @@ function buildShoppingCatalog(
     // ── HYDRATION (galley-dry-locker + bilge + lazarette) ──────────────────
     {
       id: 'shop-coffee-tea-electrolytes',
-      name: 'Ground coffee, herbal watch tea, dark chocolate & electrolyte sachets',
+      name: ctx.isDairyFree
+        ? 'Ground coffee, herbal watch tea, dairy-free dark chocolate & electrolyte sachets'
+        : 'Ground coffee, herbal watch tea, dark chocolate & electrolyte sachets',
       category: 'hydration',
       unit: 'packs',
       lockerId: 'galley-dry-locker',
       qtyPerCrewDay: 0.14,
       kgPerUnit: 0.28,
       minQty: 2,
+      dietaryNotes: ctx.isDairyFree ? 'Dairy-Free dark chocolate' : undefined,
     },
     {
       id: 'shop-emergency-water-jugs',
@@ -1484,9 +1518,14 @@ export function buildGalleyPackagerResult(
     ? Math.max(1, Math.ceil(longestLeg.underwayDays))
     : 14;
 
+  const safeRawConfig =
+    isPlainRecord(options.config) && !hasOwnForbiddenGalleyProtoKey(options.config)
+      ? (options.config as Partial<GalleyPlanConfig>)
+      : null;
+
   // First sanitize targetLegIndex so we can resolve leg-specific passageDays default
-  const prelimConfig = sanitizeGalleyPlanConfig(options.config, {
-    crewCount: options.config?.crewCount ?? 4,
+  const prelimConfig = sanitizeGalleyPlanConfig(safeRawConfig, {
+    crewCount: 4,
     passageDays: longestLegDays,
     safetyReserveDays: DEFAULT_GALLEY_SAFETY_RESERVE_DAYS,
     maxLegIndex,
@@ -1503,9 +1542,9 @@ export function buildGalleyPackagerResult(
   // Determine passageDays: explicit caller override wins when no leg switch,
   // or leg underway days when a specific leg is targeted without explicit override
   const derivedPassageDays =
-    typeof options.config?.passageDays === 'number' &&
-    Number.isFinite(options.config.passageDays)
-      ? Math.max(1, Math.min(60, Math.round(options.config.passageDays)))
+    typeof safeRawConfig?.passageDays === 'number' &&
+    Number.isFinite(safeRawConfig.passageDays)
+      ? Math.max(1, Math.min(60, Math.round(safeRawConfig.passageDays)))
       : selectedLeg
         ? Math.max(1, Math.ceil(selectedLeg.underwayDays))
         : longestLegDays;
@@ -1720,16 +1759,16 @@ export function buildGalleyPackagerResult(
     .filter((z) => z.isOverloaded)
     .map((z) => z.id);
 
-  // Ensure every shopping category bucket has fresh shallow-copied arrays
+  // Ensure every shopping category bucket has independently cloned items (zero aliasing with allShoppingItems)
   const safeShoppingByCategory: Record<
     ShoppingAisleCategory,
     ShoppingListItem[]
   > = {
-    'fresh-produce': [...shoppingByCategory['fresh-produce']],
-    proteins: [...shoppingByCategory.proteins],
-    'dry-staples': [...shoppingByCategory['dry-staples']],
-    hydration: [...shoppingByCategory.hydration],
-    'galley-cleaning': [...shoppingByCategory['galley-cleaning']],
+    'fresh-produce': shoppingByCategory['fresh-produce'].map((item) => ({ ...item })),
+    proteins: shoppingByCategory.proteins.map((item) => ({ ...item })),
+    'dry-staples': shoppingByCategory['dry-staples'].map((item) => ({ ...item })),
+    hydration: shoppingByCategory.hydration.map((item) => ({ ...item })),
+    'galley-cleaning': shoppingByCategory['galley-cleaning'].map((item) => ({ ...item })),
   };
 
   return {

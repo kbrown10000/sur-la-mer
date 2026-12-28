@@ -587,4 +587,289 @@ describe('Phase 4: Galley Meal Planner, Hub Shopping List & SO 49 Stowage Map', 
     };
     expect(parseOfflinePackJson(JSON.stringify(corrupted))).toBeNull();
   });
+
+  it('rejects prototype-polluted options.config in buildGalleyPackagerResult and buildVoyageDossierData with zero attacker leak', () => {
+    const timeline = computeVoyageTimeline(
+      VOYAGE_A2_SCENARIO,
+      CORRIDOR_EDGE_MAP,
+      NAV_NODE_MAP,
+      SUR_LA_MER_ENVELOPE,
+      VOYAGE_A2_SCENARIO.defaultStartDateIso
+    );
+    const longestLeg = [...timeline.legs].sort((a, b) =>
+      b.distanceNM !== a.distanceNM
+        ? b.distanceNM - a.distanceNM
+        : b.underwayDays - a.underwayDays
+    )[0];
+    const expectedLongestLegDays = Math.max(
+      1,
+      Math.ceil(longestLeg.underwayDays)
+    );
+
+    const pollutedConfig = JSON.parse(
+      '{"__proto__":{"polluted":true},"crewCount":7,"passageDays":45,"safetyReserveDays":12,"dietaryTags":["vegetarian"],"targetLegIndex":0}'
+    );
+
+    const directResult = buildGalleyPackagerResult({
+      scenario: VOYAGE_A2_SCENARIO,
+      timeline,
+      config: pollutedConfig,
+    });
+
+    expect(directResult.config).toEqual({
+      crewCount: 4,
+      passageDays: expectedLongestLegDays,
+      safetyReserveDays: 7,
+      dietaryTags: [],
+      targetLegIndex: null,
+    });
+    expect(({} as Record<string, unknown>).polluted).toBeUndefined();
+
+    // buildVoyageDossierData also rejects polluted galleyConfig and falls back to budgetOptions.crewCount + longestLegDays
+    const dossier = buildVoyageDossierData(
+      VOYAGE_A2_SCENARIO,
+      timeline,
+      SUR_LA_MER_ENVELOPE,
+      [],
+      undefined,
+      {
+        budgetOptions: { crewCount: 6 },
+        galleyConfig: pollutedConfig,
+      }
+    );
+
+    expect(dossier.galleySheet.config).toEqual({
+      crewCount: 6,
+      passageDays: expectedLongestLegDays,
+      safetyReserveDays: 7,
+      dietaryTags: [],
+      targetLegIndex: null,
+    });
+  });
+
+  it('preserves budgetOptions.crewCount and live timeline passageDays across saveVoyageDossierDraft -> loadVoyageDossierDraft -> buildVoyageDossierData for partial galleyConfig', () => {
+    const timeline = computeVoyageTimeline(
+      VOYAGE_A2_SCENARIO,
+      CORRIDOR_EDGE_MAP,
+      NAV_NODE_MAP,
+      SUR_LA_MER_ENVELOPE,
+      VOYAGE_A2_SCENARIO.defaultStartDateIso
+    );
+    const expectedLeg1Days = Math.max(
+      1,
+      Math.ceil(timeline.legs[1].underwayDays)
+    );
+
+    const mockStorage = createMemorySessionStorage();
+    const prevWindow = globalThis.window;
+    Object.defineProperty(globalThis, 'window', {
+      configurable: true,
+      value: { sessionStorage: mockStorage },
+    });
+
+    try {
+      const token = saveVoyageDossierDraft({
+        scenario: VOYAGE_A2_SCENARIO,
+        startDateIso: VOYAGE_A2_SCENARIO.defaultStartDateIso,
+        vesselKey: 'sur-la-mer',
+        budgetOptions: { crewCount: 6 },
+        galleyConfig: {
+          dietaryTags: ['vegetarian'],
+          targetLegIndex: 1,
+        },
+        createdAtIso: '2027-01-01T00:00:00.000Z',
+      });
+      expect(token).toBeTruthy();
+
+      const loaded = loadVoyageDossierDraft(token!);
+      expect(loaded).not.toBeNull();
+      // Omitted crewCount, passageDays, and safetyReserveDays must NOT be stamped with defaults
+      expect(loaded?.galleyConfig?.crewCount).toBeUndefined();
+      expect(loaded?.galleyConfig?.passageDays).toBeUndefined();
+      expect(loaded?.galleyConfig?.safetyReserveDays).toBeUndefined();
+      expect(loaded?.galleyConfig?.dietaryTags).toEqual(['vegetarian']);
+      expect(loaded?.galleyConfig?.targetLegIndex).toBe(1);
+
+      const dossier = buildVoyageDossierData(
+        VOYAGE_A2_SCENARIO,
+        timeline,
+        SUR_LA_MER_ENVELOPE,
+        [],
+        undefined,
+        {
+          budgetOptions: loaded?.budgetOptions,
+          galleyConfig: loaded?.galleyConfig,
+        }
+      );
+
+      expect(dossier.galleySheet.config.crewCount).toBe(6);
+      expect(dossier.galleySheet.config.passageDays).toBe(expectedLeg1Days);
+      expect(dossier.galleySheet.config.dietaryTags).toEqual(['vegetarian']);
+      expect(dossier.galleySheet.config.targetLegIndex).toBe(1);
+    } finally {
+      Object.defineProperty(globalThis, 'window', {
+        configurable: true,
+        value: prevWindow,
+      });
+    }
+  });
+
+  it('rejects corrupted dossier.galleySheet shapes, sanitizes tampered galleySheet.config, and clamps targetLegIndex consistently in Offline Field Packs', () => {
+    // Out-of-bounds targetLegIndex must clamp identically in pack.galleyConfig and pack.dossier.galleySheet.config
+    const outOfBoundsPack = buildVoyageOfflineFieldPack({
+      scenario: VOYAGE_A2_SCENARIO,
+      startDateIso: VOYAGE_A2_SCENARIO.defaultStartDateIso,
+      vesselKey: 'sur-la-mer',
+      budgetOptions: { crewCount: 7 },
+      galleyConfig: {
+        crewCount: 7,
+        dietaryTags: ['vegetarian'],
+        targetLegIndex: 25, // VOYAGE_A2_SCENARIO has fewer than 26 legs
+      },
+      savedAtIso: '2027-05-01T12:00:00.000Z',
+    });
+
+    expect(outOfBoundsPack.dossier.galleySheet.config.targetLegIndex).toBeNull();
+    expect(outOfBoundsPack.galleyConfig?.targetLegIndex).toBeNull();
+    expect(outOfBoundsPack.galleyConfig?.crewCount).toBe(7);
+
+    const baseJson = serializeOfflinePackJson(outOfBoundsPack);
+
+    // Rejects corrupted allShoppingItems: null, config: null, shoppingByCategory: null, non-array aisle bucket
+    const corruptCases: Array<(sheet: Record<string, unknown>) => void> = [
+      (s) => {
+        s.allShoppingItems = null;
+      },
+      (s) => {
+        s.config = null;
+      },
+      (s) => {
+        s.shoppingByCategory = null;
+      },
+      (s) => {
+        (s.shoppingByCategory as Record<string, unknown>)['fresh-produce'] =
+          'broken';
+      },
+      (s) => {
+        delete (s.shoppingByCategory as Record<string, unknown>)['hydration'];
+      },
+    ];
+
+    for (const mutateSheet of corruptCases) {
+      const cloned = JSON.parse(baseJson) as Record<string, unknown>;
+      mutateSheet(
+        (cloned.dossier as Record<string, unknown>).galleySheet as Record<
+          string,
+          unknown
+        >
+      );
+      expect(parseOfflinePackJson(JSON.stringify(cloned))).toBeNull();
+    }
+
+    // Sanitizes tampered dossier.galleySheet.config (negative crew, XSS dietary tag, out-of-bounds leg)
+    const tampered = JSON.parse(baseJson) as Record<string, unknown>;
+    const tamperedSheet = (tampered.dossier as Record<string, unknown>)
+      .galleySheet as Record<string, unknown>;
+    tamperedSheet.config = {
+      crewCount: -999,
+      passageDays: 99999,
+      safetyReserveDays: -50,
+      dietaryTags: ['<script>alert(1)</script>', 'invalid-tag', 'nut-free'],
+      targetLegIndex: 9999,
+    };
+    const parsedTampered = parseOfflinePackJson(JSON.stringify(tampered));
+    expect(parsedTampered).not.toBeNull();
+    expect(parsedTampered?.dossier.galleySheet.config).toEqual({
+      crewCount: 1,
+      passageDays: 60,
+      safetyReserveDays: 0,
+      dietaryTags: ['nut-free'],
+      targetLegIndex: null,
+    });
+
+    // Partial top-level galleyConfig on import inherits dossier.galleySheet.config defaults & clamps maxLegIndex
+    const partialImport = JSON.parse(baseJson) as Record<string, unknown>;
+    partialImport.galleyConfig = {
+      dietaryTags: ['pescatarian'],
+      targetLegIndex: 99,
+    };
+    const parsedPartial = parseOfflinePackJson(JSON.stringify(partialImport));
+    expect(parsedPartial).not.toBeNull();
+    expect(parsedPartial?.galleyConfig).toEqual({
+      crewCount: outOfBoundsPack.dossier.galleySheet.config.crewCount,
+      passageDays: outOfBoundsPack.dossier.galleySheet.config.passageDays,
+      safetyReserveDays:
+        outOfBoundsPack.dossier.galleySheet.config.safetyReserveDays,
+      dietaryTags: ['pescatarian'],
+      targetLegIndex: null,
+    });
+  });
+
+  it('rejects non-integer targetLegIndex, normalizes -0 to +0, eliminates intra-result shoppingByCategory aliasing, and uses unambiguous dietary labels', () => {
+    const floatLeg = sanitizeGalleyPlanConfig(
+      { targetLegIndex: 1.5 },
+      { maxLegIndex: 5 }
+    );
+    expect(floatLeg.targetLegIndex).toBeNull();
+
+    const negZeroLeg = sanitizeGalleyPlanConfig(
+      { targetLegIndex: -0 },
+      { maxLegIndex: 5 }
+    );
+    expect(negZeroLeg.targetLegIndex).toBe(0);
+    expect(Object.is(negZeroLeg.targetLegIndex, 0)).toBe(true);
+    expect(Object.is(negZeroLeg.targetLegIndex, -0)).toBe(false);
+
+    const timeline = computeVoyageTimeline(
+      VOYAGE_A2_SCENARIO,
+      CORRIDOR_EDGE_MAP,
+      NAV_NODE_MAP,
+      SUR_LA_MER_ENVELOPE,
+      VOYAGE_A2_SCENARIO.defaultStartDateIso
+    );
+    const result = buildGalleyPackagerResult({
+      scenario: VOYAGE_A2_SCENARIO,
+      timeline,
+      config: {
+        crewCount: 4,
+        passageDays: 14,
+        safetyReserveDays: 7,
+        dietaryTags: ['vegetarian', 'gluten-free', 'dairy-free', 'nut-free'],
+      },
+    });
+
+    // Intra-result non-aliasing: mutating shoppingByCategory item must NOT mutate allShoppingItems
+    const produceItem = result.shoppingByCategory['fresh-produce'][0];
+    const matchingAllItem = result.allShoppingItems.find(
+      (i) => i.id === produceItem.id
+    );
+    expect(matchingAllItem).toBeDefined();
+    expect(produceItem).not.toBe(matchingAllItem);
+    const originalName = matchingAllItem!.name;
+    produceItem.name = 'MUTATED_CATEGORY_ITEM';
+    expect(matchingAllItem!.name).toBe(originalName);
+
+    // Verify refined culinary labels across dietary modes
+    const allText = collectAllMealAndShoppingText(result);
+    expect(allText).toContain('Certified GF White-Rice Miso');
+    expect(allText).toContain('Ginger-Tamari Vegetable Broth');
+    expect(allText).toContain('vegetable-ginger broth');
+    expect(allText).toContain('dairy-free dark chocolate');
+    expect(allText).toContain('plant-based curry paste');
+    const transL2 = result.dayPlans.find(
+      (d) => d.lunch.id.endsWith('trans-l-2')
+    );
+    expect(transL2?.lunch.title).not.toContain('Avocado');
+    expect(transL2?.lunch.title).toContain('Pickled Onion');
+
+    const nutFreeOnly = buildGalleyPackagerResult({
+      scenario: VOYAGE_A2_SCENARIO,
+      timeline,
+      config: { crewCount: 4, dietaryTags: ['nut-free'] },
+    });
+    const cerealItem = nutFreeOnly.allShoppingItems.find(
+      (i) => i.id === 'shop-breakfast-cereal'
+    );
+    expect(cerealItem?.name).toContain('seed-muesli');
+  });
 });

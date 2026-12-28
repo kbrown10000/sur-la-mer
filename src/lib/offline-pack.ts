@@ -38,7 +38,10 @@ import {
   sanitizeGalleyPlanConfig,
 } from '@/lib/galley-planner';
 import type { VoyageBudgetOptions } from '@/types/budget';
-import type { GalleyPlanConfig } from '@/types/galley';
+import {
+  SHOPPING_AISLE_CATEGORIES,
+  type GalleyPlanConfig,
+} from '@/types/galley';
 import type { MaintenanceReadinessAlert } from '@/types/maintenance';
 import type { PlannerAnchorage } from '@/types/planner';
 import type {
@@ -359,6 +362,7 @@ export function buildVoyageOfflineFieldPack(
             crewCount: dossier.galleySheet.config.crewCount,
             passageDays: dossier.galleySheet.config.passageDays,
             safetyReserveDays: dossier.galleySheet.config.safetyReserveDays,
+            maxLegIndex: Math.max(0, timeline.legs.length - 1),
           }),
         }
       : {}),
@@ -535,13 +539,28 @@ export function parseOfflinePackJson(raw: string): VoyageOfflineFieldPack | null
       return null;
     }
     const candidateDossier = candidate.dossier as Partial<VoyageDossierData>;
-    if (
-      candidateDossier.galleySheet !== undefined &&
-      (!isPlainRecord(candidateDossier.galleySheet) ||
+    if (candidateDossier.galleySheet !== undefined) {
+      if (
+        !isPlainRecord(candidateDossier.galleySheet) ||
+        !isPlainRecord(candidateDossier.galleySheet.config) ||
         !Array.isArray(candidateDossier.galleySheet.dayPlans) ||
-        !Array.isArray(candidateDossier.galleySheet.stowageZones))
-    ) {
-      return null;
+        !Array.isArray(candidateDossier.galleySheet.stowageZones) ||
+        !Array.isArray(candidateDossier.galleySheet.allShoppingItems) ||
+        !isPlainRecord(candidateDossier.galleySheet.shoppingByCategory)
+      ) {
+        return null;
+      }
+      const candidateShoppingByCategory = candidateDossier.galleySheet
+        .shoppingByCategory as Record<string, unknown>;
+      const allRequiredAislesValid = SHOPPING_AISLE_CATEGORIES.every((cat) =>
+        Array.isArray(candidateShoppingByCategory[cat])
+      );
+      const allBucketsAreArrays = Object.values(
+        candidateShoppingByCategory
+      ).every((bucket) => Array.isArray(bucket));
+      if (!allRequiredAislesValid || !allBucketsAreArrays) {
+        return null;
+      }
     }
 
     const sanitizedPack = sanitizeOfflineValue({
@@ -550,19 +569,33 @@ export function parseOfflinePackJson(raw: string): VoyageOfflineFieldPack | null
       voyageId: trimmedVoyageId,
       dossierUrl: candidate.dossierUrl.trim(),
     });
+    const maxLegIndex = Array.isArray(sanitizedPack.scenario?.corridorRefs)
+      ? Math.max(0, sanitizedPack.scenario.corridorRefs.length - 1)
+      : 0;
+    if (sanitizedPack.dossier?.galleySheet) {
+      sanitizedPack.dossier.galleySheet.config = sanitizeGalleyPlanConfig(
+        sanitizedPack.dossier.galleySheet.config,
+        { maxLegIndex }
+      );
+      sanitizedPack.dossier.galleySheet.checkedIds = sanitizeGalleyCheckedIds(
+        sanitizedPack.dossier.galleySheet.checkedIds
+      );
+    }
     if (sanitizedPack.galleyConfig) {
+      const sheetConfig = sanitizedPack.dossier?.galleySheet?.config;
       sanitizedPack.galleyConfig = sanitizeGalleyPlanConfig(
-        sanitizedPack.galleyConfig
+        sanitizedPack.galleyConfig,
+        {
+          crewCount: sheetConfig?.crewCount,
+          passageDays: sheetConfig?.passageDays,
+          safetyReserveDays: sheetConfig?.safetyReserveDays,
+          maxLegIndex,
+        }
       );
     }
     if (sanitizedPack.galleyCheckedIds) {
       sanitizedPack.galleyCheckedIds = sanitizeGalleyCheckedIds(
         sanitizedPack.galleyCheckedIds
-      );
-    }
-    if (sanitizedPack.dossier?.galleySheet) {
-      sanitizedPack.dossier.galleySheet.checkedIds = sanitizeGalleyCheckedIds(
-        sanitizedPack.dossier.galleySheet.checkedIds
       );
     }
     return sanitizedPack;

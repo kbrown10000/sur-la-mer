@@ -40,6 +40,7 @@ import {
   type OfflineMutationKind,
 } from '@/lib/offline-queue';
 import {
+  hasOwnForbiddenGalleyProtoKey,
   sanitizeGalleyCheckedIds,
   sanitizeGalleyPlanConfig,
 } from '@/lib/galley-planner';
@@ -448,10 +449,23 @@ export default function OfflineFieldPackDrawer({
       const hydratedReadiness = await resolveReadinessForPack(baseVoyageId);
 
       // Resolve Galley Plan config & checked items from lifted snapshot or localStorage fallback
+      const maxLegIndex = Math.max(0, activeTimeline.legs.length - 1);
       let resolvedGalleyConfig: Partial<GalleyPlanConfig> | undefined;
       let resolvedGalleyCheckedIds: string[] | undefined;
       if (galleySnapshot && galleySnapshot.voyageId === baseVoyageId) {
-        resolvedGalleyConfig = galleySnapshot.galleyConfig;
+        const clampedTargetLegIndex =
+          galleySnapshot.galleyConfig.targetLegIndex !== null &&
+          galleySnapshot.galleyConfig.targetLegIndex !== undefined &&
+          galleySnapshot.galleyConfig.targetLegIndex >= 0 &&
+          galleySnapshot.galleyConfig.targetLegIndex <= maxLegIndex
+            ? galleySnapshot.galleyConfig.targetLegIndex
+            : null;
+        resolvedGalleyConfig = {
+          crewCount: budgetOptions.crewCount,
+          safetyReserveDays: galleySnapshot.galleyConfig.safetyReserveDays,
+          dietaryTags: galleySnapshot.galleyConfig.dietaryTags,
+          targetLegIndex: clampedTargetLegIndex,
+        };
         resolvedGalleyCheckedIds = galleySnapshot.galleyCheckedIds;
       } else if (typeof window !== 'undefined') {
         try {
@@ -459,26 +473,25 @@ export default function OfflineFieldPackDrawer({
             `sur-la-mer:galley:${baseVoyageId}`
           );
           if (rawGalley) {
-            const parsed = JSON.parse(rawGalley) as Record<string, unknown>;
-            if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
-              const sanitized = sanitizeGalleyPlanConfig(
-                {
-                  crewCount: budgetOptions.crewCount,
-                  dietaryTags: parsed.dietaryTags,
-                  targetLegIndex: parsed.targetLegIndex,
-                },
-                {
-                  crewCount: budgetOptions.crewCount,
-                  maxLegIndex: Math.max(0, activeTimeline.legs.length - 1),
-                }
-              );
+            const parsed: unknown = JSON.parse(rawGalley);
+            if (
+              parsed &&
+              typeof parsed === 'object' &&
+              !Array.isArray(parsed) &&
+              !hasOwnForbiddenGalleyProtoKey(parsed)
+            ) {
+              const record = parsed as Record<string, unknown>;
+              const sanitized = sanitizeGalleyPlanConfig(record, {
+                crewCount: budgetOptions.crewCount,
+                maxLegIndex,
+              });
               const partialGalley: Partial<GalleyPlanConfig> = {
-                crewCount: sanitized.crewCount,
+                crewCount: budgetOptions.crewCount,
                 dietaryTags: sanitized.dietaryTags,
                 targetLegIndex: sanitized.targetLegIndex,
               };
               resolvedGalleyConfig = partialGalley;
-              const checked = sanitizeGalleyCheckedIds(parsed.checkedIds);
+              const checked = sanitizeGalleyCheckedIds(record.checkedIds);
               if (checked.length > 0) {
                 resolvedGalleyCheckedIds = checked;
               }

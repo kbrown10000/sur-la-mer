@@ -43,6 +43,7 @@ import {
 } from '@/lib/voyage-budget';
 import {
   buildGalleyPackagerResult,
+  hasOwnForbiddenGalleyProtoKey,
   sanitizeGalleyCheckedIds,
   sanitizeGalleyPlanConfig,
 } from '@/lib/galley-planner';
@@ -747,20 +748,25 @@ export function loadVoyageDossierDraft(draftKey: string): VoyageDossierDraftPayl
         ...sanitizedGalley,
       };
       if (
+        typeof rawGalley.crewCount !== 'number' ||
+        !Number.isFinite(rawGalley.crewCount)
+      ) {
+        delete preservedGalley.crewCount;
+      }
+      if (
+        typeof rawGalley.safetyReserveDays !== 'number' ||
+        !Number.isFinite(rawGalley.safetyReserveDays)
+      ) {
+        delete preservedGalley.safetyReserveDays;
+      }
+      if (
         typeof rawGalley.passageDays !== 'number' ||
         !Number.isFinite(rawGalley.passageDays)
       ) {
         delete preservedGalley.passageDays;
       }
-      if (
-        rawGalley.targetLegIndex === undefined ||
-        (rawGalley.targetLegIndex !== null &&
-          (typeof rawGalley.targetLegIndex !== 'number' ||
-            !Number.isFinite(rawGalley.targetLegIndex)))
-      ) {
-        if (rawGalley.targetLegIndex === undefined) {
-          delete preservedGalley.targetLegIndex;
-        }
+      if (rawGalley.targetLegIndex === undefined) {
+        delete preservedGalley.targetLegIndex;
       }
       parsed.galleyConfig = preservedGalley;
     }
@@ -1879,15 +1885,20 @@ export function buildVoyageDossierData(
       maintenanceAlerts: safeMaintenanceAlerts,
     },
     galleySheet: (() => {
+      const safeGalleyConfig =
+        isPlainRecord(options?.galleyConfig) &&
+        !hasOwnForbiddenGalleyProtoKey(options.galleyConfig)
+          ? (options.galleyConfig as Partial<GalleyPlanConfig>)
+          : undefined;
       const galleyResult = buildGalleyPackagerResult({
         scenario,
         timeline,
         config: {
-          ...options?.galleyConfig,
+          ...safeGalleyConfig,
           crewCount:
-            typeof options?.galleyConfig?.crewCount === 'number' &&
-            Number.isFinite(options.galleyConfig.crewCount)
-              ? options.galleyConfig.crewCount
+            typeof safeGalleyConfig?.crewCount === 'number' &&
+            Number.isFinite(safeGalleyConfig.crewCount)
+              ? safeGalleyConfig.crewCount
               : sanitizedBudgetOptions.crewCount,
         },
         nodeMap: NAV_NODE_MAP,

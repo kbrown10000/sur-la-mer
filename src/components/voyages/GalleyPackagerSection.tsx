@@ -23,6 +23,7 @@ import ChartSelect from '@/components/shared/ChartSelect';
 import { NAV_NODE_MAP } from '@/data/network/nodes';
 import {
   buildGalleyPackagerResult,
+  hasOwnForbiddenGalleyProtoKey,
   isCustomGalleyDraft,
   sanitizeGalleyCheckedIds,
   sanitizeGalleyPlanConfig,
@@ -78,17 +79,16 @@ function readPersistedGalleyState(
       return { dietaryTags: [], targetLegIndex: null, checkedIds: [] };
     }
     const parsed: unknown = JSON.parse(raw);
-    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    if (
+      !parsed ||
+      typeof parsed !== 'object' ||
+      Array.isArray(parsed) ||
+      hasOwnForbiddenGalleyProtoKey(parsed)
+    ) {
       return { dietaryTags: [], targetLegIndex: null, checkedIds: [] };
     }
     const record = parsed as Record<string, unknown>;
-    const sanitizedConfig = sanitizeGalleyPlanConfig(
-      {
-        dietaryTags: record.dietaryTags,
-        targetLegIndex: record.targetLegIndex,
-      },
-      { maxLegIndex }
-    );
+    const sanitizedConfig = sanitizeGalleyPlanConfig(record, { maxLegIndex });
     const checkedIds = sanitizeGalleyCheckedIds(record.checkedIds);
     return {
       dietaryTags: sanitizedConfig.dietaryTags,
@@ -175,15 +175,30 @@ export default function GalleyPackagerSection({
 
   const onGalleyDraftChangeRef = useRef(onGalleyDraftChange);
   onGalleyDraftChangeRef.current = onGalleyDraftChange;
+  const maxLegIndexRef = useRef(maxLegIndex);
+  maxLegIndexRef.current = maxLegIndex;
+  const subTabRefs = useRef<
+    Partial<Record<GalleySubTab, HTMLButtonElement | null>>
+  >({});
 
-  // Hydrate persisted dietary tags, leg scope, and checked items when base voyage changes
+  // Hydrate persisted dietary tags, leg scope, and checked items only when base voyage changes
   useEffect(() => {
-    const loaded = readPersistedGalleyState(baseVoyageId, maxLegIndex);
+    const loaded = readPersistedGalleyState(
+      baseVoyageId,
+      maxLegIndexRef.current
+    );
     setDietaryTags(loaded.dietaryTags);
     setTargetLegIndex(loaded.targetLegIndex);
     setCheckedIds(loaded.checkedIds);
     setHydratedVoyageId(baseVoyageId);
-  }, [baseVoyageId, maxLegIndex]);
+  }, [baseVoyageId]);
+
+  // Clamp targetLegIndex if the active timeline shrinks without overwriting in-memory state from localStorage
+  useEffect(() => {
+    setTargetLegIndex((prev) =>
+      prev !== null && prev > maxLegIndex ? null : prev
+    );
+  }, [maxLegIndex]);
 
   // Persist updates back to localStorage cleanly after hydration
   useEffect(() => {
@@ -374,8 +389,12 @@ export default function GalleyPackagerSection({
             <ChartSelect
               id="galley-scope-select"
               selectSize="sm"
-              active={targetLegIndex !== null}
-              value={targetLegIndex === null ? 'critical' : String(targetLegIndex)}
+              active={galleyResult.config.targetLegIndex !== null}
+              value={
+                galleyResult.config.targetLegIndex === null
+                  ? 'critical'
+                  : String(galleyResult.config.targetLegIndex)
+              }
               onChange={(e) => {
                 const val = e.target.value;
                 if (val === 'critical') {
@@ -523,17 +542,39 @@ export default function GalleyPackagerSection({
               Icon: Package,
             },
           ] as const
-        ).map(({ id, label, Icon }) => {
+        ).map(({ id, label, Icon }, tabIdx, allTabs) => {
           const isActive = activeSubTab === id;
           return (
             <button
               key={id}
+              ref={(el) => {
+                subTabRefs.current[id] = el;
+              }}
               id={`galley-subtab-${id}`}
               type="button"
               role="tab"
+              tabIndex={isActive ? 0 : -1}
               aria-selected={isActive}
               aria-controls={`galley-subpanel-${id}`}
               onClick={() => setActiveSubTab(id)}
+              onKeyDown={(e) => {
+                let nextIndex: number | null = null;
+                if (e.key === 'ArrowRight') {
+                  nextIndex = (tabIdx + 1) % allTabs.length;
+                } else if (e.key === 'ArrowLeft') {
+                  nextIndex = (tabIdx - 1 + allTabs.length) % allTabs.length;
+                } else if (e.key === 'Home') {
+                  nextIndex = 0;
+                } else if (e.key === 'End') {
+                  nextIndex = allTabs.length - 1;
+                }
+                if (nextIndex !== null) {
+                  e.preventDefault();
+                  const nextTabId = allTabs[nextIndex].id;
+                  setActiveSubTab(nextTabId);
+                  subTabRefs.current[nextTabId]?.focus();
+                }
+              }}
               className={`inline-flex min-h-[44px] sm:min-h-[40px] items-center gap-1.5 rounded-full border px-3.5 py-1.5 font-mono text-[11px] font-bold uppercase tracking-[0.08em] tabular-nums transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E] ${
                 isActive
                   ? 'border-[#09384E] bg-[#09384E] text-[#FAFBF4] shadow-sm'
@@ -928,10 +969,10 @@ export default function GalleyPackagerSection({
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
-                      <span className="inline-flex items-center rounded-full border border-[#D4D7C5] bg-[#F2F4E7] px-2.5 py-0.5 font-mono text-[9px] font-bold uppercase tracking-[0.12em] text-[#1B576E]">
+                      <p className="font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-[#8C6B2C]">
                         {zone.accessibilityLabel}
-                      </span>
-                      <h4 className="mt-1.5 font-sans text-sm font-bold text-[#09384E]">
+                      </p>
+                      <h4 className="mt-1 font-sans text-sm font-bold text-[#09384E]">
                         {zone.label}
                       </h4>
                       <p className="text-[11px] text-[#53717F]">

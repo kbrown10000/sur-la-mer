@@ -2162,6 +2162,21 @@ export default function VoyageModelerClient() {
           hasCustomBudget || hasCustomReadiness || hasCustomGalley,
       });
 
+      const maxGalleyLegIndex = Math.max(
+        0,
+        (targetScenario === activeScenario
+          ? activeTimeline.legs.length
+          : targetScenario.corridorRefs.length) - 1
+      );
+      const clampedGalleyTargetLegIndex =
+        activeGalley &&
+        activeGalley.galleyConfig.targetLegIndex !== null &&
+        activeGalley.galleyConfig.targetLegIndex !== undefined &&
+        activeGalley.galleyConfig.targetLegIndex >= 0 &&
+        activeGalley.galleyConfig.targetLegIndex <= maxGalleyLegIndex
+          ? activeGalley.galleyConfig.targetLegIndex
+          : null;
+
       const draftKey = isUnsavedDraft
         ? saveVoyageDossierDraft({
             scenario: targetScenario,
@@ -2183,7 +2198,12 @@ export default function VoyageModelerClient() {
               : {}),
             ...(activeGalley
               ? {
-                  galleyConfig: activeGalley.galleyConfig,
+                  galleyConfig: {
+                    crewCount: budgetOptions.crewCount,
+                    safetyReserveDays: activeGalley.galleyConfig.safetyReserveDays,
+                    dietaryTags: activeGalley.galleyConfig.dietaryTags,
+                    targetLegIndex: clampedGalleyTargetLegIndex,
+                  },
                   galleyCheckedIds: activeGalley.galleyCheckedIds,
                 }
               : {}),
@@ -2208,6 +2228,7 @@ export default function VoyageModelerClient() {
     [
       savedScenarios,
       activeScenario,
+      activeTimeline.legs.length,
       viaNodeIds,
       budgetOptions,
       startDateIso,

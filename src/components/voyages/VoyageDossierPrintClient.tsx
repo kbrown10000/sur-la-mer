@@ -78,6 +78,7 @@ import {
 import type { AnchorageProfile } from '@/types/anchorage-profile';
 import { sanitizeWatchBillConfig } from '@/lib/watch-bill';
 import {
+  hasOwnForbiddenGalleyProtoKey,
   sanitizeGalleyCheckedIds,
   sanitizeGalleyPlanConfig,
 } from '@/lib/galley-planner';
@@ -756,29 +757,41 @@ export default function VoyageDossierPrintClient({
   // Hydrate persisted localStorage galley preferences when not explicitly provided by draft/offline pack
   useEffect(() => {
     if (typeof window === 'undefined') return;
+    if (remoteLoading) return;
     if (draftStatus === 'pending') return;
     if (draftStatus === 'loaded' && draftProvidedGalleyRef.current) return;
     try {
       const raw = window.localStorage.getItem(`sur-la-mer:galley:${baseVoyageId}`);
-      if (!raw) return;
-      const parsed = JSON.parse(raw) as Record<string, unknown>;
-      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return;
-      const sanitized = sanitizeGalleyPlanConfig(
-        {
-          dietaryTags: parsed.dietaryTags,
-          targetLegIndex: parsed.targetLegIndex,
-        },
-        { maxLegIndex: Math.max(0, scenario.corridorRefs.length - 1) }
-      );
+      if (!raw) {
+        setGalleyConfig(undefined);
+        setGalleyCheckedIds(undefined);
+        return;
+      }
+      const parsed: unknown = JSON.parse(raw);
+      if (
+        !parsed ||
+        typeof parsed !== 'object' ||
+        Array.isArray(parsed) ||
+        hasOwnForbiddenGalleyProtoKey(parsed)
+      ) {
+        setGalleyConfig(undefined);
+        setGalleyCheckedIds(undefined);
+        return;
+      }
+      const record = parsed as Record<string, unknown>;
+      const sanitized = sanitizeGalleyPlanConfig(record, {
+        maxLegIndex: Math.max(0, scenario.corridorRefs.length - 1),
+      });
       setGalleyConfig({
         dietaryTags: sanitized.dietaryTags,
         targetLegIndex: sanitized.targetLegIndex,
       });
-      setGalleyCheckedIds(sanitizeGalleyCheckedIds(parsed.checkedIds));
+      setGalleyCheckedIds(sanitizeGalleyCheckedIds(record.checkedIds));
     } catch {
-      // Ignore corrupted localStorage cleanly
+      setGalleyConfig(undefined);
+      setGalleyCheckedIds(undefined);
     }
-  }, [baseVoyageId, scenario.corridorRefs.length, draftStatus]);
+  }, [baseVoyageId, scenario.corridorRefs.length, draftStatus, remoteLoading]);
 
   const dossier = useMemo(
     () =>
@@ -2819,7 +2832,7 @@ export default function VoyageDossierPrintClient({
               </div>
 
               {/* Condensed Day-by-Day Offshore Meal Table */}
-              <div className="pt-3 border-t border-[#D4D7C5] space-y-2.5 print-avoid-break">
+              <div className="pt-3 border-t border-[#D4D7C5] space-y-2.5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <h3 className="font-mono text-[11px] font-bold uppercase tracking-[0.14em] text-[#09384E]">
                     Condensed Passage Meal Rotation ({galley.displayedMenuDays} Days
@@ -2846,7 +2859,10 @@ export default function VoyageDossierPrintClient({
                     </thead>
                     <tbody className="divide-y divide-[#D4D7C5]/60">
                       {galley.dayPlans.map((day) => (
-                        <tr key={`dossier-meal-day-${day.dayNumber}`}>
+                        <tr
+                          key={`dossier-meal-day-${day.dayNumber}`}
+                          className="print-avoid-break"
+                        >
                           <td className="py-1.5 px-2.5 font-mono font-bold text-[#09384E] tabular-nums whitespace-nowrap">
                             D{String(day.dayNumber).padStart(2, '0')}
                           </td>
@@ -2922,7 +2938,7 @@ export default function VoyageDossierPrintClient({
                               {zone.estimatedLoadKg.toFixed(1)} / {zone.maxRecommendedKg} kg
                             </span>
                             {zone.isOverloaded && (
-                              <span className="block text-[9px] uppercase text-[#D84F29]">
+                              <span className="block text-[9px] uppercase text-[#BD3F1D]">
                                 OVER LIMIT
                               </span>
                             )}
