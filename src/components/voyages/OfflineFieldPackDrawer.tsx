@@ -39,6 +39,10 @@ import {
   retryOfflineQueueItem,
   type OfflineMutationKind,
 } from '@/lib/offline-queue';
+import {
+  sanitizeGalleyCheckedIds,
+  sanitizeGalleyPlanConfig,
+} from '@/lib/galley-planner';
 import { sanitizeMaintenanceReadinessAlerts } from '@/lib/maintenance-math';
 import {
   sanitizeChecklistStatusMap,
@@ -48,6 +52,7 @@ import type { VoyageRegulatoryLedger } from '@/lib/regulatory-ledger';
 import { cacheUrlsInServiceWorker } from '@/lib/sw-register';
 import { sanitizeWatchBillConfig } from '@/lib/watch-bill';
 import type { VoyageBudgetOptions } from '@/types/budget';
+import type { GalleyDraftSnapshot, GalleyPlanConfig } from '@/types/galley';
 import type {
   MaintenanceApiResponse,
   MaintenanceReadinessAlert,
@@ -79,6 +84,7 @@ export interface OfflineFieldPackDrawerProps {
   customAnchorages: PlannerAnchorage[];
   budgetOptions: VoyageBudgetOptions;
   readinessSnapshot?: ReadinessDraftSnapshot | null;
+  galleySnapshot?: GalleyDraftSnapshot | null;
 }
 
 const FOCUSABLE_SELECTOR = [
@@ -144,6 +150,7 @@ export default function OfflineFieldPackDrawer({
   customAnchorages,
   budgetOptions,
   readinessSnapshot = null,
+  galleySnapshot = null,
 }: OfflineFieldPackDrawerProps) {
   const headingId = useId();
   const dialogRef = useRef<HTMLDivElement | null>(null);
@@ -440,6 +447,48 @@ export default function OfflineFieldPackDrawer({
       const baseVoyageId = normalizeBaseVoyageId(activeScenario.id);
       const hydratedReadiness = await resolveReadinessForPack(baseVoyageId);
 
+      // Resolve Galley Plan config & checked items from lifted snapshot or localStorage fallback
+      let resolvedGalleyConfig: Partial<GalleyPlanConfig> | undefined;
+      let resolvedGalleyCheckedIds: string[] | undefined;
+      if (galleySnapshot && galleySnapshot.voyageId === baseVoyageId) {
+        resolvedGalleyConfig = galleySnapshot.galleyConfig;
+        resolvedGalleyCheckedIds = galleySnapshot.galleyCheckedIds;
+      } else if (typeof window !== 'undefined') {
+        try {
+          const rawGalley = window.localStorage.getItem(
+            `sur-la-mer:galley:${baseVoyageId}`
+          );
+          if (rawGalley) {
+            const parsed = JSON.parse(rawGalley) as Record<string, unknown>;
+            if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+              const sanitized = sanitizeGalleyPlanConfig(
+                {
+                  crewCount: budgetOptions.crewCount,
+                  dietaryTags: parsed.dietaryTags,
+                  targetLegIndex: parsed.targetLegIndex,
+                },
+                {
+                  crewCount: budgetOptions.crewCount,
+                  maxLegIndex: Math.max(0, activeTimeline.legs.length - 1),
+                }
+              );
+              const partialGalley: Partial<GalleyPlanConfig> = {
+                crewCount: sanitized.crewCount,
+                dietaryTags: sanitized.dietaryTags,
+                targetLegIndex: sanitized.targetLegIndex,
+              };
+              resolvedGalleyConfig = partialGalley;
+              const checked = sanitizeGalleyCheckedIds(parsed.checkedIds);
+              if (checked.length > 0) {
+                resolvedGalleyCheckedIds = checked;
+              }
+            }
+          }
+        } catch {
+          // Ignore corrupted localStorage cleanly
+        }
+      }
+
       const built = buildVoyageOfflineFieldPack({
         scenario: activeScenario,
         startDateIso,
@@ -451,6 +500,10 @@ export default function OfflineFieldPackDrawer({
         customAnchorages,
         budgetOptions,
         ...hydratedReadiness,
+        ...(resolvedGalleyConfig ? { galleyConfig: resolvedGalleyConfig } : {}),
+        ...(resolvedGalleyCheckedIds
+          ? { galleyCheckedIds: resolvedGalleyCheckedIds }
+          : {}),
       });
 
       const saved = await saveOfflineFieldPack(built);
@@ -687,7 +740,7 @@ export default function OfflineFieldPackDrawer({
                   {activeScenario.title}
                 </h3>
                 <p className="text-xs text-[#2D4E5E] mt-0.5">
-                  Caches port dossiers, corridor briefings, regional playbooks, lock tables, watch bill, readiness checklist, 300-DPI vector schematic, and GPX 1.1 locally in IndexedDB.
+                  Caches port dossiers, corridor briefings, regional playbooks, lock tables, watch bill, readiness checklist, galley sheet, 300-DPI vector schematic, and GPX 1.1 locally in IndexedDB.
                 </p>
               </div>
               {existingActivePack && (

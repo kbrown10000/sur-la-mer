@@ -33,7 +33,12 @@ import {
   type DossierVesselProfileKey,
   type VoyageDossierData,
 } from '@/lib/voyage-dossier';
+import {
+  sanitizeGalleyCheckedIds,
+  sanitizeGalleyPlanConfig,
+} from '@/lib/galley-planner';
 import type { VoyageBudgetOptions } from '@/types/budget';
+import type { GalleyPlanConfig } from '@/types/galley';
 import type { MaintenanceReadinessAlert } from '@/types/maintenance';
 import type { PlannerAnchorage } from '@/types/planner';
 import type {
@@ -76,6 +81,8 @@ export interface VoyageOfflineFieldPack {
   checklistStatus?: Record<string, ChecklistItemStatus>;
   customChecklistItems?: CustomReadinessItem[];
   maintenanceAlerts?: MaintenanceReadinessAlert[];
+  galleyConfig?: Partial<GalleyPlanConfig>;
+  galleyCheckedIds?: string[];
   dossier: VoyageDossierData;
   corridorBriefings: OfflinePackCorridorBriefingEntry[];
   playbooks: CorridorPlaybook[];
@@ -99,6 +106,8 @@ export interface BuildVoyageOfflineFieldPackParams {
   checklistStatus?: Record<string, ChecklistItemStatus>;
   customChecklistItems?: CustomReadinessItem[];
   maintenanceAlerts?: MaintenanceReadinessAlert[];
+  galleyConfig?: Partial<GalleyPlanConfig>;
+  galleyCheckedIds?: string[];
   savedAtIso?: string;
 }
 
@@ -267,6 +276,8 @@ export function buildVoyageOfflineFieldPack(
       checklistStatus: params.checklistStatus,
       customChecklistItems: params.customChecklistItems,
       maintenanceAlerts: params.maintenanceAlerts,
+      galleyConfig: params.galleyConfig,
+      galleyCheckedIds: params.galleyCheckedIds,
     }
   );
 
@@ -341,6 +352,18 @@ export function buildVoyageOfflineFieldPack(
       : {}),
     ...(dossier.watchBillAndReadiness.maintenanceAlerts.length > 0
       ? { maintenanceAlerts: dossier.watchBillAndReadiness.maintenanceAlerts }
+      : {}),
+    ...(params.galleyConfig
+      ? {
+          galleyConfig: sanitizeGalleyPlanConfig(params.galleyConfig, {
+            crewCount: dossier.galleySheet.config.crewCount,
+            passageDays: dossier.galleySheet.config.passageDays,
+            safetyReserveDays: dossier.galleySheet.config.safetyReserveDays,
+          }),
+        }
+      : {}),
+    ...(dossier.galleySheet.checkedIds.length > 0
+      ? { galleyCheckedIds: [...dossier.galleySheet.checkedIds] }
       : {}),
     dossier,
     corridorBriefings,
@@ -499,12 +522,50 @@ export function parseOfflinePackJson(raw: string): VoyageOfflineFieldPack | null
     ) {
       return null;
     }
-    return sanitizeOfflineValue({
+    if (
+      candidate.galleyConfig !== undefined &&
+      !isPlainRecord(candidate.galleyConfig)
+    ) {
+      return null;
+    }
+    if (
+      candidate.galleyCheckedIds !== undefined &&
+      !Array.isArray(candidate.galleyCheckedIds)
+    ) {
+      return null;
+    }
+    const candidateDossier = candidate.dossier as Partial<VoyageDossierData>;
+    if (
+      candidateDossier.galleySheet !== undefined &&
+      (!isPlainRecord(candidateDossier.galleySheet) ||
+        !Array.isArray(candidateDossier.galleySheet.dayPlans) ||
+        !Array.isArray(candidateDossier.galleySheet.stowageZones))
+    ) {
+      return null;
+    }
+
+    const sanitizedPack = sanitizeOfflineValue({
       ...(candidate as VoyageOfflineFieldPack),
       packId: trimmedPackId,
       voyageId: trimmedVoyageId,
       dossierUrl: candidate.dossierUrl.trim(),
     });
+    if (sanitizedPack.galleyConfig) {
+      sanitizedPack.galleyConfig = sanitizeGalleyPlanConfig(
+        sanitizedPack.galleyConfig
+      );
+    }
+    if (sanitizedPack.galleyCheckedIds) {
+      sanitizedPack.galleyCheckedIds = sanitizeGalleyCheckedIds(
+        sanitizedPack.galleyCheckedIds
+      );
+    }
+    if (sanitizedPack.dossier?.galleySheet) {
+      sanitizedPack.dossier.galleySheet.checkedIds = sanitizeGalleyCheckedIds(
+        sanitizedPack.dossier.galleySheet.checkedIds
+      );
+    }
+    return sanitizedPack;
   } catch {
     return null;
   }

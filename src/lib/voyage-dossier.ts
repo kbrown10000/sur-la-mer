@@ -41,6 +41,11 @@ import {
   computeVoyageBudget,
   sanitizeVoyageBudgetOptions,
 } from '@/lib/voyage-budget';
+import {
+  buildGalleyPackagerResult,
+  sanitizeGalleyCheckedIds,
+  sanitizeGalleyPlanConfig,
+} from '@/lib/galley-planner';
 import { sanitizeMaintenanceReadinessAlerts } from '@/lib/maintenance-math';
 import {
   buildPreDepartureChecklist,
@@ -58,6 +63,10 @@ import type {
   VoyageBudgetOptions,
   VoyageBudgetSummary,
 } from '@/types/budget';
+import type {
+  GalleyPackagerResult,
+  GalleyPlanConfig,
+} from '@/types/galley';
 import type { MaintenanceReadinessAlert } from '@/types/maintenance';
 import type {
   ChecklistItemStatus,
@@ -273,6 +282,8 @@ export interface VoyageDossierDraftPayload {
   checklistStatus?: Record<string, ChecklistItemStatus>;
   customChecklistItems?: CustomReadinessItem[];
   maintenanceAlerts?: MaintenanceReadinessAlert[];
+  galleyConfig?: Partial<GalleyPlanConfig>;
+  galleyCheckedIds?: string[];
   createdAtIso: string;
 }
 
@@ -282,6 +293,8 @@ export interface VoyageDossierBuildOptions {
   checklistStatus?: Record<string, ChecklistItemStatus>;
   customChecklistItems?: CustomReadinessItem[];
   maintenanceAlerts?: MaintenanceReadinessAlert[];
+  galleyConfig?: Partial<GalleyPlanConfig>;
+  galleyCheckedIds?: string[];
 }
 
 export interface VoyageDossierData {
@@ -383,6 +396,8 @@ export interface VoyageDossierData {
     completionPct: number;
     maintenanceAlerts: MaintenanceReadinessAlert[];
   };
+  // Section 9: Passage Galley Sheet, Shopping List & SO 49 Stowage Map
+  galleySheet: GalleyPackagerResult & { checkedIds: string[] };
 }
 
 export interface BuildVoyageDossierUrlOptions {
@@ -719,6 +734,43 @@ export function loadVoyageDossierDraft(draftKey: string): VoyageDossierDraftPayl
       }
       parsed.maintenanceAlerts = sanitizeMaintenanceReadinessAlerts(
         parsed.maintenanceAlerts
+      );
+    }
+
+    if (parsed.galleyConfig !== undefined) {
+      if (!isPlainRecord(parsed.galleyConfig)) {
+        return null;
+      }
+      const rawGalley = parsed.galleyConfig;
+      const sanitizedGalley = sanitizeGalleyPlanConfig(rawGalley);
+      const preservedGalley: Partial<GalleyPlanConfig> = {
+        ...sanitizedGalley,
+      };
+      if (
+        typeof rawGalley.passageDays !== 'number' ||
+        !Number.isFinite(rawGalley.passageDays)
+      ) {
+        delete preservedGalley.passageDays;
+      }
+      if (
+        rawGalley.targetLegIndex === undefined ||
+        (rawGalley.targetLegIndex !== null &&
+          (typeof rawGalley.targetLegIndex !== 'number' ||
+            !Number.isFinite(rawGalley.targetLegIndex)))
+      ) {
+        if (rawGalley.targetLegIndex === undefined) {
+          delete preservedGalley.targetLegIndex;
+        }
+      }
+      parsed.galleyConfig = preservedGalley;
+    }
+
+    if (parsed.galleyCheckedIds !== undefined) {
+      if (!Array.isArray(parsed.galleyCheckedIds)) {
+        return null;
+      }
+      parsed.galleyCheckedIds = sanitizeGalleyCheckedIds(
+        parsed.galleyCheckedIds
       );
     }
 
@@ -1826,6 +1878,28 @@ export function buildVoyageDossierData(
       completionPct: checklistSummary.completionPct,
       maintenanceAlerts: safeMaintenanceAlerts,
     },
+    galleySheet: (() => {
+      const galleyResult = buildGalleyPackagerResult({
+        scenario,
+        timeline,
+        config: {
+          ...options?.galleyConfig,
+          crewCount:
+            typeof options?.galleyConfig?.crewCount === 'number' &&
+            Number.isFinite(options.galleyConfig.crewCount)
+              ? options.galleyConfig.crewCount
+              : sanitizedBudgetOptions.crewCount,
+        },
+        nodeMap: NAV_NODE_MAP,
+      });
+      const safeCheckedIds = sanitizeGalleyCheckedIds(
+        options?.galleyCheckedIds
+      );
+      return {
+        ...galleyResult,
+        checkedIds: safeCheckedIds,
+      };
+    })(),
   };
 }
 
