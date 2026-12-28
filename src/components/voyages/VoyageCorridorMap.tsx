@@ -1,11 +1,16 @@
 'use client';
 
 import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
+import Link from 'next/link';
 import * as maplibregl from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import {
+  AlertTriangle,
+  ArrowUpRight,
   CalendarCheck,
   Compass,
+  Fish,
+  Gauge,
   Globe2,
   Layers,
   Lock,
@@ -59,6 +64,14 @@ import {
   type SeasonalGateFeatureProperties,
   type SeasonalHazardFeatureProperties,
 } from '@/lib/voyage-chart-overlays';
+import {
+  buildMarineAdvisoryZonesGeoJSON,
+  buildSeasonalWhaleCorridorsGeoJSON,
+  computeActiveRouteMarineAdvisories,
+  type MarineAdvisoryZoneFeatureProperties,
+  type RouteMarineAdvisoryBadge,
+  type SeasonalWhaleCorridorFeatureProperties,
+} from '@/lib/marine-life-overlays';
 import type { CorridorAnchorageCatalogItem } from '@/lib/voyage-customizer';
 import type { AnchorageVesselFitMetadata } from '@/types/anchorage-profile';
 import type { PlannerAnchorage } from '@/types/planner';
@@ -141,6 +154,8 @@ const HAZARDS_SOURCE_ID = 'voyage-hazard-zones';
 const SEASONAL_GATES_SOURCE_ID = 'voyage-seasonal-gates';
 const CURRENTS_SOURCE_ID = 'voyage-ocean-currents';
 const WIND_GRID_SOURCE_ID = 'voyage-wind-grid';
+const MARINE_ADVISORY_ZONES_SOURCE_ID = 'voyage-marine-advisory-zones';
+const WHALE_CORRIDORS_SOURCE_ID = 'voyage-whale-migration-corridors';
 
 const COMPARISON_TRACKS_SOURCE_ID = 'voyage-comparison-tracks';
 const BLOCKED_CORRIDORS_SOURCE_ID = 'voyage-blocked-corridors';
@@ -471,6 +486,18 @@ function renderSummaryBadgeIcon(iconKind: ClimatologySummaryBadge['iconKind']) {
   }
 }
 
+function renderMarineAdvisoryBadgeIcon(kind: RouteMarineAdvisoryBadge['kind']) {
+  switch (kind) {
+    case 'narw-slow-zone':
+      return <Gauge className="h-3 w-3 shrink-0" aria-hidden="true" />;
+    case 'iberian-orca':
+      return <AlertTriangle className="h-3 w-3 shrink-0" aria-hidden="true" />;
+    case 'whale-migration':
+    default:
+      return <Fish className="h-3 w-3 shrink-0" aria-hidden="true" />;
+  }
+}
+
 interface CustomPinProperties {
   id: string;
   pinKind: 'custom' | 'intermediate';
@@ -597,6 +624,7 @@ export default function VoyageCorridorMap({
   const [showWind, setShowWind] = useState<boolean>(true);
   const [showCurrents, setShowCurrents] = useState<boolean>(true);
   const [showHazards, setShowHazards] = useState<boolean>(true);
+  const [showMarineLife, setShowMarineLife] = useState<boolean>(true);
   const [showLiveTrackOverride, setShowLiveTrackOverride] = useState<boolean | null>(
     null
   );
@@ -832,6 +860,22 @@ export default function VoyageCorridorMap({
     [effectiveMonth, activeScenario, routeDerivedYear]
   );
 
+  const marineAdvisoryZonesData = useMemo(
+    () => buildMarineAdvisoryZonesGeoJSON(effectiveMonth, vessel),
+    [effectiveMonth, vessel]
+  );
+
+  const whaleCorridorsData = useMemo(
+    () => buildSeasonalWhaleCorridorsGeoJSON(effectiveMonth),
+    [effectiveMonth]
+  );
+
+  const routeMarineAdvisories = useMemo(
+    () =>
+      computeActiveRouteMarineAdvisories(activeScenario, effectiveMonth, vessel),
+    [activeScenario, effectiveMonth, vessel]
+  );
+
   const actualTrackData = useMemo(
     () => buildActualTrackGeoJSON(liveTrackerSnapshot?.track ?? []),
     [liveTrackerSnapshot]
@@ -865,6 +909,8 @@ export default function VoyageCorridorMap({
   const seasonalGatesDataRef = useRef(seasonalGatesData);
   const currentsDataRef = useRef(currentsData);
   const windGridDataRef = useRef(windGridData);
+  const marineAdvisoryZonesDataRef = useRef(marineAdvisoryZonesData);
+  const whaleCorridorsDataRef = useRef(whaleCorridorsData);
   const boundsRef = useRef(bounds);
   const boundsKeyRef = useRef(boundsKey);
   const onSelectLegRef = useRef(onSelectLeg);
@@ -874,6 +920,7 @@ export default function VoyageCorridorMap({
   const showWindRef = useRef(showWind);
   const showCurrentsRef = useRef(showCurrents);
   const showHazardsRef = useRef(showHazards);
+  const showMarineLifeRef = useRef(showMarineLife);
   const prefersReducedMotionRef = useRef(prefersReducedMotion);
 
   activeDataRef.current = activeTrackData;
@@ -891,6 +938,8 @@ export default function VoyageCorridorMap({
   seasonalGatesDataRef.current = seasonalGatesData;
   currentsDataRef.current = currentsData;
   windGridDataRef.current = windGridData;
+  marineAdvisoryZonesDataRef.current = marineAdvisoryZonesData;
+  whaleCorridorsDataRef.current = whaleCorridorsData;
   boundsRef.current = bounds;
   boundsKeyRef.current = boundsKey;
   onSelectLegRef.current = onSelectLeg;
@@ -900,6 +949,7 @@ export default function VoyageCorridorMap({
   showWindRef.current = showWind;
   showCurrentsRef.current = showCurrents;
   showHazardsRef.current = showHazards;
+  showMarineLifeRef.current = showMarineLife;
   prefersReducedMotionRef.current = prefersReducedMotion;
 
   // Effect 1: Mount / recreate MapLibre GL instance on mapMode switch
@@ -1171,6 +1221,104 @@ export default function VoyageCorridorMap({
               : is3D
                 ? 0.44
                 : 0.36,
+          },
+        });
+
+        // ── Marine Life & Advisories Overlay Sources & Layers (strictly BELOW route tracks & markers) ──
+        map.addSource(MARINE_ADVISORY_ZONES_SOURCE_ID, {
+          type: 'geojson',
+          data: marineAdvisoryZonesDataRef.current,
+        });
+        map.addLayer({
+          id: 'voyage-marine-advisory-fill',
+          type: 'fill',
+          source: MARINE_ADVISORY_ZONES_SOURCE_ID,
+          filter: ['!=', ['get', 'activeState'], 'inactive'],
+          layout: {
+            visibility: showMarineLifeRef.current ? 'visible' : 'none',
+          },
+          paint: {
+            'fill-color': [
+              'case',
+              ['==', ['get', 'zoneKind'], 'iberian-orca'],
+              [
+                'case',
+                ['==', ['get', 'activeState'], 'active'],
+                '#D84F29',
+                '#B08B4B',
+              ],
+              [
+                'case',
+                ['==', ['get', 'isMandatoryForVessel'], true],
+                '#D84F29',
+                '#0E7490',
+              ],
+            ],
+            'fill-opacity': [
+              'case',
+              ['==', ['get', 'activeState'], 'active'],
+              is3D ? 0.24 : 0.2,
+              is3D ? 0.14 : 0.1,
+            ],
+          },
+        });
+        map.addLayer({
+          id: 'voyage-marine-advisory-outline',
+          type: 'line',
+          source: MARINE_ADVISORY_ZONES_SOURCE_ID,
+          filter: ['!=', ['get', 'activeState'], 'inactive'],
+          layout: {
+            visibility: showMarineLifeRef.current ? 'visible' : 'none',
+            'line-cap': 'round',
+            'line-join': 'round',
+          },
+          paint: {
+            'line-color': [
+              'case',
+              ['==', ['get', 'zoneKind'], 'iberian-orca'],
+              [
+                'case',
+                ['==', ['get', 'activeState'], 'active'],
+                '#D84F29',
+                '#B08B4B',
+              ],
+              [
+                'case',
+                ['==', ['get', 'isMandatoryForVessel'], true],
+                '#D84F29',
+                '#0E7490',
+              ],
+            ],
+            'line-width': 1.8,
+            'line-dasharray': [4, 2],
+            'line-opacity': [
+              'case',
+              ['==', ['get', 'activeState'], 'active'],
+              0.85,
+              0.68,
+            ],
+          },
+        });
+
+        map.addSource(WHALE_CORRIDORS_SOURCE_ID, {
+          type: 'geojson',
+          data: whaleCorridorsDataRef.current,
+        });
+        map.addLayer({
+          id: 'voyage-whale-corridors-line',
+          type: 'line',
+          source: WHALE_CORRIDORS_SOURCE_ID,
+          filter: ['==', ['get', 'isActiveInMonth'], true],
+          layout: {
+            visibility: showMarineLifeRef.current ? 'visible' : 'none',
+            'line-cap': 'round',
+            'line-join': 'round',
+          },
+          paint: {
+            'line-color': ['get', 'color'],
+            'line-width': 2.4,
+            'line-dasharray': [6, 3],
+            'line-opacity': is3D ? 0.86 : 0.78,
           },
         });
 
@@ -1764,6 +1912,181 @@ export default function VoyageCorridorMap({
             .addTo(map);
         });
 
+        const handleWhaleCorridorClick = (e: maplibregl.MapLayerMouseEvent) => {
+          if (pinDropModeRef.current) return;
+          const higherHits = queryHigherLayers(e.point, [
+            'voyage-live-vessel-dot',
+            'voyage-logbook-pins-circle',
+            'voyage-custom-pins',
+            'voyage-markers-circle',
+            'voyage-weather-samples-circle',
+            'voyage-active-line',
+          ]);
+          if (higherHits.length > 0) return;
+
+          const feat = e.features?.[0];
+          if (!feat) return;
+          const props =
+            feat.properties as unknown as SeasonalWhaleCorridorFeatureProperties;
+
+          popupRef.current?.remove();
+          const container = document.createElement('div');
+          container.className = 'p-3 max-w-[270px] text-[#09384E] space-y-1.5';
+
+          const kicker = document.createElement('div');
+          kicker.className =
+            'font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-[#0E7490]';
+          kicker.textContent = `WHALE MIGRATION CORRIDOR · ${props.season || 'SEASONAL'}`;
+          container.appendChild(kicker);
+
+          const titleEl = document.createElement('div');
+          titleEl.className = 'font-bold text-sm leading-snug text-[#09384E]';
+          titleEl.textContent = props.name || 'Whale Migration Corridor';
+          container.appendChild(titleEl);
+
+          if (props.speciesNames) {
+            const speciesEl = document.createElement('div');
+            speciesEl.className =
+              'font-mono text-[11px] font-semibold text-[#1B576E]';
+            speciesEl.textContent = `Species: ${props.speciesNames}`;
+            container.appendChild(speciesEl);
+          }
+
+          if (props.description) {
+            const descEl = document.createElement('div');
+            descEl.className = 'text-xs text-[#2D4E5E] leading-snug';
+            descEl.textContent = props.description;
+            container.appendChild(descEl);
+          }
+
+          const safeWhalesHref =
+            typeof props.whalesHref === 'string' && props.whalesHref.startsWith('/')
+              ? props.whalesHref
+              : '/whales';
+          const linkEl = document.createElement('a');
+          linkEl.href = safeWhalesHref;
+          linkEl.className =
+            'mt-1 inline-flex items-center gap-1 font-mono text-[10px] font-bold uppercase tracking-[0.1em] text-[#1B576E] underline hover:text-[#09384E] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E]';
+          linkEl.textContent = 'Open Whale Atlas';
+          container.appendChild(linkEl);
+
+          popupRef.current = new maplibregl.Popup({
+            className: 'chartroom-map-popup',
+            maxWidth: '290px',
+            offset: 8,
+          })
+            .setLngLat(e.lngLat)
+            .setDOMContent(container)
+            .addTo(map);
+        };
+
+        map.on('click', 'voyage-whale-corridors-line', handleWhaleCorridorClick);
+
+        const handleMarineAdvisoryClick = (e: maplibregl.MapLayerMouseEvent) => {
+          if (pinDropModeRef.current) return;
+          const higherHits = queryHigherLayers(e.point, [
+            'voyage-live-vessel-dot',
+            'voyage-logbook-pins-circle',
+            'voyage-custom-pins',
+            'voyage-markers-circle',
+            'voyage-weather-samples-circle',
+            'voyage-active-line',
+            'voyage-whale-corridors-line',
+          ]);
+          if (higherHits.length > 0) return;
+
+          const feat = e.features?.[0];
+          if (!feat) return;
+          const props =
+            feat.properties as unknown as MarineAdvisoryZoneFeatureProperties;
+          const isOrca = props.zoneKind === 'iberian-orca';
+          const isMandatory =
+            props.isMandatoryForVessel === true ||
+            String(props.isMandatoryForVessel) === 'true';
+
+          popupRef.current?.remove();
+          const container = document.createElement('div');
+          container.className = 'p-3 max-w-[285px] text-[#09384E] space-y-1.5';
+
+          const kicker = document.createElement('div');
+          kicker.className = `font-mono text-[10px] font-bold uppercase tracking-[0.14em] ${
+            isOrca || isMandatory ? 'text-[#D84F29]' : 'text-[#0E7490]'
+          }`;
+          kicker.textContent = isOrca
+            ? `IBERIAN ORCA ADVISORY · ${props.activeState === 'active' ? 'PEAK' : 'SHOULDER'}`
+            : `NARW 10-KT SLOW ZONE · ${isMandatory ? 'MANDATORY' : 'VOLUNTARY'}`;
+          container.appendChild(kicker);
+
+          const titleEl = document.createElement('div');
+          titleEl.className = 'font-bold text-sm leading-snug text-[#09384E]';
+          titleEl.textContent = props.name || 'Marine Advisory Zone';
+          container.appendChild(titleEl);
+
+          const windowEl = document.createElement('div');
+          windowEl.className =
+            'font-mono text-[10px] font-semibold text-[#53717F] tabular-nums';
+          windowEl.textContent = `${props.authority || 'Maritime Authority'} · ${props.activeWindowLabel || 'Seasonal'}`;
+          container.appendChild(windowEl);
+
+          if (props.applicabilityNote) {
+            const appEl = document.createElement('div');
+            appEl.className = `text-xs font-semibold leading-snug ${
+              isMandatory || (isOrca && props.activeState === 'active')
+                ? 'text-[#BD3F1D]'
+                : 'text-[#1B576E]'
+            }`;
+            appEl.textContent = props.applicabilityNote;
+            container.appendChild(appEl);
+          }
+
+          if (props.guidance) {
+            const guideEl = document.createElement('div');
+            guideEl.className = 'text-xs text-[#2D4E5E] leading-snug';
+            guideEl.textContent = props.guidance;
+            container.appendChild(guideEl);
+          }
+
+          const linksRow = document.createElement('div');
+          linksRow.className = 'pt-1 flex flex-wrap items-center gap-3';
+
+          const safeWhalesHref =
+            typeof props.whalesHref === 'string' && props.whalesHref.startsWith('/')
+              ? props.whalesHref
+              : '/whales';
+          const whalesLink = document.createElement('a');
+          whalesLink.href = safeWhalesHref;
+          whalesLink.className =
+            'font-mono text-[10px] font-bold uppercase tracking-[0.1em] text-[#1B576E] underline hover:text-[#09384E] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E]';
+          whalesLink.textContent = 'Whale Atlas';
+          linksRow.appendChild(whalesLink);
+
+          if (
+            typeof props.playbookHref === 'string' &&
+            props.playbookHref.startsWith('/')
+          ) {
+            const playbookLink = document.createElement('a');
+            playbookLink.href = props.playbookHref;
+            playbookLink.className =
+              'font-mono text-[10px] font-bold uppercase tracking-[0.1em] text-[#D84F29] underline hover:text-[#BD3F1D] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D84F29]';
+            playbookLink.textContent = 'Iberian Orca Playbook';
+            linksRow.appendChild(playbookLink);
+          }
+
+          container.appendChild(linksRow);
+
+          popupRef.current = new maplibregl.Popup({
+            className: 'chartroom-map-popup',
+            maxWidth: '300px',
+            offset: 8,
+          })
+            .setLngLat(e.lngLat)
+            .setDOMContent(container)
+            .addTo(map);
+        };
+
+        map.on('click', 'voyage-marine-advisory-fill', handleMarineAdvisoryClick);
+        map.on('click', 'voyage-marine-advisory-outline', handleMarineAdvisoryClick);
+
         const handleHazardClick = (e: maplibregl.MapLayerMouseEvent) => {
           if (pinDropModeRef.current) return;
           const higherHits = queryHigherLayers(e.point, [
@@ -1773,6 +2096,9 @@ export default function VoyageCorridorMap({
             'voyage-markers-circle',
             'voyage-weather-samples-circle',
             'voyage-active-line',
+            'voyage-whale-corridors-line',
+            'voyage-marine-advisory-outline',
+            'voyage-marine-advisory-fill',
             'voyage-currents-line',
             'voyage-currents-arrows',
             'voyage-seasonal-gate-line',
@@ -1818,6 +2144,9 @@ export default function VoyageCorridorMap({
           'voyage-markers-circle',
           'voyage-weather-samples-circle',
           'voyage-active-line',
+          'voyage-whale-corridors-line',
+          'voyage-marine-advisory-outline',
+          'voyage-marine-advisory-fill',
           'voyage-currents-line',
           'voyage-currents-arrows',
           'voyage-seasonal-gate-line',
@@ -1945,9 +2274,20 @@ export default function VoyageCorridorMap({
         | undefined;
       windSrc?.setData(windGridData);
 
+      const marineZonesSrc = map.getSource(MARINE_ADVISORY_ZONES_SOURCE_ID) as
+        | maplibregl.GeoJSONSource
+        | undefined;
+      marineZonesSrc?.setData(marineAdvisoryZonesData);
+
+      const whaleCorridorsSrc = map.getSource(WHALE_CORRIDORS_SOURCE_ID) as
+        | maplibregl.GeoJSONSource
+        | undefined;
+      whaleCorridorsSrc?.setData(whaleCorridorsData);
+
       const hazardVis = showHazards ? 'visible' : 'none';
       const currentVis = showCurrents ? 'visible' : 'none';
       const windVis = showWind ? 'visible' : 'none';
+      const marineVis = showMarineLife ? 'visible' : 'none';
 
       if (map.getLayer('voyage-hazard-fill')) {
         map.setLayoutProperty('voyage-hazard-fill', 'visibility', hazardVis);
@@ -1976,14 +2316,25 @@ export default function VoyageCorridorMap({
           prefersReducedMotion ? (is3D ? 0.78 : 0.68) : is3D ? 0.44 : 0.36
         );
       }
+      if (map.getLayer('voyage-marine-advisory-fill')) {
+        map.setLayoutProperty('voyage-marine-advisory-fill', 'visibility', marineVis);
+      }
+      if (map.getLayer('voyage-marine-advisory-outline')) {
+        map.setLayoutProperty('voyage-marine-advisory-outline', 'visibility', marineVis);
+      }
+      if (map.getLayer('voyage-whale-corridors-line')) {
+        map.setLayoutProperty('voyage-whale-corridors-line', 'visibility', marineVis);
+      }
     } catch {
       // Non-fatal overlay update error
     }
   }, [
     effectiveMonth,
+    vessel,
     showWind,
     showCurrents,
     showHazards,
+    showMarineLife,
     mapMode,
     mapLoaded,
     activeScenario,
@@ -1991,6 +2342,8 @@ export default function VoyageCorridorMap({
     seasonalGatesData,
     currentsData,
     windGridData,
+    marineAdvisoryZonesData,
+    whaleCorridorsData,
     prefersReducedMotion,
   ]);
 
@@ -2146,6 +2499,7 @@ export default function VoyageCorridorMap({
     (showWind ? 1 : 0) +
     (showCurrents ? 1 : 0) +
     (showHazards ? 1 : 0) +
+    (showMarineLife ? 1 : 0) +
     (showBlocked ? 1 : 0) +
     (showLiveTrack ? 1 : 0);
 
@@ -2199,6 +2553,22 @@ export default function VoyageCorridorMap({
           <span className="h-2 w-2 rounded-full bg-[#C39F58] shrink-0" aria-hidden="true" />
           <ShieldAlert className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
           <span>Hazards</span>
+        </button>
+
+        <button
+          type="button"
+          data-testid="voyages-marine-life-toggle"
+          aria-pressed={showMarineLife}
+          onClick={() => setShowMarineLife((prev) => !prev)}
+          className={`inline-flex items-center gap-1.5 rounded-full border font-mono font-bold uppercase tracking-[0.08em] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E] focus-visible:ring-offset-1 ${sizeClass} ${
+            showMarineLife
+              ? 'border-[#09384E] bg-[#09384E] text-[#FAFBF4] shadow-sm'
+              : 'border-[#D4D7C5] bg-[#FAFBF4] text-[#53717F] hover:bg-[#E3F0F0]'
+          }`}
+        >
+          <span className="h-2 w-2 rounded-full bg-[#0E7490] shrink-0" aria-hidden="true" />
+          <Fish className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+          <span>Marine Life</span>
         </button>
 
         <button
@@ -2528,6 +2898,76 @@ export default function VoyageCorridorMap({
                     />
                   );
                 })}
+
+              {/* SVG Fallback: Marine Life & Advisories Polygons (NARW Slow Zones & Iberian Orca Zones) */}
+              {showMarineLife &&
+                marineAdvisoryZonesData.features
+                  .filter((f) => f.properties.activeState !== 'inactive')
+                  .map((feat) => {
+                    const ring = feat.geometry.coordinates[0] ?? [];
+                    if (ring.length < 3) return null;
+                    const pointsAttr = ring
+                      .map((pt) => {
+                        const [x, y] = svgFallbackProjection.project(pt[0], pt[1]);
+                        return `${x},${y}`;
+                      })
+                      .join(' ');
+                    const strokeColor =
+                      feat.properties.zoneKind === 'iberian-orca'
+                        ? feat.properties.activeState === 'active'
+                          ? '#D84F29'
+                          : '#B08B4B'
+                        : feat.properties.isMandatoryForVessel
+                          ? '#D84F29'
+                          : '#0E7490';
+                    return (
+                      <polygon
+                        key={`mar-zone-${feat.properties.id}`}
+                        points={pointsAttr}
+                        fill={strokeColor}
+                        fillOpacity={feat.properties.activeState === 'active' ? 0.2 : 0.1}
+                        stroke={strokeColor}
+                        strokeWidth="1.4"
+                        strokeDasharray="4 2"
+                        strokeOpacity="0.8"
+                      />
+                    );
+                  })}
+
+              {/* SVG Fallback: Seasonal Whale Migration Corridors */}
+              {showMarineLife &&
+                whaleCorridorsData.features
+                  .filter((f) => f.properties.isActiveInMonth)
+                  .map((feat) => {
+                    const segments =
+                      feat.geometry.type === 'LineString'
+                        ? [feat.geometry.coordinates]
+                        : feat.geometry.coordinates;
+                    const d = segments
+                      .filter((seg) => seg.length > 0)
+                      .map((seg) =>
+                        seg
+                          .map((pt, i) => {
+                            const [x, y] = svgFallbackProjection.project(pt[0], pt[1]);
+                            return `${i === 0 ? 'M' : 'L'}${x},${y}`;
+                          })
+                          .join(' ')
+                      )
+                      .join(' ');
+                    return (
+                      <path
+                        key={`whale-cor-${feat.properties.id}`}
+                        d={d}
+                        fill="none"
+                        stroke={feat.properties.color || '#0E7490'}
+                        strokeWidth="2.2"
+                        strokeDasharray="6 3"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        opacity="0.78"
+                      />
+                    );
+                  })}
 
               {/* Blocked reference tracks */}
               {blockedCorridorsData.features.map((feat, idx) => {
@@ -3034,6 +3474,63 @@ export default function VoyageCorridorMap({
             );
           })}
         </div>
+
+        {/* Active-Route Marine Life & Advisories Strip (synced to 12-month scrubber & vessel LOA) */}
+        {showMarineLife && routeMarineAdvisories.badges.length > 0 && (
+          <div
+            data-testid="voyages-marine-advisory-strip"
+            aria-live="polite"
+            className="rounded-xl border border-[#1B576E] bg-[#05202E]/75 px-3 py-2.5 flex flex-wrap items-center justify-between gap-2.5"
+          >
+            <div className="min-w-0 flex flex-wrap items-center gap-2">
+              <span className="font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-[#C39F58] tabular-nums">
+                MARINE LIFE &amp; ADVISORIES ({routeMarineAdvisories.totalActiveHits})
+              </span>
+              <div className="flex flex-wrap items-center gap-1.5">
+                {routeMarineAdvisories.badges.map((badge) => {
+                  const toneClass =
+                    badge.tone === 'urgent'
+                      ? 'border-[#D84F29]/80 bg-[#D84F29]/25 text-[#FAFBF4]'
+                      : badge.tone === 'caution'
+                        ? 'border-[#C39F58]/75 bg-[#C39F58]/20 text-[#FAFBF4]'
+                        : 'border-[#367684]/80 bg-[#0E7490]/25 text-[#E3F0F0]';
+                  return (
+                    <span
+                      key={badge.id}
+                      title={`${badge.label}: ${badge.detail}`}
+                      className={`inline-flex max-w-full flex-wrap items-center gap-x-1.5 gap-y-0.5 rounded-lg border px-2 py-1 font-mono text-[10px] font-bold uppercase tracking-[0.06em] tabular-nums ${toneClass}`}
+                    >
+                      {renderMarineAdvisoryBadgeIcon(badge.kind)}
+                      <span>{badge.label}</span>
+                      <span className="text-[#CBE3E6] font-normal normal-case tracking-normal break-words">
+                        · {badge.detail}
+                      </span>
+                    </span>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <Link
+                href="/whales"
+                className="inline-flex min-h-[44px] sm:min-h-[30px] items-center gap-1 rounded-full border border-[#367684] bg-[#09384E] hover:border-[#C39F58] hover:text-[#FAFBF4] px-3 py-1 font-mono text-[10px] font-bold uppercase tracking-[0.08em] text-[#CBE3E6] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C39F58]"
+              >
+                <span>Whale Atlas</span>
+                <ArrowUpRight className="h-3 w-3 shrink-0" aria-hidden="true" />
+              </Link>
+              {routeMarineAdvisories.orcaHits.length > 0 && (
+                <Link
+                  href="/playbook?tab=iberian-orca"
+                  className="inline-flex min-h-[44px] sm:min-h-[30px] items-center gap-1 rounded-full border border-[#D84F29] bg-[#D84F29] hover:bg-[#BD3F1D] px-3 py-1 font-mono text-[10px] font-bold uppercase tracking-[0.08em] text-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FAFBF4]"
+                >
+                  <span>Orca Protocol</span>
+                  <ArrowUpRight className="h-3 w-3 shrink-0" aria-hidden="true" />
+                </Link>
+              )}
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Corridor Water-Type, Overlay & Marker Legend */}
@@ -3062,6 +3559,20 @@ export default function VoyageCorridorMap({
           <span className="inline-flex items-center gap-1.5">
             <span className="h-1 w-4 rounded-full border-t-2 border-dashed border-[#1B576E]" aria-hidden="true" />
             <span>Ocean Current</span>
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span
+              className="h-2.5 w-3.5 rounded-sm border border-dashed border-[#D84F29] bg-[#D84F29]/20"
+              aria-hidden="true"
+            />
+            <span>NARW / Orca Advisory</span>
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span
+              className="h-1 w-4 rounded-full border-t-2 border-dashed border-[#0E7490]"
+              aria-hidden="true"
+            />
+            <span>Whale Migration</span>
           </span>
         </div>
 
