@@ -293,4 +293,51 @@ describe('Crew Logistics Catalog, Watch Captain Scoring & Travel Alignment', () 
     expect(sql).not.toMatch(/drop\s+table/i);
     expect(sql).not.toMatch(/alter\s+table\s+public\.voyage_route_votes/i);
   });
+
+  it('preserves distinct crewIds that share identical displayNames in suggestWatchBillOrder and reports clear invalid timestamp summary', () => {
+    const suggestion = suggestWatchBillOrder([
+      {
+        crewId: '11111111-1111-4111-8111-111111111111',
+        displayName: 'Alex Sailor',
+        certifications: ['rya-yachtmaster', 'vhf-src-dsc'],
+        offshoreNm: 3000,
+        nightWatchExperience: true,
+        canStandSoloWatch: true,
+      },
+      {
+        crewId: '22222222-2222-4222-8222-222222222222',
+        displayName: 'Alex Sailor',
+        certifications: ['asa-101'],
+        offshoreNm: 25,
+      },
+      // Duplicate crewId should still be deduplicated
+      {
+        crewId: '11111111-1111-4111-8111-111111111111',
+        displayName: 'Alex Sailor',
+        certifications: ['rya-yachtmaster'],
+        offshoreNm: 3000,
+      },
+    ]);
+
+    expect(suggestion.rankedCandidates).toHaveLength(2);
+    expect(suggestion.rankedCandidates.map((c) => c.crewId)).toEqual([
+      '11111111-1111-4111-8111-111111111111',
+      '22222222-2222-4222-8222-222222222222',
+    ]);
+    expect(suggestion.orderedNames).toEqual(['Alex Sailor', 'Alex Sailor']);
+
+    const badTsAlignment = evaluateTravelWindowAlignment(
+      {
+        arrivalIata: 'SBA',
+        arrivalAt: 'not-a-date',
+        departureIata: null,
+        departureAt: null,
+      },
+      SAMPLE_DEPART_WINDOW,
+      SAMPLE_ARRIVE_WINDOW
+    );
+    expect(badTsAlignment.status).toBe('missing');
+    expect(badTsAlignment.summary).toBe('Invalid flight timestamp format.');
+    expect(badTsAlignment.summary).not.toBe('Flight schedule recorded.');
+  });
 });

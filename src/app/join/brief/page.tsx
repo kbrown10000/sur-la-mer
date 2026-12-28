@@ -29,24 +29,34 @@ function pickFirst(value: string | string[] | undefined): string | null {
   return null;
 }
 
+const UUID_REGEX =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 function resolveInitialBriefScenario(rawVoyage: string | null): {
   scenario: VoyageScenario;
   requestedVoyageId: string | null;
+  isUnresolvedSavedUuid: boolean;
 } {
   if (rawVoyage) {
     const known =
       resolveKnownVoyageById(rawVoyage) ?? getVariantScenarioById(rawVoyage);
     if (known) {
-      return { scenario: known, requestedVoyageId: known.id };
+      return {
+        scenario: known,
+        requestedVoyageId: known.id,
+        isUnresolvedSavedUuid: false,
+      };
     }
     return {
       scenario: CURATED_VOYAGE_PRESETS[0],
       requestedVoyageId: rawVoyage,
+      isUnresolvedSavedUuid: UUID_REGEX.test(rawVoyage),
     };
   }
   return {
     scenario: CURATED_VOYAGE_PRESETS[0],
     requestedVoyageId: CURATED_VOYAGE_PRESETS[0].id,
+    isUnresolvedSavedUuid: false,
   };
 }
 
@@ -58,13 +68,14 @@ export default async function CrewWelcomeBriefPage(props: {
     pickFirst(searchParams.voyage) ?? pickFirst(searchParams.scenario);
   const rawLeg = pickFirst(searchParams.leg);
 
-  const { scenario, requestedVoyageId } = resolveInitialBriefScenario(rawVoyage);
+  const { scenario, requestedVoyageId, isUnresolvedSavedUuid } =
+    resolveInitialBriefScenario(rawVoyage);
   const parsedLeg =
     rawLeg && /^\d{1,2}$/.test(rawLeg) ? Number.parseInt(rawLeg, 10) : 1;
-  const clampedLeg = Math.max(
-    1,
-    Math.min(Math.max(1, scenario.corridorRefs.length), parsedLeg)
-  );
+  const maxLeg = isUnresolvedSavedUuid
+    ? 30
+    : Math.max(1, scenario.corridorRefs.length);
+  const clampedLeg = Math.max(1, Math.min(maxLeg, parsedLeg));
 
   return (
     <Suspense

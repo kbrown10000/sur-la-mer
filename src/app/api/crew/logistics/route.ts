@@ -130,12 +130,43 @@ function parseLegParam(raw: string | null): number | 'invalid' {
   return parsed;
 }
 
+const ISO_TIMESTAMP_PARTS_REGEX =
+  /^(\d{4}-\d{2}-\d{2})(?:[T\s](\d{2}):(\d{2})(?::(\d{2})(?:\.\d{1,6})?)?(Z|([+-])(\d{2}):(\d{2}))?)?$/i;
+
 function isValidIsoTimestampString(raw: string): boolean {
   const trimmed = raw.trim();
   if (trimmed.length < 10 || trimmed.length > 40) return false;
-  if (!/^\d{4}-\d{2}-\d{2}(?:[T\s]\d{2}:\d{2}(?::\d{2}(?:\.\d{1,6})?)?(?:Z|[+-]\d{2}:\d{2})?)?$/i.test(trimmed)) {
+  const match = ISO_TIMESTAMP_PARTS_REGEX.exec(trimmed);
+  if (!match) return false;
+
+  if (!isValidCalendarDateString(match[1])) {
     return false;
   }
+
+  if (match[2] !== undefined) {
+    const hour = Number(match[2]);
+    const minute = Number(match[3]);
+    const second = match[4] !== undefined ? Number(match[4]) : 0;
+    if (
+      hour < 0 ||
+      hour > 23 ||
+      minute < 0 ||
+      minute > 59 ||
+      second < 0 ||
+      second > 59
+    ) {
+      return false;
+    }
+  }
+
+  if (match[7] !== undefined && match[8] !== undefined) {
+    const tzHour = Number(match[7]);
+    const tzMinute = Number(match[8]);
+    if (tzHour < 0 || tzHour > 23 || tzMinute < 0 || tzMinute > 59) {
+      return false;
+    }
+  }
+
   return Number.isFinite(Date.parse(trimmed));
 }
 

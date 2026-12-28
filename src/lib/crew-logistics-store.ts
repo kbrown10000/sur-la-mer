@@ -1025,6 +1025,33 @@ export async function assignVoyageBerth(
         return { fallback: false };
       }
 
+      if (!caller.isSkipper && existingRow) {
+        // Guarded conditional update prevents TOCTOU overwrite if a skipper concurrently confirmed or reassigned this berth
+        const { data: updatedRow, error: updateError } = await supabase
+          .from('voyage_berth_assignments')
+          .update({
+            note,
+            updated_at: now,
+          })
+          .eq('id', existingRow.id)
+          .eq('crew_id', caller.id)
+          .eq('status', 'requested')
+          .select('id')
+          .maybeSingle();
+
+        if (updateError) {
+          console.error('Supabase voyage_berth_assignments update error:', updateError);
+          throw new CrewLogisticsStorageError(503, SUPABASE_UNAVAILABLE_MESSAGE);
+        }
+        if (!updatedRow) {
+          throw new CrewLogisticsStorageError(
+            409,
+            'This berth assignment was updated by a skipper. Refresh and try again.'
+          );
+        }
+        return { fallback: false };
+      }
+
       const { error: upsertError } = await supabase
         .from('voyage_berth_assignments')
         .upsert(rowPayload, { onConflict: 'voyage_id,leg_number,berth_id' });
@@ -1131,6 +1158,30 @@ export async function clearVoyageBerth(
             'Assigned or confirmed berths can only be cleared by a skipper.'
           );
         }
+      }
+
+      if (!caller.isSkipper) {
+        // Guarded conditional delete prevents TOCTOU deletion if a skipper concurrently confirmed or reassigned this berth
+        const { data: deletedRow, error: deleteError } = await supabase
+          .from('voyage_berth_assignments')
+          .delete()
+          .eq('id', existingRow.id)
+          .eq('crew_id', caller.id)
+          .eq('status', 'requested')
+          .select('id')
+          .maybeSingle();
+
+        if (deleteError) {
+          console.error('Supabase voyage_berth_assignments delete error:', deleteError);
+          throw new CrewLogisticsStorageError(503, SUPABASE_UNAVAILABLE_MESSAGE);
+        }
+        if (!deletedRow) {
+          throw new CrewLogisticsStorageError(
+            409,
+            'This berth was updated or confirmed by a skipper and can no longer be released.'
+          );
+        }
+        return { fallback: false };
       }
 
       const { error: deleteError } = await supabase

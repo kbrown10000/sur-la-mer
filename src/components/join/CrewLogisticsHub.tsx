@@ -101,7 +101,12 @@ function toDatetimeLocalValue(iso: string | null | undefined): string {
 function fromDatetimeLocalToIso(localValue: string): string | null {
   const trimmed = localValue.trim();
   if (!trimmed) return null;
-  const candidate = trimmed.endsWith('Z') ? trimmed : `${trimmed}:00Z`;
+  const hasOffset = /(?:Z|[+-]\d{2}:\d{2})$/i.test(trimmed);
+  const candidate = hasOffset
+    ? trimmed
+    : /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(trimmed)
+      ? `${trimmed}:00Z`
+      : `${trimmed}Z`;
   const ms = Date.parse(candidate);
   if (!Number.isFinite(ms)) return null;
   return new Date(ms).toISOString();
@@ -144,10 +149,18 @@ export default function CrewLogisticsHub({
 
   const normalizedVoyageId = (voyageId || FLAGSHIP_VOYAGE_ID).trim() || FLAGSHIP_VOYAGE_ID;
   const [savedScenario, setSavedScenario] = useState<VoyageScenario | null>(null);
+  const needsSavedUuidLookup =
+    !resolveKnownVoyageById(normalizedVoyageId) &&
+    UUID_REGEX.test(normalizedVoyageId);
+  const [savedUuidResolvedFor, setSavedUuidResolvedFor] = useState<string | null>(
+    () => (needsSavedUuidLookup ? null : normalizedVoyageId)
+  );
+  const isPendingSavedUuid =
+    needsSavedUuidLookup && savedUuidResolvedFor !== normalizedVoyageId;
 
   // Fetch saved scenario metadata ONLY if voyageId is a custom UUID (public endpoint)
   useEffect(() => {
-    if (resolveKnownVoyageById(normalizedVoyageId) || !UUID_REGEX.test(normalizedVoyageId)) {
+    if (!needsSavedUuidLookup) {
       setSavedScenario(null);
       return;
     }
@@ -155,15 +168,22 @@ export default function CrewLogisticsHub({
     fetch('/api/voyages/scenarios', { signal: controller.signal, cache: 'no-store' })
       .then((res) => (res.ok ? res.json() : null))
       .then((data: { scenarios?: SavedScenarioSummary[] } | null) => {
-        if (controller.signal.aborted || !Array.isArray(data?.scenarios)) return;
-        const found = data.scenarios.find((s) => s.id === normalizedVoyageId);
+        if (controller.signal.aborted) return;
+        const found = Array.isArray(data?.scenarios)
+          ? data.scenarios.find((s) => s.id === normalizedVoyageId)
+          : undefined;
         setSavedScenario(found ? savedToScenario(found) : null);
       })
       .catch(() => {
         // Fallback to flagship metadata if unavailable
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) {
+          setSavedUuidResolvedFor(normalizedVoyageId);
+        }
       });
     return () => controller.abort();
-  }, [normalizedVoyageId]);
+  }, [needsSavedUuidLookup, normalizedVoyageId]);
 
   const activeScenario = useMemo<VoyageScenario>(() => {
     const known = resolveKnownVoyageById(normalizedVoyageId);
@@ -186,16 +206,17 @@ export default function CrewLogisticsHub({
     Math.max(1, Math.min(legs.length || 1, initialLegNumber))
   );
 
-  useEffect(() => {
-    setSelectedLeg((prev) => {
-      if (prev >= 1 && prev <= legs.length) return prev;
-      return 1;
-    });
-  }, [legs.length, activeScenario.id]);
+  const effectiveLeg = Math.max(1, Math.min(legs.length || 1, selectedLeg));
 
-  const selectedLegObj = legs[selectedLeg - 1] ?? legs[0];
-  const departWindow = crewChangeWindows[selectedLeg - 1] ?? crewChangeWindows[0] ?? null;
-  const arriveWindow = crewChangeWindows[selectedLeg] ?? null;
+  useEffect(() => {
+    if (selectedLeg !== effectiveLeg) {
+      setSelectedLeg(effectiveLeg);
+    }
+  }, [selectedLeg, effectiveLeg]);
+
+  const selectedLegObj = legs[effectiveLeg - 1] ?? legs[0];
+  const departWindow = crewChangeWindows[effectiveLeg - 1] ?? crewChangeWindows[0] ?? null;
+  const arriveWindow = crewChangeWindows[effectiveLeg] ?? null;
 
   // Authenticated logistics state — NEVER fetched when crew === null
   const [snapshot, setSnapshot] = useState<CrewLogisticsSnapshot | null>(null);
@@ -203,7 +224,17 @@ export default function CrewLogisticsHub({
   const [saving, setSaving] = useState(false);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [confirmDeleteTravel, setConfirmDeleteTravel] = useState(false);
   const loadSeqRef = useRef(0);
+  const savingCountRef = useRef(0);
+  const activeContextRef = useRef<{ voyageId: string; legNumber: number }>({
+    voyageId: activeScenario.id,
+    legNumber: effectiveLeg,
+  });
+  activeContextRef.current = {
+    voyageId: activeScenario.id,
+    legNumber: effectiveLeg,
+  };
 
   // Skipper berth editor state
   const [editingBerthId, setEditingBerthId] = useState<BerthId | null>(null);
@@ -211,6 +242,12 @@ export default function CrewLogisticsHub({
   const [berthGuestLabel, setBerthGuestLabel] = useState<string>('');
   const [berthStatusInput, setBerthStatusInput] = useState<BerthStatus>('assigned');
   const [berthNoteInput, setBerthNoteInput] = useState<string>('');
+
+  useEffect(() => {
+    setEditingBerthId(null);
+    setStatusMessage(null);
+    setConfirmDeleteTravel(false);
+  }, [activeScenario.id, effectiveLeg]);
 
   // Travel form state
   const [arrivalIata, setArrivalIata] = useState('');
@@ -268,6 +305,14 @@ export default function CrewLogisticsHub({
       setLoading(false);
       setErrorMessage(null);
       setStatusMessage(null);
+      setConfirmDeleteTravel(false);
+      return;
+    }
+
+    if (isPendingSavedUuid) {
+      setSnapshot(null);
+      setLoading(true);
+      setErrorMessage(null);
       return;
     }
 
@@ -277,7 +322,7 @@ export default function CrewLogisticsHub({
     setErrorMessage(null);
 
     fetch(
-      `/api/crew/logistics?voyageId=${encodeURIComponent(activeScenario.id)}&leg=${selectedLeg}`,
+      `/api/crew/logistics?voyageId=${encodeURIComponent(activeScenario.id)}&leg=${effectiveLeg}`,
       {
         signal: controller.signal,
         cache: 'no-store',
@@ -305,7 +350,7 @@ export default function CrewLogisticsHub({
       });
 
     return () => controller.abort();
-  }, [crew, activeScenario.id, selectedLeg, hydrateFormsFromSnapshot]);
+  }, [crew, isPendingSavedUuid, activeScenario.id, effectiveLeg, hydrateFormsFromSnapshot]);
 
   const submitLogisticsMutation = useCallback(
     async (
@@ -313,6 +358,11 @@ export default function CrewLogisticsHub({
       successMsg: string
     ): Promise<boolean> => {
       if (!crew) return false;
+      const requestVoyageId = activeContextRef.current.voyageId;
+      const requestLegNumber = activeContextRef.current.legNumber;
+      const requestSeq = loadSeqRef.current;
+
+      savingCountRef.current += 1;
       setSaving(true);
       setErrorMessage(null);
       setStatusMessage(null);
@@ -325,8 +375,22 @@ export default function CrewLogisticsHub({
           body: JSON.stringify(body),
         });
         const data = (await res.json()) as CrewLogisticsApiResponse;
+        const isCurrentContext =
+          requestSeq === loadSeqRef.current &&
+          activeContextRef.current.voyageId === requestVoyageId &&
+          activeContextRef.current.legNumber === requestLegNumber;
+
+        if (!isCurrentContext) {
+          return false;
+        }
         if (!res.ok || !data.success) {
           setErrorMessage(data.message || 'Could not save crew logistics update.');
+          return false;
+        }
+        if (
+          data.voyageId !== activeContextRef.current.voyageId ||
+          data.legNumber !== activeContextRef.current.legNumber
+        ) {
           return false;
         }
         setSnapshot(data);
@@ -334,10 +398,19 @@ export default function CrewLogisticsHub({
         setStatusMessage(successMsg);
         return true;
       } catch {
-        setErrorMessage('Network error saving crew logistics update.');
+        if (
+          requestSeq === loadSeqRef.current &&
+          activeContextRef.current.voyageId === requestVoyageId &&
+          activeContextRef.current.legNumber === requestLegNumber
+        ) {
+          setErrorMessage('Network error saving crew logistics update.');
+        }
         return false;
       } finally {
-        setSaving(false);
+        savingCountRef.current = Math.max(0, savingCountRef.current - 1);
+        if (savingCountRef.current === 0) {
+          setSaving(false);
+        }
       }
     },
     [crew, hydrateFormsFromSnapshot]
@@ -350,7 +423,7 @@ export default function CrewLogisticsHub({
         {
           action: 'assign_berth',
           voyageId: activeScenario.id,
-          legNumber: selectedLeg,
+          legNumber: effectiveLeg,
           berthId,
           crewId: crew.id,
           status: 'requested',
@@ -358,7 +431,7 @@ export default function CrewLogisticsHub({
         'Berth request logged for this leg.'
       );
     },
-    [crew, activeScenario.id, selectedLeg, submitLogisticsMutation]
+    [crew, activeScenario.id, effectiveLeg, submitLogisticsMutation]
   );
 
   const handleClearBerth = useCallback(
@@ -368,7 +441,7 @@ export default function CrewLogisticsHub({
         {
           action: 'clear_berth',
           voyageId: activeScenario.id,
-          legNumber: selectedLeg,
+          legNumber: effectiveLeg,
           berthId,
         },
         'Berth released.'
@@ -377,7 +450,7 @@ export default function CrewLogisticsHub({
         setEditingBerthId(null);
       }
     },
-    [crew, activeScenario.id, selectedLeg, submitLogisticsMutation, editingBerthId]
+    [crew, activeScenario.id, effectiveLeg, submitLogisticsMutation, editingBerthId]
   );
 
   const handleSkipperQuickConfirm = useCallback(
@@ -387,7 +460,7 @@ export default function CrewLogisticsHub({
         {
           action: 'assign_berth',
           voyageId: activeScenario.id,
-          legNumber: selectedLeg,
+          legNumber: effectiveLeg,
           berthId: assignment.berthId,
           crewId: assignment.crewId,
           occupantLabel: assignment.crewId ? null : assignment.occupantLabel,
@@ -397,7 +470,7 @@ export default function CrewLogisticsHub({
         `Confirmed ${assignment.displayName ?? assignment.occupantLabel ?? 'berth'} assignment.`
       );
     },
-    [crew, activeScenario.id, selectedLeg, submitLogisticsMutation]
+    [crew, activeScenario.id, effectiveLeg, submitLogisticsMutation]
   );
 
   const openSkipperBerthEditor = useCallback(
@@ -425,7 +498,7 @@ export default function CrewLogisticsHub({
         {
           action: 'assign_berth',
           voyageId: activeScenario.id,
-          legNumber: selectedLeg,
+          legNumber: effectiveLeg,
           berthId: editingBerthId,
           crewId: cleanCrewId,
           occupantLabel: cleanGuest,
@@ -446,7 +519,7 @@ export default function CrewLogisticsHub({
       berthStatusInput,
       berthNoteInput,
       activeScenario.id,
-      selectedLeg,
+      effectiveLeg,
       submitLogisticsMutation,
     ]
   );
@@ -476,7 +549,7 @@ export default function CrewLogisticsHub({
         {
           action: 'upsert_travel',
           voyageId: activeScenario.id,
-          legNumber: selectedLeg,
+          legNumber: effectiveLeg,
           arrivalIata: cleanArrIata,
           arrivalFlight: arrivalFlight.trim() || null,
           arrivalAt: arrIso,
@@ -500,35 +573,64 @@ export default function CrewLogisticsHub({
       transferPlan,
       bookingRef,
       activeScenario.id,
-      selectedLeg,
+      effectiveLeg,
       submitLogisticsMutation,
     ]
   );
 
   const handleDeleteMyTravel = useCallback(async () => {
     if (!crew) return;
+    const requestVoyageId = activeContextRef.current.voyageId;
+    const requestLegNumber = activeContextRef.current.legNumber;
+    const requestSeq = loadSeqRef.current;
+
+    savingCountRef.current += 1;
     setSaving(true);
     setErrorMessage(null);
     setStatusMessage(null);
     try {
       const res = await fetch(
-        `/api/crew/logistics?kind=travel&voyageId=${encodeURIComponent(activeScenario.id)}&leg=${selectedLeg}`,
+        `/api/crew/logistics?kind=travel&voyageId=${encodeURIComponent(requestVoyageId)}&leg=${requestLegNumber}`,
         { method: 'DELETE', cache: 'no-store' }
       );
       const data = (await res.json()) as CrewLogisticsApiResponse;
+      const isCurrentContext =
+        requestSeq === loadSeqRef.current &&
+        activeContextRef.current.voyageId === requestVoyageId &&
+        activeContextRef.current.legNumber === requestLegNumber;
+
+      if (!isCurrentContext) {
+        return;
+      }
       if (!res.ok || !data.success) {
         setErrorMessage(data.message || 'Could not remove flight itinerary.');
         return;
       }
+      if (
+        data.voyageId !== activeContextRef.current.voyageId ||
+        data.legNumber !== activeContextRef.current.legNumber
+      ) {
+        return;
+      }
       setSnapshot(data);
       hydrateFormsFromSnapshot(data, crew.id);
+      setConfirmDeleteTravel(false);
       setStatusMessage('Flight itinerary removed for this leg.');
     } catch {
-      setErrorMessage('Network error removing flight itinerary.');
+      if (
+        requestSeq === loadSeqRef.current &&
+        activeContextRef.current.voyageId === requestVoyageId &&
+        activeContextRef.current.legNumber === requestLegNumber
+      ) {
+        setErrorMessage('Network error removing flight itinerary.');
+      }
     } finally {
-      setSaving(false);
+      savingCountRef.current = Math.max(0, savingCountRef.current - 1);
+      if (savingCountRef.current === 0) {
+        setSaving(false);
+      }
     }
-  }, [crew, activeScenario.id, selectedLeg, hydrateFormsFromSnapshot]);
+  }, [crew, hydrateFormsFromSnapshot]);
 
   const handleToggleCert = useCallback((code: SailingCertCode) => {
     setSelectedCerts((prev) =>
@@ -549,7 +651,7 @@ export default function CrewLogisticsHub({
         {
           action: 'upsert_qualification',
           voyageId: activeScenario.id,
-          legNumber: selectedLeg,
+          legNumber: effectiveLeg,
           certifications: selectedCerts,
           offshoreNm: safeNm,
           nightWatchExperience: nightWatchExp,
@@ -568,7 +670,7 @@ export default function CrewLogisticsHub({
       crew,
       offshoreNm,
       activeScenario.id,
-      selectedLeg,
+      effectiveLeg,
       selectedCerts,
       nightWatchExp,
       canSoloWatch,
@@ -634,7 +736,7 @@ export default function CrewLogisticsHub({
       .sort((a, b) => b.scored.score - a.scored.score);
   }, [snapshot?.qualifications]);
 
-  const briefHref = `/join/brief?voyage=${encodeURIComponent(activeScenario.id)}&leg=${selectedLeg}`;
+  const briefHref = `/join/brief?voyage=${encodeURIComponent(activeScenario.id)}&leg=${effectiveLeg}`;
 
   const myExistingTravel = useMemo(
     () =>
@@ -749,7 +851,7 @@ export default function CrewLogisticsHub({
               </label>
               <ChartSelect
                 id="crew-logistics-leg-select"
-                value={String(selectedLeg)}
+                value={String(effectiveLeg)}
                 onChange={(e) => {
                   const nextLeg = Number.parseInt(e.target.value, 10);
                   if (Number.isFinite(nextLeg) && nextLeg >= 1) {
@@ -757,7 +859,8 @@ export default function CrewLogisticsHub({
                     setEditingBerthId(null);
                   }
                 }}
-                active={selectedLeg > 1}
+                active={effectiveLeg > 1}
+                className="min-h-[44px] sm:min-h-[42px]"
               >
                 {legs.map((leg) => (
                   <option key={leg.corridorId} value={String(leg.legNumber)}>
@@ -838,7 +941,7 @@ export default function CrewLogisticsHub({
                     setErrorMessage(null);
                   }}
                   aria-label="Dismiss logistics status message"
-                  className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[#53717F] hover:bg-[#E8EBD8] hover:text-[#09384E] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E] cursor-pointer"
+                  className="inline-flex min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 sm:h-8 sm:w-8 shrink-0 items-center justify-center rounded-lg text-[#53717F] hover:bg-[#E8EBD8] hover:text-[#09384E] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E] cursor-pointer"
                 >
                   <X className="h-4 w-4" aria-hidden="true" />
                 </button>
@@ -1066,7 +1169,7 @@ export default function CrewLogisticsHub({
                               ) : (
                                 <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-[#E5E7D8]">
                                   <span className="text-[11px] text-[#53717F]">
-                                    Available for Leg {selectedLeg}
+                                    Available for Leg {effectiveLeg}
                                   </span>
                                   <div className="flex flex-wrap items-center gap-1.5">
                                     <button
@@ -1105,7 +1208,7 @@ export default function CrewLogisticsHub({
                                       type="button"
                                       onClick={() => setEditingBerthId(null)}
                                       aria-label="Close berth editor"
-                                      className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-[#53717F] hover:bg-[#E8EBD8] hover:text-[#09384E] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E]"
+                                      className="inline-flex min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 sm:h-7 sm:w-7 shrink-0 items-center justify-center rounded-lg text-[#53717F] hover:bg-[#E8EBD8] hover:text-[#09384E] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E]"
                                     >
                                       <X className="h-3.5 w-3.5" aria-hidden="true" />
                                     </button>
@@ -1122,6 +1225,7 @@ export default function CrewLogisticsHub({
                                       <ChartSelect
                                         id={`berth-crew-${berth.id}`}
                                         selectSize="sm"
+                                        className="min-h-[44px] sm:min-h-[38px]"
                                         value={berthTargetCrewId}
                                         onChange={(e) => setBerthTargetCrewId(e.target.value)}
                                       >
@@ -1143,6 +1247,7 @@ export default function CrewLogisticsHub({
                                       <ChartSelect
                                         id={`berth-status-${berth.id}`}
                                         selectSize="sm"
+                                        className="min-h-[44px] sm:min-h-[38px]"
                                         value={berthStatusInput}
                                         onChange={(e) =>
                                           setBerthStatusInput(e.target.value as BerthStatus)
@@ -1283,13 +1388,13 @@ export default function CrewLogisticsHub({
               <div className="space-y-2.5">
                 <div className="flex items-center justify-between">
                   <p className="font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-[#8C6B2C]">
-                    CREW FLIGHT ROSTER · LEG {selectedLeg} ({snapshot?.itineraries.length ?? 0} LOGGED)
+                    CREW FLIGHT ROSTER · LEG {effectiveLeg} ({snapshot?.itineraries.length ?? 0} LOGGED)
                   </p>
                 </div>
 
                 {(snapshot?.itineraries.length ?? 0) === 0 ? (
                   <div className="rounded-xl border border-[#D4D7C5] bg-[#F2F4E7]/60 p-4 text-xs text-[#2D4E5E]">
-                    No crew flights logged for Leg {selectedLeg} yet. Add your arrival and departure details below so skippers can coordinate dinghy pickups and crew-change windows.
+                    No crew flights logged for Leg {effectiveLeg} yet. Add your arrival and departure details below so skippers can coordinate dinghy pickups and crew-change windows.
                   </div>
                 ) : (
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -1384,22 +1489,44 @@ export default function CrewLogisticsHub({
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <p className="font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-[#6E521F]">
-                      YOUR LEG {selectedLeg} ITINERARY (@{crew.handle})
+                      YOUR LEG {effectiveLeg} ITINERARY (@{crew.handle})
                     </p>
                     <h3 className="font-serif font-bold text-base text-[#09384E]">
                       Log Arrival &amp; Departure Flights
                     </h3>
                   </div>
                   {myExistingTravel && (
-                    <button
-                      type="button"
-                      disabled={saving}
-                      onClick={() => void handleDeleteMyTravel()}
-                      className="inline-flex min-h-[44px] sm:min-h-[36px] items-center gap-1.5 rounded-full border border-[#D4D7C5] bg-[#FAFBF4] hover:border-[#D84F29] px-3.5 py-1.5 font-mono text-[10px] font-bold uppercase tracking-[0.08em] text-[#BD3F1D] transition-colors cursor-pointer disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D84F29]"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                      <span>Remove My Itinerary</span>
-                    </button>
+                    confirmDeleteTravel ? (
+                      <div className="flex flex-wrap items-center gap-2">
+                        <button
+                          type="button"
+                          disabled={saving}
+                          onClick={() => void handleDeleteMyTravel()}
+                          className="inline-flex min-h-[44px] sm:min-h-[36px] items-center gap-1.5 rounded-full bg-[#D84F29] hover:bg-[#BD3F1D] px-4 py-1.5 font-mono text-[10px] font-bold uppercase tracking-[0.08em] text-white transition-colors cursor-pointer disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D84F29] focus-visible:ring-offset-2"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                          <span>{saving ? 'Removing…' : 'Confirm Remove'}</span>
+                        </button>
+                        <button
+                          type="button"
+                          disabled={saving}
+                          onClick={() => setConfirmDeleteTravel(false)}
+                          className="inline-flex min-h-[44px] sm:min-h-[36px] items-center rounded-full border border-[#D4D7C5] bg-[#FAFBF4] hover:bg-[#E8EBD8] px-3.5 py-1.5 font-mono text-[10px] font-bold uppercase tracking-[0.08em] text-[#2D4E5E] transition-colors cursor-pointer disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E]"
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        disabled={saving}
+                        onClick={() => setConfirmDeleteTravel(true)}
+                        className="inline-flex min-h-[44px] sm:min-h-[36px] items-center gap-1.5 rounded-full border border-[#D4D7C5] bg-[#FAFBF4] hover:border-[#D84F29] px-3.5 py-1.5 font-mono text-[10px] font-bold uppercase tracking-[0.08em] text-[#BD3F1D] transition-colors cursor-pointer disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D84F29]"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>Remove My Itinerary</span>
+                      </button>
+                    )
                   )}
                 </div>
 
@@ -1916,22 +2043,41 @@ export default function CrewLogisticsHub({
                           </div>
                         )}
 
-                        {crew.isSkipper && record.emergencyContactName && (
-                          <div className="rounded-lg border border-[#C39F58] bg-[#FAFBF4] px-2.5 py-1.5 text-[11px] text-[#09384E]">
-                            <span className="font-mono text-[9px] font-bold uppercase text-[#6E521F] block">
-                              Skipper View · Emergency Contact
-                            </span>
-                            <span>
-                              {record.emergencyContactName}
-                              {record.emergencyContactRelation
-                                ? ` (${record.emergencyContactRelation})`
-                                : ''}
-                              {record.emergencyContactPhone
-                                ? ` · ${record.emergencyContactPhone}`
-                                : ''}
-                            </span>
-                          </div>
-                        )}
+                        {crew.isSkipper &&
+                          Boolean(
+                            record.emergencyContactName ||
+                              record.emergencyContactPhone ||
+                              record.medicalNotes
+                          ) && (
+                            <div className="rounded-lg border border-[#C39F58] bg-[#FAFBF4] px-2.5 py-1.5 text-[11px] text-[#09384E] space-y-1">
+                              <span className="font-mono text-[9px] font-bold uppercase text-[#6E521F] block">
+                                Skipper View · Private Safety &amp; Medical
+                              </span>
+                              {(record.emergencyContactName ||
+                                record.emergencyContactPhone) && (
+                                <p>
+                                  <span className="font-semibold">
+                                    Emergency contact:
+                                  </span>{' '}
+                                  {record.emergencyContactName || 'On file'}
+                                  {record.emergencyContactRelation
+                                    ? ` (${record.emergencyContactRelation})`
+                                    : ''}
+                                  {record.emergencyContactPhone
+                                    ? ` · ${record.emergencyContactPhone}`
+                                    : ''}
+                                </p>
+                              )}
+                              {record.medicalNotes && (
+                                <p>
+                                  <span className="font-semibold">
+                                    Medical notes:
+                                  </span>{' '}
+                                  {record.medicalNotes}
+                                </p>
+                              )}
+                            </div>
+                          )}
                       </div>
                     ))}
                   </div>

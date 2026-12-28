@@ -215,16 +215,22 @@ export function suggestWatchBillOrder(
   inputs: ReadonlyArray<WatchCaptainCandidate | ScoreCrewWatchProfileInput>
 ): WatchBillOrderSuggestion {
   const deduped: WatchCaptainCandidate[] = [];
-  const seenNames = new Set<string>();
+  const seenKeys = new Set<string>();
 
   for (const item of inputs) {
     const candidate: WatchCaptainCandidate =
       'score' in item && 'tier' in item && 'safetyBadges' in item
         ? item
         : scoreCrewMemberForWatch(item);
-    const key = candidate.displayName.trim().toLowerCase();
-    if (!key || seenNames.has(key)) continue;
-    seenNames.add(key);
+    const normalizedId = candidate.crewId?.trim().toLowerCase();
+    const normalizedName = candidate.displayName.trim().toLowerCase();
+    const key = normalizedId
+      ? `id:${normalizedId}`
+      : normalizedName
+        ? `name:${normalizedName}`
+        : '';
+    if (!key || seenKeys.has(key)) continue;
+    seenKeys.add(key);
     deduped.push(candidate);
   }
 
@@ -414,7 +420,16 @@ export function evaluateTravelWindowAlignment(
           ? 'Outside Window'
           : 'No Flights Logged';
 
+  const hasRawArrivalAt = Boolean(itinerary.arrivalAt?.trim());
+  const hasRawDepartureAt = Boolean(itinerary.departureAt?.trim());
+  const hasInvalidTimestamp =
+    (hasRawArrivalAt && arrivalMs === null) ||
+    (hasRawDepartureAt && departureMs === null);
+
   const summaryParts: string[] = [];
+  if (hasInvalidTimestamp) {
+    summaryParts.push('Invalid flight timestamp format.');
+  }
   if (arrivalBufferHours !== null) {
     if (arrivalBufferHours < 0) {
       summaryParts.push(

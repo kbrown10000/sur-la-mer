@@ -200,42 +200,56 @@ export default function CrewWelcomeBriefClient({
   const [logistics, setLogistics] = useState<CrewLogisticsSnapshot | null>(null);
   const [logisticsLoading, setLogisticsLoading] = useState(false);
 
+  const needsSavedUuidLookup = Boolean(
+    requestedVoyageId &&
+      !resolveKnownVoyageById(requestedVoyageId) &&
+      UUID_REGEX.test(requestedVoyageId)
+  );
+  const [savedUuidResolvedFor, setSavedUuidResolvedFor] = useState<string | null>(
+    () => (needsSavedUuidLookup ? null : (requestedVoyageId ?? ''))
+  );
+  const isPendingSavedUuid =
+    needsSavedUuidLookup && savedUuidResolvedFor !== requestedVoyageId;
+
   // Hydrate saved UUID scenario if requested
   useEffect(() => {
-    if (
-      !requestedVoyageId ||
-      resolveKnownVoyageById(requestedVoyageId) ||
-      !UUID_REGEX.test(requestedVoyageId)
-    ) {
+    if (!needsSavedUuidLookup || !requestedVoyageId) {
       return;
     }
     const controller = new AbortController();
     fetch('/api/voyages/scenarios', { signal: controller.signal, cache: 'no-store' })
       .then((res) => (res.ok ? res.json() : null))
       .then((data: { scenarios?: SavedScenarioSummary[] } | null) => {
-        if (controller.signal.aborted || !Array.isArray(data?.scenarios)) return;
-        const found = data.scenarios.find((s) => s.id === requestedVoyageId);
-        if (found) {
-          setScenario({
-            id: found.id,
-            slug: found.slug,
-            title: found.title,
-            tagline: found.description || `Pitched by @${found.authorHandle}`,
-            vesselProfileId: found.vesselProfileId || 'jeanneau-so-49',
-            originNodeId: found.originNodeId,
-            destinationNodeId: found.destinationNodeId,
-            defaultStartDateIso: found.startDate,
-            corridorRefs: found.corridorRefs,
-            layovers: found.layovers,
-            bounds: { lonMin: -125, lonMax: 20, latMin: 5, latMax: 55 },
-          });
+        if (controller.signal.aborted) return;
+        if (Array.isArray(data?.scenarios)) {
+          const found = data.scenarios.find((s) => s.id === requestedVoyageId);
+          if (found) {
+            setScenario({
+              id: found.id,
+              slug: found.slug,
+              title: found.title,
+              tagline: found.description || `Pitched by @${found.authorHandle}`,
+              vesselProfileId: found.vesselProfileId || 'jeanneau-so-49',
+              originNodeId: found.originNodeId,
+              destinationNodeId: found.destinationNodeId,
+              defaultStartDateIso: found.startDate,
+              corridorRefs: found.corridorRefs,
+              layovers: found.layovers,
+              bounds: { lonMin: -125, lonMax: 20, latMin: 5, latMax: 55 },
+            });
+          }
         }
       })
       .catch(() => {
         // Keep initialScenario
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) {
+          setSavedUuidResolvedFor(requestedVoyageId);
+        }
       });
     return () => controller.abort();
-  }, [requestedVoyageId]);
+  }, [needsSavedUuidLookup, requestedVoyageId]);
 
   const { legs, timeline } = useMemo(
     () => adaptVoyageToJoinableLegs(scenario),
@@ -258,6 +272,11 @@ export default function CrewWelcomeBriefClient({
     if (!crew) {
       setLogistics(null);
       setLogisticsLoading(false);
+      return;
+    }
+    if (isPendingSavedUuid) {
+      setLogistics(null);
+      setLogisticsLoading(true);
       return;
     }
     const controller = new AbortController();
@@ -287,7 +306,7 @@ export default function CrewWelcomeBriefClient({
       });
 
     return () => controller.abort();
-  }, [crew, scenario.id, legNumber]);
+  }, [crew, isPendingSavedUuid, scenario.id, legNumber]);
 
   const myBerth = useMemo(() => {
     if (!crew || !logistics) return null;

@@ -83,8 +83,8 @@ import type {
 import type { VoyageScenario, VoyageTimelineResult } from '@/types/routing';
 import type { VesselEnvelope } from '@/types/yacht';
 
-const CERT_SHORT_LABEL_MAP = new Map(
-  SAILING_CERT_CATALOG.map((c) => [c.code, c.shortLabel])
+const CERT_SPEC_MAP = new Map(
+  SAILING_CERT_CATALOG.map((c) => [c.code, c])
 );
 
 export interface ReadinessDraftSnapshot {
@@ -2049,9 +2049,18 @@ export default function WatchBillChecklistPanel({
 
                 <div className="flex flex-wrap gap-1.5">
                   {watchCaptainSuggestion.rankedCandidates.slice(0, 6).map((cand) => {
-                    const topCert = cand.certifications[0]
-                      ? CERT_SHORT_LABEL_MAP.get(cand.certifications[0])
-                      : null;
+                    let bestSailingCert: (typeof SAILING_CERT_CATALOG)[number] | null = null;
+                    for (const code of cand.certifications) {
+                      const spec = CERT_SPEC_MAP.get(code);
+                      if (
+                        spec &&
+                        spec.category === 'sailing' &&
+                        (!bestSailingCert || spec.points > bestSailingCert.points)
+                      ) {
+                        bestSailingCert = spec;
+                      }
+                    }
+                    const topCert = bestSailingCert?.shortLabel ?? null;
                     return (
                       <span
                         key={cand.crewId ?? cand.displayName}

@@ -608,4 +608,434 @@ describe('/api/crew/logistics — Security, RBAC, Field-Level Privacy & Fail-Clo
     expect(delRes.status).toBe(503);
     expect(delRes.headers.get('cache-control')).toContain('no-store');
   });
+
+  it('rejects impossible calendar rollover timestamps (400) while accepting real leap-day timestamps (200)', async () => {
+    const crew = await signupCrew('calcheck', 'Calendar Check', '10.95.0.50');
+
+    const impossibleDates = [
+      '2026-02-31T12:00:00Z',
+      '2026-02-29T12:00:00Z',
+      '2026-04-31T12:00:00Z',
+      '2026-02-31',
+      '2027-10-14T25:00:00Z',
+      '2027-10-14T12:60:00Z',
+    ];
+
+    for (const badTs of impossibleDates) {
+      const res = await logisticsPUT(
+        makeReq(
+          'http://localhost:3000/api/crew/logistics',
+          'PUT',
+          {
+            action: 'upsert_travel',
+            voyageId: 'sb-to-amalfi-2027',
+            legNumber: 1,
+            arrivalIata: 'SBA',
+            arrivalAt: badTs,
+          },
+          { cookie: crew.cookie }
+        )
+      );
+      expect(res.status, `timestamp ${badTs} should reject with 400`).toBe(400);
+    }
+
+    // Valid leap-year date (2028-02-29) must still be accepted
+    const validLeap = await logisticsPUT(
+      makeReq(
+        'http://localhost:3000/api/crew/logistics',
+        'PUT',
+        {
+          action: 'upsert_travel',
+          voyageId: 'sb-to-amalfi-2027',
+          legNumber: 1,
+          arrivalIata: 'SBA',
+          arrivalAt: '2028-02-29T12:00:00Z',
+        },
+        { cookie: crew.cookie }
+      )
+    );
+    expect(validLeap.status).toBe(200);
+  });
+
+  it('redacts peer private fields in PUT mutation responses and returns 404 when skipper targets non-existent valid UUID crewId', async () => {
+    const skipper = await signupCrew('kevin', 'Kevin Brown', '10.95.0.60');
+    const crewA = await signupCrew('elena', 'Elena CrewA', '10.95.0.61');
+    const crewB = await signupCrew('marco', 'Marco CrewB', '10.95.0.62');
+
+    // Crew A saves private emergency contact, medical notes, and PNR
+    const qualA = await logisticsPUT(
+      makeReq(
+        'http://localhost:3000/api/crew/logistics',
+        'PUT',
+        {
+          action: 'upsert_qualification',
+          voyageId: 'sb-to-amalfi-2027',
+          legNumber: 1,
+          certifications: ['asa-104'],
+          offshoreNm: 900,
+          nightWatchExperience: true,
+          canStandSoloWatch: false,
+          emergencyContactName: 'ICE-SECRET-NAME',
+          emergencyContactPhone: '+1-555-0144',
+          emergencyContactRelation: 'Partner',
+          medicalNotes: 'ALLERGY-SECRET-PEANUT',
+        },
+        { cookie: crewA.cookie }
+      )
+    );
+    expect(qualA.status).toBe(200);
+
+    const travelA = await logisticsPUT(
+      makeReq(
+        'http://localhost:3000/api/crew/logistics',
+        'PUT',
+        {
+          action: 'upsert_travel',
+          voyageId: 'sb-to-amalfi-2027',
+          legNumber: 1,
+          arrivalIata: 'SBA',
+          arrivalAt: '2027-10-14T15:00:00Z',
+          bookingRef: 'PNR-SECRET-777',
+        },
+        { cookie: crewA.cookie }
+      )
+    );
+    expect(travelA.status).toBe(200);
+
+    // Crew B performs a PUT mutation and MUST NOT receive any of Crew A's private fields in the response snapshot
+    const crewBPut = await logisticsPUT(
+      makeReq(
+        'http://localhost:3000/api/crew/logistics',
+        'PUT',
+        {
+          action: 'assign_berth',
+          voyageId: 'sb-to-amalfi-2027',
+          legNumber: 1,
+          berthId: 'saloon-stbd-sea',
+          status: 'requested',
+        },
+        { cookie: crewB.cookie }
+      )
+    );
+    expect(crewBPut.status).toBe(200);
+    const crewBPutText = await crewBPut.text();
+    expect(crewBPutText).not.toContain('ICE-SECRET-NAME');
+    expect(crewBPutText).not.toContain('+1-555-0144');
+    expect(crewBPutText).not.toContain('ALLERGY-SECRET-PEANUT');
+    expect(crewBPutText).not.toContain('PNR-SECRET-777');
+
+    // Skipper targeting a syntactically valid UUID that does not exist in crew_accounts -> 404
+    const ghostCrewId = '99999999-9999-4999-8999-999999999999';
+    const ghostBerth = await logisticsPUT(
+      makeReq(
+        'http://localhost:3000/api/crew/logistics',
+        'PUT',
+        {
+          action: 'assign_berth',
+          voyageId: 'sb-to-amalfi-2027',
+          legNumber: 1,
+          berthId: 'port-aft-port',
+          crewId: ghostCrewId,
+          status: 'assigned',
+        },
+        { cookie: skipper.cookie }
+      )
+    );
+    expect(ghostBerth.status).toBe(404);
+
+    const ghostQual = await logisticsPUT(
+      makeReq(
+        'http://localhost:3000/api/crew/logistics',
+        'PUT',
+        {
+          action: 'upsert_qualification',
+          crewId: ghostCrewId,
+          certifications: ['asa-101'],
+          offshoreNm: 0,
+          nightWatchExperience: false,
+          canStandSoloWatch: false,
+        },
+        { cookie: skipper.cookie }
+      )
+    );
+    expect(ghostQual.status).toBe(404);
+
+    const ghostTravel = await logisticsPUT(
+      makeReq(
+        'http://localhost:3000/api/crew/logistics',
+        'PUT',
+        {
+          action: 'upsert_travel',
+          voyageId: 'sb-to-amalfi-2027',
+          legNumber: 1,
+          crewId: ghostCrewId,
+          arrivalIata: 'SBA',
+        },
+        { cookie: skipper.cookie }
+      )
+    );
+    expect(ghostTravel.status).toBe(404);
+  });
+
+  it('returns 409 in Supabase mode on concurrent empty-slot insert (23505), guarded non-skipper berth note update race, and guarded non-skipper clear_berth race', async () => {
+    const crewA = await signupCrew('race_a', 'Race CrewA', '10.95.0.70');
+    const crewB = await signupCrew('race_b', 'Race CrewB', '10.95.0.71');
+
+    type BerthDbRow = {
+      id: string;
+      voyage_id: string;
+      leg_number: number;
+      berth_id: string;
+      crew_id: string | null;
+      occupant_label: string | null;
+      status: string;
+      note: string | null;
+      assigned_by_crew_id: string | null;
+      updated_at: string;
+    };
+
+    const berthRows: BerthDbRow[] = [];
+    let simulateInsertConflict = false;
+    let simulateConcurrentSkipperConfirmOnNextSelect = false;
+    let upsertCalledForNonSkipper = false;
+
+    const crewAccounts = new Map([
+      [
+        crewA.crewId,
+        {
+          id: crewA.crewId,
+          handle: crewA.handle,
+          display_name: 'Race CrewA',
+          is_skipper: false,
+          avatar_color: '#1B576E',
+          created_at: new Date().toISOString(),
+        },
+      ],
+      [
+        crewB.crewId,
+        {
+          id: crewB.crewId,
+          handle: crewB.handle,
+          display_name: 'Race CrewB',
+          is_skipper: false,
+          avatar_color: '#8C6B2C',
+          created_at: new Date().toISOString(),
+        },
+      ],
+    ]);
+
+    const matchesFilters = (
+      row: Record<string, unknown>,
+      filters: Array<[string, unknown]>
+    ) => filters.every(([col, val]) => row[col] === val);
+
+    const statefulSupabase = {
+      from: (table: string) => {
+        if (table === 'crew_accounts') {
+          return {
+            select: () => ({
+              eq: (_col: string, val: string) => ({
+                maybeSingle: async () => ({
+                  data: crewAccounts.get(val) ?? null,
+                  error: null,
+                }),
+              }),
+              order: async () => ({
+                data: Array.from(crewAccounts.values()),
+                error: null,
+              }),
+            }),
+          };
+        }
+
+        if (table === 'voyage_berth_assignments') {
+          return {
+            select: () => {
+              const filters: Array<[string, unknown]> = [];
+              const chain = {
+                eq: (col: string, val: unknown) => {
+                  filters.push([col, val]);
+                  return chain;
+                },
+                maybeSingle: async () => {
+                  const found = berthRows.find((r) => matchesFilters(r, filters)) ?? null;
+                  const snapshotRow = found ? { ...found } : null;
+                  // Simulate a Skipper concurrently confirming & reassigning the berth
+                  // immediately AFTER Crew A's SELECT check returns!
+                  if (found && simulateConcurrentSkipperConfirmOnNextSelect) {
+                    simulateConcurrentSkipperConfirmOnNextSelect = false;
+                    found.crew_id = crewB.crewId;
+                    found.status = 'confirmed';
+                    found.note = 'Skipper confirmed for Crew B';
+                  }
+                  return { data: snapshotRow, error: null };
+                },
+                then: (resolve: (v: unknown) => void) =>
+                  resolve({
+                    data: berthRows.filter((r) => matchesFilters(r, filters)),
+                    error: null,
+                  }),
+              };
+              return chain;
+            },
+            insert: async (payload: Omit<BerthDbRow, 'id'>) => {
+              if (simulateInsertConflict) {
+                return { error: { code: '23505', message: 'duplicate key value violates unique constraint' } };
+              }
+              berthRows.push({
+                id: 'berth-row-1',
+                ...payload,
+              });
+              return { error: null };
+            },
+            upsert: async () => {
+              upsertCalledForNonSkipper = true;
+              return { error: null };
+            },
+            update: (patch: Partial<BerthDbRow>) => {
+              const filters: Array<[string, unknown]> = [];
+              const chain = {
+                eq: (col: string, val: unknown) => {
+                  filters.push([col, val]);
+                  return chain;
+                },
+                select: () => ({
+                  maybeSingle: async () => {
+                    const target = berthRows.find((r) => matchesFilters(r, filters)) ?? null;
+                    if (!target) {
+                      return { data: null, error: null };
+                    }
+                    Object.assign(target, patch);
+                    return { data: { id: target.id }, error: null };
+                  },
+                }),
+              };
+              return chain;
+            },
+            delete: () => {
+              const filters: Array<[string, unknown]> = [];
+              const chain = {
+                eq: (col: string, val: unknown) => {
+                  filters.push([col, val]);
+                  return chain;
+                },
+                select: () => ({
+                  maybeSingle: async () => {
+                    const idx = berthRows.findIndex((r) => matchesFilters(r, filters));
+                    if (idx < 0) {
+                      return { data: null, error: null };
+                    }
+                    const [removed] = berthRows.splice(idx, 1);
+                    return { data: { id: removed.id }, error: null };
+                  },
+                }),
+              };
+              return chain;
+            },
+          };
+        }
+
+        // Empty read-only responses for crew_qualifications & crew_travel_itineraries
+        return {
+          select: () => {
+            const chain = {
+              eq: () => chain,
+              maybeSingle: async () => ({ data: null, error: null }),
+              then: (resolve: (v: unknown) => void) => resolve({ data: [], error: null }),
+            };
+            return chain;
+          },
+        };
+      },
+    };
+
+    vi.spyOn(supabaseServer, 'getSupabaseServerClient').mockReturnValue(
+      statefulSupabase as unknown as ReturnType<typeof supabaseServer.getSupabaseServerClient>
+    );
+
+    // 1. Concurrent empty-slot insert (Postgres 23505) -> 409 Conflict
+    simulateInsertConflict = true;
+    const conflictInsertRes = await logisticsPUT(
+      makeReq(
+        'http://localhost:3000/api/crew/logistics',
+        'PUT',
+        {
+          action: 'assign_berth',
+          voyageId: 'sb-to-amalfi-2027',
+          legNumber: 1,
+          berthId: 'saloon-port-sea',
+          status: 'requested',
+        },
+        { cookie: crewA.cookie }
+      )
+    );
+    expect(conflictInsertRes.status).toBe(409);
+    simulateInsertConflict = false;
+
+    // Seed Crew A's initial requested berth
+    const seedRes = await logisticsPUT(
+      makeReq(
+        'http://localhost:3000/api/crew/logistics',
+        'PUT',
+        {
+          action: 'assign_berth',
+          voyageId: 'sb-to-amalfi-2027',
+          legNumber: 1,
+          berthId: 'saloon-port-sea',
+          status: 'requested',
+          note: 'Initial request',
+        },
+        { cookie: crewA.cookie }
+      )
+    );
+    expect(seedRes.status).toBe(200);
+    expect(berthRows).toHaveLength(1);
+
+    // 2. TOCTOU Race on non-skipper assign_berth note update after concurrent Skipper confirm/reassign -> 409
+    simulateConcurrentSkipperConfirmOnNextSelect = true;
+    const raceUpdateRes = await logisticsPUT(
+      makeReq(
+        'http://localhost:3000/api/crew/logistics',
+        'PUT',
+        {
+          action: 'assign_berth',
+          voyageId: 'sb-to-amalfi-2027',
+          legNumber: 1,
+          berthId: 'saloon-port-sea',
+          status: 'requested',
+          note: 'Attempted race overwrite',
+        },
+        { cookie: crewA.cookie }
+      )
+    );
+    expect(raceUpdateRes.status).toBe(409);
+    expect(upsertCalledForNonSkipper).toBe(false);
+    // Verify Skipper's confirmed Crew B assignment was NOT overwritten
+    expect(berthRows[0].crew_id).toBe(crewB.crewId);
+    expect(berthRows[0].status).toBe('confirmed');
+    expect(berthRows[0].note).toBe('Skipper confirmed for Crew B');
+
+    // Reset row back to Crew A requested, then race clear_berth against Skipper confirm/reassign -> 409
+    berthRows[0].crew_id = crewA.crewId;
+    berthRows[0].status = 'requested';
+    simulateConcurrentSkipperConfirmOnNextSelect = true;
+    const raceClearRes = await logisticsPUT(
+      makeReq(
+        'http://localhost:3000/api/crew/logistics',
+        'PUT',
+        {
+          action: 'clear_berth',
+          voyageId: 'sb-to-amalfi-2027',
+          legNumber: 1,
+          berthId: 'saloon-port-sea',
+        },
+        { cookie: crewA.cookie }
+      )
+    );
+    expect(raceClearRes.status).toBe(409);
+    // Verify Skipper's confirmed Crew B assignment was NOT deleted
+    expect(berthRows).toHaveLength(1);
+    expect(berthRows[0].crew_id).toBe(crewB.crewId);
+    expect(berthRows[0].status).toBe('confirmed');
+  });
 });
