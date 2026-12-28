@@ -18,6 +18,7 @@ import {
   MapPin,
   Moon,
   BookOpen,
+  Package,
   Plane,
   Printer,
   Radio,
@@ -26,6 +27,7 @@ import {
   Ship,
   Square,
   Sun,
+  Utensils,
   Wallet,
   Waves,
   WifiOff,
@@ -75,7 +77,19 @@ import {
 } from '@/lib/voyage-dossier';
 import type { AnchorageProfile } from '@/types/anchorage-profile';
 import { sanitizeWatchBillConfig } from '@/lib/watch-bill';
+import {
+  hasOwnForbiddenGalleyProtoKey,
+  sanitizeGalleyCheckedIds,
+  sanitizeGalleyPlanConfig,
+} from '@/lib/galley-planner';
 import type { VoyageBudgetOptions } from '@/types/budget';
+import {
+  DIETARY_TAG_META,
+  SHOPPING_AISLE_CATEGORIES,
+  SHOPPING_AISLE_META,
+  type GalleyPlanConfig,
+  type So49LockerId,
+} from '@/types/galley';
 import type {
   MaintenanceApiResponse,
   MaintenanceReadinessAlert,
@@ -267,6 +281,12 @@ export default function VoyageDossierPrintClient({
   const [maintenanceAlerts, setMaintenanceAlerts] = useState<
     MaintenanceReadinessAlert[] | undefined
   >(undefined);
+  const [galleyConfig, setGalleyConfig] = useState<
+    Partial<GalleyPlanConfig> | undefined
+  >(undefined);
+  const [galleyCheckedIds, setGalleyCheckedIds] = useState<
+    string[] | undefined
+  >(undefined);
   const [loadedOfflinePack, setLoadedOfflinePack] =
     useState<VoyageOfflineFieldPack | null>(null);
   const [draftNotice, setDraftNotice] = useState<string | null>(null);
@@ -276,6 +296,7 @@ export default function VoyageDossierPrintClient({
   const draftProvidedPinsRef = useRef<boolean>(false);
   const draftProvidedReadinessRef = useRef<boolean>(false);
   const draftProvidedMaintenanceRef = useRef<boolean>(false);
+  const draftProvidedGalleyRef = useRef<boolean>(false);
   const [remoteLoading, setRemoteLoading] = useState<boolean>(
     Boolean(!offlinePackId && needsRemoteScenarioFetch && scenarioParam)
   );
@@ -286,6 +307,7 @@ export default function VoyageDossierPrintClient({
   const [showPortDossiers, setShowPortDossiers] = useState<boolean>(true);
   const [showBudget, setShowBudget] = useState<boolean>(true);
   const [showWatchAndChecklist, setShowWatchAndChecklist] = useState<boolean>(true);
+  const [showGalleySheet, setShowGalleySheet] = useState<boolean>(true);
   const [showOfflineBriefings, setShowOfflineBriefings] = useState<boolean>(true);
 
   // Unified hydration: resolve explicit ?offlinePack= FIRST (from SSR props OR client URL when served
@@ -295,6 +317,7 @@ export default function VoyageDossierPrintClient({
     draftProvidedPinsRef.current = false;
     draftProvidedReadinessRef.current = false;
     draftProvidedMaintenanceRef.current = false;
+    draftProvidedGalleyRef.current = false;
     setLoadedOfflinePack(null);
 
     const urlSearchParams =
@@ -331,8 +354,25 @@ export default function VoyageDossierPrintClient({
               )
             : []
       );
+      const packGalleyConfig =
+        pack.galleyConfig ?? pack.dossier?.galleySheet?.config;
+      const packGalleyChecked =
+        pack.galleyCheckedIds ?? pack.dossier?.galleySheet?.checkedIds;
+      setGalleyConfig(
+        packGalleyConfig
+          ? sanitizeGalleyPlanConfig(packGalleyConfig)
+          : undefined
+      );
+      setGalleyCheckedIds(
+        packGalleyChecked
+          ? sanitizeGalleyCheckedIds(packGalleyChecked)
+          : undefined
+      );
       draftProvidedReadinessRef.current = true;
       draftProvidedMaintenanceRef.current = true;
+      draftProvidedGalleyRef.current = Boolean(
+        packGalleyConfig || packGalleyChecked
+      );
       setLoadedOfflinePack(pack);
       setDraftNotice(null);
       setDraftStatus('loaded');
@@ -392,13 +432,20 @@ export default function VoyageDossierPrintClient({
         } else {
           setMaintenanceAlerts(undefined);
         }
+        setGalleyConfig(loaded.galleyConfig);
+        setGalleyCheckedIds(loaded.galleyCheckedIds);
+        draftProvidedGalleyRef.current = Boolean(
+          loaded.galleyConfig ||
+            (Array.isArray(loaded.galleyCheckedIds) &&
+              loaded.galleyCheckedIds.length > 0)
+        );
         draftProvidedReadinessRef.current = Boolean(
           loaded.watchBillConfig ||
             loaded.checklistStatus ||
             loaded.customChecklistItems
         );
         setDraftNotice(
-          'Loaded your customized working draft (custom nights, anchorages, cruising kitty budget, watch bill & readiness checklist). Save the scenario in the Route Modeler for a permanent shareable dossier link.'
+          'Loaded your customized working draft (custom nights, anchorages, cruising kitty budget, watch bill, readiness checklist & galley sheet). Save the scenario in the Route Modeler for a permanent shareable dossier link.'
         );
         setDraftStatus('loaded');
         setRemoteLoading(false);
@@ -410,6 +457,8 @@ export default function VoyageDossierPrintClient({
       setChecklistStatus(undefined);
       setCustomChecklistItems(undefined);
       setMaintenanceAlerts(undefined);
+      setGalleyConfig(undefined);
+      setGalleyCheckedIds(undefined);
     } else {
       setDraftStatus('none');
       setBudgetOptions(undefined);
@@ -417,6 +466,8 @@ export default function VoyageDossierPrintClient({
       setChecklistStatus(undefined);
       setCustomChecklistItems(undefined);
       setMaintenanceAlerts(undefined);
+      setGalleyConfig(undefined);
+      setGalleyCheckedIds(undefined);
     }
 
     const missingDraftFallbackMessage =
@@ -703,6 +754,45 @@ export default function VoyageDossierPrintClient({
     [scenario, vessel]
   );
 
+  // Hydrate persisted localStorage galley preferences when not explicitly provided by draft/offline pack
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    if (remoteLoading) return;
+    if (draftStatus === 'pending') return;
+    if (draftStatus === 'loaded' && draftProvidedGalleyRef.current) return;
+    try {
+      const raw = window.localStorage.getItem(`sur-la-mer:galley:${baseVoyageId}`);
+      if (!raw) {
+        setGalleyConfig(undefined);
+        setGalleyCheckedIds(undefined);
+        return;
+      }
+      const parsed: unknown = JSON.parse(raw);
+      if (
+        !parsed ||
+        typeof parsed !== 'object' ||
+        Array.isArray(parsed) ||
+        hasOwnForbiddenGalleyProtoKey(parsed)
+      ) {
+        setGalleyConfig(undefined);
+        setGalleyCheckedIds(undefined);
+        return;
+      }
+      const record = parsed as Record<string, unknown>;
+      const sanitized = sanitizeGalleyPlanConfig(record, {
+        maxLegIndex: Math.max(0, scenario.corridorRefs.length - 1),
+      });
+      setGalleyConfig({
+        dietaryTags: sanitized.dietaryTags,
+        targetLegIndex: sanitized.targetLegIndex,
+      });
+      setGalleyCheckedIds(sanitizeGalleyCheckedIds(record.checkedIds));
+    } catch {
+      setGalleyConfig(undefined);
+      setGalleyCheckedIds(undefined);
+    }
+  }, [baseVoyageId, scenario.corridorRefs.length, draftStatus, remoteLoading]);
+
   const dossier = useMemo(
     () =>
       buildVoyageDossierData(
@@ -717,6 +807,8 @@ export default function VoyageDossierPrintClient({
           checklistStatus,
           customChecklistItems,
           maintenanceAlerts,
+          galleyConfig,
+          galleyCheckedIds,
         }
       ),
     [
@@ -730,6 +822,8 @@ export default function VoyageDossierPrintClient({
       checklistStatus,
       customChecklistItems,
       maintenanceAlerts,
+      galleyConfig,
+      galleyCheckedIds,
     ]
   );
 
@@ -922,6 +1016,18 @@ export default function VoyageDossierPrintClient({
                 }`}
               >
                 <span>Watch Bill &amp; Checklist</span>
+              </button>
+              <button
+                type="button"
+                aria-pressed={showGalleySheet}
+                onClick={() => setShowGalleySheet((v) => !v)}
+                className={`inline-flex min-h-[44px] sm:min-h-[34px] items-center gap-1.5 rounded-full border px-3 py-1 font-mono text-[10px] font-bold uppercase tracking-[0.08em] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E] ${
+                  showGalleySheet
+                    ? 'border-[#09384E] bg-[#09384E] text-[#FAFBF4]'
+                    : 'border-[#D4D7C5] bg-[#F2F4E7] text-[#2D4E5E] hover:bg-[#E3F0F0]'
+                }`}
+              >
+                <span>Galley Sheet</span>
               </button>
               {loadedOfflinePack && (
                 <button
@@ -2536,6 +2642,328 @@ export default function VoyageDossierPrintClient({
             </div>
           </section>
         )}
+
+        {/* ================================================================= */}
+        {/* SECTION 09: PASSAGE GALLEY SHEET, SHOPPING LIST & SO 49 STOWAGE   */}
+        {/* ================================================================= */}
+        {showGalleySheet && (() => {
+          const galley = dossier.galleySheet;
+          const galleyCheckedSet = new Set(galley.checkedIds);
+          const stowedItemsCount = galley.allShoppingItems.filter((item) =>
+            galleyCheckedSet.has(item.id)
+          ).length;
+          const lockerBadgeMap: Record<So49LockerId, string> = {
+            'fridge-freezer': 'Fridge/Freezer',
+            'galley-dry-locker': 'Galley Locker',
+            'port-settee': 'Port Settee',
+            'starboard-settee': 'Stbd Settee',
+            bilge: 'Center Bilge',
+            lazarette: 'Lazarette',
+          };
+          return (
+            <section
+              aria-label="Section 09: Passage Galley Sheet, Shopping List and SO 49 Stowage Map"
+              className="rounded-2xl border border-[#D4D7C5] bg-[#FAFBF4] p-5 sm:p-6 space-y-5 print-break-before"
+            >
+              <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#D4D7C5] pb-4 print-avoid-break">
+                <div className="min-w-0">
+                  <p className="font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-[#8C6B2C]">
+                    SECTION 09 &bull; ENO 2-BURNER GALLEY, 240L COLD CHAIN &amp; LOCKER TRIM
+                  </p>
+                  <h2 className="mt-1 font-display text-3xl tracking-[0.04em] uppercase leading-none text-[#09384E]">
+                    PASSAGE GALLEY SHEET, SHOPPING LIST &amp; SO 49 STOWAGE MAP
+                  </h2>
+                  <p className="mt-1 text-xs text-[#2D4E5E]">
+                    {galley.scopeLabel} &bull; Provisioning Hub:{' '}
+                    <strong className="text-[#09384E]">{galley.departureHubName}</strong>
+                  </p>
+                </div>
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-[#1B576E]/30 bg-[#E3F0F0] px-3 py-1 font-mono text-[10px] font-bold uppercase tracking-[0.1em] text-[#09384E] tabular-nums shrink-0">
+                  <Utensils className="h-3.5 w-3.5 text-[#1B576E]" aria-hidden="true" />
+                  <span>
+                    {galley.config.crewCount} Crew &bull; {galley.totalProvisionedDays}d Provisioned
+                  </span>
+                </span>
+              </div>
+
+              {/* Galley Summary KPI Strip */}
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 font-mono tabular-nums print-avoid-break">
+                <div className="rounded-xl border border-[#D4D7C5] bg-[#F2F4E7] p-3">
+                  <p className="text-[10px] uppercase text-[#53717F]">Horizon</p>
+                  <p className="mt-0.5 text-base font-bold text-[#09384E]">
+                    {galley.totalProvisionedDays} Days
+                  </p>
+                  <p className="text-[10px] text-[#2D4E5E]">
+                    {galley.config.passageDays}d sea + {galley.config.safetyReserveDays}d reserve
+                  </p>
+                </div>
+                <div className="rounded-xl border border-[#D4D7C5] bg-[#F2F4E7] p-3">
+                  <p className="text-[10px] uppercase text-[#53717F]">Total Payload</p>
+                  <p className="mt-0.5 text-base font-bold text-[#09384E]">
+                    {galley.totalEstimatedWeightKg.toFixed(1)} kg
+                  </p>
+                  <p className="text-[10px] text-[#2D4E5E]">
+                    Across 6 SO 49 lockers
+                  </p>
+                </div>
+                <div className="rounded-xl border border-[#D4D7C5] bg-[#F2F4E7] p-3">
+                  <p className="text-[10px] uppercase text-[#53717F]">LPG Propane</p>
+                  <p className="mt-0.5 text-base font-bold text-[#09384E]">
+                    {galley.propaneCylindersNeeded} &times; 10 lb
+                  </p>
+                  <p className="text-[10px] text-[#2D4E5E]">
+                    Eno 2-burner &amp; oven
+                  </p>
+                </div>
+                <div className="rounded-xl border border-[#D4D7C5] bg-[#F2F4E7] p-3">
+                  <p className="text-[10px] uppercase text-[#53717F]">Checklist</p>
+                  <p className="mt-0.5 text-base font-bold text-[#1B7A5E]">
+                    {stowedItemsCount} / {galley.allShoppingItems.length}
+                  </p>
+                  <p className="text-[10px] text-[#2D4E5E]">
+                    Items stowed aboard
+                  </p>
+                </div>
+              </div>
+
+              {/* Hub Grocery Guidance & Dietary Tags */}
+              <div className="rounded-xl border border-[#D4D7C5] bg-[#F2F4E7] p-3.5 space-y-2 text-xs print:text-[10px] print-avoid-break">
+                <p className="flex items-start gap-2 text-[#09384E]">
+                  <MapPin className="h-3.5 w-3.5 text-[#8C6B2C] shrink-0 mt-0.5" aria-hidden="true" />
+                  <span>
+                    <strong className="font-mono text-[10px] uppercase tracking-[0.12em] text-[#6E521F]">
+                      {galley.departureHubName} Provisioning:
+                    </strong>{' '}
+                    {galley.departureGroceryNote}
+                  </span>
+                </p>
+                {galley.config.dietaryTags.length > 0 && (
+                  <p className="text-[#2D4E5E] pt-1.5 border-t border-[#D4D7C5]">
+                    <strong className="text-[#09384E]">Active Dietary Filters:</strong>{' '}
+                    {galley.config.dietaryTags
+                      .map((tag) => DIETARY_TAG_META[tag].label)
+                      .join(', ')}
+                    {galley.dietarySubstitutionsApplied.length > 0
+                      ? ` — ${galley.dietarySubstitutionsApplied.join(' ')}`
+                      : ''}
+                  </p>
+                )}
+                {galley.overloadedLockerIds.length > 0 && (
+                  <p className="flex items-start gap-1.5 pt-1.5 border-t border-[#D4D7C5] text-[#BD3F1D] font-semibold">
+                    <AlertTriangle className="h-3.5 w-3.5 text-[#D84F29] shrink-0 mt-0.5" aria-hidden="true" />
+                    <span>
+                      Locker limit exceeded in{' '}
+                      {galley.overloadedLockerIds
+                        .map((id) => lockerBadgeMap[id])
+                        .join(', ')}
+                      ; redistribute dry reserve to centerline bilge or split at downrange hub.
+                    </span>
+                  </p>
+                )}
+              </div>
+
+              {/* 2-Column Hub Shopping Checklist */}
+              <div className="space-y-2.5">
+                <h3 className="font-mono text-[11px] font-bold uppercase tracking-[0.14em] text-[#09384E]">
+                  Hub Shopping &amp; Stowage Checklist ({galley.allShoppingItems.length} Line Items)
+                </h3>
+                <div className="grid grid-cols-1 md:grid-cols-2 print:grid-cols-2 gap-3">
+                  {SHOPPING_AISLE_CATEGORIES.map((category) => {
+                    const catItems = galley.shoppingByCategory[category];
+                    if (catItems.length === 0) return null;
+                    const catMeta = SHOPPING_AISLE_META[category];
+                    return (
+                      <div
+                        key={`dossier-galley-cat-${category}`}
+                        className="rounded-xl border border-[#D4D7C5] bg-[#FAFBF4] overflow-hidden print-avoid-break"
+                      >
+                        <div className="bg-[#F2F4E7] px-3 py-2 border-b border-[#D4D7C5]">
+                          <p className="font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-[#6E521F]">
+                            {catMeta.label}
+                          </p>
+                        </div>
+                        <ul className="divide-y divide-[#D4D7C5]/60">
+                          {catItems.map((item) => {
+                            const isChecked = galleyCheckedSet.has(item.id);
+                            return (
+                              <li
+                                key={`dossier-shop-${item.id}`}
+                                className="flex items-start gap-2 px-3 py-2 text-xs print:text-[10px]"
+                              >
+                                {isChecked ? (
+                                  <CheckSquare
+                                    className="h-3.5 w-3.5 text-[#1B7A5E] shrink-0 mt-0.5"
+                                    aria-hidden="true"
+                                  />
+                                ) : (
+                                  <Square
+                                    className="h-3.5 w-3.5 text-[#53717F] shrink-0 mt-0.5"
+                                    aria-hidden="true"
+                                  />
+                                )}
+                                <div className="min-w-0 flex-1">
+                                  <div className="flex items-baseline justify-between gap-2">
+                                    <span
+                                      className={`font-sans font-bold ${
+                                        isChecked
+                                          ? 'text-[#53717F] line-through'
+                                          : 'text-[#09384E]'
+                                      }`}
+                                    >
+                                      {item.name}
+                                    </span>
+                                    <span className="font-mono text-[10px] font-bold text-[#09384E] tabular-nums shrink-0">
+                                      {item.quantity} {item.unit} ({item.estimatedWeightKg.toFixed(1)} kg)
+                                    </span>
+                                  </div>
+                                  <p className="font-mono text-[9px] text-[#53717F] mt-0.5">
+                                    Locker: {lockerBadgeMap[item.lockerId]}
+                                    {item.dietaryNotes ? ` · ${item.dietaryNotes}` : ''}
+                                  </p>
+                                </div>
+                              </li>
+                            );
+                          })}
+                        </ul>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Condensed Day-by-Day Offshore Meal Table */}
+              <div className="pt-3 border-t border-[#D4D7C5] space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="font-mono text-[11px] font-bold uppercase tracking-[0.14em] text-[#09384E]">
+                    Condensed Passage Meal Rotation ({galley.displayedMenuDays} Days
+                    {galley.reserveRotationCycleDays > 0
+                      ? ` + ${galley.reserveRotationCycleDays}d Reserve Cycle`
+                      : ''}
+                    )
+                  </h3>
+                  <span className="font-mono text-[10px] text-[#53717F]">
+                    Days 1–4 Fresh &bull; 5–7 Transition &bull; 8+ One-Pot Underway
+                  </span>
+                </div>
+                <div className="rounded-xl border border-[#D4D7C5] bg-[#FAFBF4] overflow-x-auto">
+                  <table className="w-full text-left border-collapse text-xs print:text-[9px]">
+                    <thead>
+                      <tr className="border-b border-[#D4D7C5] bg-[#F2F4E7] font-mono text-[10px] print:text-[8px] uppercase tracking-[0.12em] text-[#53717F]">
+                        <th className="py-2 px-2.5">Day</th>
+                        <th className="py-2 px-2.5">Phase</th>
+                        <th className="py-2 px-2.5">Breakfast</th>
+                        <th className="py-2 px-2.5">Lunch</th>
+                        <th className="py-2 px-2.5">Dinner</th>
+                        <th className="py-2 px-2.5">Night Watch</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[#D4D7C5]/60">
+                      {galley.dayPlans.map((day) => (
+                        <tr
+                          key={`dossier-meal-day-${day.dayNumber}`}
+                          className="print-avoid-break"
+                        >
+                          <td className="py-1.5 px-2.5 font-mono font-bold text-[#09384E] tabular-nums whitespace-nowrap">
+                            D{String(day.dayNumber).padStart(2, '0')}
+                          </td>
+                          <td className="py-1.5 px-2.5 font-mono text-[10px] print:text-[8px] uppercase text-[#6E521F] whitespace-nowrap">
+                            {day.phase === 'fresh-days'
+                              ? 'Fresh'
+                              : day.phase === 'transition'
+                                ? 'Transition'
+                                : 'One-Pot'}
+                          </td>
+                          <td className="py-1.5 px-2.5 text-[#09384E]">
+                            {day.breakfast.title}
+                          </td>
+                          <td className="py-1.5 px-2.5 text-[#09384E]">
+                            {day.lunch.title}
+                          </td>
+                          <td className="py-1.5 px-2.5 font-semibold text-[#09384E]">
+                            {day.dinner.title}
+                          </td>
+                          <td className="py-1.5 px-2.5 text-[#2D4E5E]">
+                            {day.nightWatchSnack.title}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+                {galley.reserveRotationCycleDays > 0 && (
+                  <p className="text-[11px] print:text-[9px] text-[#2D4E5E] tabular-nums">
+                    Days {galley.displayedMenuDays + 1}–{galley.totalProvisionedDays}: repeat the 6-day Offshore One-Pot menu cycle from centerline bilge &amp; freezer reserve stock (already included in shopping totals above).
+                  </p>
+                )}
+              </div>
+
+              {/* 6-Zone SO 49 Locker Stowage Table */}
+              <div className="pt-3 border-t border-[#D4D7C5] space-y-2.5 print-avoid-break">
+                <h3 className="font-mono text-[11px] font-bold uppercase tracking-[0.14em] text-[#09384E] flex items-center gap-1.5">
+                  <Package className="h-3.5 w-3.5 text-[#1B576E]" aria-hidden="true" />
+                  <span>Sun Odyssey 49 Locker Stowage &amp; Weight Trim Map (6 Zones)</span>
+                </h3>
+                <div className="rounded-xl border border-[#D4D7C5] bg-[#FAFBF4] overflow-x-auto">
+                  <table className="w-full text-left border-collapse text-xs print:text-[9px]">
+                    <thead>
+                      <tr className="border-b border-[#D4D7C5] bg-[#F2F4E7] font-mono text-[10px] print:text-[8px] uppercase tracking-[0.12em] text-[#53717F]">
+                        <th className="py-2 px-2.5">Locker Zone</th>
+                        <th className="py-2 px-2.5">Access</th>
+                        <th className="py-2 px-2.5 text-right">Load / Max</th>
+                        <th className="py-2 px-2.5">Weight-Trim Rule &amp; Assigned Provisions</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[#D4D7C5]/60">
+                      {galley.stowageZones.map((zone) => (
+                        <tr key={`dossier-locker-${zone.id}`}>
+                          <td className="py-2 px-2.5 align-top">
+                            <p className="font-sans font-bold text-[#09384E]">
+                              {zone.label}
+                            </p>
+                            <p className="text-[10px] print:text-[8px] text-[#53717F]">
+                              {zone.vesselLocation}
+                            </p>
+                          </td>
+                          <td className="py-2 px-2.5 align-top font-mono text-[10px] print:text-[8px] uppercase text-[#1B576E] whitespace-nowrap">
+                            {zone.accessibilityLabel}
+                          </td>
+                          <td className="py-2 px-2.5 align-top text-right font-mono font-bold tabular-nums whitespace-nowrap">
+                            <span
+                              className={
+                                zone.isOverloaded
+                                  ? 'text-[#BD3F1D]'
+                                  : 'text-[#09384E]'
+                              }
+                            >
+                              {zone.estimatedLoadKg.toFixed(1)} / {zone.maxRecommendedKg} kg
+                            </span>
+                            {zone.isOverloaded && (
+                              <span className="block text-[9px] uppercase text-[#BD3F1D]">
+                                OVER LIMIT
+                              </span>
+                            )}
+                          </td>
+                          <td className="py-2 px-2.5 align-top text-[#2D4E5E]">
+                            <p className="leading-snug">{zone.weightRule}</p>
+                            <p className="mt-1 font-mono text-[10px] print:text-[8px] text-[#09384E]">
+                              Items:{' '}
+                              {zone.items
+                                .map(
+                                  (i) =>
+                                    `${i.name.split('(')[0].trim()} (${i.quantity} ${i.unit})`
+                                )
+                                .join(' · ')}
+                            </p>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </section>
+          );
+        })()}
 
         {/* ================================================================= */}
         {/* OFFLINE FIELD PACK APPENDIX: CORRIDOR BRIEFINGS & PLAYBOOKS       */}

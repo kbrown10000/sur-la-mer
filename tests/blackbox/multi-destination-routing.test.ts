@@ -41,6 +41,7 @@ const VOYAGES_COMPONENT_FILES = [
   'src/components/voyages/CorridorLegInspector.tsx',
   'src/components/voyages/CorridorPlaybookPanel.tsx',
   'src/components/voyages/CrewScenarioLibraryCard.tsx',
+  'src/components/voyages/GalleyPackagerSection.tsx',
   'src/components/home/AlternateRoutesShowcase.tsx',
   'src/components/voyages/LiveDepartureWindowPanel.tsx',
   'src/components/voyages/OriginDestSearchBar.tsx',

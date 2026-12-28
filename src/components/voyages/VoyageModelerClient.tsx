@@ -156,6 +156,7 @@ import {
   WATCH_SYSTEM_META,
 } from '@/lib/watch-bill';
 import type { VoyageBudgetOptions } from '@/types/budget';
+import type { GalleyDraftSnapshot } from '@/types/galley';
 import type {
   PersonaPacingPlan,
   VoyagePersonaId,
@@ -760,6 +761,9 @@ export default function VoyageModelerClient() {
   const readinessSnapshotRef = useRef<ReadinessDraftSnapshot | null>(null);
   const [readinessSnapshot, setReadinessSnapshot] =
     useState<ReadinessDraftSnapshot | null>(null);
+  const galleySnapshotRef = useRef<GalleyDraftSnapshot | null>(null);
+  const [galleySnapshot, setGalleySnapshot] =
+    useState<GalleyDraftSnapshot | null>(null);
   const [liveTrackerSnapshot, setLiveTrackerSnapshot] =
     useState<LiveTrackerSnapshot | null>(null);
   const handleCloseOfflineDrawer = useCallback(() => {
@@ -775,6 +779,25 @@ export default function VoyageModelerClient() {
           prev &&
           prev.voyageId === snapshot.voyageId &&
           prev.hasCustomReadiness === snapshot.hasCustomReadiness &&
+          JSON.stringify(prev) === JSON.stringify(snapshot)
+        ) {
+          return prev;
+        }
+        return snapshot;
+      });
+    },
+    []
+  );
+
+  const handleGalleyDraftChange = useCallback(
+    (snapshot: GalleyDraftSnapshot) => {
+      galleySnapshotRef.current = snapshot;
+      setGalleySnapshot((prev) => {
+        if (prev === snapshot) return prev;
+        if (
+          prev &&
+          prev.voyageId === snapshot.voyageId &&
+          prev.hasCustomGalley === snapshot.hasCustomGalley &&
           JSON.stringify(prev) === JSON.stringify(snapshot)
         ) {
           return prev;
@@ -993,6 +1016,16 @@ export default function VoyageModelerClient() {
   }, [comparedCandidates, selectedCandidateId, activePresetId]);
 
   const activeScenario = activeCandidate?.scenario ?? initialPreset;
+  const activeBaseScenarioId = normalizeBaseVoyageId(activeScenario.id);
+  useEffect(() => {
+    if (
+      galleySnapshotRef.current &&
+      galleySnapshotRef.current.voyageId !== activeBaseScenarioId
+    ) {
+      galleySnapshotRef.current = null;
+      setGalleySnapshot(null);
+    }
+  }, [activeBaseScenarioId]);
   const isFlagshipActive = activeScenario.id === FLAGSHIP_VOYAGE_ID;
   const hasCachedActiveOfflinePack = useMemo(() => {
     const activePackId = buildOfflinePackId(
@@ -2102,6 +2135,10 @@ export default function VoyageModelerClient() {
         readinessSnapshotRef.current?.voyageId === targetBaseVoyageId
           ? readinessSnapshotRef.current
           : null;
+      const activeGalley =
+        galleySnapshotRef.current?.voyageId === targetBaseVoyageId
+          ? galleySnapshotRef.current
+          : null;
       const targetEdgeIds = new Set(
         targetScenario.corridorRefs.map((r) => r.edgeId)
       );
@@ -2116,12 +2153,29 @@ export default function VoyageModelerClient() {
             );
       const hasCustomBudget = !isDefaultBudgetOptions(budgetOptions);
       const hasCustomReadiness = Boolean(activeReadiness?.hasCustomReadiness);
+      const hasCustomGalley = Boolean(activeGalley?.hasCustomGalley);
       const isUnsavedDraft = shouldPersistDossierDraft({
         scenario: targetScenario,
         referenceMatch,
         viaNodeIds: targetViaNodeIds,
-        hasCustomDossierOptions: hasCustomBudget || hasCustomReadiness,
+        hasCustomDossierOptions:
+          hasCustomBudget || hasCustomReadiness || hasCustomGalley,
       });
+
+      const maxGalleyLegIndex = Math.max(
+        0,
+        (targetScenario === activeScenario
+          ? activeTimeline.legs.length
+          : targetScenario.corridorRefs.length) - 1
+      );
+      const clampedGalleyTargetLegIndex =
+        activeGalley &&
+        activeGalley.galleyConfig.targetLegIndex !== null &&
+        activeGalley.galleyConfig.targetLegIndex !== undefined &&
+        activeGalley.galleyConfig.targetLegIndex >= 0 &&
+        activeGalley.galleyConfig.targetLegIndex <= maxGalleyLegIndex
+          ? activeGalley.galleyConfig.targetLegIndex
+          : null;
 
       const draftKey = isUnsavedDraft
         ? saveVoyageDossierDraft({
@@ -2140,6 +2194,17 @@ export default function VoyageModelerClient() {
                   activeReadiness.maintenanceAlerts.length > 0
                     ? { maintenanceAlerts: activeReadiness.maintenanceAlerts }
                     : {}),
+                }
+              : {}),
+            ...(activeGalley
+              ? {
+                  galleyConfig: {
+                    crewCount: budgetOptions.crewCount,
+                    safetyReserveDays: activeGalley.galleyConfig.safetyReserveDays,
+                    dietaryTags: activeGalley.galleyConfig.dietaryTags,
+                    targetLegIndex: clampedGalleyTargetLegIndex,
+                  },
+                  galleyCheckedIds: activeGalley.galleyCheckedIds,
                 }
               : {}),
             createdAtIso: new Date().toISOString(),
@@ -2163,6 +2228,7 @@ export default function VoyageModelerClient() {
     [
       savedScenarios,
       activeScenario,
+      activeTimeline.legs.length,
       viaNodeIds,
       budgetOptions,
       startDateIso,
@@ -3816,7 +3882,7 @@ export default function VoyageModelerClient() {
                         { id: 'budget', label: 'Cruising Kitty & Budget', Icon: Wallet },
                         { id: 'watchbill', label: 'Watch Bill & Checklist', Icon: ClipboardCheck },
                         { id: 'playbooks', label: 'Corridor Playbooks', Icon: BookOpen },
-                        { id: 'provisioning', label: 'Provisioning & Tanks', Icon: Fuel },
+                        { id: 'provisioning', label: 'Provisioning & Galley', Icon: Fuel },
                         { id: 'crew', label: 'Crew Leg Sign-Up', Icon: Users },
                       ] as const
                     ).map(({ id, label, Icon }) => {
@@ -3928,6 +3994,8 @@ export default function VoyageModelerClient() {
                     vessel={vessel}
                     crewCount={crewCount}
                     onCrewCountChange={handleCrewCountChange}
+                    onGalleyDraftChange={handleGalleyDraftChange}
+                    onOpenDossier={handleOpenCurrentPrintableDossier}
                   />
                 )}
                 {deepDiveTab === 'crew' && (
@@ -4051,6 +4119,7 @@ export default function VoyageModelerClient() {
         customAnchorages={customAnchorages}
         budgetOptions={budgetOptions}
         readinessSnapshot={readinessSnapshot}
+        galleySnapshot={galleySnapshot}
       />
     </div>
   );

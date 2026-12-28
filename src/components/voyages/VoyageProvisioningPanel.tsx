@@ -9,6 +9,8 @@ import {
   computeDynamicProvisioning,
   computeFuelStopLedger,
 } from '@/lib/voyage-customizer';
+import GalleyPackagerSection from '@/components/voyages/GalleyPackagerSection';
+import type { GalleyDraftSnapshot } from '@/types/galley';
 import type { VoyageScenario, VoyageTimelineResult } from '@/types/routing';
 import type { VesselEnvelope } from '@/types/yacht';
 
@@ -18,6 +20,8 @@ export interface VoyageProvisioningPanelProps {
   vessel: VesselEnvelope;
   crewCount?: number;
   onCrewCountChange?: (n: number) => void;
+  onGalleyDraftChange?: (snapshot: GalleyDraftSnapshot) => void;
+  onOpenDossier?: () => void;
 }
 
 const CREW_COUNT_OPTIONS = [1, 2, 3, 4, 5, 6, 7, 8] as const;
@@ -28,6 +32,8 @@ export default function VoyageProvisioningPanel({
   vessel,
   crewCount: controlledCrewCount,
   onCrewCountChange,
+  onGalleyDraftChange,
+  onOpenDossier,
 }: VoyageProvisioningPanelProps) {
   const hasInlandCanal = useMemo(
     () =>
@@ -372,6 +378,15 @@ export default function VoyageProvisioningPanel({
           </p>
         </div>
       </div>
+
+      {/* Passage Galley Packager: Meal Plan, Hub Shopping List & SO 49 Locker Stowage Map */}
+      <GalleyPackagerSection
+        scenario={scenario}
+        timeline={timeline}
+        crewCount={crewCount}
+        onGalleyDraftChange={onGalleyDraftChange}
+        onOpenDossier={onOpenDossier}
+      />
     </div>
   );
 }
