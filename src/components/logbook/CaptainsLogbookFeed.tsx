@@ -15,6 +15,7 @@ import {
   Radio,
   Satellite,
   Send,
+  Share2,
   Waves,
   Wind,
 } from 'lucide-react';
@@ -28,6 +29,7 @@ import {
 } from '@/types/logbook';
 import { CANONICAL_PORT_SLUGS, CanonicalPortSlug } from '@/types/ports';
 import { useCrew } from '@/components/crew/CrewProvider';
+import PassageDispatchCardModal from '@/components/logbook/PassageDispatchCardModal';
 import ChartSelect from '@/components/shared/ChartSelect';
 import {
   enqueueOfflineMutation,
@@ -169,6 +171,10 @@ export default function CaptainsLogbookFeed({
   const [categoryFilter, setCategoryFilter] = useState<'all' | DispatchCategory>('all');
   const [composerOpen, setComposerOpen] = useState(false);
   const [webhookDocsOpen, setWebhookDocsOpen] = useState(false);
+  const [shareCardOpen, setShareCardOpen] = useState(false);
+  const [shareCardDispatchId, setShareCardDispatchId] = useState<string | null>(
+    null
+  );
   const [submitting, setSubmitting] = useState(false);
   const [statusMessage, setStatusMessage] = useState<{
     type: 'success' | 'error';
@@ -444,8 +450,20 @@ export default function CaptainsLogbookFeed({
 
             <button
               type="button"
+              onClick={() => {
+                setShareCardDispatchId(null);
+                setShareCardOpen(true);
+              }}
+              className="inline-flex min-h-[44px] items-center gap-2 rounded-full border border-[#B08B4B] bg-[#FAFBF4] px-4 py-2.5 text-xs font-bold text-[#09384E] hover:bg-[#E3F0F0] hover:border-[#1B576E] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E] focus-visible:ring-offset-2"
+            >
+              <Share2 className="h-4 w-4 text-[#8C6B2C]" aria-hidden="true" />
+              <span>Share Dispatch Card</span>
+            </button>
+
+            <button
+              type="button"
               onClick={() => setWebhookDocsOpen((prev) => !prev)}
-              className="inline-flex items-center gap-2 rounded-full border border-[#B08B4B] bg-[#F2F4E7] px-4 py-2.5 text-xs font-bold text-[#09384E] hover:bg-[#E8EBD8] transition-colors"
+              className="inline-flex min-h-[44px] items-center gap-2 rounded-full border border-[#B08B4B] bg-[#F2F4E7] px-4 py-2.5 text-xs font-bold text-[#09384E] hover:bg-[#E8EBD8] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E] focus-visible:ring-offset-2"
             >
               <Satellite className="h-4 w-4 text-[#8C6B2C]" />
               <span>Starlink / inReach Webhook</span>
@@ -921,11 +939,24 @@ Content-Type: application/json
                       <span className="text-[#6B8591]">&bull; {entry.role}</span>
                     </div>
 
-                    <div className="flex items-center gap-3">
+                    <div className="flex flex-wrap items-center gap-3">
                       <span className="inline-flex items-center gap-1 font-mono text-[10px] uppercase tracking-[0.1em] text-[#8C6B2C]">
                         <Radio className="h-3 w-3" />
                         {entry.source}
                       </span>
+                      {entry.logNumber !== 'QUEUED OFFLINE' && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setShareCardDispatchId(entry.id);
+                            setShareCardOpen(true);
+                          }}
+                          className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-[#D4D7C5] bg-[#FAFBF4] px-3 py-1.5 font-mono text-[10px] font-bold uppercase tracking-[0.1em] text-[#09384E] hover:border-[#1B576E] hover:bg-[#E3F0F0] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B576E]"
+                        >
+                          <Share2 className="h-3 w-3 text-[#8C6B2C]" aria-hidden="true" />
+                          <span>Share Card</span>
+                        </button>
+                      )}
                       {entry.portSlug && (
                         <Link
                           href={resolveDispatchPortHref(entry.portSlug)}
@@ -942,6 +973,13 @@ Content-Type: application/json
           ))}
         </div>
       </div>
+
+      <PassageDispatchCardModal
+        isOpen={shareCardOpen}
+        onClose={() => setShareCardOpen(false)}
+        dispatches={dispatches}
+        initialDispatchId={shareCardDispatchId}
+      />
     </section>
   );
 }
